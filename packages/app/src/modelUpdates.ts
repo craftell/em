@@ -1,0 +1,57 @@
+import { diffEventModelProjects } from "@emviz/graph/browser";
+import type { FeedbackSession, FeedbackView } from "./feedbackState";
+import type { EventModelProject } from "./types";
+
+export type DisplayedModel = {
+  sessionId: string;
+  view: FeedbackView;
+  displayedRevision?: string;
+  project: EventModelProject;
+};
+
+export type DiskUpdate = {
+  added: number;
+  changed: number;
+  removed: number;
+  nodeIds: ReadonlySet<string>;
+};
+
+export type LoadFailure = {
+  location?: string;
+  detail: string;
+};
+
+type DiffInput = Parameters<typeof diffEventModelProjects>[0];
+
+export function diskUpdate(previous: DisplayedModel | undefined, next: DisplayedModel): DiskUpdate | undefined {
+  if (!previous || previous.sessionId !== next.sessionId || previous.view !== next.view) return undefined;
+  if (!previous.displayedRevision || !next.displayedRevision || previous.displayedRevision === next.displayedRevision) return undefined;
+  const { diff } = diffEventModelProjects(previous.project as unknown as DiffInput, next.project as unknown as DiffInput);
+  const nodeIds = new Set(Object.entries(diff.nodeStatus).filter(([, status]) => status === "added" || status === "changed").map(([id]) => id));
+  const { added, changed, removed } = diff.summary.nodes;
+  return { added, changed, removed, nodeIds };
+}
+
+export function diskUpdateSummary(update: DiskUpdate): string {
+  const parts = ([["changed", update.changed], ["added", update.added], ["removed", update.removed]] as const)
+    .filter(([, count]) => count > 0)
+    .map(([label, count]) => count + " " + label);
+  return parts.length ? parts.join(", ") : "no node changes";
+}
+
+export function changedAfterReply(snapshot: FeedbackSession | undefined, view: FeedbackView): boolean {
+  return view === "turn" && snapshot?.feedback.status === "completed" &&
+    snapshot.displayedRevision !== undefined && snapshot.displayedRevision !== snapshot.revision;
+}
+
+export function loadFailure(snapshot: FeedbackSession | undefined): LoadFailure | undefined {
+  if (!snapshot?.stale) return undefined;
+  const message = snapshot.error ?? "The model could not be loaded.";
+  const source = snapshot.errorSource;
+  if (!source) return { detail: message };
+  const prefix = source.path + ": ";
+  return {
+    location: [source.path, source.line, source.column].filter((part) => part !== undefined).join(":"),
+    detail: message.startsWith(prefix) ? message.slice(prefix.length) : message
+  };
+}

@@ -23,6 +23,9 @@ importers:
 
   packages/app:
     dependencies:
+      '@emviz/graph':
+        specifier: workspace:*
+        version: link:../graph
       '@emviz/parser':
         specifier: workspace:*
         version: link:../parser

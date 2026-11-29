@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import { loadEventModelProjectFromFiles } from "@emviz/parser/browser";
+import { changedAfterReply, diskUpdate, diskUpdateSummary, loadFailure, type DisplayedModel } from "./modelUpdates";
+import type { FeedbackSession } from "./feedbackState";
+import type { EventModelProject } from "./types";
+
+const slicePath = "event-model/features/register.slice.yaml";
+
+function model(slice: string): EventModelProject {
+  return loadEventModelProjectFromFiles([
+    { path: ".event-modeling/config.yaml", content: "paths:\n  features_dir: event-model/features\n" },
+    { path: "event-model/events.yaml", content: "events:\n  Registered:\n    fields: 'id: string'\n" },
+    { path: slicePath, content: slice }
+  ]) as EventModelProject;
+}
+
+const original = model("slice: Register\ncommands:\n  - name: Register\n    fields: 'id: string'\n    produces: [Registered]\n");
+const edited = model("slice: Register\ncommands:\n  - name: Register\n    fields: 'id: string, email: string'\n    produces: [Registered]\nqueries:\n  - name: Account\n    from_events: [Registered]\n");
+
+function displayed(project: EventModelProject, displayedRevision: string, overrides: Partial<DisplayedModel> = {}): DisplayedModel {
+  return { sessionId: "session", view: "current", displayedRevision, project, ...overrides };
+}
+
+function session(overrides: Partial<FeedbackSession>): FeedbackSession {
+  return {
+    sessionId: "session", token: "token", revision: "r2", displayedRevision: "r2", project: original,
+    validation: { errors: 0, warnings: 0, findings: [] },
+    feedback: { status: "idle", history: [], agent: { connected: true } },
+    baseline: { kind: "git", label: "HEAD" }, stale: false,
+    ...overrides
+  };
+}
+
+describe("disk updates", () => {
+  it("reports changed and added nodes when the displayed revision changes", () => {
+    const update = diskUpdate(displayed(original, "r1"), displayed(edited, "r2"))!;
+    expect(update).toMatchObject({ changed: 1, added: 1, removed: 0 });
+    const labels = [...update.nodeIds].map((id) => edited.nodes.find((node) => node.id === id)?.label);
+    expect(labels).toEqual(expect.arrayContaining(["Register", "Account"]));
+    expect(diskUpdateSummary(update)).toBe("1 changed, 1 added");
+  });
+
+  it("stays quiet for the first snapshot, view switches, session restarts, and same-revision polls", () => {
+    expect(diskUpdate(undefined, displayed(edited, "r2"))).toBeUndefined();
+    expect(diskUpdate(displayed(original, "r1"), displayed(edited, "r2", { view: "session" }))).toBeUndefined();
+    expect(diskUpdate(displayed(original, "r1"), displayed(edited, "r2", { sessionId: "restarted" }))).toBeUndefined();
+    expect(diskUpdate(displayed(original, "r1"), displayed(original, "r1"))).toBeUndefined();
+    expect(diskUpdate(displayed(original, "r1", { displayedRevision: undefined }), displayed(edited, "r2"))).toBeUndefined();
+  });
+
+  it("still announces a reload that changed no nodes", () => {
+    const update = diskUpdate(displayed(original, "r1"), displayed(original, "r2"))!;
+    expect(update.nodeIds.size).toBe(0);
+    expect(diskUpdateSummary(update)).toBe("no node changes");
+  });
+});
+
+describe("turn diff after reply", () => {
+  it("flags a completed turn whose files changed after the reply", () => {
+    const completed = { status: "completed" as const, history: [], agent: { connected: true } };
+    expect(changedAfterReply(session({ feedback: completed, displayedRevision: "r1" }), "turn")).toBe(true);
+    expect(changedAfterReply(session({ feedback: completed }), "turn")).toBe(false);
+    expect(changedAfterReply(session({ feedback: completed, displayedRevision: "r1" }), "current")).toBe(false);
+    expect(changedAfterReply(session({ displayedRevision: "r1" }), "turn")).toBe(false);
+  });
+});
+
+describe("load failures", () => {
+  it("splits the source location from the parser message", () => {
+    expect(loadFailure(session({
+      stale: true,
+      error: slicePath + ": Unexpected flow-seq-end at line 4, column 3",
+      errorSource: { path: slicePath, line: 4, column: 3 }
+    }))).toEqual({ location: slicePath + ":4:3", detail: "Unexpected flow-seq-end at line 4, column 3" });
+  });
+
+  it("keeps the whole message when no source is known and ignores healthy loads", () => {
+    expect(loadFailure(session({ stale: true, error: "Model changed while reading. Try again." }))).toEqual({ detail: "Model changed while reading. Try again." });
+    expect(loadFailure(session({ error: undefined }))).toBeUndefined();
+  });
+});
