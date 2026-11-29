@@ -3,7 +3,7 @@ import path from "node:path";
 import { randomUUID, createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { loadEventModelProjectFromFiles, findProjectRoot, parseConfig, type EventModelProject, type ModelConfig } from "@emviz/parser";
+import { loadEventModelProjectFromFiles, findProjectRoot, parseConfig, ModelSourceError, type EventModelProject, type ModelConfig } from "@emviz/parser";
 import { diffEventModelProjects, type GraphSidecar } from "@emviz/graph";
 import { validateEventModelProject } from "@emviz/validator";
 import { validToken } from "./network.js";
@@ -302,7 +302,7 @@ export class FeedbackSession {
   private history: FeedbackRequest[] = [];
   private batchReceipts = new Map<string, BatchReceipt>();
   private lastSeen?: number;
-  private error?: string;
+  private error?: { message: string; source?: { path: string; line?: number; column?: number } };
   private waiter?: () => void;
   private polling = false;
   private generation = 0;
@@ -318,8 +318,11 @@ export class FeedbackSession {
       this.error = undefined;
       return this.current;
     } catch (error) {
-      this.error = error instanceof Error ? error.message : String(error);
-      throw new FeedbackError(422, this.error);
+      this.error = {
+        message: error instanceof Error ? error.message : String(error),
+        source: error instanceof ModelSourceError ? { path: error.sourcePath, line: error.line, column: error.column } : undefined
+      };
+      throw new FeedbackError(422, this.error.message);
     }
   }
 
@@ -349,11 +352,11 @@ export class FeedbackSession {
       return id === undefined || diff?.nodeStatus[node.id] === "removed" ? [] : [[node.id, id]];
     }));
     return {
-      sessionId: this.id, token: this.token, revision: this.current.revision, currentNodeIds,
+      sessionId: this.id, token: this.token, revision: this.current.revision, displayedRevision: displayed.revision, currentNodeIds,
       project: { ...project, graphSidecar: displayed.graphSidecar },
       validation: displayed.validation, diff,
       baseline: { kind: this.baseline.kind, label: this.baseline.label },
-      error: this.error, stale: Boolean(this.error),
+      error: this.error?.message, errorSource: this.error?.source, stale: Boolean(this.error),
       feedback: {
         status: this.state.status,
         request: "context" in this.state ? this.state.context?.request : undefined,

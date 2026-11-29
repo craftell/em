@@ -65,8 +65,13 @@ describe("external feedback", () => {
     session.reply({ id: submitted.id, agent: "agent", reply: "Added Account query." });
     const turn = session.snapshot("turn");
     expect(turn.diff!.summary.nodes.added).toBe(1);
+    expect(turn.displayedRevision).toBe(turn.revision);
     fs.appendFileSync(path.join(root, "event-model/events.yaml"), "  Other: {}\n");
-    expect(session.snapshot("turn").diff).toEqual(turn.diff);
+    const laterTurn = session.snapshot("turn");
+    expect(laterTurn.diff).toEqual(turn.diff);
+    expect(laterTurn.displayedRevision).toBe(turn.revision);
+    expect(laterTurn.revision).not.toBe(turn.revision);
+    expect(session.snapshot("current").displayedRevision).toBe(laterTurn.revision);
     expect(session.snapshot("session").diff!.summary.nodes.added).toBe(2);
     expect(session.reply({ id: submitted.id, agent: "agent", reply: "Added Account query." }).reply).toBe("Added Account query.");
     expect(session.snapshot("turn").diff).toEqual(turn.diff);
@@ -107,7 +112,9 @@ describe("external feedback", () => {
     expect(() => session.reply({ id: submitted.id, agent: "agent", reply: "Done" })).toThrow();
     const stale = session.snapshot("current");
     expect(stale.stale).toBe(true);
-    expect(stale.error).toBeTruthy();
+    expect(stale.error).toContain(slice);
+    expect(stale.errorSource).toMatchObject({ path: slice, line: 1 });
+    expect(stale.errorSource?.column).toBeGreaterThan(0);
     expect(stale.project.nodes.some((node) => node.type === "command")).toBe(true);
     expect(stale.feedback.status).toBe("working");
   });
