@@ -1,4 +1,5 @@
-import YAML from "yaml";
+import { parseYamlSource } from "./yamlSource.js";
+export { ModelSourceError } from "./yamlSource.js";
 import { parseScreenLink } from "./screen-link.js";
 export { safeScreenUrl } from "./screen-link.js";
 import { documentIssues, parseFeatureFiles } from "./features.js";
@@ -70,7 +71,7 @@ function asStringArray(value: unknown): string[] {
 }
 
 function parseEventsText(sourcePath: string, content: string): EventRegistryEntry[] {
-  const raw = YAML.parse(content) as RawEventsFile | null;
+  const raw = parseYamlSource(sourcePath, content) as RawEventsFile | null;
   const eventMap =
     raw?.events && typeof raw.events === "object"
       ? raw.events
@@ -85,7 +86,7 @@ function parseEventsText(sourcePath: string, content: string): EventRegistryEntr
 }
 
 function parseStoryText(storyPath: string, content: string): StoryModel {
-  const raw = YAML.parse(content) as RawStory | null;
+  const raw = parseYamlSource(storyPath, content) as RawStory | null;
   return {
     name: typeof raw?.name === "string" ? raw.name : basename(storyPath, ".yaml"),
     description: typeof raw?.description === "string" ? raw.description : "",
@@ -143,7 +144,7 @@ function parseScreen(raw: RawSlice["screen"]): ScreenModel {
 }
 
 function parseSliceText(slicePath: string, content: string, storyBySlice: Map<string, StoryModel>): SliceModel {
-  const raw = YAML.parse(content) as RawSlice | null;
+  const raw = parseYamlSource(slicePath, content) as RawSlice | null;
   return {
     title: typeof raw?.slice === "string" ? raw.slice : basename(slicePath),
     path: slicePath,
@@ -160,7 +161,7 @@ function parseSliceText(slicePath: string, content: string, storyBySlice: Map<st
 export function loadEventModelProjectFromFiles(files: InMemoryEventModelFile[], options: InMemoryLoadOptions = {}): EventModelProject {
   const normalizedFiles = new Map(files.map((file) => [normalizeRelativePath(file.path), file.content]));
   const configContent = normalizedFiles.get(".event-modeling/config.yaml");
-  const configRaw = configContent ? (YAML.parse(configContent) as { language?: string; paths?: Record<string, string> } | null) : null;
+  const configRaw = configContent ? (parseYamlSource(".event-modeling/config.yaml", configContent) as { language?: string; paths?: Record<string, string> } | null) : null;
   const eventModelDir = configRaw?.paths?.event_model_dir ?? "event-model";
   const featuresDir = configRaw?.paths?.features_dir ?? "event-model/features";
   const sliceExtension = configRaw?.paths?.slice_extension ?? ".slice.yaml";
