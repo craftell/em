@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import fg from "fast-glob";
-import YAML from "yaml";
+import { parseYamlSource } from "./yamlSource.js";
+export { ModelSourceError } from "./yamlSource.js";
 import { parseScreenLink } from "./screen-link.js";
 export { safeScreenUrl } from "./screen-link.js";
 import { documentIssues, parseFeatureFiles } from "./features.js";
@@ -72,7 +73,7 @@ function resolveProjectPath(projectRoot: string, relativePath: string): string {
 }
 
 function parseEventsText(sourcePath: string, content: string): EventRegistryEntry[] {
-  const raw = YAML.parse(content) as RawEventsFile | null;
+  const raw = parseYamlSource(sourcePath, content) as RawEventsFile | null;
   const eventMap =
     raw?.events && typeof raw.events === "object"
       ? raw.events
@@ -92,7 +93,7 @@ function parseEvents(projectRoot: string, eventsPath: string): EventRegistryEntr
 }
 
 function parseStoryText(storyPath: string, content: string): StoryModel {
-  const raw = YAML.parse(content) as RawStory | null;
+  const raw = parseYamlSource(storyPath, content) as RawStory | null;
   return {
     name: typeof raw?.name === "string" ? raw.name : path.basename(storyPath, ".yaml"),
     description: typeof raw?.description === "string" ? raw.description : "",
@@ -158,7 +159,7 @@ function parseScreen(raw: RawSlice["screen"]): ScreenModel {
 }
 
 function parseSliceText(slicePath: string, content: string, storyBySlice: Map<string, StoryModel>): SliceModel {
-  const raw = YAML.parse(content) as RawSlice | null;
+  const raw = parseYamlSource(slicePath, content) as RawSlice | null;
   return {
     title: typeof raw?.slice === "string" ? raw.slice : path.basename(slicePath),
     path: slicePath,

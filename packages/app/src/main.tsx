@@ -25,6 +25,7 @@ import { browserImportRoot, canvasStorageKey, readCollapsedStories, stableStoryI
 import { timelineForView } from "./timeline";
 import { actorOptions, pruneActorFilter, screenActors, type ActorFilter } from "./actors";
 import { AgentPanel, useFeedbackSession, type SessionController } from "./feedback";
+import { changedAfterReply, diskUpdate, diskUpdateSummary, loadFailure, type DiskUpdate, type DisplayedModel } from "./modelUpdates";
 import { emptyFeedbackWorkspace, reconcileFeedbackQueue, restoreFeedbackWorkspace, serializeFeedbackWorkspace, type FeedbackQueue, type FeedbackWorkspace } from "./feedbackQueue";
 import { connectionsAfter, connectionsBefore, feedbackDraftKey, previousNodeFor, resolveSelection, selectionForNode, updateFeedbackDraft, type FeedbackView, type NodeSelection } from "./feedbackState";
 import type { EventModelProject, FieldFlow, GraphDiff, GraphDiffStatus, ProjectNode, ValidationFinding, ValidationReport } from "./types";
@@ -972,7 +973,8 @@ function FlowWorkspace() {
   useEffect(() => {
     if (session.snapshot) setQueue((current) => reconcileFeedbackQueue(current, session.snapshot!));
   }, [session.snapshot, setQueue]);
-  const appliedSnapshot = useRef<{ key: string; sessionId: string } | undefined>(undefined);
+  const appliedSnapshot = useRef<{ key: string } & DisplayedModel | undefined>(undefined);
+  const [diskNotice, setDiskNotice] = useState<DiskUpdate>();
   const snapshotKey = session.snapshot ? JSON.stringify([session.snapshot.sessionId, session.snapshot.revision, view, session.snapshot.feedback.request?.id, session.snapshot.feedback.status]) : undefined;
   const displayedSession: SessionController = {
     ...session,
@@ -1023,7 +1025,10 @@ function FlowWorkspace() {
       setForwardStack([]);
       setSelectedFieldName(undefined);
     }
-    appliedSnapshot.current = { key, sessionId: snapshot.sessionId };
+    const displayedModel: DisplayedModel = { sessionId: snapshot.sessionId, view, displayedRevision: snapshot.displayedRevision, project: snapshot.project };
+    const update = diskUpdate(appliedSnapshot.current, displayedModel);
+    if (update) setDiskNotice(update);
+    appliedSnapshot.current = { key, ...displayedModel };
     setProject(snapshot.project);
     setReport(snapshot.validation);
     setDiff(snapshot.diff);
@@ -1031,6 +1036,14 @@ function FlowWorkspace() {
     setHoveredEdgeId(undefined);
     if (firstSnapshot) window.setTimeout(() => void fitView({ padding: 0.18, duration: 300 }), 50);
   }, [fitView, session.snapshot, session.snapshotView, snapshotKey, view]);
+
+  useEffect(() => {
+    if (!diskNotice) return;
+    const timer = window.setTimeout(() => setDiskNotice(undefined), 6000);
+    return () => window.clearTimeout(timer);
+  }, [diskNotice]);
+  const failure = loadFailure(session.snapshot);
+  const showTurnNotice = changedAfterReply(session.snapshot, view);
 
   const availableActors = useMemo(() => project ? actorOptions(project, diff?.previousNodes) : [], [project, diff?.previousNodes]);
   const hasUnassigned = Boolean(project?.nodes.some((node) => node.type === "screen" && !node.actors?.length) ||
@@ -1107,6 +1120,9 @@ function FlowWorkspace() {
     }) : { nodes: [], edges: [], counts: { stories: 0, slices: 0, events: 0 } },
     [screenHeights, timelineId, edgeVisibility, collapsedStoryIds, actorFilter, diff?.previousNodes, diff?.edgeStatus, diff?.nodeStatus, diffFilter, fieldFlows, focusedEdgeIds, project, selectedFieldName, selectedId]
   );
+  const flowNodes = useMemo(() => diskNotice?.nodeIds.size
+    ? flow.nodes.map((node) => diskNotice.nodeIds.has(node.id) ? { ...node, className: "recently-updated" } : node)
+    : flow.nodes, [diskNotice, flow.nodes]);
   useEffect(() => {
     if (timelineId && project && !project.timelines?.some((item) => item.id === timelineId)) setTimelineId(undefined);
   }, [project, timelineId]);
@@ -1444,11 +1460,26 @@ function FlowWorkspace() {
         onClearPreview={clearPreviewConnection}
       />
       <CanvasNavigation>
+        {failure || showTurnNotice || diskNotice ? <div className="canvas-notices" data-canvas-navigation-ignore>
+          {failure ? <section className="canvas-notice canvas-notice-error" role="alert" aria-label="Model reload failed">
+            <strong>Model reload failed. The diagram shows the last valid model.</strong>
+            {failure.location ? <code className="canvas-notice-location">{failure.location}</code> : null}
+            <pre>{failure.detail}</pre>
+          </section> : null}
+          {showTurnNotice ? <section className="canvas-notice canvas-notice-turn" role="status" aria-label="Changed after reply">
+            <span>Files changed after the agent replied. Turn diff stays at the reply.</span>
+            <button type="button" onClick={() => { setView("current"); setDiffFilter("all"); }}>Show Current</button>
+          </section> : null}
+          {diskNotice ? <section className="canvas-notice canvas-notice-update" role="status" aria-label="Updated from disk">
+            <span>Updated from disk · {diskUpdateSummary(diskNotice)}</span>
+            <button type="button" aria-label="Dismiss update notice" onClick={() => setDiskNotice(undefined)}>×</button>
+          </section> : null}
+        </div> : null}
         {(actorFilter.actorIds.length > 0 || actorFilter.includeUnassigned) && !flow.nodes.some((node) => !node.hidden && ((node.data.projectNode.type !== "story" && node.data.projectNode.type !== "slice") || (node.data.collapsed && (node.data.sliceCount ?? 0) > 0))) ? <div className="actor-empty" role="status">No screens match the selected actors and current filters.</div> : null}
         <StoryActions.Provider value={toggleStory}>
         <GwtActions.Provider value={gwtActions}>
         <ReactFlow
-          nodes={flow.nodes}
+          nodes={flowNodes}
           edges={flow.edges}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}

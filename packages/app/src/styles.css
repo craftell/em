@@ -1842,3 +1842,25 @@ pre {
 .screen-link-compact { margin: 0 -4px 0 0; padding: 3px; width: 24px; height: 24px; border: 1px solid #cbd5e1; border-radius: 5px; background: #fff; flex-shrink: 0; }
 .screen-link-compact:hover { background: #eff6ff; }
 .screen-link-details { margin-block: 12px; overflow-wrap: anywhere; font-size: 12px; }
+
+.canvas-notices { position: absolute; top: 14px; right: 16px; left: 16px; z-index: 20; display: flex; flex-direction: column; gap: 8px; max-width: 640px; margin-inline: auto; pointer-events: none; }
+.app-shell.diff-mode .canvas-notices { left: 332px; }
+.canvas-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #0f172a; font-size: 13px; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12); pointer-events: auto; }
+.canvas-notice > span { flex: 1; min-width: 0; }
+.canvas-notice button { padding: 4px 10px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: inherit; font: inherit; cursor: pointer; }
+.canvas-notice button:hover { background: #f1f5f9; }
+.canvas-notice-error { flex-direction: column; align-items: stretch; border-color: #fca5a5; background: #fef2f2; color: #7f1d1d; }
+.canvas-notice-location { overflow-wrap: anywhere; font-size: 12px; }
+.canvas-notice-error pre { margin: 0; max-height: 120px; overflow: auto; padding: 6px 8px; border-radius: 4px; background: #fff; color: #991b1b; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.canvas-notice-turn { border-color: #fcd34d; background: #fffbeb; color: #78350f; }
+.canvas-notice-update { border-color: #93c5fd; background: #eff6ff; color: #1e3a8a; }
+.canvas-notice-update button { padding: 0 8px; border: 0; background: transparent; font-size: 16px; line-height: 1; }
+
+.react-flow__node.recently-updated > * { animation: recently-updated-pulse 1.5s ease-out 4; outline: 3px solid #3b82f6; outline-offset: 3px; border-radius: 6px; }
+@keyframes recently-updated-pulse {
+  0% { outline-color: rgba(59, 130, 246, 1); }
+  100% { outline-color: rgba(59, 130, 246, 0.25); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .react-flow__node.recently-updated > * { animation: none; }
+}

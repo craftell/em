@@ -14,6 +14,7 @@
     "test:browser:links": "node --test tests/links.browser.mjs"
   },
   "dependencies": {
+    "@emviz/graph": "workspace:*",
     "@emviz/parser": "workspace:*",
     "@emviz/validator": "workspace:*",
     "@vitejs/plugin-react": "4.7.0",

@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import YAML from "yaml";
+import { parseYamlSource } from "./yamlSource.js";
 import type { ModelConfig } from "./types.js";
 
 type RawConfig = {
@@ -44,7 +44,7 @@ export function readConfig(projectRoot: string): ModelConfig {
 }
 
 export function parseConfig(content: string): ModelConfig {
-  const raw = YAML.parse(content) as RawConfig | null;
+  const raw = parseYamlSource(".event-modeling/config.yaml", content) as RawConfig | null;
   const eventModelDir = raw?.paths?.event_model_dir ?? "event-model";
   const featuresDir = raw?.paths?.features_dir ?? "src/features";
   const sliceExtension = raw?.paths?.slice_extension ?? ".slice.yaml";

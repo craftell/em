@@ -28,6 +28,7 @@ export type FeedbackSession = {
   sessionId: string;
   token: string;
   revision: string;
+  displayedRevision?: string;
   currentNodeIds?: Record<string, string>;
   project: EventModelProject;
   validation: ValidationReport;
@@ -41,6 +42,7 @@ export type FeedbackSession = {
   };
   baseline: { kind: "git" | "startup"; label: string };
   error?: string;
+  errorSource?: { path: string; line?: number; column?: number };
   stale: boolean;
 };
 

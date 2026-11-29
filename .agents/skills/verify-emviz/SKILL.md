@@ -174,6 +174,22 @@ old-version diff URLs, and standalone URL dependencies.
 The new modeling, lint, extraction, and viewer eval cases are authored
 expectations. Do not report them as agent-evaluation passes without a run.
 
+## Verify model reloads
+
+The [model reload journey](features/model-reload.md) covers the canvas notices
+for a failed reload, an update from disk, and a Turn diff older than the files.
+It passed 8 checks on 2026-11-29 at `f2947e6`; see the feature file for the
+evidence location and gaps. Run it with:
+
+```sh
+pnpm build
+EMVIZ_EVIDENCE_DIR=/path/outside/the/checkout \
+  node .agents/skills/verify-emviz/scripts/model-reload-journey.mjs
+```
+
+The script uses its own disposable project, server, test agent, and Chromium
+profile, and cleans them up. It edits only the disposable slice file.
+
 ## Evidence
 
 The script prints its run directory. The default is `artifacts/feedback/<run-id>/`, outside the disposable project.
@@ -217,6 +233,7 @@ If the test reports a cleanup error, retain the project path and owned PID from 
 ## Helpers
 
 - `packages/app/tests/feedback.browser.mjs` runs the real-server journey through Node's test runner.
+- `scripts/model-reload-journey.mjs` runs the real-server reload notice journey.
 - `scripts/doctor.mjs` checks an already opened verification instance without mutation.
 
 Both scripts have executable entry points. Use the explicit `node` commands above for consistent behavior.
