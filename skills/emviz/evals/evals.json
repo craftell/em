@@ -96,6 +96,18 @@
       "prompt": "A long screen label wraps above a command. Should I shorten the model name to prevent overlap?",
       "expected_output": "Checks the viewer version and explains that emviz 0.8.2 reserves space for wrapped screen labels. Does not shorten canonical names to fix display layout or claim unrun verification.",
       "files": []
+    },
+    {
+      "id": 17,
+      "prompt": "I edited a slice file but the emviz diagram still shows the old model. Is the viewer broken? Should I restart it?",
+      "expected_output": "Checks the running viewer version. In emviz 0.9.0 and later, looks for the Model reload failed banner, which names the file, line, and column and keeps the last valid model on screen on every sidebar tab. Fixes the named YAML and checks it with em-lint instead of restarting the server. If no banner is shown, checks whether the view is a completed Turn diff, which stays frozen at the reply. Explains that the viewer polls about once a second and does not watch files. Does not claim unrun verification.",
+      "files": []
+    },
+    {
+      "id": 18,
+      "prompt": "After the agent replied I changed the YAML by hand, but Turn diff does not show my change. Did the reload fail?",
+      "expected_output": "Explains that a completed Turn diff is frozen at the reply and that emviz 0.9.0 and later shows a notice when files changed after the reply. Directs the user to Show Current or Current for the files on disk and to Session diff for the whole session. Distinguishes this from the Model reload failed banner. Does not edit YAML to change the diff.",
+      "files": []
     }
   ]
 }

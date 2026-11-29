@@ -1,0 +1,67 @@
+# See model reloads and load failures
+
+Executed on 2026-11-29 at `f2947e6` with the command below. All 8 checks
+passed with no page errors, and cleanup removed the disposable project.
+Evidence is retained outside the checkout at
+`/home/kfukuyama/fm-homes/personal/data/em-emviz-reload-banner/browser/2026-11-29T12-49-30-806Z-fa08c609/`.
+The companion skill eval cases are authored only; no agent evaluation has run.
+
+Read the [verification skill](../SKILL.md). Use an isolated project and a
+dedicated browser profile. Do not attach to an existing user session.
+
+## Run
+
+```sh
+pnpm build
+EMVIZ_EVIDENCE_DIR=/path/outside/the/checkout \
+  node .agents/skills/verify-emviz/scripts/model-reload-journey.mjs
+```
+
+The script creates a disposable one-slice project with a Git baseline, opens it
+with the built CLI, and runs the doctor. Its test agent uses real `poll` and
+`reply` child processes and edits only the disposable slice file. It does not
+intercept browser requests or inject application state. It closes the browser
+and its own server, then removes the project.
+
+## Browser journey
+
+1. Open the model. Select **Register** with search and keep the **Details** tab
+   open. Confirm that no canvas notice is shown.
+2. Add a field to **Register** and a new **Account** query on disk. Confirm that
+   **Updated from disk · 1 changed, 1 added** appears, that only **Register**
+   and **Account** are outlined, and that the selection, camera transform, and
+   sidebar tab are unchanged. Details must show the new field.
+3. Wait. The notice and outlines must clear on their own after about six
+   seconds.
+4. Break the slice YAML. With **Details** still open, confirm that the
+   **Model reload failed** alert shows `path:line:column` matching the session
+   API's `errorSource`, shows the parser message, and keeps the last valid
+   model on the canvas. No update notice may appear.
+5. Restore the last valid content. The alert must clear, and no update notice
+   may appear because the shown model did not change.
+6. Queue and send feedback on **Register**. The test agent edits the slice and
+   replies. Open **Turn diff**. No post-reply notice may appear yet.
+7. Edit the slice by hand after the reply. Confirm that the **Changed after
+   reply** notice appears, that **Turn diff** still shows the reply-time model,
+   and that no update notice appears. Open **Details**; the notice must remain.
+8. Choose **Show Current**. **Current** must be pressed, the notice must clear,
+   and Details must show the manual edit.
+
+## Evidence
+
+Each run keeps numbered screenshots and ARIA snapshots for each step, a
+Chromium video, the slice YAML at each stage under `fixture/`,
+`stale-session.json`, `doctor.json`, `terminal.json` with redacted tokens, and
+`verification.json` with the tested revision and each passed check.
+
+## Gaps
+
+- The original user report's command, version, view, warning text, and manual
+  reload are unknown. This journey covers the stale cases fixed here; it does
+  not reproduce that report.
+- `emviz diff` servers, browser imports, and standalone exports do not reload
+  from disk and show none of these notices. They are not exercised here.
+- A project opened from a different directory than the edited files is not
+  exercised.
+- Removed nodes are counted but cannot be outlined because they are no longer
+  drawn. The journey does not delete a node.

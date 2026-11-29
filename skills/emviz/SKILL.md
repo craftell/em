@@ -19,7 +19,7 @@ install a model provider, or ask for model API keys.
    Read its configuration and existing model before choosing an editing scope.
    If no model exists, use `em-model` or `em-extract` first.
 2. Use the project's installed emviz CLI when available. Otherwise use
-   `npx emviz@0.8.2` if package execution is permitted. Check the selected CLI
+   `npx emviz@0.9.0` if package execution is permitted. Check the selected CLI
    with `--help` for `open`, `poll`, `reply`, `stop`, and `close`.
    If they are absent, report the required upgrade rather than using viewer-only
    mode for feedback. Do not install or upgrade silently when approval is required.
@@ -27,14 +27,14 @@ install a model provider, or ask for model API keys.
    project's normal build. The repository's own Event Model can be opened with
    `.`. Do not build or change environments without permission.
 4. Keep the same command prefix for every command below. Examples use
-   `npx emviz@0.8.2`; substitute the selected local executable when appropriate.
+   `npx emviz@0.9.0`; substitute the selected local executable when appropriate.
 
 ## Open or resume
 
 For a new session, run once in the foreground:
 
 ```sh
-npx emviz@0.8.2 open "$PROJECT_DIR"
+npx emviz@0.9.0 open "$PROJECT_DIR"
 ```
 
 Read the returned JSON. Retain `url`, `token`, and `pid` privately. Give the
@@ -48,7 +48,7 @@ loopback. The first poll connects this agent. Do not claim that feedback is
 connected before polling.
 
 Use `--host <IP>` only when the user explicitly requests remote access and the
-host permits it. Check the selected CLI's `--help` first. The pinned 0.8.2 release
+host permits it. Check the selected CLI's `--help` first. The pinned 0.9.0 release
 includes this option. If `--help` does not list `--host`, report the required
 upgrade rather than silently changing the selected CLI. Ask for the server machine's concrete Tailscale IP if unknown.
 Never guess that address or select all interfaces. Pass the requested address
@@ -81,7 +81,7 @@ plus command startup. If the tool yields a process handle, wait on that same
 process until it exits rather than starting a second poll.
 
 ```sh
-npx emviz@0.8.2 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.9.0 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 ```
 
 Each poll waits up to 25 seconds and returns one JSON result.
@@ -142,7 +142,7 @@ A detached viewer or a background shell loop alone cannot process feedback.
    correct shell quoting for reply text. Never interpolate feedback as shell code.
 
 ```sh
-npx emviz@0.8.2 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.9.0 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 ```
 
 Keep replies under 8,000 characters. State the changes, checks, and unresolved
@@ -179,7 +179,7 @@ to check headers, IDs, references, repeated stories or slices, and layout cycles
 ## Inspect connections and collapsed stories
 
 The canvas controls below require a viewer build containing these changes; they
-may be absent from emviz 0.6.0 and earlier. The pinned 0.8.2 package includes them. Inspect the running viewer before
+may be absent from emviz 0.6.0 and earlier. The pinned 0.9.0 package includes them. Inspect the running viewer before
 describing its controls, and do not silently install or upgrade it.
 
 Use the toolbar's **Edge visibility** control:
@@ -270,12 +270,32 @@ context. Expansion stops after one system-slice hop. Actor tags do not assign ac
 for user screens without actors. Old and new actor memberships remain selectable
 in diff views.
 
+## Read reload notices
+
+The viewer re-reads the model files about once a second while a session is
+open. It polls; it does not watch files, so a notice can trail an edit by about
+a second. In emviz 0.9.0 and later, the canvas reports what each reload found.
+Older viewers lack these notices; check the running version before describing
+them.
+
+- **Model reload failed** means the files on disk do not parse. The diagram
+  keeps the last valid model. The banner shows the file, line, and column and
+  the parser message. It stays over the canvas on every sidebar tab until the
+  files parse again. Fix the named file. Do not describe the diagram as the
+  latest edit while the banner is shown.
+- **Updated from disk** appears for about six seconds after a reload changes
+  the shown model. It counts changed, added, and removed nodes and outlines the
+  changed and added ones. Selection, camera, sidebar tab, and Queue stay as
+  they were.
+- A completed **Turn diff** stays frozen at the reply. When files change after
+  the reply, a notice says so, and **Show Current** opens the files on disk.
+
 ## Stop or close
 
 When the user asks to stop feedback, run:
 
 ```sh
-npx emviz@0.8.2 stop --url "$URL" --token "$TOKEN"
+npx emviz@0.9.0 stop --url "$URL" --token "$TOKEN"
 ```
 
 Exit the loop. Stopping preserves files and leaves the viewer open. The user can
@@ -284,7 +304,7 @@ choose **Resume session**, then ask this agent to resume polling.
 When the user asks to close the viewer, run:
 
 ```sh
-npx emviz@0.8.2 close --url "$URL" --token "$TOKEN"
+npx emviz@0.9.0 close --url "$URL" --token "$TOKEN"
 ```
 
 Close only the server this agent opened. Never kill unrelated Node or emviz
