@@ -781,16 +781,26 @@ test("unsent feedback survives target rename and deletion without transferring t
       await original.getByRole("button", { name: "Copy draft", exact: true }).click();
       assert.equal(await page.evaluate(() => window.copiedText), "Keep this draft about Command 0.");
       await toggle.click();
-      await page.locator('[data-id="command-1"]').click({ force: true });
+      const command = page.locator('[data-id="command-1"]');
+      const heading = page.locator(".feedback-composer h3");
+      await command.click();
+      assert.equal(await heading.textContent(), "Feedback for Command 1");
       assert.equal(await page.getByLabel("Feedback message", { exact: true }).inputValue(), "");
       await page.getByLabel("Feedback message", { exact: true }).fill("Separate draft for Command 1.");
-      await page.keyboard.press("Escape");
-      await page.locator('[data-id="command-1"]').click({ force: true });
-      assert.equal(await page.getByLabel("Feedback message", { exact: true }).inputValue(), "Separate draft for Command 1.");
+      for (let attempt = 0; attempt < 30; attempt++) {
+        const bounds = await command.boundingBox();
+        assert.ok(bounds);
+        await page.getByLabel("Feedback message", { exact: true }).focus();
+        await page.keyboard.press("Escape");
+        await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+        assert.equal(await heading.textContent(), "Feedback for Command 1");
+        assert.equal(await page.getByLabel("Feedback message", { exact: true }).inputValue(), "Separate draft for Command 1.");
+      }
       snapshot.sessionId = "restarted-feedback-session";
       await refresh();
       await page.waitForFunction(() => !document.querySelector(".feedback-composer"));
-      await page.locator('[data-id="command-1"]').click({ force: true });
+      await command.click();
+      assert.equal(await heading.textContent(), "Feedback for Command 1");
       assert.equal(await page.getByLabel("Feedback message", { exact: true }).inputValue(), "");
       await toggle.click();
       assert.match(await recovery.textContent(), /previous session/);
