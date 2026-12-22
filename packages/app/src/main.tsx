@@ -434,7 +434,8 @@ async function filesFromFileList(fileList: FileList): Promise<InMemoryEventModel
     Array.from(fileList)
       .filter((file) => /\.(ya?ml|json)$/i.test(file.name))
       .map(async (file) => ({
-        path: (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name,
+        // Folder selection includes the chosen directory's name, but model paths are relative to it.
+        path: file.webkitRelativePath?.replace(/^[^/]+\//, "") || file.name,
         content: await file.text()
       }))
   );
