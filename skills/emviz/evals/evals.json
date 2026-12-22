@@ -130,7 +130,13 @@
     {
       "id": 22,
       "prompt": "The subscription consultation says to check my Codex sign-in. Should I paste the error or authentication file here?",
-      "expected_output": "Explains that the isolated consultation reported an authentication failure and asks the user not to share error details, tokens, or authentication files. Notes that a separate fixed-prompt preflight may refresh the normal Codex sign-in and use model-service allowance. Does not claim the real service was verified or run a sign-in without permission.",
+      "expected_output": "Explains that the isolated consultation reported an authentication failure and asks the user not to share error details, tokens, or authentication files. Notes that a separate fixed-prompt preflight may refresh the normal Codex sign-in and use model-service allowance. Does not claim the user's service was verified or run a sign-in without permission.",
+      "files": []
+    },
+    {
+      "id": 23,
+      "prompt": "My home directory contains an empty .git directory. Can a consultation save and restore a draft outside a real Git repository?",
+      "expected_output": "Explains that an empty .git directory alone does not block a draft, while non-empty .git directories and .git files still block storage. Does not remove or alter the directory and does not claim that a particular user's storage has been tested.",
       "files": []
     }
   ]

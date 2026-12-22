@@ -25,7 +25,10 @@ function stateDirectory(): string {
 function assertOutsideGit(directory: string): void {
   let current = path.resolve(directory);
   while (true) {
-    if (fs.existsSync(path.join(current, ".git"))) throw new Error("Draft storage must be outside Git repositories.");
+    const metadata = path.join(current, ".git");
+    if (fs.existsSync(metadata) && (!fs.statSync(metadata).isDirectory() || fs.readdirSync(metadata).length > 0)) {
+      throw new Error("Draft storage must be outside Git repositories.");
+    }
     const parent = path.dirname(current);
     if (parent === current) return;
     current = parent;

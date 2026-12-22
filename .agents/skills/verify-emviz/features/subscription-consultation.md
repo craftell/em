@@ -32,6 +32,15 @@ The test retains screenshots, accessibility snapshots, and `verification.json`
 in `EMVIZ_EVIDENCE_DIR`. Keep that directory outside the checkout. The test
 stops its server and Agent and deletes its disposable project.
 
+The draft-store regression also checks the consultation-start failure caused by
+an empty ancestor `.git` directory. It saves and reloads a draft under that
+ancestor, and checks that an actual Git repository and a separate Git directory
+still reject storage:
+
+```sh
+pnpm --filter emviz exec vitest run src/consultationDraft.test.ts
+```
+
 To exercise the real Codex runner with fake expired credentials and a local
 model service, use Codex CLI 0.159.2 and a Linux system that permits an
 unprivileged network namespace:
@@ -47,8 +56,8 @@ mock token endpoint, the fake original is unchanged, and no file-reading Tool
 is offered. It does not prove behavior of another Codex version or real-service
 availability.
 
-On 2026-12-22 this command passed on Linux on the working version using the
-mock Agent. A separate local mock-model check exercised disabled file and shell
-Tools with fake authentication and checked a proposal, saved draft, and page.
-Neither check establishes a successful actual provider connection. The related
-skill evals are authored cases, not recorded agent evaluations.
+The mock Agent journey and the fake-credential checks passed on Linux. A
+separate disposable consultation with Codex CLI 0.159.2 also reached the real
+model service and restored the saved draft. These checks do not establish
+compatibility with other operating systems or Codex versions. The related skill
+evals are authored cases, not recorded agent evaluations.

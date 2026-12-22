@@ -107,11 +107,14 @@ or incur charges. The isolated run cannot refresh credentials. If the viewer
 asks the user to check the Codex sign-in, do not ask for or display credentials.
 Respect host permission and credential rules. Do not paste a capability or
 credential into a shared message or command history. Do not start another
-agent when the host forbids it. Other operating systems and successful real
-model-service compatibility have not been verified for this feature.
+agent when the host forbids it. A disposable subscription consultation was
+checked with the real service on Linux. Other operating systems and other Codex
+versions have not been verified for this feature.
 
 The versioned JSON draft lives outside Git, in the operating system's emviz
-state directory. On Linux this is `${XDG_STATE_HOME:-~/.local/state}/emviz/drafts`;
+state directory. An empty `.git` directory in an ancestor is not a repository;
+non-empty `.git` directories and `.git` files still block draft storage. On
+Linux this is `${XDG_STATE_HOME:-~/.local/state}/emviz/drafts`;
 on macOS it is `~/Library/Application Support/emviz/drafts`, and on Windows it
 is under `%LOCALAPPDATA%\\emviz\\drafts`. It is keyed to the canonical project
 path and is not a portable project artifact. Do not claim it survives power loss

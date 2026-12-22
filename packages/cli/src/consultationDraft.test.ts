@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
 import { afterEach, describe, expect, it } from "vitest";
 import { canonicalYamlRevision, ConsultationDraftStore, type ConsultationDraft } from "./consultationDraft.js";
 
@@ -73,9 +74,19 @@ describe("consultation draft recovery", () => {
     expect(new ConsultationDraftStore(project, state).review(readRevision())).toEqual({ draft: saved, basedOnOlderRevision: true });
   });
 
-  it("refuses to store a draft inside a Git repository, as requested", () => {
-    const { project } = setup();
-    fs.mkdirSync(path.join(project, ".git"));
-    expect(() => new ConsultationDraftStore(project, path.join(project, "state"))).toThrow("outside Git repositories");
+  it("allows draft recovery when an ancestor has an empty .git directory, as required by the consultation-start bug fix", () => {
+    const { project, state, draft } = setup();
+    fs.mkdirSync(path.join(path.dirname(project), ".git"));
+    new ConsultationDraftStore(project, state).save(draft);
+    expect(new ConsultationDraftStore(project, state).load()).toEqual(draft);
+  });
+
+  it("refuses to store a draft inside real Git repositories, as requested", () => {
+    for (const separate of [false, true]) {
+      const { project } = setup();
+      const args = separate ? ["init", "--quiet", "--separate-git-dir", path.join(path.dirname(project), "metadata"), project] : ["init", "--quiet", project];
+      execFileSync("git", args);
+      expect(() => new ConsultationDraftStore(project, path.join(project, "state"))).toThrow("outside Git repositories");
+    }
   });
 });
