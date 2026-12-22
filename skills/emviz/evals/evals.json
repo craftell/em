@@ -162,6 +162,12 @@
       "prompt": "On a narrow Canvas, Details covers Close in the Validation panel. How can I close Validation without losing Details?",
       "expected_output": "Checks the running version. Explains that the current Canvas in emviz 0.11.3 and later keeps Close available. Uses a normal click and verifies Details stays selected. Does not force-click a covered control on an older viewer or change the model.",
       "files": []
+    },
+    {
+      "id": 28,
+      "prompt": "In CLI Current, show shared screens and explicitly assigned Event domains, then preserve the camera while switching lane views.",
+      "expected_output": "Use expanded lanes on the existing Canvas; shared screens remain single nodes, and switching compact and expanded preserves selection and camera.",
+      "files": []
     }
   ]
 }

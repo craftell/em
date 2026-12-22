@@ -1100,6 +1100,11 @@ pre {
   .panel-right {
     width: min(330px, calc(100vw - 32px));
   }
+
+  .lanes-active .panel-right {
+    top: auto;
+    height: 30%;
+  }
 }
 
 .node-type {
@@ -1846,7 +1851,11 @@ pre {
 
   .search-box {
     min-width: 0;
-    flex: 1;
+    flex: 1 1 200px;
+  }
+
+  .search-box input {
+    width: 100%;
   }
 }
 
@@ -1956,3 +1965,10 @@ pre {
 @media (prefers-reduced-motion: reduce) {
   .react-flow__node.recently-updated > * { animation: none; }
 }
+
+.lane-band { position: absolute; z-index: -5; pointer-events: none; border-top: 1px solid rgba(100, 116, 139, .35); border-bottom: 1px solid rgba(100, 116, 139, .35); border-left: 6px solid #94a3b8; background: rgba(148, 163, 184, .1); }
+.lane-band.lane-domain, .lane-band.lane-events { background: rgba(251, 146, 60, .12); }
+.lane-band.lane-main { background: rgba(59, 130, 246, .08); }
+.lane-band.lane-unassigned { background: repeating-linear-gradient(135deg, rgba(148, 163, 184, .16) 0 10px, rgba(148, 163, 184, .06) 10px 20px); }
+.lane-labels { position: absolute; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; }
+.lane-label { position: absolute; max-width: 160px; overflow: hidden; text-overflow: ellipsis; padding: 1px 6px; border: 1px solid #94a3b8; border-radius: 4px; background: rgba(255, 255, 255, .92); color: #334155; font-size: 11px; line-height: 16px; white-space: nowrap; }

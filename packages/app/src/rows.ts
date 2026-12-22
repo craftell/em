@@ -1,140 +1,103 @@
-import { stableStoryId } from "./canvasState";
-import { storyKey, timelineRanks } from "./timeline";
-import type { EventModelProject, ProjectNode, TimelineModel } from "./types";
+import type { ProjectNode } from "./types";
 
-export const STORY_X = 180;
 export const STORY_Y = 80;
 export const STORY_GAP_Y = 80;
-export const MIN_SLICE_WIDTH = 430;
-export const MIN_SLICE_HEIGHT = 390;
-export const SLICE_GAP_X = 130;
-export const NODE_WIDTH = 178;
-export const NODE_HEIGHT = 92;
-export const GWT_WIDTH = 300;
-export const GWT_HEIGHT = 170;
-export const ROW_GAP_X = 18;
-export const MAIN_BAND_GAP_X = 48;
-export const SLICE_PADDING_X = 30;
 export const STORY_HEADER_HEIGHT = 92;
-export const STORY_PADDING_BOTTOM = 38;
-export const SCREEN_Y = 42;
-export const MAIN_ROW_Y = 154;
-export const EVENT_ROW_Y = 278;
-export const GWT_ROW_Y = 408;
+export const NODE_HEIGHT = 92;
+export const GWT_HEIGHT = 170;
+export const ROW_GAP = 18;
+const STORY_PADDING_BOTTOM = 38;
+const MIN_SLICE_HEIGHT = 390;
+const SCREEN_Y = 42;
+const MAIN_ROW_Y = 154;
+const EVENT_ROW_Y = 278;
+const GWT_ROW_Y = 408;
 
-type SliceMetrics = {
-  width: number;
-  height: number;
-  queryIds: string[];
-  commandIds: string[];
-  eventIds: string[];
-  gwtIds: string[];
-  screenOffset: number;
+/** One drawn card. GWT scenarios of a slice share one summary card, so a cell can carry several node IDs. */
+export type LayoutCell = {
+  readonly ids: readonly [string, ...string[]];
+  readonly node: ProjectNode;
+  readonly slicePath?: string;
+  readonly origin: "slice" | "boundary" | "unplaced";
+  readonly hidden: boolean;
+  readonly x: number;
+  readonly width: number;
+  readonly height: number;
+};
+export type LayoutSlice = { readonly path: string; readonly storyId?: string; readonly x: number; readonly width: number };
+export type LayoutStory = { readonly id: string; readonly x: number; readonly width: number; readonly collapsed: boolean };
+
+export type Columns = {
+  readonly stories: readonly LayoutStory[];
+  readonly slices: readonly LayoutSlice[];
+  readonly cells: readonly LayoutCell[];
 };
 
-type StoryLayout = {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
+export type Extent = { readonly y: number; readonly height: number };
+export type LaneTone = "actor" | "shared" | "unassigned" | "system" | "main" | "domain" | "examples" | "events" | "screens";
+export type LaneBand = Extent & {
+  readonly key: string;
+  readonly laneId: string;
+  readonly label: string;
+  readonly tone: LaneTone;
+  readonly color?: string;
+  readonly x: number;
+  readonly width: number;
 };
 
-export function rowWidth(count: number, nodeWidth: number): number {
-  return count === 0 ? 0 : count * nodeWidth + (count - 1) * ROW_GAP_X;
+export type Rows = {
+  readonly cells: ReadonlyMap<LayoutCell, number>;
+  readonly stories: ReadonlyMap<string, Extent>;
+  readonly slices: ReadonlyMap<string, Extent>;
+  readonly bands: readonly LaneBand[];
+};
+export type RowPolicy = (columns: Columns) => Rows;
+
+function sliceCells(columns: Columns): Map<string, LayoutCell[]> {
+  const cells = new Map<string, LayoutCell[]>();
+  for (const cell of columns.cells) {
+    if (cell.origin !== "slice" || !cell.slicePath) continue;
+    cells.set(cell.slicePath, [...(cells.get(cell.slicePath) ?? []), cell]);
+  }
+  return cells;
 }
 
-function sliceNodes(project: EventModelProject, slicePath: string, type: ProjectNode["type"]): ProjectNode[] {
-  const slice = project.slices.find((candidate) => candidate.path === slicePath);
-  return project.nodes.filter((node) => node.type === type && (node.sourcePath ? node.sourcePath === slicePath : node.sliceTitle === slice?.title));
-}
+const storyRowY: Record<ProjectNode["type"], number> = {
+  story: 0, slice: 0, screen: SCREEN_Y, processor: SCREEN_Y, query: MAIN_ROW_Y, command: MAIN_ROW_Y, event: EVENT_ROW_Y, gwt: GWT_ROW_Y
+};
 
-function eventNodesForSlice(project: EventModelProject, nodeById: Map<string, ProjectNode>, slicePath: string): ProjectNode[] {
-  const commands = new Set(sliceNodes(project, slicePath, "command").map((node) => node.id));
-  const eventIds = new Set(
-    project.edges
-      .filter((edge) => edge.kind === "command-event" && commands.has(edge.source) && project.edges.find((candidate) => candidate.kind === "command-event" && candidate.target === edge.target)?.id === edge.id)
-      .map((edge) => edge.target)
-  );
-
-  return [...eventIds].map((id) => nodeById.get(id)).filter((node): node is ProjectNode => Boolean(node));
-}
-
-export function buildSliceMetrics(project: EventModelProject, nodeById: Map<string, ProjectNode>, screenHeights: ReadonlyMap<string, number>): Map<string, SliceMetrics> {
-  return new Map(
-    project.slices.map((slice) => {
-      const queries = sliceNodes(project, slice.path, "query");
-      const commands = sliceNodes(project, slice.path, "command");
-      const events = eventNodesForSlice(project, nodeById, slice.path);
-      const gwts = sliceNodes(project, slice.path, "gwt");
-      const queryBandWidth = rowWidth(queries.length, NODE_WIDTH);
-      const commandBandWidth = rowWidth(commands.length, NODE_WIDTH);
-      const mainRowWidth = queryBandWidth + commandBandWidth + (queryBandWidth > 0 && commandBandWidth > 0 ? MAIN_BAND_GAP_X : 0);
-      const eventRowWidth = rowWidth(events.length, NODE_WIDTH);
-      const gwtRowWidth = gwts.length ? GWT_WIDTH : 0;
-      const width = Math.max(MIN_SLICE_WIDTH, mainRowWidth + SLICE_PADDING_X * 2, eventRowWidth + SLICE_PADDING_X * 2, gwtRowWidth + SLICE_PADDING_X * 2);
-      const screenOffset = Math.max(0, ...sliceNodes(project, slice.path, "screen").map((node) => (screenHeights.get(node.id) ?? NODE_HEIGHT) - NODE_HEIGHT));
-      const height = (gwts.length > 0 ? GWT_ROW_Y + GWT_HEIGHT + 36 : MIN_SLICE_HEIGHT) + screenOffset;
-
-      return [
-        slice.path,
-        {
-          width,
-          height,
-          screenOffset,
-          queryIds: queries.map((node) => node.id),
-          commandIds: commands.map((node) => node.id),
-          eventIds: events.map((node) => node.id),
-          gwtIds: gwts.map((node) => node.id)
-        }
-      ];
-    })
-  );
-}
-
-export function storyStages(project: EventModelProject, timeline: TimelineModel): Array<EventModelProject["stories"]> {
-  const ranks = timelineRanks(timeline);
-  const stages = [...new Set(project.stories.map((story) => ranks.get(storyKey(story)) ?? 0))].sort((a, b) => a - b);
-  return stages.map((stage) => project.stories.filter((story) => ranks.get(storyKey(story)) === stage));
-}
-
-export function buildStoryLayouts(project: EventModelProject, sliceMetrics: Map<string, SliceMetrics>, storyBySlice: ReadonlyMap<string, string>, timeline?: TimelineModel, collapsedStoryIds: ReadonlySet<string> = new Set()): Map<string, StoryLayout> {
-  const layouts = new Map<string, StoryLayout>();
-  let nextY = STORY_Y;
-
-  for (const story of project.stories) {
-    const storySlices = project.slices.filter((slice) => storyBySlice.get(slice.path) === stableStoryId(story));
-    const totalSliceWidth = storySlices.reduce((sum, slice) => sum + (sliceMetrics.get(slice.path)?.width ?? MIN_SLICE_WIDTH), 0);
-    const collapsed = collapsedStoryIds.has(stableStoryId(story));
-    const width = collapsed ? MIN_SLICE_WIDTH : Math.max(totalSliceWidth + Math.max(storySlices.length - 1, 0) * SLICE_GAP_X, MIN_SLICE_WIDTH);
-    const maxSliceHeight = Math.max(...storySlices.map((slice) => sliceMetrics.get(slice.path)?.height ?? MIN_SLICE_HEIGHT), MIN_SLICE_HEIGHT);
-    const height = collapsed ? STORY_HEADER_HEIGHT : STORY_HEADER_HEIGHT + maxSliceHeight + STORY_PADDING_BOTTOM;
-    layouts.set(stableStoryId(story), { x: STORY_X, y: nextY, width, height });
-    nextY += height + STORY_GAP_Y;
+export const storyRows: RowPolicy = (columns) => {
+  const bySlice = sliceCells(columns);
+  const screenOffset = new Map<string, number>();
+  const sliceHeight = new Map<string, number>();
+  for (const slice of columns.slices) {
+    const members = bySlice.get(slice.path) ?? [];
+    const offset = Math.max(0, ...members.filter((cell) => cell.node.type === "screen").map((cell) => cell.height - NODE_HEIGHT));
+    screenOffset.set(slice.path, offset);
+    sliceHeight.set(slice.path, (members.some((cell) => cell.node.type === "gwt") ? GWT_ROW_Y + GWT_HEIGHT + 36 : MIN_SLICE_HEIGHT) + offset);
   }
 
-  if (timeline) {
-    let nextX = STORY_X;
-    for (const stage of storyStages(project, timeline)) {
-      let y = STORY_Y;
-      let maxWidth = 0;
-      for (const story of stage) {
-        const layout = layouts.get(stableStoryId(story))!;
-        layout.x = nextX;
-        layout.y = y;
-        y += layout.height + STORY_GAP_Y;
-        maxWidth = Math.max(maxWidth, layout.width);
-      }
-      nextX += maxWidth + SLICE_GAP_X;
-    }
+  const stories = new Map<string, Extent>();
+  const nextY = new Map<number, number>();
+  for (const story of columns.stories) {
+    const inner = Math.max(MIN_SLICE_HEIGHT, ...columns.slices.filter((slice) => slice.storyId === story.id).map((slice) => sliceHeight.get(slice.path)!));
+    const y = nextY.get(story.x) ?? STORY_Y;
+    const height = story.collapsed ? STORY_HEADER_HEIGHT : STORY_HEADER_HEIGHT + inner + STORY_PADDING_BOTTOM;
+    stories.set(story.id, { y, height });
+    nextY.set(story.x, y + height + STORY_GAP_Y);
   }
-  return layouts;
-}
 
-export function positionRow(ids: string[], positions: Map<string, { x: number; y: number }>, origin: { x: number; y: number }, sliceWidth: number, rowY: number, nodeWidth: number): void {
-  const width = rowWidth(ids.length, nodeWidth);
-  const startX = origin.x + (sliceWidth - width) / 2;
-  ids.forEach((id, index) => {
-    positions.set(id, { x: startX + index * (nodeWidth + ROW_GAP_X), y: origin.y + rowY });
-  });
-}
+  const slices = new Map<string, Extent>();
+  for (const slice of columns.slices) {
+    slices.set(slice.path, { y: (stories.get(slice.storyId ?? "")?.y ?? STORY_Y) + STORY_HEADER_HEIGHT, height: sliceHeight.get(slice.path)! });
+  }
 
+  let boundary = 0;
+  const cells = new Map(columns.cells.map((cell) => {
+    if (cell.origin === "boundary") return [cell, STORY_Y + boundary++ * (NODE_HEIGHT + ROW_GAP)] as const;
+    const top = slices.get(cell.slicePath ?? "")?.y ?? STORY_Y;
+    const below = cell.node.type === "screen" || cell.node.type === "processor" ? 0 : screenOffset.get(cell.slicePath ?? "") ?? 0;
+    return [cell, top + storyRowY[cell.node.type] + below] as const;
+  }));
+  return { cells, stories, slices, bands: [] };
+};

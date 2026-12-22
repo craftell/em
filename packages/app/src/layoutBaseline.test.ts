@@ -23,7 +23,8 @@ describe("layout extraction preserves the existing canvas", () => {
         for (const selectedId of [undefined, ...project.nodes.map((node) => node.id)]) {
           for (const edgeVisibility of ["auto", "intra-slice", "all"] as const) {
             const options = { timelineId, edgeVisibility };
-            expect(toFlow(project, selectedId, options)).toEqual(baseline(project, selectedId, options));
+            const { nodes, edges, counts } = toFlow(project, selectedId, options);
+            expect({ nodes, edges, counts }).toEqual(baseline(project, selectedId, options));
           }
         }
       }

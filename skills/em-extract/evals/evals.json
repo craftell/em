@@ -30,6 +30,12 @@
       "prompt": "Update this existing model from changed code. A user screen has a manually supplied Figma screen.url. A system processor has a monitoring-page link in code. Propose changes only.",
       "expected_output": "Preserves the existing screen.url decision, does not infer Figma URLs from code, and proposes no screen.url for system processors. Labels missing design evidence as a question rather than inventing URLs. Does not write YAML or open destinations.",
       "files": []
+    },
+    {
+      "id": 6,
+      "prompt": "Extract a model when PaymentCollected has no explicit owning domain.",
+      "expected_output": "Do not infer Event domain from a feature, folder, or producer.",
+      "files": []
     }
   ]
 }
