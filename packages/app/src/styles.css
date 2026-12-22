@@ -1979,4 +1979,6 @@ pre {
 .lane-band.lane-main { background: rgba(59, 130, 246, .08); }
 .lane-band.lane-unassigned { background: repeating-linear-gradient(135deg, rgba(148, 163, 184, .16) 0 10px, rgba(148, 163, 184, .06) 10px 20px); }
 .lane-labels { position: absolute; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; }
-.lane-label { position: absolute; max-width: 160px; overflow: hidden; text-overflow: ellipsis; padding: 1px 6px; border: 1px solid #94a3b8; border-radius: 4px; background: rgba(255, 255, 255, .92); color: #334155; font-size: 11px; line-height: 16px; white-space: nowrap; }
+.lane-label, .lane-label-measure { position: absolute; max-width: 160px; overflow: hidden; text-overflow: ellipsis; padding: 1px 6px; border: 1px solid #94a3b8; border-radius: 4px; background: rgba(255, 255, 255, .92); color: #334155; font-size: 11px; line-height: 16px; white-space: nowrap; }
+
+.lane-label-measure { visibility: hidden; }

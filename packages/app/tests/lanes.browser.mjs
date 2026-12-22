@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { resolve } from "node:path";
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { createServer } from "vite";
-import { loadEventModelProject } from "@emviz/parser";
+import { loadEventModelProject, loadEventModelProjectFromFiles } from "@emviz/parser";
 
 let server, browser, url;
 const project = loadEventModelProject(resolve("../.."));
@@ -30,10 +31,10 @@ async function settleCamera(page) {
   }));
 }
 
-async function openPage() {
+async function openPage(model = project) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
-  await page.route("**/api/*", (route) => route.fulfill({ json: new URL(route.request().url()).pathname === "/api/model" ? project : { findings: [], errors: 0, warnings: 0 } }));
+  await page.route("**/api/*", (route) => route.fulfill({ json: new URL(route.request().url()).pathname === "/api/model" ? model : { findings: [], errors: 0, warnings: 0 } }));
   await page.route("**/api/session?**", (route) => route.fulfill({ status: 404, body: "" }));
   await page.route("**/api/diff", (route) => route.fulfill({ status: 404, body: "" }));
   await page.goto(url);
@@ -125,6 +126,45 @@ test("lane views preserve selection and camera and fit the repository model", as
       const search = await page.getByLabel("Search event model").boundingBox();
       const actors = await page.getByText("Actors · All").boundingBox();
       assert.ok(search && actors && (search.x + search.width <= actors.x || actors.x + actors.width <= search.x || search.y + search.height <= actors.y || actors.y + actors.height <= search.y));
+    }
+  } finally { await context.close(); }
+});
+
+test("lane labels remain readable beside Canvas controls and between Branch/Join cards", async () => {
+  const input = JSON.parse(readFileSync(resolve("src/layoutBaseline.inputs.json"), "utf8"))[1];
+  const feature = input.find((file) => file.path === "event-model/features/customer-onboarding/customer-onboarding.feature.yaml");
+  feature.content = feature.content.replace("timelines:\n", "  - id: subscription\n    name: Start subscription\n    slices:\n      - event-model/features/subscription-checkout/start-subscription/start-subscription.slice.yaml\ntimelines:\n").replace("  - id: customer-view\n", "      - id: subscribe\n        story: subscription\n        after: [email, dashboard]\n  - id: customer-view\n");
+  const model = loadEventModelProjectFromFiles(input);
+  model.events = model.events.map((event) => event.name === "PaymentCollected" ? { ...event, domain: "payments" } : event);
+  const { page, context } = await openPage(model);
+  try {
+    await page.getByRole("button", { name: "展開", exact: true }).click();
+    const timeline = page.getByLabel("Timeline", { exact: true });
+    const overview = await timeline.locator("option").filter({ hasText: "Onboarding overview" }).getAttribute("value");
+    await timeline.selectOption(overview);
+    await page.getByRole("button", { name: "展開", exact: true }).click();
+    await settleCamera(page);
+    assert.equal(await page.locator(".lane-label").filter({ hasText: "Unassigned domain" }).count(), 1);
+
+    await timeline.selectOption("");
+    await page.getByLabel("Search event model").fill("PaymentCollected");
+    await page.locator(".search-results button").filter({ has: page.locator("small", { hasText: "event" }), hasText: "PaymentCollected" }).click();
+    await page.getByRole("button", { name: "Focus selected node" }).click();
+    await settleCamera(page);
+    for (const selector of [".react-flow__controls", ".validation-fab", ".canvas-navigation-help"]) {
+      const movement = await page.evaluate((target) => {
+        const band = document.querySelector('[data-lane="examples"]').getBoundingClientRect();
+        const overlay = document.querySelector(target).getBoundingClientRect();
+        return band.top - overlay.top - 2;
+      }, selector);
+      await page.locator(".react-flow__pane").dispatchEvent("wheel", { deltaY: movement, clientX: 400, clientY: 400 });
+      const label = page.locator(".lane-label").filter({ hasText: "Examples" });
+      assert.equal(await label.count(), 1, `Examples label missing beside ${selector}`);
+      const collisions = await page.evaluate(() => {
+        const rect = [...document.querySelectorAll(".lane-label")].find((el) => el.textContent === "Examples").getBoundingClientRect();
+        return [...document.querySelectorAll(".react-flow__controls, .validation-fab, .canvas-navigation-help")].map((el) => el.getBoundingClientRect()).filter((r) => r.width && r.height).some((r) => rect.left < r.right && r.left < rect.right && rect.top < r.bottom && r.top < rect.bottom);
+      });
+      assert.equal(collisions, false, `Examples label overlaps ${selector}`);
     }
   } finally { await context.close(); }
 });
