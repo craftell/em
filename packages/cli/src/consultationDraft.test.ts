@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { afterEach, describe, expect, it } from "vitest";
-import { canonicalYamlRevision, ConsultationDraftStore, type ConsultationDraft } from "./consultationDraft.js";
+import { canonicalYamlRevision, consultationDraftDigest, ConsultationDraftStore, type ConsultationDraft } from "./consultationDraft.js";
 
 const scratch: string[] = [];
 const fixture = fileURLToPath(new URL("../../../event-model/features/subscription-checkout/view-subscription-status/view-subscription-status.slice.yaml", import.meta.url));
@@ -36,6 +36,19 @@ afterEach(() => {
 });
 
 describe("consultation draft recovery", () => {
+  it("distinguishes a changed saved draft with the same ID for the requested review check", () => {
+    const { project, state, draft } = setup();
+    const store = new ConsultationDraftStore(project, state);
+    store.save(draft);
+    const reviewed = store.load()!;
+    const digest = consultationDraftDigest(reviewed);
+    store.save({ ...draft, cases: [draft.cases[0], { ...draft.cases[1], after: "PaymentCollected: payment succeeded" }] });
+    const changed = store.load()!;
+    expect(changed.id).toBe(reviewed.id);
+    expect(consultationDraftDigest(changed)).not.toBe(digest);
+    expect(consultationDraftDigest({ ...reviewed })).toBe(digest);
+  });
+
   it("restores the last saved C-17 proposal without changing the canonical YAML, as requested", () => {
     const { project, state, draft } = setup();
     const source = path.join(project, "subscription.slice.yaml");

@@ -48,6 +48,14 @@ function isDraft(value: unknown, project: string): value is ConsultationDraft {
   });
 }
 
+export function consultationDraftDigest(draft: ConsultationDraft): string {
+  const canonical = JSON.stringify(draft, (_key, value: unknown) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+    return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
+  });
+  return createHash("sha256").update(canonical).digest("hex");
+}
+
 export function canonicalYamlRevision(files: ReadonlyMap<string, string>): string {
   const hash = createHash("sha256");
   for (const [name, contents] of [...files].filter(([name]) => /\.ya?ml$/i.test(name)).sort(([a], [b]) => a.localeCompare(b))) {

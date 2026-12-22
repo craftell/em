@@ -65,7 +65,7 @@ project server and this CLI option.
 
 ## Subscription consultation
 
-A separate review-only consultation supports the `SubscriptionStatusForCustomerAccount.latestFailureReason` example. It asks for the audience, then lets the user review two C-17 payment-status cases, save the proposal, and restore it after closing or restarting the viewer. It warns if the model YAML changed. Discard removes the saved proposal. Conversation history is not restored, and this workflow has no apply, undo, or canonical YAML write endpoint.
+A separate consultation supports the `SubscriptionStatusForCustomerAccount.latestFailureReason` example. It asks for the audience, then lets the user review two C-17 payment-status cases, save the proposal, and restore it after closing or restarting the viewer. On supported Linux local ext4 regular files, **Apply to YAML** explicitly writes the two reviewed cases together. This action requires `findmnt` and Python 3 to check the filesystem and attributes; if either check is unavailable, apply is hidden. The viewer compares the displayed draft and all model YAML again before replacement; a mismatch or unsupported file keeps the draft without writing. Do not save the same file from another application at the same time: a save between the final check and replacement can be lost. Power-loss recovery is not guaranteed. Discard removes the saved proposal. Conversation history is not restored and there is no dedicated undo.
 
 The user starts a separate consultation Agent. The server does not invoke a model provider. On Linux, the Agent runner requires Python 3, Landlock ABI 3 or later, and the statically linked Codex CLI 0.159.2. Other versions are rejected because the runner relies on this version's refresh-endpoint override. The executable and service must be trusted.
 
@@ -77,7 +77,7 @@ Before each question, a separate read-only Codex run sends a fixed, non-project 
 emviz consult-agent --url "$URL" --project "$PROJECT_DIR" --agent "$CODEX_EXECUTABLE"
 ```
 
-The project must match the open server. The Agent runner stops on SIGINT or SIGTERM. The regular feedback Agent uses a different capability and can edit YAML; do not use it for this review-only proposal.
+The project must match the open server. The Agent runner stops on SIGINT or SIGTERM. The regular feedback Agent uses a different capability and can edit YAML; do not use it to apply the consultation proposal.
 
 Drafts use versioned JSON outside Git. An empty `.git` directory in an ancestor does not block storage; non-empty `.git` directories and `.git` files do. Linux uses `${XDG_STATE_HOME:-~/.local/state}/emviz/drafts`; macOS uses `~/Library/Application Support/emviz/drafts`; Windows uses `%LOCALAPPDATA%\\emviz\\drafts`. The filename is keyed to the canonical project path, so moving the project does not move its draft. The store is replaceable, but the current format has no migration or multi-server coordination. Process termination recovery was checked; power loss and simultaneous independent servers were not.
 

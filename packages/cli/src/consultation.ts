@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import { randomUUID } from "node:crypto";
 import { readSnapshot, FeedbackError } from "./feedback.js";
-import { canonicalYamlRevision, ConsultationDraftStore, type ConsultationDraft } from "./consultationDraft.js";
+import { canonicalYamlRevision, consultationDraftDigest, ConsultationDraftStore, type ConsultationDraft } from "./consultationDraft.js";
+import { applyConsultation, prepareConsultationApply } from "./consultationApply.js";
 import type { AgentFailure } from "./consultationAgentError.js";
 
 type Given = { event: string; checkoutSessionId: "C-17" };
@@ -162,16 +163,25 @@ export class ConsultationSession {
     this.store.save(active.proposed);
   }
 
+  apply(draftId: string, draftDigest: string): void {
+    applyConsultation(this.project, this.store, draftId, draftDigest);
+  }
+
   discard(): void {
     this.store.discard();
     this.active = undefined;
   }
 
   view() {
-    let revision: string | undefined;
-    try { revision = canonicalYamlRevision(readSnapshot(this.project).files); } catch { revision = undefined; }
+    let snapshot: ReturnType<typeof readSnapshot> | undefined;
+    try { snapshot = readSnapshot(this.project); } catch { snapshot = undefined; }
+    const revision = snapshot ? canonicalYamlRevision(snapshot.files) : undefined;
     const draft = this.store.load();
-    const saved = draft ? { draft, basedOnOlderRevision: revision !== undefined && draft.basedOn !== revision } : undefined;
+    let applyAvailable = false;
+    if (draft && snapshot) {
+      try { prepareConsultationApply(this.project, draft, snapshot); applyAvailable = true; } catch { applyAvailable = false; }
+    }
+    const saved = draft ? { draft, draftDigest: consultationDraftDigest(draft), basedOnOlderRevision: revision !== undefined && draft.basedOn !== revision, applyAvailable } : undefined;
     const active = this.active;
     return {
       active: active ? { nodeId: active.nodeId, sourcePath: active.sourcePath, query: active.query, field: active.field, generation: active.generation, reply: active.reply, proposed: active.proposed, pending: Boolean(active.question && !active.reply && !active.proposed), basedOnOlderRevision: revision !== undefined && active.basedOn !== revision } : undefined,

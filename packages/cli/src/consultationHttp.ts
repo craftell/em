@@ -48,6 +48,10 @@ export function consultationHandler(project: string, token: string, directory?: 
           send({ status: "accepted" });
           return true;
         case "/api/consultation/save": current().save(); break;
+        case "/api/consultation/apply":
+          if (typeof body.draftId !== "string" || typeof body.draftDigest !== "string" || !/^[0-9a-f]{64}$/.test(body.draftDigest)) throw new FeedbackError(400, "The reviewed draft is required.");
+          current().apply(body.draftId, body.draftDigest);
+          break;
         case "/api/consultation/discard": current().discard(); break;
         default: throw new FeedbackError(404, "Unknown consultation endpoint.");
       }

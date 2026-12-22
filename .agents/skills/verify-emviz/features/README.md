@@ -51,7 +51,7 @@ Never share a fixture, agent ID, port, or browser profile between verification r
   on 2026-11-29 at `f2947e6`. The original user report was not reproduced.
 
 - [Subscription consultation](subscription-consultation.md) covers the
-  review-only C-17 proposal, OS-isolated mock Agent, draft recovery, stale YAML
+  C-17 proposal and explicit apply, OS-isolated mock Agent, draft recovery, stale YAML
   warning, and discard. Its real-CLI Chromium journey passed on 2026-12-22.
   Real model services, other operating systems, and power loss remain untested.
 

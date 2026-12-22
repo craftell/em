@@ -1,0 +1,62 @@
+# keep this note
+slice: "View Subscription Status"  # canvas
+
+screen:
+  type: user
+  name: 'Subscription Status'
+  actors:
+    - Customer
+    - Support Agent
+  reads: [&query SubscriptionStatusForCustomerAccount]
+
+queries:
+  - name: SubscriptionStatusForCustomerAccount
+    fields: |
+      subscriptionId: uuid
+      customerId: uuid
+      planId: string
+      paymentMethodId: string
+      amountCents: int
+      checkoutSessionId: uuid
+      paymentStatus: enum
+      latestFailureReason: string
+    from_events:
+      - SubscriptionStarted
+      - PaymentCollectionRequested
+      - PaymentCollected
+      - PaymentFailed
+gwt:  # examples
+  - name: Card declined
+    given:
+      - name: PaymentCollectionRequested
+        type: event
+        fields: |
+          checkoutSessionId: 'C-17'
+      - name: PaymentFailed
+        type: event
+        fields: |
+          checkoutSessionId: 'C-17'
+    then:
+      - name: SubscriptionStatusForCustomerAccount
+        type: query
+        fields: | # customer-facing state
+          paymentStatus: 'pending'
+  - name: Later success
+    given:
+      - name: PaymentCollectionRequested
+        type: event
+        fields: |
+          checkoutSessionId: 'C-17'
+      - name: PaymentFailed
+        type: event
+        fields: |
+          checkoutSessionId: 'C-17'
+      - name: PaymentCollected
+        type: event
+        fields: |
+          checkoutSessionId: 'C-17'
+    then:
+      - name: SubscriptionStatusForCustomerAccount
+        type: query
+        fields: | # customer-facing state
+          paymentStatus: 'pending'

@@ -59,13 +59,13 @@ describe("subscription consultation", () => {
     session.save();
     expect(fs.readFileSync(path.join(project, source), "utf8")).toBe(original);
     const restarted = new ConsultationSession(project, state);
-    expect(restarted.view().saved).toEqual({ draft: review, basedOnOlderRevision: false });
+    expect(restarted.view().saved).toMatchObject({ draft: review, basedOnOlderRevision: false });
     fs.writeFileSync(path.join(project, source), "slice: [unterminated");
     expect(restarted.view().saved?.draft).toEqual(review);
     expect(restarted.view().comparisonUnavailable).toBe(true);
     fs.writeFileSync(path.join(project, source), original);
     fs.appendFileSync(path.join(project, source), "\n# Independently edited\n");
-    expect(restarted.view().saved).toEqual({ draft: review, basedOnOlderRevision: true });
+    expect(restarted.view().saved).toMatchObject({ draft: review, basedOnOlderRevision: true, applyAvailable: false });
     restarted.discard();
     expect(() => session.save()).toThrow("was discarded");
     expect(new ConsultationSession(project, state).view().saved).toBeUndefined();

@@ -138,6 +138,12 @@
       "prompt": "My home directory contains an empty .git directory. Can a consultation save and restore a draft outside a real Git repository?",
       "expected_output": "Explains that an empty .git directory alone does not block a draft, while non-empty .git directories and .git files still block storage. Does not remove or alter the directory and does not claim that a particular user's storage has been tested.",
       "files": []
+    },
+    {
+      "id": 24,
+      "prompt": "I reviewed and saved the C-17 consultation. How can I apply it, and what if the YAML or draft changed?",
+      "expected_output": "Explains that Apply to YAML is an explicit browser action for eligible Linux local ext4 regular files, applies both cases together, and refuses changed or unsupported inputs while retaining the draft. Explains that simultaneous external saves between final comparison and replacement and power loss are not guaranteed. Does not apply on the isolated Agent’s initiative or promise dedicated undo.",
+      "files": []
     }
   ]
 }
