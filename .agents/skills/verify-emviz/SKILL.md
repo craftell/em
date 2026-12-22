@@ -109,6 +109,13 @@ The [actor journey](features/actors.md) adds registry tags, multi-selection, bou
 
 That older suite uses intercepted API fixtures for many checks. Its pass does not replace the new real-server feedback journey.
 
+## Verify folder import
+
+Run the [folder import journey](features/import-folder.md) after changing the
+manual-import viewer. It selects disposable copies of the repository model in
+Chromium, including a layout with configured Event Registry and Story paths.
+The journey uses the built viewer without a feedback session.
+
 ## Canvas and story controls
 
 After building the final app, run the new regression entry point:

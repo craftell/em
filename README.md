@@ -97,7 +97,7 @@ The distributable skills live under `skills/`. Ask your running agent to use
 `emviz`, or invoke `/emviz` if your agent supports slash commands. Install all
 companion skills so modeling and validation references are available. Installing
 skills does not install the CLI. The launcher uses a project-local CLI or
-`npx emviz@0.11.0` when package execution is permitted.
+`npx emviz@0.11.1` when package execution is permitted.
 
 
 ## Usage
@@ -124,7 +124,7 @@ skills does not install the CLI. The launcher uses a project-local CLI or
    npx emviz
    ```
 
-   Opens the browser app without a project server. Import a folder or select YAML / JSON files in the browser. This is useful for demos and one-off inspection.
+   Opens the browser app for read-only inspection. In Chromium, choose **Import folder** and select the project root, not the `event-model` subfolder. The viewer resolves `.event-modeling/config.yaml` and the model paths from the selected root. To choose individual YAML or JSON files instead, use **Import files**.
 
 4. **Export a standalone HTML file**
 

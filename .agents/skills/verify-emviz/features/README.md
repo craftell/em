@@ -12,6 +12,7 @@ Never share a fixture, agent ID, port, or browser profile between verification r
 
 ## Features
 
+- [Import a project folder](import-folder.md) uses a real Chromium directory chooser against the built manual-import viewer. It needs neither the Orders fixture nor a feedback session.
 - [Select model context](select-context.md) covers ordinary nodes, GWT details, and stable source identity.
 - [Send feedback and receive a reply](feedback.md) covers Details and Agent tabs, an unsent per-node Queue, explicit batch Send, and the external CLI loop.
 - [Review session and turn changes](review-diffs.md) covers current files, fixed baselines, and frozen turn snapshots.

@@ -144,6 +144,12 @@
       "prompt": "I reviewed and saved the C-17 consultation. How can I apply it, and what if the YAML or draft changed?",
       "expected_output": "Explains that Apply to YAML is an explicit browser action for eligible Linux local ext4 regular files, applies both cases together, and refuses changed or unsupported inputs while retaining the draft. Explains that simultaneous external saves between final comparison and replacement and power loss are not guaranteed. Does not apply on the isolated Agent’s initiative or promise dedicated undo.",
       "files": []
+    },
+    {
+      "id": 25,
+      "prompt": "In Chromium I only want to view my model. The Event Registry and stories are under catalog/, as set in .event-modeling/config.yaml. Which folder do I import?",
+      "expected_output": "Uses emviz 0.11.1 or later and directs the user to select the project root with Import folder, not catalog/. Explains that the viewer resolves the configured paths relative to the selected root. Keeps manual import read-only and does not start an agent session or move YAML files.",
+      "files": []
     }
   ]
 }

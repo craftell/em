@@ -18,6 +18,15 @@ The saved HTML (4/100 cases) and both live/saved diff inputs also run the same k
 
 Diff checks also compare the merged order with explicit input-derived IDs, assert remaining counts for every filter, and verify structured When content and reference/source identity while switching versions. Each selection checks that the summary and diagram geometry remain unchanged.
 
+## Folder import journey
+
+After `pnpm build`, run `pnpm --filter @emviz/app test:browser:import`. The test
+uses Chromium's directory chooser, not a model response fixture. It imports
+copies of the repository model with default and custom paths and checks the
+Event, Story, and Slice paths shown in **Details**. See the
+[folder import verification journey](../../../.agents/skills/verify-emviz/features/import-folder.md)
+for evidence and limits.
+
 ## Feature timeline journey
 
 `tests/timelines.browser.mjs` runs the feature timeline journey against a disposable project. It copies this repository's `event-model/` into a temporary Git repository, installs the sample feature file from `docs/examples/`, starts the built CLI (`emviz open`) and drives Chromium with Playwright. It needs the built CLI and app, so build everything first.
