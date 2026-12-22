@@ -195,7 +195,8 @@ export function AgentPanel({
   drafts,
   queue,
   onQueueChange,
-  storageNeedsReview
+  storageNeedsReview,
+  consultation
 }: {
   session: SessionController;
   view: FeedbackView;
@@ -210,6 +211,7 @@ export function AgentPanel({
   queue: FeedbackQueue;
   onQueueChange: React.Dispatch<React.SetStateAction<FeedbackQueue>>;
   storageNeedsReview: boolean;
+  consultation?: React.ReactNode;
 }) {
   const [commandError, setCommandError] = useState<string>();
   const [copyStatus, setCopyStatus] = useState<string>();
@@ -301,6 +303,7 @@ export function AgentPanel({
         ) : null}
       </section>
 
+      {consultation}
       {node && snapshot ? <form className="feedback-composer" aria-label="Node feedback" onSubmit={add}>
         <h3>Feedback for {node.label}</h3>
         <p className="feedback-target"><span>{node.type}</span><code>{candidate?.reference}</code></p>

@@ -12,6 +12,12 @@ Use the [emviz skill](../emviz/SKILL.md) for the complete launch, poll, edit,
 reply, and cleanup workflow. `emviz` is the primary entry point. This skill keeps
 the existing `em-feedback` name available without a second lifecycle procedure.
 
+The subscription consultation is a separate review-only workflow with its own
+restricted Agent capability. It saves drafts outside Git and does not authorize
+canonical YAML edits. See the `emviz` skill for its isolation requirements and
+limitations; do not route consultation proposals through the normal feedback
+editing queue.
+
 If installed skills are not siblings, locate the installed skill named `emviz`.
 If it is missing, read the [repository copy](https://github.com/craftell/em/blob/main/skills/emviz/SKILL.md)
 or ask the user to install the companion skills together.

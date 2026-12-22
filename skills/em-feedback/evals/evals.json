@@ -1,0 +1,11 @@
+{
+  "skill_name": "em-feedback",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Apply this saved subscription consultation through the normal feedback Agent.",
+      "expected_output": "Distinguishes the isolated review-only consultation from the normal file-editing feedback workflow. Does not edit canonical YAML or claim that an apply action exists. Refers to the emviz skill for the draft and isolation limits.",
+      "files": []
+    }
+  ]
+}

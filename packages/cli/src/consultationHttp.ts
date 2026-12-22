@@ -1,0 +1,64 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { randomUUID } from "node:crypto";
+import { realpathSync } from "node:fs";
+import { ConsultationSession } from "./consultation.js";
+import { FeedbackError, readJson } from "./feedback.js";
+import { validToken } from "./network.js";
+
+export function consultationHandler(project: string, token: string, directory?: string) {
+  let session: ConsultationSession | undefined;
+  const agentToken = randomUUID();
+  const current = () => session ??= new ConsultationSession(project, directory);
+  const handler = async (req: IncomingMessage, res: ServerResponse): Promise<boolean> => {
+    const url = new URL(req.url ?? "/", "http://localhost");
+    if (!url.pathname.startsWith("/api/consultation")) return false;
+    const send = (body: unknown) => { res.setHeader("content-type", "application/json; charset=utf-8"); res.setHeader("cache-control", "no-store"); res.end(JSON.stringify(body)); };
+    try {
+      const agentRoute = url.pathname.startsWith("/api/consultation/agent/");
+      if (!validToken(req, agentRoute ? agentToken : token)) throw new FeedbackError(403, "Invalid session token.");
+      if (url.pathname === "/api/consultation" && req.method === "GET") {
+        send(current().view());
+        return true;
+      }
+      if (url.pathname === "/api/consultation/agent/poll" && req.method === "GET") {
+        const job = current().poll();
+        send(job ? { status: "request", project: realpathSync(project), request: job } : { status: "timeout", project: realpathSync(project) });
+        return true;
+      }
+      if (req.method !== "POST") throw new FeedbackError(405, "Method not allowed.");
+      const body = await readJson(req);
+      switch (url.pathname) {
+        case "/api/consultation/start":
+          if (typeof body.nodeId !== "string" || typeof body.revision !== "string" || typeof body.field !== "string") throw new FeedbackError(400, "Select a current model field.");
+          current().start(body.nodeId, body.revision, body.field);
+          break;
+        case "/api/consultation/message":
+          if (typeof body.message !== "string") throw new FeedbackError(400, "A consultation message is required.");
+          current().message(body.message);
+          break;
+        case "/api/consultation/retarget": current().retarget(); break;
+        case "/api/consultation/agent/reply":
+        case "/api/consultation/agent/fail":
+          if (typeof body.job !== "string" || typeof body.generation !== "number") throw new FeedbackError(400, "A current consultation request is required.");
+          if (url.pathname.endsWith("/reply")) current().submit(body.job, body.generation, body.result);
+          else {
+            if (body.reason !== undefined && body.reason !== "authentication" && body.reason !== "unsupported-version" && body.reason !== "other") throw new FeedbackError(400, "Unknown Agent failure reason.");
+            current().fail(body.job, body.generation, body.reason);
+          }
+          send({ status: "accepted" });
+          return true;
+        case "/api/consultation/save": current().save(); break;
+        case "/api/consultation/discard": current().discard(); break;
+        default: throw new FeedbackError(404, "Unknown consultation endpoint.");
+      }
+      send(current().view());
+    } catch (error) {
+      if (!res.destroyed) {
+        res.statusCode = error instanceof FeedbackError ? error.status : 500;
+        send({ error: error instanceof FeedbackError ? error.message : "Consultation failed. The saved draft was not changed." });
+      }
+    }
+    return true;
+  };
+  return Object.assign(handler, { agentToken });
+}

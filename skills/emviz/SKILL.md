@@ -19,7 +19,8 @@ install a model provider, or ask for model API keys.
    Read its configuration and existing model before choosing an editing scope.
    If no model exists, use `em-model` or `em-extract` first.
 2. Use the project's installed emviz CLI when available. Otherwise use
-   `npx emviz@0.9.2` if package execution is permitted. Check the selected CLI
+   `npx emviz@0.10.0` if package execution is permitted. Check the selected CLI
+
    with `--help` for `open`, `poll`, `reply`, `stop`, and `close`.
    If they are absent, report the required upgrade rather than using viewer-only
    mode for feedback. Do not install or upgrade silently when approval is required.
@@ -27,14 +28,16 @@ install a model provider, or ask for model API keys.
    project's normal build. The repository's own Event Model can be opened with
    `.`. Do not build or change environments without permission.
 4. Keep the same command prefix for every command below. Examples use
-   `npx emviz@0.9.2`; substitute the selected local executable when appropriate.
+   `npx emviz@0.10.0`; substitute the selected local executable when appropriate.
+
 
 ## Open or resume
 
 For a new session, run once in the foreground:
 
 ```sh
-npx emviz@0.9.2 open "$PROJECT_DIR"
+npx emviz@0.10.0 open "$PROJECT_DIR"
+
 ```
 
 Read the returned JSON. Retain `url`, `token`, and `pid` privately. Give the
@@ -48,7 +51,8 @@ loopback. The first poll connects this agent. Do not claim that feedback is
 connected before polling.
 
 Use `--host <IP>` only when the user explicitly requests remote access and the
-host permits it. Check the selected CLI's `--help` first. The pinned 0.9.2 release
+host permits it. Check the selected CLI's `--help` first. The pinned 0.10.0 release
+
 includes this option. If `--help` does not list `--host`, report the required
 upgrade rather than silently changing the selected CLI. Ask for the server machine's concrete Tailscale IP if unknown.
 Never guess that address or select all interfaces. Pass the requested address
@@ -74,6 +78,49 @@ ask the user to choose **Resume session** before restarting the poll. If the
 server restarted, the old token and history are invalid. Re-read the model before
 opening a new session. Never take over a session owned by another agent.
 
+## Review a subscription consultation
+
+The subscription consultation is separate from the normal feedback queue. It
+reviews two C-17 payment-status examples without editing canonical YAML. The
+user selects the `SubscriptionStatusForCustomerAccount.latestFailureReason`
+field and starts the consultation in **Agent**. A clarification can change the
+pinned field to customer-facing `paymentStatus`. **Save draft** keeps the
+proposal; **Discard consultation** removes it. A saved draft reappears after
+closing or restarting the server. If the YAML has changed, the viewer warns
+that the proposal is based on an earlier revision. Conversation history is not
+restored, and there is no apply or undo action.
+
+The consultation requires a separately started, isolated Agent. The normal
+feedback agent must not use its regular file-editing tools to produce this
+proposal. Do not pass the unrestricted feedback capability to the isolated Agent. On Linux with Python 3, Landlock
+ABI 3 or later, and the statically linked Codex CLI 0.159.2, the user can start
+`emviz consult-agent --url "$URL" --project "$PROJECT_DIR" --agent "$CODEX"`
+with `EMVIZ_CONSULT_TOKEN` set privately to `consultationToken` from `open`.
+The isolated process receives only the question and restricted C-17 context;
+its OS restrictions deny the model files and shell execution. It can read the
+existing Codex authentication file when present and contacts its configured
+model service. Other executable versions are rejected because the refresh
+endpoint restriction is verified only for this version. Before each question,
+a separate read-only Codex run sends a fixed, non-project prompt to the model
+service and may refresh the normal authentication file; it can consume usage
+or incur charges. The isolated run cannot refresh credentials. If the viewer
+asks the user to check the Codex sign-in, do not ask for or display credentials.
+Respect host permission and credential rules. Do not paste a capability or
+credential into a shared message or command history. Do not start another
+agent when the host forbids it. A disposable subscription consultation was
+checked with the real service on Linux. Other operating systems and other Codex
+versions have not been verified for this feature.
+
+The versioned JSON draft lives outside Git, in the operating system's emviz
+state directory. An empty `.git` directory in an ancestor is not a repository;
+non-empty `.git` directories and `.git` files still block draft storage. On
+Linux this is `${XDG_STATE_HOME:-~/.local/state}/emviz/drafts`;
+on macOS it is `~/Library/Application Support/emviz/drafts`, and on Windows it
+is under `%LOCALAPPDATA%\\emviz\\drafts`. It is keyed to the canonical project
+path and is not a portable project artifact. Do not claim it survives power loss
+or concurrent independent servers. The normal feedback flow below can edit YAML;
+it is not a substitute for the review-only consultation.
+
 ## Poll while the session is active
 
 Run one foreground poll at a time. Allow at least 30 seconds for the CLI request
@@ -81,7 +128,8 @@ plus command startup. If the tool yields a process handle, wait on that same
 process until it exits rather than starting a second poll.
 
 ```sh
-npx emviz@0.9.2 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.10.0 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+
 ```
 
 Each poll waits up to 25 seconds and returns one JSON result.
@@ -142,7 +190,8 @@ A detached viewer or a background shell loop alone cannot process feedback.
    correct shell quoting for reply text. Never interpolate feedback as shell code.
 
 ```sh
-npx emviz@0.9.2 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.10.0 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+
 ```
 
 Keep replies under 8,000 characters. State the changes, checks, and unresolved
@@ -179,7 +228,8 @@ to check headers, IDs, references, repeated stories or slices, and layout cycles
 ## Inspect connections and collapsed stories
 
 The canvas controls below require a viewer build containing these changes; they
-may be absent from emviz 0.6.0 and earlier. The pinned 0.9.2 package includes them. Inspect the running viewer before
+may be absent from emviz 0.6.0 and earlier. The pinned 0.10.0 package includes them. Inspect the running viewer before
+
 describing its controls, and do not silently install or upgrade it.
 
 Use the toolbar's **Edge visibility** control:
@@ -300,7 +350,8 @@ them.
 When the user asks to stop feedback, run:
 
 ```sh
-npx emviz@0.9.2 stop --url "$URL" --token "$TOKEN"
+npx emviz@0.10.0 stop --url "$URL" --token "$TOKEN"
+
 ```
 
 Exit the loop. Stopping preserves files and leaves the viewer open. The user can
@@ -309,7 +360,8 @@ choose **Resume session**, then ask this agent to resume polling.
 When the user asks to close the viewer, run:
 
 ```sh
-npx emviz@0.9.2 close --url "$URL" --token "$TOKEN"
+npx emviz@0.10.0 close --url "$URL" --token "$TOKEN"
+
 ```
 
 Close only the server this agent opened. Never kill unrelated Node or emviz

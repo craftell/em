@@ -50,6 +50,11 @@ Never share a fixture, agent ID, port, or browser profile between verification r
   The real-server journey (`scripts/model-reload-journey.mjs`) passed 8 checks
   on 2026-11-29 at `f2947e6`. The original user report was not reproduced.
 
+- [Subscription consultation](subscription-consultation.md) covers the
+  review-only C-17 proposal, OS-isolated mock Agent, draft recovery, stale YAML
+  warning, and discard. Its real-CLI Chromium journey passed on 2026-12-22.
+  Real model services, other operating systems, and power loss remain untested.
+
 ## Proof reporting
 
 Record each entry point you exercised. The real-server script covers search selection, an unsent queue across reload, a two-node batch and a GWT turn without `crypto.randomUUID`, diff review, stop, resume, close, and export. The fixture-driven suite also checks Edit, Remove, and exact retry after a failed response and reload. The existing GWT browser suite covers additional list, keyboard, and canvas paths with fixtures.

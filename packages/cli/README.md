@@ -63,6 +63,24 @@ queries, fragments, DNS destinations, and redirects. Use exactly the returned
 `pnpm dev` starts Vite's manual-import development app. It is separate from the
 project server and this CLI option.
 
+## Subscription consultation
+
+A separate review-only consultation supports the `SubscriptionStatusForCustomerAccount.latestFailureReason` example. It asks for the audience, then lets the user review two C-17 payment-status cases, save the proposal, and restore it after closing or restarting the viewer. It warns if the model YAML changed. Discard removes the saved proposal. Conversation history is not restored, and this workflow has no apply, undo, or canonical YAML write endpoint.
+
+The user starts a separate consultation Agent. The server does not invoke a model provider. On Linux, the Agent runner requires Python 3, Landlock ABI 3 or later, and the statically linked Codex CLI 0.159.2. Other versions are rejected because the runner relies on this version's refresh-endpoint override. The executable and service must be trusted.
+
+Before each question, a separate read-only Codex run sends a fixed, non-project prompt to the model service. This checks the sign-in and allows Codex to refresh its normal authentication file outside the isolated consultation; it can consume usage or incur charges. It does not send the question or model data. The isolated run receives the question and limited C-17 context without access to the model files or a shell. Its refresh endpoint is blocked so a later 401 cannot rotate credentials without saving them. If authentication fails, the consultation asks the user to check their Codex sign-in without displaying the error details. Other operating systems and successful real model-service compatibility have not been verified.
+
+`emviz open` returns a separate `consultationToken`. Keep it private, as with the feedback token. Set it in `EMVIZ_CONSULT_TOKEN` without putting its value in shell history, then start:
+
+```sh
+emviz consult-agent --url "$URL" --project "$PROJECT_DIR" --agent "$CODEX_EXECUTABLE"
+```
+
+The project must match the open server. The Agent runner stops on SIGINT or SIGTERM. The regular feedback Agent uses a different capability and can edit YAML; do not use it for this review-only proposal.
+
+Drafts use versioned JSON outside Git. An empty `.git` directory in an ancestor does not block storage; non-empty `.git` directories and `.git` files do. Linux uses `${XDG_STATE_HOME:-~/.local/state}/emviz/drafts`; macOS uses `~/Library/Application Support/emviz/drafts`; Windows uses `%LOCALAPPDATA%\\emviz\\drafts`. The filename is keyed to the canonical project path, so moving the project does not move its draft. The store is replaceable, but the current format has no migration or multi-server coordination. Process termination recovery was checked; power loss and simultaneous independent servers were not.
+
 ## External-agent commands
 
 These commands connect an agent that the user starts separately. The server does not invoke an LLM, call a model provider, or edit canonical YAML on the agent's behalf.
