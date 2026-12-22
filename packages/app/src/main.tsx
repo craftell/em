@@ -967,7 +967,7 @@ function FlowWorkspace() {
   const [hoveredEdgeId, setHoveredEdgeId] = useState<string>();
   const [selectedFieldName, setSelectedFieldName] = useState<string>();
   const [validationOpen, setValidationOpen] = useState(false);
-  const { setCenter, fitView } = useReactFlow();
+  const { setCenter, fitView, getInternalNode } = useReactFlow();
   const [view, setView] = useState<FeedbackView>("current");
   const session = useFeedbackSession(!window.__EMVIZ_EXPORT__ && sourceMode === "remote" && loadState !== "import", view);
   useEffect(() => {
@@ -1120,9 +1120,11 @@ function FlowWorkspace() {
     }) : { nodes: [], edges: [], counts: { stories: 0, slices: 0, events: 0 } },
     [screenHeights, timelineId, edgeVisibility, collapsedStoryIds, actorFilter, diff?.previousNodes, diff?.edgeStatus, diff?.nodeStatus, diffFilter, fieldFlows, focusedEdgeIds, project, selectedFieldName, selectedId]
   );
-  const flowNodes = useMemo(() => diskNotice?.nodeIds.size
-    ? flow.nodes.map((node) => diskNotice.nodeIds.has(node.id) ? { ...node, className: "recently-updated" } : node)
-    : flow.nodes, [diskNotice, flow.nodes]);
+  const flowNodes = useMemo(() => flow.nodes.map((node) => ({
+    ...node,
+    measured: getInternalNode(node.id)?.measured,
+    ...(diskNotice?.nodeIds.has(node.id) ? { className: "recently-updated" } : {})
+  })), [diskNotice, flow.nodes, getInternalNode]);
   useEffect(() => {
     if (timelineId && project && !project.timelines?.some((item) => item.id === timelineId)) setTimelineId(undefined);
   }, [project, timelineId]);

@@ -34,6 +34,10 @@ The app browser suite verifies Edit, Remove, selection changes, reload recovery,
 
 Use **Search event model** and assert the composer heading before queueing an offscreen node. Do not force-click a graph node behind the sidebar. A stale item must stay visible and must not be silently rebased.
 
+For reselection, fill a command draft, press Escape, and click the command center
+with ordinary pointer coordinates. Check the composer heading before its value.
+Repeat after a session switch and verify that the new session starts empty.
+
 ## Evidence
 
 Keep screenshots before Send, while Working, and after the reply. Save the actual CLI request and reply plus before-and-after YAML. Record Details and Agent at desktop and narrow widths. Verify no floating session panel covers the sidebar.

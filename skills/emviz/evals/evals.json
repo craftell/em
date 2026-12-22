@@ -114,6 +114,12 @@
       "prompt": "In Session diff I filtered by Customer. Actors is still open and covers the Screen 0 search result. Can I compare Old version and New version without clearing the filter?",
       "expected_output": "Checks the running version. Explains that emviz 0.9.1 keeps search results clickable while Actors is open. Selects the result with a normal click and uses Old version and New version in Details without changing the actor selection. Treats a blocked normal click as a viewer defect, not a reason to force-click or edit YAML.",
       "files": []
+    },
+    {
+      "id": 20,
+      "prompt": "I pressed Escape and clicked a command again, but its feedback looks empty. Did my text disappear?",
+      "expected_output": "Checks the selected Feedback heading and viewer version before concluding the text was lost. Explains that older viewers could select the slice behind a temporarily hidden command, and that emviz 0.9.2 preserves the node dimensions during selection updates. Uses ordinary clicks and reports only verification actually performed.",
+      "files": []
     }
   ]
 }
