@@ -38,6 +38,8 @@ Connect the first screen's slice through an event to a system slice, then throug
 
 ## Evidence
 
-Run the actor regression in `packages/app/tests/gwt.browser.mjs` through the app browser suite. The fixture-driven suite does not replace a real-server feedback journey.
+Run `pnpm --filter @emviz/app test:browser`. The GWT case `diff actor filtering preserves former membership and frozen Old version chips` keeps **Actors** open after checking Customer. Type **Screen 0** into **Search event model** and click the result without forcing the click or closing **Actors**. Confirm **Details** shows Customer and Auditor in **Old version** and Admin in **New version**. This fixture-driven case does not verify the full real-server registry journey.
 
-Capture the initial graph, Visitor selection with its related processor, old and new tags, and the standalone export. Save matching ARIA snapshots, video, trace, commands, and exit codes outside the fixture directory. Mark any unexecuted path explicitly. Do not remove this draft label until the real journey and evidence checks pass.
+The emviz 0.9.1 release candidate passed all 17 GWT browser cases and the 21 navigation cases in Chromium. A built CLI diff of two copies of the onboarding example also kept the Visitor filter open and checked while selecting **Sign Up** and comparing the Visitor and Support chips.
+
+Capture the initial graph, Visitor selection with its related processor, old and new tags, and the standalone export when running the full journey. Save matching ARIA snapshots, video, trace, commands, and exit codes outside the fixture directory. Mark any unexecuted path explicitly. Do not remove this draft label until the real journey and evidence checks pass.

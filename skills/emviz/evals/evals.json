@@ -108,6 +108,12 @@
       "prompt": "After the agent replied I changed the YAML by hand, but Turn diff does not show my change. Did the reload fail?",
       "expected_output": "Explains that a completed Turn diff is frozen at the reply and that emviz 0.9.0 and later shows a notice when files changed after the reply. Directs the user to Show Current or Current for the files on disk and to Session diff for the whole session. Distinguishes this from the Model reload failed banner. Does not edit YAML to change the diff.",
       "files": []
+    },
+    {
+      "id": 19,
+      "prompt": "In Session diff I filtered by Customer. Actors is still open and covers the Screen 0 search result. Can I compare Old version and New version without clearing the filter?",
+      "expected_output": "Checks the running version. Explains that emviz 0.9.1 keeps search results clickable while Actors is open. Selects the result with a normal click and uses Old version and New version in Details without changing the actor selection. Treats a blocked normal click as a viewer defect, not a reason to force-click or edit YAML.",
+      "files": []
     }
   ]
 }
