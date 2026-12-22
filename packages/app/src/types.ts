@@ -60,6 +60,7 @@ export type ProjectStory = {
 
 export type ProjectEvent = {
   name: string;
+  domain?: string;
   fields?: string;
   description?: string;
   sourcePath: string;

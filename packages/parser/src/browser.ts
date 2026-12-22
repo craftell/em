@@ -1,4 +1,5 @@
 import { parseYamlSource } from "./yamlSource.js";
+import { parseEventsText } from "./eventRegistry.js";
 export { ModelSourceError } from "./yamlSource.js";
 import { parseScreenLink } from "./screen-link.js";
 export { safeScreenUrl } from "./screen-link.js";
@@ -9,7 +10,6 @@ import { buildGraph } from "./graph.js";
 import type {
   CommandModel,
   EventModelProject,
-  EventRegistryEntry,
   GwtScenario,
   QueryModel,
   ScreenModel,
@@ -25,10 +25,6 @@ export type InMemoryEventModelFile = {
 export type InMemoryLoadOptions = {
   root?: string;
 };
-
-type RawEventsFile = {
-  events?: Record<string, { fields?: unknown; description?: unknown }>;
-} & Record<string, unknown>;
 
 type RawStory = {
   name?: unknown;
@@ -68,21 +64,6 @@ function basename(filePath: string, extension = ""): string {
 
 function asStringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
-}
-
-function parseEventsText(sourcePath: string, content: string): EventRegistryEntry[] {
-  const raw = parseYamlSource(sourcePath, content) as RawEventsFile | null;
-  const eventMap =
-    raw?.events && typeof raw.events === "object"
-      ? raw.events
-      : (raw as Record<string, { fields?: unknown; description?: unknown }> | null) ?? {};
-
-  return Object.entries(eventMap).map(([name, entry]) => ({
-    name,
-    fields: typeof entry?.fields === "string" ? entry.fields : undefined,
-    description: typeof entry?.description === "string" ? entry.description : undefined,
-    sourcePath
-  }));
 }
 
 function parseStoryText(storyPath: string, content: string): StoryModel {
@@ -171,7 +152,8 @@ export function loadEventModelProjectFromFiles(files: InMemoryEventModelFile[], 
   const eventsContent = normalizedFiles.get(eventsFile);
   if (eventsContent === undefined) throw new Error(`Missing events file: ${eventsFile}`);
 
-  const events = parseEventsText(eventsFile, eventsContent);
+  const eventData = parseEventsText(eventsFile, eventsContent);
+  const events = eventData.events;
   const featureData = parseFeatureFiles([...normalizedFiles.entries()]
     .filter(([filePath]) => (featuresDir === "" || filePath.startsWith(`${featuresDir}/`)) && filePath.endsWith(".feature.yaml"))
     .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
@@ -196,6 +178,7 @@ export function loadEventModelProjectFromFiles(files: InMemoryEventModelFile[], 
   ];
   const modelIssues = [
     ...featureData.modelIssues,
+    ...eventData.issues,
     ...sourceDocuments.flatMap((source) => documentIssues(normalizedFiles.get(source.path) ?? "", source.path, source.kind))
   ];
   const projectWithoutGraph = {

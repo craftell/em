@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import fg from "fast-glob";
 import { parseYamlSource } from "./yamlSource.js";
+import { parseEventsText } from "./eventRegistry.js";
 export { ModelSourceError } from "./yamlSource.js";
 import { parseScreenLink } from "./screen-link.js";
 export { safeScreenUrl } from "./screen-link.js";
@@ -13,7 +14,6 @@ import { findProjectRoot, readConfig } from "./config.js";
 import type {
   CommandModel,
   EventModelProject,
-  EventRegistryEntry,
   GwtScenario,
   QueryModel,
   ScreenModel,
@@ -24,10 +24,6 @@ import type {
 export * from "./config.js";
 export * from "./id.js";
 export * from "./types.js";
-
-type RawEventsFile = {
-  events?: Record<string, { fields?: unknown; description?: unknown }>;
-} & Record<string, unknown>;
 
 type RawStory = {
   name?: unknown;
@@ -72,22 +68,7 @@ function resolveProjectPath(projectRoot: string, relativePath: string): string {
   return path.resolve(projectRoot, relativePath);
 }
 
-function parseEventsText(sourcePath: string, content: string): EventRegistryEntry[] {
-  const raw = parseYamlSource(sourcePath, content) as RawEventsFile | null;
-  const eventMap =
-    raw?.events && typeof raw.events === "object"
-      ? raw.events
-      : (raw as Record<string, { fields?: unknown; description?: unknown }> | null) ?? {};
-
-  return Object.entries(eventMap).map(([name, entry]) => ({
-    name,
-    fields: typeof entry?.fields === "string" ? entry.fields : undefined,
-    description: typeof entry?.description === "string" ? entry.description : undefined,
-    sourcePath
-  }));
-}
-
-function parseEvents(projectRoot: string, eventsPath: string): EventRegistryEntry[] {
+function parseEvents(projectRoot: string, eventsPath: string) {
   const absolutePath = resolveProjectPath(projectRoot, eventsPath);
   return parseEventsText(rel(projectRoot, absolutePath), fs.readFileSync(absolutePath, "utf8"));
 }
@@ -197,7 +178,8 @@ function parseSlices(projectRoot: string, stories: StoryModel[], sliceGlob: stri
 export function loadEventModelProject(startDir: string): EventModelProject {
   const root = findProjectRoot(startDir);
   const config = readConfig(root);
-  const events = parseEvents(root, config.paths.eventsFile);
+  const eventData = parseEvents(root, config.paths.eventsFile);
+  const events = eventData.events;
   const featureFiles = fg.sync(path.posix.join(config.paths.featuresDir, "**/*.feature.yaml"), {
     cwd: root, onlyFiles: true, ignore: ["node_modules/**", ".git/**", "dist/**", "build/**"]
   }).sort().map((filePath) => ({ path: filePath, content: fs.readFileSync(resolveProjectPath(root, filePath), "utf8") }));
@@ -216,6 +198,7 @@ export function loadEventModelProject(startDir: string): EventModelProject {
   ];
   const modelIssues = [
     ...featureData.modelIssues,
+    ...eventData.issues,
     ...sourceDocuments.flatMap((source) => documentIssues(fs.readFileSync(resolveProjectPath(root, source.path), "utf8"), source.path, source.kind))
   ];
   const projectWithoutGraph = { root, config, events, stories, slices, timelines: featureData.timelines, modelIssues, ...actorData };

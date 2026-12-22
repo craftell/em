@@ -17,6 +17,7 @@ export type ModelConfig = {
 
 export type EventRegistryEntry = {
   name: string;
+  domain?: string;
   fields?: string;
   description?: string;
   sourcePath: string;
