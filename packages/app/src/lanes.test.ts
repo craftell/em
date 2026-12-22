@@ -23,7 +23,7 @@ describe("approved lane projection invariants", () => {
       for (const timelineId of [undefined, ...(project.timelines ?? []).map((timeline) => timeline.id)]) {
         for (const actorFilter of [{ actorIds: [], includeUnassigned: false }, { actorIds: ["Customer"], includeUnassigned: false }, { actorIds: [], includeUnassigned: true }]) {
           for (const collapsedStoryIds of [new Set<string>(), new Set(project.stories.map((story) => story.id ?? story.path))]) {
-           for (const screenHeights of [undefined, new Map(project.nodes.filter((node) => node.type === "screen").map((node) => [node.id, 152]))]) {
+           for (const screenHeights of [undefined, new Map(project.nodes.filter((node) => ["screen", "processor", "command", "query", "event"].includes(node.type)).map((node) => [node.id, 152]))]) {
             const options = { timelineId, actorFilter, collapsedStoryIds, screenHeights, edgeVisibility: "all" as const };
             const off = toFlow(project, undefined, { ...options, laneView: "off" });
             const compact = toFlow(project, undefined, { ...options, laneView: "compact" });
@@ -34,6 +34,11 @@ describe("approved lane projection invariants", () => {
             if (timelineId) expect(geometry(compact)).toEqual(geometry(off));
             expect(compact.edges.map((edge) => [edge.id, edge.source, edge.target, edge.hidden])).toEqual(off.edges.map((edge) => [edge.id, edge.source, edge.target, edge.hidden]));
             expect(compact.counts).toEqual(off.counts);
+            if (!timelineId && actorFilter.actorIds.length === 0 && !actorFilter.includeUnassigned && collapsedStoryIds.size === 0) {
+              const stories = project.stories.map((story) => compact.nodes.find((node) => node.data.projectNode.type === "story" && node.data.storyId === (story.id ?? story.path))!);
+              expect(stories.every(Boolean)).toBe(true);
+              for (let i = 1; i < stories.length; i++) expect(stories[i].position.x).toBeGreaterThan(stories[i - 1].position.x);
+            }
             const shifts = new Map<string, number>();
             for (const node of compact.nodes) {
               const before = off.nodes.find((candidate) => candidate.id === node.id)!;

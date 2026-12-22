@@ -120,15 +120,23 @@ function storyStages(project: EventModelProject, timeline: TimelineModel | undef
     const ranks = timelineRanks(timeline);
     return (story) => ranks.get(storyKey(story)) ?? 0;
   }
-  return laneView !== "off" ? (story) => project.stories.indexOf(story) : () => 0;
+  const order = new Map(project.stories.map((story, index) => [story, index]));
+  return laneView !== "off" ? (story) => order.get(story)! : () => 0;
 }
 
 function placeStories(project: EventModelProject, sliceMetrics: Map<string, SliceMetrics>, storyBySlice: ReadonlyMap<string, string>, stageOf: (story: EventModelProject["stories"][number]) => number, collapsedStoryIds: ReadonlySet<string>): Map<string, LayoutStory> {
   const layouts = new Map<string, LayoutStory>();
   let nextX = STORY_X;
-  for (const stage of [...new Set(project.stories.map(stageOf))].sort((a, b) => a - b)) {
+  const groups = new Map<number, typeof project.stories>();
+  for (const story of project.stories) {
+    const stage = stageOf(story);
+    const group = groups.get(stage) ?? [];
+    group.push(story);
+    groups.set(stage, group);
+  }
+  for (const stage of [...groups.keys()].sort((a, b) => a - b)) {
     let maxWidth = 0;
-    for (const story of project.stories.filter((item) => stageOf(item) === stage)) {
+    for (const story of groups.get(stage)!) {
       const id = stableStoryId(story);
       const collapsed = collapsedStoryIds.has(id);
       const widths = project.slices.filter((slice) => storyBySlice.get(slice.path) === id).map((slice) => sliceMetrics.get(slice.path)!.width);
@@ -328,7 +336,7 @@ export function toFlow(
       ids: members.map((member) => member.id) as [string, ...string[]], node, slicePath, origin, x,
       hidden: Boolean(storyId && collapsedStoryIds.has(storyId)),
       width: node.type === "gwt" ? GWT_WIDTH : NODE_WIDTH,
-      height: node.type === "gwt" ? GWT_HEIGHT : node.type === "screen" ? Math.max(NODE_HEIGHT, options.screenHeights?.get(node.id) ?? NODE_HEIGHT) : NODE_HEIGHT
+      height: node.type === "gwt" ? GWT_HEIGHT : node.type === "screen" || (laneView !== "off" && ["processor", "command", "query", "event"].includes(node.type)) ? Math.max(NODE_HEIGHT, options.screenHeights?.get(node.id) ?? NODE_HEIGHT) : NODE_HEIGHT
     });
     for (const member of members) placed.add(member.id);
   };

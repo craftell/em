@@ -22,6 +22,7 @@ import { toFlow } from "./layout";
 import { LaneBands, LANE_LABEL_GUTTER } from "./LaneBands";
 import type { LaneView } from "./lanes";
 import { CanvasNavigation } from "./CanvasNavigation";
+import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM } from "./canvasViewport";
 import { ScreenLink } from "./ScreenLink";
 import { browserImportRoot, canvasStorageKey, readCollapsedStories, readLaneView, stableStoryId, writeCollapsedStories, writeLaneView } from "./canvasState";
 import { timelineForView } from "./timeline";
@@ -938,6 +939,7 @@ function FlowWorkspace() {
     return laneViewByScope.get(key) ?? readLaneView(key);
   }, [laneViewByScope, lanesAvailable, project]);
   const laneView = laneViewFor(timelineId);
+  const minZoom = laneView === "off" ? CANVAS_MIN_ZOOM : 0.01;
   const [diffFilter, setDiffFilter] = useState<DiffFilter>("all");
   const [actorFilter, setActorFilter] = useState<ActorFilter>({ actorIds: [], includeUnassigned: false });
   const actorProjectRoot = useRef<string | undefined>(undefined);
@@ -1023,7 +1025,8 @@ function FlowWorkspace() {
       setReport(validation);
       setDiff(diffPayload);
       setLoadState("ready");
-      window.setTimeout(() => void fitView({ padding: 0.18, duration: 300 }), 50);
+      const restoredView = !diffPayload ? readLaneView(canvasStorageKey(model, undefined, "lane-view")) : "off";
+      window.setTimeout(() => void fitView(fitOptions(restoredView)), 50);
     }).catch(() => {
       if (!cancelled) setLoadState("import");
     });
@@ -1054,7 +1057,10 @@ function FlowWorkspace() {
     setDiff(snapshot.diff);
     setLoadState("ready");
     setHoveredEdgeId(undefined);
-    if (firstSnapshot) window.setTimeout(() => void fitView({ padding: 0.18, duration: 300 }), 50);
+    if (firstSnapshot) {
+      const restoredView = !snapshot.diff ? readLaneView(canvasStorageKey(snapshot.project, undefined, "lane-view")) : "off";
+      window.setTimeout(() => void fitView(fitOptions(restoredView)), 50);
+    }
   }, [fitView, session.snapshot, session.snapshotView, snapshotKey, view]);
 
   useEffect(() => {
@@ -1111,7 +1117,7 @@ function FlowWorkspace() {
   }, [fieldFlows, hoveredEdgeId, project, selectedFieldName, selectedId]);
   const [screenHeights, setScreenHeights] = useState<ReadonlyMap<string, number>>(new Map());
   const onNodesChange = useCallback((changes: NodeChange[]) => {
-    const screenIds = new Set(project?.nodes.filter((node) => node.type === "screen").map((node) => node.id));
+    const screenIds = new Set(project?.nodes.filter((node) => ["screen", "processor", "command", "query", "event"].includes(node.type)).map((node) => node.id));
     setScreenHeights((current) => {
       const next = new Map(current);
       for (const change of changes) {
@@ -1163,11 +1169,15 @@ function FlowWorkspace() {
   }, [project, search, flow.nodes]);
 
   const focusNode = useCallback((nodeId: string, recordHistory = true, moveToNode = false) => {
-    let node = flow.nodes.find((candidate) => candidate.id === nodeId);
+    let destinationNodes = flow.nodes;
+    let node = destinationNodes.find((candidate) => candidate.id === nodeId);
     const leaveTimeline = Boolean(!node && timelineId && project?.nodes.some((candidate) => candidate.id === nodeId));
     if (leaveTimeline && project) {
       setTimelineId(undefined);
-      node = toFlow(project, undefined, { laneView: laneViewFor(undefined), screenHeights }).nodes.find((candidate) => candidate.id === nodeId);
+      const allKey = canvasStorageKey(project, undefined);
+      const allCollapsed = collapsedByScope.get(allKey) ?? readCollapsedStories(allKey);
+      destinationNodes = toFlow(project, undefined, { laneView: laneViewFor(undefined), screenHeights, collapsedStoryIds: allCollapsed, actorFilter }).nodes;
+      node = destinationNodes.find((candidate) => candidate.id === nodeId);
     }
     setHoveredEdgeId(undefined);
     if (recordHistory && selectedId && selectedId !== nodeId) {
@@ -1184,13 +1194,13 @@ function FlowWorkspace() {
     if (project) setSelection(selectionForNode(project, nodeId));
     if (node && moveToNode) {
       if (node.hidden && node.data.storyId) {
-        node = flow.nodes.find((candidate) => candidate.data.collapsed && candidate.data.storyId === node!.data.storyId) ?? node;
+        node = destinationNodes.find((candidate) => candidate.data.collapsed && candidate.data.storyId === node!.data.storyId) ?? node;
       }
       const center = { x: node.position.x + (node.initialWidth ?? 178) / 2, y: node.position.y + (node.initialHeight ?? 92) / 2 };
       if (leaveTimeline) window.setTimeout(() => void setCenter(center.x, center.y, { zoom: 1.2, duration: 350 }), 50);
       else void setCenter(center.x, center.y, { zoom: 1.2, duration: 350 });
     }
-  }, [flow.nodes, laneViewFor, project, screenHeights, selection, selectedId, setCenter, timelineId]);
+  }, [actorFilter, collapsedByScope, flow.nodes, laneViewFor, project, screenHeights, selection, selectedId, setCenter, timelineId]);
 
   const clearFocus = useCallback(() => {
     setSelection(undefined);
@@ -1497,7 +1507,7 @@ function FlowWorkspace() {
         onPreviewConnection={previewConnection}
         onClearPreview={clearPreviewConnection}
       />
-      <CanvasNavigation>
+      <CanvasNavigation minZoom={minZoom}>
         {failure || showTurnNotice || diskNotice ? <div className="canvas-notices" data-canvas-navigation-ignore>
           {failure ? <section className="canvas-notice canvas-notice-error" role="alert" aria-label="Model reload failed">
             <strong>Model reload failed. The diagram shows the last valid model.</strong>
@@ -1524,9 +1534,9 @@ function FlowWorkspace() {
           onNodesChange={onNodesChange}
           onNodeClick={(_, node) => focusNode(node.id)}
           fitView
-          fitViewOptions={fitOptions(laneView)}
-          minZoom={laneView === "off" ? 0.2 : 0.01}
-          maxZoom={1.8}
+          {...(laneView !== "off" ? { fitViewOptions: fitOptions(laneView) } : {})}
+          minZoom={minZoom}
+          maxZoom={CANVAS_MAX_ZOOM}
           nodesDraggable={false}
           panOnScroll={false}
           zoomOnScroll={false}
@@ -1539,7 +1549,7 @@ function FlowWorkspace() {
         >
           <Background gap={18} size={1} />
           <LaneBands bands={flow.bands} />
-          <Controls fitViewOptions={fitOptions(laneView)} />
+          <Controls {...(laneView !== "off" ? { fitViewOptions: fitOptions(laneView) } : {})} />
         </ReactFlow>
         </GwtActions.Provider>
         </StoryActions.Provider>

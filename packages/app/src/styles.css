@@ -1101,6 +1101,10 @@ pre {
     width: min(330px, calc(100vw - 32px));
   }
 
+  .lanes-active .canvas {
+    bottom: calc(30% + 18px);
+  }
+
   .lanes-active .panel-right {
     top: auto;
     height: 30%;
@@ -1851,10 +1855,14 @@ pre {
 
   .search-box {
     min-width: 0;
+    flex: 1;
+  }
+
+  .app-shell:has(.lane-controls) .search-box {
     flex: 1 1 200px;
   }
 
-  .search-box input {
+  .app-shell:has(.lane-controls) .search-box input {
     width: 100%;
   }
 }

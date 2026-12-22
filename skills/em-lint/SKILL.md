@@ -56,7 +56,7 @@ Run the full check set from `references/checks.md`:
 
 Treat timeline `after` as a layout constraint. Do not add its links to the domain
 graph or report a missing business dependency from its absence. Unsupported
-versions and malformed header pairs are F1 findings, not silent migrations.
+versions and malformed header pairs are F1 findings, not silent migrations. Invalid Event Registry `domain` values also produce F1 findings and remain unassigned.
 
 Check screen URL syntax without opening the destination. Report invalid values
 with their slice paths and field names. Omitted URLs are valid. Remote access

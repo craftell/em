@@ -16,8 +16,8 @@ Open an isolated Event Modeling project with the built CLI as described in the m
 2. Select the shared screen through each actor filter. Confirm there is one node and all actor chips remain. Confirm explicit and unassigned Events are distinct, including boundary Events.
 3. Pan and zoom, select a node, and switch between compact and expanded. Compare the selected ID and viewport transform. Check selection when switching from Current.
 4. Switch timelines and reload. Confirm each project and timeline restores its own lane setting. Confirm diff and standalone export remain in the current layout.
-5. At 1440, 680, and 390 pixels, exercise search, Details, pan, zoom, and fit. Check both edges of the fitted graph, including when a zoom limit applies.
-6. Exercise collapse, connections, GWT, consultation, and application using their existing journeys. Record screenshots and node geometry outside the checkout.
+5. At 1440, 680, and 390 pixels, exercise search, Details, pan, zoom, and fit. Check every edge against the unobscured Canvas. After fit, confirm Ctrl or Command scroll and native pinch zoom in the intended direction.
+6. In a Timeline consultation, use Return to source for a node outside the Timeline with the preceding All stories Story collapsed. Confirm selection and camera target the displayed destination. Exercise connections, GWT, consultation, and application using their existing journeys. Record screenshots and node geometry outside the checkout.
 
 Run `pnpm --filter @emviz/app test:browser:lanes` for the repository-model browser regression. It uses an intercepted model API and does not replace the real CLI journey.
 

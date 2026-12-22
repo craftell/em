@@ -26,9 +26,9 @@ export function panCanvasViewport(viewport: CanvasViewport, delta: CanvasPoint):
   return { ...viewport, x: viewport.x + delta.x, y: viewport.y + delta.y };
 }
 
-export function zoomCanvasViewport(viewport: CanvasViewport, anchor: CanvasPoint, requestedZoom: number): CanvasViewport {
+export function zoomCanvasViewport(viewport: CanvasViewport, anchor: CanvasPoint, requestedZoom: number, minZoom = CANVAS_MIN_ZOOM): CanvasViewport {
   if (Number.isNaN(requestedZoom) || viewport.zoom <= 0) return viewport;
-  const zoom = Math.min(CANVAS_MAX_ZOOM, Math.max(CANVAS_MIN_ZOOM, requestedZoom));
+  const zoom = Math.min(CANVAS_MAX_ZOOM, Math.max(minZoom, requestedZoom));
   const ratio = zoom / viewport.zoom;
   return {
     x: anchor.x - (anchor.x - viewport.x) * ratio,
@@ -37,13 +37,13 @@ export function zoomCanvasViewport(viewport: CanvasViewport, anchor: CanvasPoint
   };
 }
 
-export function wheelCanvasViewport(viewport: CanvasViewport, wheel: CanvasWheel, size: CanvasSize, anchor: CanvasPoint): CanvasViewport {
+export function wheelCanvasViewport(viewport: CanvasViewport, wheel: CanvasWheel, size: CanvasSize, anchor: CanvasPoint, minZoom = CANVAS_MIN_ZOOM): CanvasViewport {
   const delta = normalizeWheelDelta(wheel, size);
   if (!Number.isFinite(delta.x) || !Number.isFinite(delta.y)) return viewport;
   // Browsers also encode trackpad pinch as Ctrl+wheel on macOS.
   if (wheel.metaKey || wheel.ctrlKey) {
     const amount = Math.max(-1000, Math.min(1000, delta.y || delta.x));
-    return zoomCanvasViewport(viewport, anchor, viewport.zoom * Math.exp(-amount * ZOOM_SPEED));
+    return zoomCanvasViewport(viewport, anchor, viewport.zoom * Math.exp(-amount * ZOOM_SPEED), minZoom);
   }
   // Some browsers already convert Shift+wheel to deltaX; don't convert it twice.
   const x = wheel.shiftKey ? delta.x || delta.y : delta.x;

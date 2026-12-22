@@ -16,7 +16,7 @@ export function LaneBands({ bands }: { bands: readonly LaneBand[] }) {
       {bands.map((band) => {
         const top = y + band.y * zoom;
         const height = band.height * zoom;
-        if (height < 14 || top + height < 0 || top > paneHeight) return null;
+        if (height < 24 || top < 0 || top + height > paneHeight || x + band.x * zoom < LANE_LABEL_GUTTER) return null;
         return <span key={band.key} className="lane-label" style={{ top: Math.max(top, 0) + 3, left: Math.max(8, x + band.x * zoom - LANE_LABEL_GUTTER), borderColor: band.color }}>{band.label}</span>;
       })}
     </div>

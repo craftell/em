@@ -28,7 +28,7 @@ function isSpace(event: KeyboardEvent): boolean {
   return event.code === "Space" || event.key === " " || event.key === "Spacebar";
 }
 
-export function CanvasNavigation({ children }: { children: ReactNode }) {
+export function CanvasNavigation({ children, minZoom }: { children: ReactNode; minZoom?: number }) {
   const canvasRef = useRef<HTMLElement>(null);
   const [mode, setMode] = useState<NavigationMode>("idle");
   const { getViewport, setViewport } = useReactFlow();
@@ -118,7 +118,7 @@ export function CanvasNavigation({ children }: { children: ReactNode }) {
       if (gestureStartZoom !== null) return;
       const rect = canvas.getBoundingClientRect();
       const anchor = { x: event.clientX - rect.left, y: event.clientY - rect.top };
-      void setViewport(wheelCanvasViewport(getViewport(), event, rect, anchor));
+      void setViewport(wheelCanvasViewport(getViewport(), event, rect, anchor, minZoom));
     };
     const onGestureStart = (event: Event) => {
       if (editableTarget(event.target) || canvasControl(event.target)) return;
@@ -137,7 +137,7 @@ export function CanvasNavigation({ children }: { children: ReactNode }) {
         x: typeof gesture.clientX === "number" ? gesture.clientX - rect.left : rect.width / 2,
         y: typeof gesture.clientY === "number" ? gesture.clientY - rect.top : rect.height / 2
       };
-      void setViewport(zoomCanvasViewport(getViewport(), anchor, gestureStartZoom * gesture.scale));
+      void setViewport(zoomCanvasViewport(getViewport(), anchor, gestureStartZoom * gesture.scale, minZoom));
     };
     const onGestureEnd = (event: Event) => {
       if (gestureStartZoom === null) return;
@@ -181,7 +181,7 @@ export function CanvasNavigation({ children }: { children: ReactNode }) {
       drag = null;
       if (pointerId !== undefined && canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
     };
-  }, [getViewport, setViewport]);
+  }, [getViewport, setViewport, minZoom]);
 
   return (
     <main ref={canvasRef} className="canvas" tabIndex={-1} aria-label="Event model diagram" aria-description="Hold Space and drag to pan. Scroll to pan, Shift scroll to pan horizontally, Command on Mac or Control on Windows and Linux with scroll to zoom. Pinch to zoom." data-navigation-mode={mode}>
