@@ -7,6 +7,7 @@ import { loadEventModelProject } from "@emviz/parser";
 
 let server, browser, url;
 const project = loadEventModelProject(resolve("../.."));
+project.events = project.events.map((event) => event.name === "PaymentCollected" ? { ...event, domain: "payments" } : event);
 
 before(async () => {
   server = await createServer({ server: { host: "127.0.0.1", port: 0 } });
@@ -56,6 +57,25 @@ test("lane views preserve selection and camera and fit the repository model", as
     assert.match(await page.locator(".lane-labels").ariaSnapshot(), /Operator|Examples/);
     assert.equal(await page.locator(".react-flow__viewport").getAttribute("style"), before);
     assert.equal(await page.locator(".react-flow__node:has(.em-node.selected)").first().getAttribute("data-id"), selected);
+    await page.getByLabel("Search event model").fill("PaymentCollected");
+    await page.locator(".search-results button").filter({ has: page.locator("small", { hasText: "event" }), hasText: "PaymentCollected" }).click();
+    await page.getByRole("button", { name: "Focus selected node" }).click();
+    await settleCamera(page);
+    const beforePan = await page.locator(".react-flow__viewport").getAttribute("style");
+    await page.locator(".react-flow__pane").dispatchEvent("wheel", { deltaX: 250, clientX: 400, clientY: 400 });
+    assert.notEqual(await page.locator(".react-flow__viewport").getAttribute("style"), beforePan);
+    const visibleBand = await page.evaluate(() => {
+      const pane = document.querySelector(".react-flow__pane").getBoundingClientRect();
+      const band = document.querySelector('[data-lane="domain:payments"]').getBoundingClientRect();
+      return band.left < pane.left && band.right > pane.left;
+    });
+    assert.equal(visibleBand, true);
+    assert.equal(await page.locator(".lane-label").filter({ hasText: "payments" }).count(), 1);
+    const coversCard = await page.evaluate(() => {
+      const label = [...document.querySelectorAll(".lane-label")].find((element) => element.textContent === "payments").getBoundingClientRect();
+      return [...document.querySelectorAll(".react-flow__node")].filter((node) => node.querySelector(".em-node")).map((node) => node.getBoundingClientRect()).some((card) => label.left < card.right && card.left < label.right && label.top < card.bottom && card.top < label.bottom);
+    });
+    assert.equal(coversCard, false);
     await page.reload();
     assert.equal(await page.getByRole("button", { name: "展開", exact: true }).getAttribute("aria-pressed"), "true");
     await settleCamera(page);

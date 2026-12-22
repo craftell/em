@@ -1,24 +1,14 @@
 import { createHash } from "node:crypto";
 import fixture from "./layoutBaseline.fixture.json";
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadEventModelProjectFromFiles } from "@emviz/parser";
 import { toFlow } from "./layout";
-
-const root = resolve(new URL("../../..", import.meta.url).pathname);
-const paths = execFileSync("git", ["ls-files", "event-model", ".event-modeling/config.yaml"], { cwd: root, encoding: "utf8" }).trim().split("\n");
-const files = paths.map((path) => ({ path, content: readFileSync(resolve(root, path), "utf8") }));
-const timelineFiles = files.filter((file) => file.path !== "event-model/stories/customer-onboarding.yaml");
-timelineFiles.push({
-  path: "event-model/features/customer-onboarding/customer-onboarding.feature.yaml",
-  content: readFileSync(resolve(root, "docs/examples/customer-onboarding.feature.yaml"), "utf8")
-});
+// Inputs and expected outputs were captured from 4970773 so later example edits do not redefine the layout baseline.
+import inputs from "./layoutBaseline.inputs.json";
 
 describe("layout extraction preserves the existing canvas", () => {
   it("matches every node, edge and count for the repository model and its branch timeline", () => {
-    for (const [index, input] of [files, timelineFiles].entries()) {
+    for (const [index, input] of inputs.entries()) {
       const project = loadEventModelProjectFromFiles(input);
       for (const timelineId of [undefined, ...(project.timelines ?? []).map((timeline) => timeline.id)]) {
         for (const selectedId of [undefined, ...project.nodes.map((node) => node.id)]) {
