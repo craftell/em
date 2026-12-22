@@ -41,7 +41,10 @@ export function consultationHandler(project: string, token: string, directory?: 
         case "/api/consultation/agent/fail":
           if (typeof body.job !== "string" || typeof body.generation !== "number") throw new FeedbackError(400, "A current consultation request is required.");
           if (url.pathname.endsWith("/reply")) current().submit(body.job, body.generation, body.result);
-          else current().fail(body.job, body.generation);
+          else {
+            if (body.reason !== undefined && body.reason !== "authentication" && body.reason !== "unsupported-version" && body.reason !== "other") throw new FeedbackError(400, "Unknown Agent failure reason.");
+            current().fail(body.job, body.generation, body.reason);
+          }
           send({ status: "accepted" });
           return true;
         case "/api/consultation/save": current().save(); break;

@@ -93,16 +93,22 @@ restored, and there is no apply or undo action.
 The consultation requires a separately started, isolated Agent. The normal
 feedback agent must not use its regular file-editing tools to produce this
 proposal. Do not pass the unrestricted feedback capability to the isolated Agent. On Linux with Python 3, Landlock
-ABI 3 or later, and a compatible static Codex executable, the user can start
+ABI 3 or later, and the statically linked Codex CLI 0.159.2, the user can start
 `emviz consult-agent --url "$URL" --project "$PROJECT_DIR" --agent "$CODEX"`
 with `EMVIZ_CONSULT_TOKEN` set privately to `consultationToken` from `open`.
 The isolated process receives only the question and restricted C-17 context;
 its OS restrictions deny the model files and shell execution. It can read the
 existing Codex authentication file when present and contacts its configured
-model service. Respect host permission and credential rules. Do not paste a
-capability or credential into a shared message or command history. Do not start
-another agent when the host forbids it. Other operating systems and real model
-services have not been verified for this feature.
+model service. Other executable versions are rejected because the refresh
+endpoint restriction is verified only for this version. Before each question,
+a separate read-only Codex run sends a fixed, non-project prompt to the model
+service and may refresh the normal authentication file; it can consume usage
+or incur charges. The isolated run cannot refresh credentials. If the viewer
+asks the user to check the Codex sign-in, do not ask for or display credentials.
+Respect host permission and credential rules. Do not paste a capability or
+credential into a shared message or command history. Do not start another
+agent when the host forbids it. Other operating systems and successful real
+model-service compatibility have not been verified for this feature.
 
 The versioned JSON draft lives outside Git, in the operating system's emviz
 state directory. On Linux this is `${XDG_STATE_HOME:-~/.local/state}/emviz/drafts`;

@@ -49,11 +49,16 @@ if libc.prctl(38, 1, 0, 0, 0) != 0 or libc.syscall(restrict, fd, 0) != 0:
     raise OSError(ctypes.get_errno(), 'Cannot enforce the consultation sandbox')
 os.close(fd)
 os.chdir(home)
+if len(sys.argv) == 5 and sys.argv[4] == '--version':
+    os.execve(agent, [agent, '--version'], {'HOME': home, 'CODEX_HOME': codex_home, 'TMPDIR': home, 'PATH': ''})
+# Codex 0.159.2 uses this override for refresh; port zero cannot contact the token service.
 os.execve(agent, [agent, 'exec', '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', '--ephemeral', '--sandbox', 'read-only',
                   '--disable', 'shell_tool', '--disable', 'multi_agent', '--disable', 'browser_use',
                   '--disable', 'browser_use_external', '--disable', 'browser_use_full_cdp_access',
                   '--disable', 'computer_use', '--disable', 'in_app_browser', '--disable', 'image_generation',
                   '--disable', 'code_mode_host', '--disable', 'skill_search', '--disable', 'tool_suggest',
-                  '--disable', 'sleep_tool', '--config', 'web_search="disabled"', '-'], {
-    'HOME': home, 'CODEX_HOME': codex_home, 'TMPDIR': home, 'PATH': ''
+                  '--disable', 'sleep_tool', '--disable', 'view_image', '--disable', 'goals',
+                  '--disable', 'plugins', '--disable', 'apps', '--disable', 'remote_plugin', '--config', 'web_search="disabled"', '-'], {
+    'HOME': home, 'CODEX_HOME': codex_home, 'TMPDIR': home, 'PATH': '',
+    'CODEX_REFRESH_TOKEN_URL_OVERRIDE': 'http://127.0.0.1:0/oauth/token'
 })

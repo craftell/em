@@ -68,6 +68,17 @@ it("serves the requested review without a canonical write or an apply endpoint",
   const afterFailure = await (await call("/api/consultation")).json();
   expect(afterFailure.active.reply.text).toBe("The isolated Agent could not answer. Check the Agent process and ask again.");
   expect(afterFailure.saved.draft.cases[1].name).toBe("Later success");
+  await call("/api/consultation/message", { message: "Please check the customer payment status again." });
+  const authFailure = (await (await call("/api/consultation/agent/poll", undefined, true)).json()).request;
+  expect((await call("/api/consultation/agent/fail", { job: authFailure.job, generation: authFailure.generation, reason: "unexpected" }, true)).status).toBe(400);
+  expect((await call("/api/consultation/agent/fail", { job: authFailure.job, generation: authFailure.generation, reason: "authentication", error: "test-only diagnostic detail" }, true)).status).toBe(200);
+  const afterAuthFailure = await (await call("/api/consultation")).json();
+  expect(afterAuthFailure.active.reply.text).toBe("Check your Codex sign-in and ask again.");
+  expect(JSON.stringify(afterAuthFailure)).not.toContain("test-only diagnostic detail");
+  await call("/api/consultation/message", { message: "Please check the customer payment status again." });
+  const versionFailure = (await (await call("/api/consultation/agent/poll", undefined, true)).json()).request;
+  expect((await call("/api/consultation/agent/fail", { job: versionFailure.job, generation: versionFailure.generation, reason: "unsupported-version" }, true)).status).toBe(200);
+  expect((await (await call("/api/consultation")).json()).active.reply.text).toBe("This consultation requires Codex CLI 0.159.2.");
   expect((await call("/api/consultation/apply", {})).status).toBe(404);
   expect(fs.readFileSync(path.join(project, source), "utf8")).toBe(original);
   const restarted = consultationHandler(project, "test-token", state);

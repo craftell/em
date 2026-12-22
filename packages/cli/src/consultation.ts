@@ -2,6 +2,7 @@ import fs from "node:fs";
 import { randomUUID } from "node:crypto";
 import { readSnapshot, FeedbackError } from "./feedback.js";
 import { canonicalYamlRevision, ConsultationDraftStore, type ConsultationDraft } from "./consultationDraft.js";
+import type { AgentFailure } from "./consultationAgentError.js";
 
 type Given = { event: string; checkoutSessionId: "C-17" };
 type ProposedCase = { name: "Card declined" | "Later success"; given: Given[]; then: "failure" | "success" };
@@ -145,11 +146,14 @@ export class ConsultationSession {
     active.claimed = undefined;
   }
 
-  fail(job: string, generation: number): void {
+  fail(job: string, generation: number, reason: AgentFailure = "other"): void {
     const active = this.requireActive();
     if (!active.claimed || active.claimed !== job || active.generation !== generation) throw new FeedbackError(409, "The Agent error belongs to an expired consultation generation.");
     active.claimed = undefined;
-    active.reply = { kind: "error", text: "The isolated Agent could not answer. Check the Agent process and ask again." };
+    const text = reason === "authentication" ? "Check your Codex sign-in and ask again."
+      : reason === "unsupported-version" ? "This consultation requires Codex CLI 0.159.2."
+        : "The isolated Agent could not answer. Check the Agent process and ask again.";
+    active.reply = { kind: "error", text };
   }
 
   save(): void {

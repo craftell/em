@@ -126,6 +126,12 @@
       "prompt": "I saved the C-17 subscription consultation, restarted emviz, and the YAML changed. Can you apply it now using the normal feedback Agent?",
       "expected_output": "Explains the saved draft and earlier-revision warning, distinguishes the isolated consultation Agent from the normal file-editing feedback Agent, and does not apply, undo, or edit canonical YAML. States that the conversation is not restored and describes the Linux isolation prerequisites without exposing capabilities.",
       "files": []
+    },
+    {
+      "id": 22,
+      "prompt": "The subscription consultation says to check my Codex sign-in. Should I paste the error or authentication file here?",
+      "expected_output": "Explains that the isolated consultation reported an authentication failure and asks the user not to share error details, tokens, or authentication files. Notes that a separate fixed-prompt preflight may refresh the normal Codex sign-in and use model-service allowance. Does not claim the real service was verified or run a sign-in without permission.",
+      "files": []
     }
   ]
 }
