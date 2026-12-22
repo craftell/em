@@ -19,7 +19,7 @@ type ConsultationView = {
     pending: boolean;
     basedOnOlderRevision: boolean;
   };
-  saved?: { draft: Draft; basedOnOlderRevision: boolean };
+  saved?: { draft: Draft; draftDigest: string; basedOnOlderRevision: boolean; applyAvailable: boolean };
   comparisonUnavailable: boolean;
 };
 
@@ -40,19 +40,23 @@ export function ConsultationPanel({ enabled, token, revision, modelStale, node, 
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [applied, setApplied] = useState(false);
+  const [applyNeedsReview, setApplyNeedsReview] = useState(false);
   const sequence = useRef(0);
   const pendingVersion = useRef(0);
 
   const read = useCallback(async () => {
-    if (!enabled || !token) return;
+    if (!enabled || !token) return false;
     const version = ++sequence.current;
     try {
       const response = await apiFetch("/api/consultation", { headers: { "X-Emviz-Token": token }, cache: "no-store" });
       const body = await response.json();
       if (!response.ok) throw new Error(typeof body.error === "string" ? body.error : "Could not read the consultation.");
-      if (version === sequence.current) { setView(body as ConsultationView); setError(undefined); }
+      if (version === sequence.current) { setView(body as ConsultationView); setError(undefined); return true; }
+      return false;
     } catch (caught) {
       if (version === sequence.current) setError(caught instanceof Error ? caught.message : "Could not read the consultation.");
+      return false;
     }
   }, [enabled, token]);
 
@@ -67,6 +71,8 @@ export function ConsultationPanel({ enabled, token, revision, modelStale, node, 
     if (!token) return;
     const version = ++sequence.current;
     setError(undefined);
+    setApplied(false);
+    if (action !== "apply") setApplyNeedsReview(false);
     if (action !== "discard") { pendingVersion.current = version; setPending(true); }
     else { pendingVersion.current = 0; setPending(false); }
     try {
@@ -79,12 +85,16 @@ export function ConsultationPanel({ enabled, token, revision, modelStale, node, 
       if (!response.ok) throw new Error(typeof result.error === "string" ? result.error : "The consultation request failed.");
       if (version === sequence.current) {
         setView(result as ConsultationView);
+        if (action === "apply") setApplied(true);
         if (action === "message" || action === "discard") { setMessage(""); setEditing(false); }
       } else {
         void read();
       }
     } catch (caught) {
-      if (version === sequence.current) setError(caught instanceof Error ? caught.message : "The consultation request failed.");
+      if (version === sequence.current) {
+        setError(caught instanceof Error ? caught.message : "The consultation request failed.");
+        if (action === "apply") setApplyNeedsReview(true);
+      }
     } finally {
       if (pendingVersion.current === version) { pendingVersion.current = 0; setPending(false); }
     }
@@ -103,7 +113,7 @@ export function ConsultationPanel({ enabled, token, revision, modelStale, node, 
 
   return <section className="consultation-panel" aria-label="Subscription consultation">
     <h3>Subscription consultation</h3>
-    <p>This review does not write YAML. The separate feedback queue below can request file edits.</p>
+    <p>Review the saved draft before applying its two examples to YAML.</p>
     {!active && !saved ? <>
       <p>Select the subscription status query's latestFailureReason field to start.</p>
       <button type="button" disabled={!selected || !revision || modelStale || pending} onClick={() => void command("start", { nodeId: node?.id, revision, field })}>Start consultation</button>
@@ -134,7 +144,12 @@ export function ConsultationPanel({ enabled, token, revision, modelStale, node, 
         <p>Proposed</p><pre>{item.after}</pre>
       </article>)}
       {active?.proposed ? <button type="button" disabled={pending} onClick={() => void command("save")}>Save draft</button> : null}
-      <p>The canonical YAML is not changed by this review.</p>
+      {applied ? <p role="status">Applied the two examples to YAML.</p> : null}
+      {applyNeedsReview ? <button type="button" disabled={pending} onClick={() => { void read().then((ok) => { if (ok) setApplyNeedsReview(false); }); }}>Review saved draft again</button> : null}
+      {saved && saved.applyAvailable && (showSaved || justSaved) && !modelStale && !applyNeedsReview ? <>
+        <p>Do not save this file in another application at the same time. Simultaneous saves and power loss are not protected.</p>
+        <button type="button" disabled={pending} onClick={() => void command("apply", { draftId: saved.draft.id, draftDigest: saved.draftDigest })}>Apply to YAML</button>
+      </> : null}
     </> : null}
     {active || saved ? <button type="button" onClick={() => void command("discard")}>Discard consultation</button> : null}
     {pending ? <p role="status">Waiting for the consultation request.</p> : null}

@@ -7,6 +7,7 @@ import type { AddressInfo } from "node:net";
 import { afterEach, expect, it } from "vitest";
 import { consultationHandler } from "./consultationHttp.js";
 import { readSnapshot } from "./feedback.js";
+import { canonicalYamlRevision, ConsultationDraftStore, type ConsultationDraft } from "./consultationDraft.js";
 
 const repository = fileURLToPath(new URL("../../..", import.meta.url));
 const roots: string[] = [];
@@ -28,7 +29,7 @@ afterEach(async () => {
   for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
 });
 
-it("serves the requested review without a canonical write or an apply endpoint", async () => {
+it("keeps the canonical YAML unchanged until a reviewed draft is applied", async () => {
   const { project, state } = setup();
   const original = fs.readFileSync(path.join(project, source), "utf8");
   const snapshot = readSnapshot(project);
@@ -79,7 +80,7 @@ it("serves the requested review without a canonical write or an apply endpoint",
   const versionFailure = (await (await call("/api/consultation/agent/poll", undefined, true)).json()).request;
   expect((await call("/api/consultation/agent/fail", { job: versionFailure.job, generation: versionFailure.generation, reason: "unsupported-version" }, true)).status).toBe(200);
   expect((await (await call("/api/consultation")).json()).active.reply.text).toBe("This consultation requires Codex CLI 0.159.2.");
-  expect((await call("/api/consultation/apply", {})).status).toBe(404);
+  expect((await call("/api/consultation/apply", {})).status).toBe(400);
   expect(fs.readFileSync(path.join(project, source), "utf8")).toBe(original);
   const restarted = consultationHandler(project, "test-token", state);
   const secondServer = http.createServer((req, res) => { void restarted(req, res); });
@@ -87,4 +88,45 @@ it("serves the requested review without a canonical write or an apply endpoint",
   await new Promise<void>((resolve) => secondServer.listen(0, "127.0.0.1", resolve));
   const restored = await fetch(`http://127.0.0.1:${(secondServer.address() as AddressInfo).port}/api/consultation`, { headers: { "X-Emviz-Token": "test-token" } });
   expect((await restored.json()).saved.draft.cases[1].name).toBe("Later success");
+});
+
+it("rejects a same-ID draft change after GET before applying, as requested", async () => {
+  const { project, state } = setup();
+  const store = new ConsultationDraftStore(project, state);
+  const query = "SubscriptionStatusForCustomerAccount";
+  const draft: ConsultationDraft = {
+    version: 1, id: "subscription-c17", project: fs.realpathSync(project), sourcePath: source, query,
+    basedOn: canonicalYamlRevision(readSnapshot(project).files),
+    cases: [
+      { name: "Card declined", before: "", after: `Given: PaymentCollectionRequested → PaymentFailed (checkoutSessionId: C-17)\nThen: ${query}.paymentStatus indicates failure` },
+      { name: "Later success", before: "", after: `Given: PaymentCollectionRequested → PaymentFailed → PaymentCollected (checkoutSessionId: C-17)\nThen: ${query}.paymentStatus indicates success` }
+    ]
+  };
+  store.save(draft);
+  const handler = consultationHandler(project, "test-token", state);
+  const server = http.createServer((req, res) => { void handler(req, res); });
+  servers.push(server);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const get = () => fetch(origin + "/api/consultation", { headers: { "X-Emviz-Token": "test-token" } });
+  const post = (token: string, body: object) => fetch(origin + "/api/consultation/apply", {
+    method: "POST", headers: { "X-Emviz-Token": token, "Content-Type": "application/json" }, body: JSON.stringify(body)
+  });
+  const reviewed = (await (await get()).json()).saved;
+  expect(reviewed.applyAvailable).toBe(true);
+  const before = fs.readFileSync(path.join(project, source));
+  const updatedCase = { ...draft.cases[1], reviewNote: "Updated after review" };
+  const changed: ConsultationDraft = { ...draft, cases: [draft.cases[0], updatedCase] };
+  store.save(changed);
+  const request = { draftId: reviewed.draft.id, draftDigest: reviewed.draftDigest };
+  expect((await post(handler.agentToken, request)).status).toBe(403);
+  expect((await post("test-token", request)).status).toBe(409);
+  expect(fs.readFileSync(path.join(project, source))).toEqual(before);
+  expect(store.load()).toEqual(changed);
+  store.save(draft);
+  expect((await post("test-token", request)).status).toBe(200);
+  const after = fs.readFileSync(path.join(project, source));
+  expect(after.subarray(0, before.length)).toEqual(before);
+  expect((await post("test-token", request)).status).toBe(409);
+  expect(fs.readFileSync(path.join(project, source))).toEqual(after);
 });

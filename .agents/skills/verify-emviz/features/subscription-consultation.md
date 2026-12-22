@@ -32,6 +32,27 @@ The test retains screenshots, accessibility snapshots, and `verification.json`
 in `EMVIZ_EVIDENCE_DIR`. Keep that directory outside the checkout. The test
 stops its server and Agent and deletes its disposable project.
 
+## Apply the saved draft
+
+On Linux with local ext4, after building the CLI, run:
+
+```sh
+EMVIZ_EVIDENCE_DIR="$EVIDENCE_DIR" node --test packages/app/tests/consultation-apply.browser.mjs
+```
+
+The journey creates disposable projects and uses the real CLI and Chromium.
+It submits structured mock Agent responses through the isolated Agent protocol,
+then reviews and applies the saved examples through the browser. It checks the
+original and resulting YAML bytes, preserved draft, duplicate refusal, and an
+independent save before apply. It pauses the real CLI immediately before and
+after rename, sends `SIGKILL`, restarts the CLI, and checks the complete YAML
+and restored draft. It also changes the draft and YAML separately after the
+temporary file is closed but before the final comparison, and verifies that
+both changes cause refusal. Screenshots, YAML files, draft files, and
+`apply-verification.json` remain in the evidence directory. No real model
+service is contacted. Power loss and simultaneous external saves between the
+final comparison and rename are outside this journey.
+
 The draft-store regression also checks the consultation-start failure caused by
 an empty ancestor `.git` directory. It saves and reloads a draft under that
 ancestor, and checks that an actual Git repository and a separate Git directory

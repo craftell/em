@@ -41,7 +41,10 @@ unexecuted. Synthetic gesture checks are not physical-device verification.
 
 The [subscription consultation journey](features/subscription-consultation.md)
 passed with a deterministic OS-isolated mock Agent and the built CLI on Linux
-on 2026-12-22. It does not verify a real model service or sign-in.
+on 2026-12-22. The apply journey also exercised explicit C-17 application,
+rejection after a separate edit, duplicate requests, and forced termination
+before and after replacement with disposable ext4 files. Neither journey
+verifies a real model service or sign-in.
 
 Read the [feature map](features/README.md) before choosing a journey. Use a checkout containing the feedback implementation.
 
