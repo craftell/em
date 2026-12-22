@@ -33,4 +33,5 @@ await build({
 });
 
 fs.chmodSync(path.resolve(outDir, "index.js"), 0o755);
+fs.copyFileSync(path.resolve(packageRoot, "src/consultation-sandbox.py"), path.resolve(outDir, "consultation-sandbox.py"));
 fs.cpSync(appDist, path.resolve(outDir, "app"), { recursive: true });

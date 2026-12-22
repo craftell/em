@@ -737,6 +737,9 @@ async function openFeedbackSession(project, diff) {
   await page.route("**/api/*", (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/session") return route.fulfill({ json: snapshot });
+    if (path === "/api/consultation" && route.request().method() === "GET") {
+      return route.fulfill({ json: { comparisonUnavailable: false } });
+    }
     requests.push({ path, method: route.request().method() });
     return route.fulfill({ status: 404, body: "" });
   });

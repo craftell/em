@@ -63,6 +63,22 @@ queries, fragments, DNS destinations, and redirects. Use exactly the returned
 `pnpm dev` starts Vite's manual-import development app. It is separate from the
 project server and this CLI option.
 
+## Subscription consultation
+
+A separate review-only consultation supports the `SubscriptionStatusForCustomerAccount.latestFailureReason` example. It asks for the audience, then lets the user review two C-17 payment-status cases, save the proposal, and restore it after closing or restarting the viewer. It warns if the model YAML changed. Discard removes the saved proposal. Conversation history is not restored, and this workflow has no apply, undo, or canonical YAML write endpoint.
+
+The user starts a separate consultation Agent. The server does not invoke a model provider. On Linux, the Agent runner requires Python 3, Landlock ABI 3 or later, and a statically linked Codex-compatible executable. It receives the question and limited C-17 context without access to the model files or a shell. The runner can read the existing Codex authentication file and the external Agent contacts its configured model service. The executable and service must be trusted. Other operating systems and real model-service compatibility have not been verified.
+
+`emviz open` returns a separate `consultationToken`. Keep it private, as with the feedback token. Set it in `EMVIZ_CONSULT_TOKEN` without putting its value in shell history, then start:
+
+```sh
+emviz consult-agent --url "$URL" --project "$PROJECT_DIR" --agent "$CODEX_EXECUTABLE"
+```
+
+The project must match the open server. The Agent runner stops on SIGINT or SIGTERM. The regular feedback Agent uses a different capability and can edit YAML; do not use it for this review-only proposal.
+
+Drafts use versioned JSON outside Git. Linux uses `${XDG_STATE_HOME:-~/.local/state}/emviz/drafts`; macOS uses `~/Library/Application Support/emviz/drafts`; Windows uses `%LOCALAPPDATA%\\emviz\\drafts`. The filename is keyed to the canonical project path, so moving the project does not move its draft. The store is replaceable, but the current format has no migration or multi-server coordination. Process termination recovery was checked; power loss and simultaneous independent servers were not.
+
 ## External-agent commands
 
 These commands connect an agent that the user starts separately. The server does not invoke an LLM, call a model provider, or edit canonical YAML on the agent's behalf.

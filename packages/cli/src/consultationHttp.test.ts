@@ -1,0 +1,79 @@
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import type { AddressInfo } from "node:net";
+import { afterEach, expect, it } from "vitest";
+import { consultationHandler } from "./consultationHttp.js";
+import { readSnapshot } from "./feedback.js";
+
+const repository = fileURLToPath(new URL("../../..", import.meta.url));
+const roots: string[] = [];
+const servers: http.Server[] = [];
+const source = "event-model/features/subscription-checkout/view-subscription-status/view-subscription-status.slice.yaml";
+
+function setup() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "emviz-consultation-http-"));
+  roots.push(root);
+  const project = path.join(root, "project");
+  fs.mkdirSync(project);
+  fs.cpSync(path.join(repository, ".event-modeling"), path.join(project, ".event-modeling"), { recursive: true });
+  fs.cpSync(path.join(repository, "event-model"), path.join(project, "event-model"), { recursive: true });
+  return { project, state: path.join(root, "state") };
+}
+
+afterEach(async () => {
+  await Promise.all(servers.splice(0).map((server) => new Promise<void>((resolve) => { server.closeAllConnections(); server.close(() => resolve()); })));
+  for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
+});
+
+it("serves the requested review without a canonical write or an apply endpoint", async () => {
+  const { project, state } = setup();
+  const original = fs.readFileSync(path.join(project, source), "utf8");
+  const snapshot = readSnapshot(project);
+  const node = snapshot.project.nodes.find((item) => item.type === "query" && item.label === "SubscriptionStatusForCustomerAccount");
+  if (!node) throw new Error("The subscription status fixture is missing.");
+  const handler = consultationHandler(project, "test-token", state);
+  const candidate = { kind: "proposal", cases: [
+    { name: "Card declined", given: [{ event: "PaymentCollectionRequested", checkoutSessionId: "C-17" }, { event: "PaymentFailed", checkoutSessionId: "C-17" }], then: "failure" },
+    { name: "Later success", given: [{ event: "PaymentCollectionRequested", checkoutSessionId: "C-17" }, { event: "PaymentFailed", checkoutSessionId: "C-17" }, { event: "PaymentCollected", checkoutSessionId: "C-17" }], then: "success" }
+  ] };
+  const server = http.createServer((req, res) => { void handler(req, res).then((handled) => { if (!handled) { res.statusCode = 404; res.end(); } }); });
+  servers.push(server);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const call = (route: string, body?: object, agent = false) => fetch(origin + route, {
+    method: body ? "POST" : "GET",
+    headers: { "X-Emviz-Token": agent ? handler.agentToken : "test-token", ...(body ? { "Content-Type": "application/json" } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {})
+  });
+  expect((await fetch(origin + "/api/consultation")).status).toBe(403);
+  expect((await call("/api/consultation/start", { nodeId: node.id, revision: snapshot.revision, field: "latestFailureReason" })).status).toBe(200);
+  await call("/api/consultation/message", { message: "I want to show the reason for failure." });
+  expect((await call("/api/consultation/agent/poll")).status).toBe(403);
+  expect((await call("/api/consultation", undefined, true)).status).toBe(403);
+  const first = (await (await call("/api/consultation/agent/poll", undefined, true)).json()).request;
+  expect((await call("/api/consultation/agent/reply", { job: first.job, generation: first.generation, result: { kind: "clarification", audience: "customer-or-support" } }, true)).status).toBe(200);
+  expect((await (await call("/api/consultation")).json()).active.reply.text).toBe("Is this for customers, and should they see only whether payment succeeded?");
+  await call("/api/consultation/retarget", {});
+  const second = (await (await call("/api/consultation/agent/poll", undefined, true)).json()).request;
+  expect((await call("/api/consultation/agent/reply", { job: second.job, generation: second.generation, result: candidate }, true)).status).toBe(200);
+  const payload = await (await call("/api/consultation")).json();
+  expect(payload.active.proposed.cases.map((item: { name: string }) => item.name)).toEqual(["Card declined", "Later success"]);
+  expect((await call("/api/consultation/save", {})).status).toBe(200);
+  await call("/api/consultation/message", { message: "Please check the customer payment status again." });
+  const failed = (await (await call("/api/consultation/agent/poll", undefined, true)).json()).request;
+  expect((await call("/api/consultation/agent/fail", { job: failed.job, generation: failed.generation }, true)).status).toBe(200);
+  const afterFailure = await (await call("/api/consultation")).json();
+  expect(afterFailure.active.reply.text).toBe("The isolated Agent could not answer. Check the Agent process and ask again.");
+  expect(afterFailure.saved.draft.cases[1].name).toBe("Later success");
+  expect((await call("/api/consultation/apply", {})).status).toBe(404);
+  expect(fs.readFileSync(path.join(project, source), "utf8")).toBe(original);
+  const restarted = consultationHandler(project, "test-token", state);
+  const secondServer = http.createServer((req, res) => { void restarted(req, res); });
+  servers.push(secondServer);
+  await new Promise<void>((resolve) => secondServer.listen(0, "127.0.0.1", resolve));
+  const restored = await fetch(`http://127.0.0.1:${(secondServer.address() as AddressInfo).port}/api/consultation`, { headers: { "X-Emviz-Token": "test-token" } });
+  expect((await restored.json()).saved.draft.cases[1].name).toBe("Later success");
+});

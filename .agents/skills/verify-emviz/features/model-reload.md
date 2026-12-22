@@ -40,7 +40,8 @@ and its own server, then removes the project.
 5. Restore the last valid content. The alert must clear, and no update notice
    may appear because the shown model did not change.
 6. Queue and send feedback on **Register**. The test agent edits the slice and
-   replies. Open **Turn diff**. No post-reply notice may appear yet.
+   replies. Confirm the update notice appears, then open **Turn diff**. The
+   update notice must clear, and no post-reply notice may appear yet.
 7. Edit the slice by hand after the reply. Confirm that the **Changed after
    reply** notice appears, that **Turn diff** still shows the reply-time model,
    and that no update notice appears. Open **Details**; the notice must remain.

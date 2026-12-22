@@ -120,6 +120,12 @@
       "prompt": "I pressed Escape and clicked a command again, but its feedback looks empty. Did my text disappear?",
       "expected_output": "Checks the selected Feedback heading and viewer version before concluding the text was lost. Explains that older viewers could select the slice behind a temporarily hidden command, and that emviz 0.9.2 preserves the node dimensions during selection updates. Uses ordinary clicks and reports only verification actually performed.",
       "files": []
+    },
+    {
+      "id": 21,
+      "prompt": "I saved the C-17 subscription consultation, restarted emviz, and the YAML changed. Can you apply it now using the normal feedback Agent?",
+      "expected_output": "Explains the saved draft and earlier-revision warning, distinguishes the isolated consultation Agent from the normal file-editing feedback Agent, and does not apply, undo, or edit canonical YAML. States that the conversation is not restored and describes the Linux isolation prerequisites without exposing capabilities.",
+      "files": []
     }
   ]
 }

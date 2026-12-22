@@ -1581,6 +1581,59 @@ pre {
   border-radius: 6px;
 }
 
+.consultation-panel {
+  margin-top: 16px;
+  padding: 14px 0;
+  border-top: 1px solid #e2e8f0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.consultation-panel p,
+.consultation-panel strong {
+  overflow-wrap: anywhere;
+}
+
+.consultation-panel h3,
+.consultation-panel h4,
+.consultation-panel h5 {
+  margin: 12px 0 6px;
+}
+
+.consultation-panel label {
+  display: block;
+  margin: 10px 0 6px;
+  font-weight: 700;
+}
+
+.consultation-panel textarea {
+  width: 100%;
+  min-height: 86px;
+  padding: 9px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  font: inherit;
+  resize: vertical;
+}
+
+.consultation-panel pre {
+  max-width: 100%;
+  padding: 8px;
+  overflow: auto;
+  border-radius: 6px;
+  background: #f8fafc;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.consultation-panel code {
+  overflow-wrap: anywhere;
+}
+
+.consultation-panel button {
+  margin: 4px 6px 4px 0;
+}
+
 .feedback-composer {
   margin-top: 16px;
   padding: 14px 0;

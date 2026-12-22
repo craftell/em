@@ -25,6 +25,7 @@ import { browserImportRoot, canvasStorageKey, readCollapsedStories, stableStoryI
 import { timelineForView } from "./timeline";
 import { actorOptions, pruneActorFilter, screenActors, type ActorFilter } from "./actors";
 import { AgentPanel, useFeedbackSession, type SessionController } from "./feedback";
+import { ConsultationPanel } from "./consultation";
 import { changedAfterReply, diskUpdate, diskUpdateSummary, loadFailure, type DiskUpdate, type DisplayedModel } from "./modelUpdates";
 import { emptyFeedbackWorkspace, reconcileFeedbackQueue, restoreFeedbackWorkspace, serializeFeedbackWorkspace, type FeedbackQueue, type FeedbackWorkspace } from "./feedbackQueue";
 import { connectionsAfter, connectionsBefore, feedbackDraftKey, previousNodeFor, resolveSelection, selectionForNode, updateFeedbackDraft, type FeedbackView, type NodeSelection } from "./feedbackState";
@@ -1017,6 +1018,7 @@ function FlowWorkspace() {
     const key = snapshotKey!;
     if (appliedSnapshot.current?.key === key) return;
     const firstSnapshot = !appliedSnapshot.current;
+    if (appliedSnapshot.current && appliedSnapshot.current.view !== view) setDiskNotice(undefined);
     if (appliedSnapshot.current && appliedSnapshot.current.sessionId !== snapshot.sessionId) {
       setSelection(undefined);
       setGwtListSelection(undefined);
@@ -1445,7 +1447,10 @@ function FlowWorkspace() {
             message={draftKey ? drafts[draftKey]?.message ?? "" : ""}
             onMessageChange={changeDraft}
             onAdded={(message) => changeDraft("", message)}
-            queue={queue} onQueueChange={setQueue} storageNeedsReview={Boolean(feedbackWorkspace.recoveryWarning)} />
+            queue={queue} onQueueChange={setQueue} storageNeedsReview={Boolean(feedbackWorkspace.recoveryWarning)}
+            consultation={<ConsultationPanel enabled={!window.__EMVIZ_EXPORT__ && sourceMode === "remote" && view === "current"}
+              token={session.snapshot?.token} revision={session.snapshot?.revision} modelStale={Boolean(session.snapshot?.stale)} node={selectedNode} field={selectedFieldName}
+              nodes={project?.nodes ?? []} onFocus={(id) => focusNode(id, true, true)} />} />
         </>}
         gwtList={gwtList}
         onGwtList={showGwtList}

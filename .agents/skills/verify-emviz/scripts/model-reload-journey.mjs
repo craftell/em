@@ -232,9 +232,10 @@ try {
   await copyFile(sliceFile, join(evidence, "fixture", "04-agent-edit.slice.yaml"));
   await cli("reply", polled.request.id, "Added displayName to Register.", ...credentials(), "--agent", agent);
   await waitFor(async () => (await snapshot()).feedback.status === "completed", "the reply must complete the request");
+  await updateNotice.waitFor({ timeout: 8000 });
   const views = page.getByRole("group", { name: "Model view" });
   await views.getByRole("button", { name: "Turn diff", exact: true }).click();
-  await page.waitForTimeout(1500);
+  await updateNotice.waitFor({ state: "detached", timeout: 2000 });
   const turnNotice = page.getByRole("status", { name: "Changed after reply" });
   assert.equal(await turnNotice.count(), 0, "no notice before any post-reply edit");
   await capture(page, "05-turn-diff-at-reply");
