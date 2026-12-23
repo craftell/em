@@ -1,7 +1,8 @@
 # Processor external input and output lanes
 
 This journey covers CLI Current with explicit `screen.external_io` declarations.
-The real-CLI journey has not yet been executed for this feature.
+The journey has been run with the real CLI and Chromium against an isolated model.
+The editing check covered one YAML document edit, not every editing Tool.
 
 ## Setup
 

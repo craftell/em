@@ -176,7 +176,7 @@ Follow the [lane journey](features/actor-domain-lanes.md) for the CLI Current vi
 ## Verify Processor external input and output lanes
 
 Follow the [external I/O lane journey](features/external-io-lanes.md).
-The real-CLI journey is not yet recorded for this feature.
+The journey has been run against an isolated model with the real CLI and Chromium.
 
 ## Verify screen links
 
