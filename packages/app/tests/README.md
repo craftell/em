@@ -100,8 +100,9 @@ or a prior-release pass as a real-device verification.
 
 Run `pnpm --filter @emviz/app test:browser:validation` after `pnpm build`.
 The built CLI serves a disposable copy of the repository model. Chromium checks
-that the validation trigger and count leave the guide visible and that a
-normal click opens the findings. See the
+that the validation trigger and count leave the guide visible at desktop widths.
+At narrow widths, a normal click closes Validation while Details stays selected.
+See the
 [Canvas validation journey](../../../.agents/skills/verify-emviz/features/canvas-validation.md).
 
 ## Connection identity regression

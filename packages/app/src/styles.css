@@ -365,6 +365,18 @@ button[aria-pressed="true"] {
   max-width: calc(100vw - 32px);
 }
 
+.app-shell:not(.diff-mode) .validation-drawer {
+  width: min(360px, calc(100% - var(--canvas-right) - 16px));
+}
+
+@media (max-width: 650px) {
+  .app-shell:not(.diff-mode) .validation-drawer {
+    z-index: 16;
+    width: 100%;
+    background: #fff;
+  }
+}
+
 .app-shell.diff-mode .validation-drawer {
   left: 332px;
 }
