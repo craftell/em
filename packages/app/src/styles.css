@@ -2094,5 +2094,6 @@ pre {
 .external-marker strong, .external-marker span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .scene-branch-label { white-space: pre-wrap; position: absolute; background: #fff; border: 1px solid #7c3aed; border-radius: 4px; padding: 2px 6px; font-size: 13px; }
+.react-flow__controls-interactive { order: 1; }
 .scene-links { border-top: 1px solid #dbe3ee; margin-top: 12px; padding-top: 4px; overflow-wrap: anywhere; }
 .scene-links p { margin: 6px 0; }

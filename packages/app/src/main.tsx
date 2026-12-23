@@ -4,6 +4,7 @@ import {
   Background,
   BaseEdge,
   Controls,
+  ControlButton,
   EdgeLabelRenderer,
   Handle,
   ReactFlow,
@@ -322,10 +323,22 @@ function SceneBranchEdge(props: EdgeProps) {
     }
     return top - offset;
   });
+  const branchIndex = useStore((state) => {
+    let index = 0;
+    for (const edge of state.edges) {
+      if (edge.id === props.id) break;
+      if (edge.type === "sceneBranchEdge" && !edge.hidden && !edge.data?.dashed) index++;
+    }
+    return index;
+  });
   const [a, b, c, d] = eventModelCurve(props);
+  const laneY = Math.min(labelTop, props.sourceY, props.targetY) - 12;
+  const sourceLaneX = props.sourceX + (branchIndex + 1) * 30;
+  const targetLaneX = props.targetX - (branchIndex + 1) * 30;
+  const path = data.dashed ? `M ${a} C ${b} ${c} ${d}` : `M ${props.sourceX} ${props.sourceY} C ${sourceLaneX} ${props.sourceY}, ${sourceLaneX} ${props.sourceY}, ${sourceLaneX} ${props.sourceY - 24} L ${sourceLaneX} ${laneY} L ${targetLaneX} ${laneY} L ${targetLaneX} ${props.targetY - 24} C ${targetLaneX} ${props.targetY}, ${targetLaneX} ${props.targetY}, ${props.targetX} ${props.targetY}`;
   return <>
-    <BaseEdge path={`M ${a} C ${b} ${c} ${d}`} markerEnd={props.markerEnd} style={{ stroke: "#7c3aed", strokeWidth: 2, strokeDasharray: data.dashed ? "6 4" : undefined }} />
-    {!data.dashed ? <EdgeLabelRenderer><div className="scene-branch-label nodrag nopan" style={{ transform: `translate(-50%, -100%) translate(${(props.sourceX + props.targetX) / 2}px, ${Math.min(labelTop, props.sourceY, props.targetY) - 12}px)` }}>{data.condition}</div></EdgeLabelRenderer> : null}
+    <BaseEdge path={path} markerEnd={props.markerEnd} style={{ stroke: "#7c3aed", strokeWidth: 2, strokeDasharray: data.dashed ? "6 4" : undefined }} />
+    {!data.dashed ? <EdgeLabelRenderer><div className="scene-branch-label nodrag nopan" data-edge-id={props.id} style={{ transform: `translate(-50%, -100%) translate(${(sourceLaneX + targetLaneX) / 2}px, ${laneY - 3}px)` }}>{data.condition}</div></EdgeLabelRenderer> : null}
   </>;
 }
 
@@ -1130,7 +1143,24 @@ function FlowWorkspace() {
   const [hoveredEdgeId, setHoveredEdgeId] = useState<string>();
   const [selectedFieldName, setSelectedFieldName] = useState<string>();
   const [validationOpen, setValidationOpen] = useState(false);
-  const { setCenter, fitView, getInternalNode, getViewport, setViewport } = useReactFlow();
+  const { setCenter, fitView, fitBounds, getNodes, getNodesBounds, screenToFlowPosition, getInternalNode, getViewport, setViewport } = useReactFlow();
+  const fitCanvas = useCallback((options: ReturnType<typeof fitOptions>) => {
+    const labels = [...document.querySelectorAll<HTMLElement>(".scene-branch-label")];
+    const nodes = getNodes().filter((node) => !node.hidden);
+    if (!labels.length || !nodes.length) return fitView(options);
+    const bounds = getNodesBounds(nodes);
+    let left = bounds.x, top = bounds.y, right = bounds.x + bounds.width, bottom = bounds.y + bounds.height;
+    for (const label of labels) {
+      const rect = label.getBoundingClientRect();
+      const a = screenToFlowPosition({ x: rect.left, y: rect.top });
+      const b = screenToFlowPosition({ x: rect.right, y: rect.bottom });
+      left = Math.min(left, a.x); top = Math.min(top, a.y);
+      right = Math.max(right, b.x); bottom = Math.max(bottom, b.y);
+    }
+    const width = document.querySelector<HTMLElement>(".react-flow")?.clientWidth ?? 1;
+    const padding = typeof options.padding === "number" ? options.padding : (LANE_LABEL_GUTTER + 8) / width;
+    return fitBounds({ x: left, y: top, width: right - left, height: bottom - top }, { padding, duration: options.duration });
+  }, [fitBounds, fitView, getNodes, getNodesBounds, screenToFlowPosition]);
   const [travelNotice, setTravelNotice] = useState<string>();
   const pendingViewport = useRef<CanvasPlace | undefined>(undefined);
   const [view, setView] = useState<FeedbackView>("current");
@@ -1152,7 +1182,7 @@ function FlowWorkspace() {
       setReport(window.__EMVIZ_EXPORT__.report);
       setDiff(window.__EMVIZ_EXPORT__.diff);
       setLoadState("ready");
-      window.setTimeout(() => void fitView({ padding: 0.18, duration: 300 }), 50);
+      window.setTimeout(() => void fitCanvas({ padding: 0.18, duration: 300 }), 50);
       return;
     }
 
@@ -1170,12 +1200,12 @@ function FlowWorkspace() {
       setDiff(diffPayload);
       setLoadState("ready");
       const restoredView = !diffPayload ? readLaneView(canvasStorageKey(model, undefined, "lane-view")) : "off";
-      window.setTimeout(() => void fitView(fitOptions(restoredView)), 50);
+      window.setTimeout(() => void fitCanvas(fitOptions(restoredView)), 50);
     }).catch(() => {
       if (!cancelled) setLoadState("import");
     });
     return () => { cancelled = true; };
-  }, [fitView, session.connection, sourceMode]);
+  }, [fitCanvas, session.connection, sourceMode]);
 
   useEffect(() => {
     const snapshot = session.snapshot;
@@ -1203,9 +1233,9 @@ function FlowWorkspace() {
     setHoveredEdgeId(undefined);
     if (firstSnapshot) {
       const restoredView = !snapshot.diff ? readLaneView(canvasStorageKey(snapshot.project, undefined, "lane-view")) : "off";
-      window.setTimeout(() => void fitView(fitOptions(restoredView)), 50);
+      window.setTimeout(() => void fitCanvas(fitOptions(restoredView)), 50);
     }
-  }, [fitView, session.snapshot, session.snapshotView, snapshotKey, view]);
+  }, [fitCanvas, session.snapshot, session.snapshotView, snapshotKey, view]);
 
   useEffect(() => {
     if (!diskNotice) return;
@@ -1562,19 +1592,19 @@ function FlowWorkspace() {
       setForwardStack([]);
       setLoadState("ready");
       setImportError(undefined);
-      window.setTimeout(() => void fitView({ padding: 0.18, duration: 300 }), 50);
+      window.setTimeout(() => void fitCanvas({ padding: 0.18, duration: 300 }), 50);
     }).catch((error) => {
       setImportError(error instanceof Error ? error.message : String(error));
       setLoadState("import");
     });
-  }, [fitView]);
+  }, [fitCanvas]);
 
   const changeLaneView = (next: LaneView) => {
     if (!project || next === laneView) return;
     const key = canvasStorageKey(project, timelineId, "lane-view");
     setLaneViewByScope((current) => new Map(current).set(key, next));
     writeLaneView(key, next);
-    if (laneView === "off" || next === "off") window.setTimeout(() => void fitView(fitOptions(next)), 50);
+    if (laneView === "off" || next === "off") window.setTimeout(() => void fitCanvas(fitOptions(next)), 50);
   };
 
   if (loadState === "import") {
@@ -1605,7 +1635,7 @@ function FlowWorkspace() {
             setForwardStack([]);
             setHoveredEdgeId(undefined);
             setSelectedFieldName(undefined);
-            window.setTimeout(() => void fitView(fitOptions(laneViewFor(event.target.value || undefined))), 50);
+            window.setTimeout(() => void fitCanvas(fitOptions(laneViewFor(event.target.value || undefined))), 50);
           }}>
             <option value="">All stories</option>
             {project.timelines?.map((timeline) => <option key={timeline.id} value={timeline.id}>{timeline.name} · {timeline.path}</option>)}
@@ -1814,7 +1844,11 @@ function FlowWorkspace() {
           <Background gap={18} size={1} />
           <LaneBands bands={flow.bands} markers={flow.externalMarkers} />
           <ExternalMarkers markers={flow.externalMarkers} />
-          <Controls {...(laneView !== "off" ? { fitViewOptions: fitOptions(laneView) } : {})} />
+          <Controls showFitView={false}>
+            <ControlButton aria-label="Fit View" title="Fit View" onClick={() => void fitCanvas(fitOptions(laneView))}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5v2H6v3H4zm11-5h5v5h-2V6h-3V4zM4 15h2v3h3v2H4v-5zm14 0h2v5h-5v-2h3v-3z" /></svg>
+            </ControlButton>
+          </Controls>
         </ReactFlow>
         </GwtActions.Provider>
         </StoryActions.Provider>

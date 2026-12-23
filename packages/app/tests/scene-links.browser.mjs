@@ -65,6 +65,30 @@ before(async () => {
 });
 after(async () => { await browser?.close(); await server?.close(); });
 
+async function waitForViewport(page) {
+  await page.evaluate(() => new Promise((resolve) => {
+    let last = "", stable = 0;
+    const frame = () => {
+      const current = getComputedStyle(document.querySelector(".react-flow__viewport")).transform;
+      stable = current === last ? stable + 1 : 0;
+      last = current;
+      if (stable >= 4) resolve(); else requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }));
+}
+
+async function conditionsInsideCanvas(page, count) {
+  await page.waitForFunction((expected) => {
+    const canvas = document.querySelector(".react-flow")?.getBoundingClientRect();
+    const labels = [...document.querySelectorAll(".scene-branch-label")];
+    return canvas && labels.length === expected && labels.every((label) => {
+      const rect = label.getBoundingClientRect();
+      return rect.left >= canvas.left && rect.right <= canvas.right && rect.top >= canvas.top && rect.bottom <= canvas.bottom;
+    });
+  }, count);
+}
+
 test("approved request: trace removal to L1 and return to its scene", async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
@@ -204,6 +228,41 @@ timelines:
     const zero = page.locator(".scene-branch-label").filter({ hasText: "Available stock is zero" });
     await positive.waitFor();
     await zero.waitFor();
+    const associations = await page.locator(".scene-branch-label").evaluateAll((labels) => labels.map((label) => {
+      const edge = [...document.querySelectorAll(".react-flow__edge.scene-branch")].find((item) => item.getAttribute("data-id") === label.getAttribute("data-edge-id"));
+      const path = edge?.querySelector(".react-flow__edge-path");
+      if (!path) return undefined;
+      const rect = label.getBoundingClientRect(), matrix = path.getScreenCTM();
+      if (!matrix) return undefined;
+      const length = path.getTotalLength();
+      return Math.min(...Array.from({ length: 201 }, (_, index) => {
+        const point = path.getPointAtLength(length * index / 200).matrixTransform(matrix);
+        return Math.hypot(point.x - (rect.left + rect.width / 2), point.y - rect.bottom);
+      }));
+    }));
+    assert.equal(associations.length, 2);
+    assert.ok(associations.every((distance) => distance !== undefined && distance < 12), `each condition must be beside its own arrow: ${JSON.stringify(associations)}`);
+    const shared = await page.locator(".scene-branch-label").evaluateAll((labels) => {
+      const paths = labels.map((label) => [...document.querySelectorAll(".react-flow__edge.scene-branch")].find((edge) => edge.getAttribute("data-id") === label.getAttribute("data-edge-id"))?.querySelector(".react-flow__edge-path"));
+      if (paths.some((path) => !path)) return -1;
+      const samples = paths.map((path) => {
+        const length = path.getTotalLength(), matrix = path.getScreenCTM();
+        return Array.from({ length: 181 }, (_, index) => path.getPointAtLength(length * (index + 10) / 200).matrixTransform(matrix));
+      });
+      const threshold = Math.abs(paths[0].getScreenCTM().a) * 2;
+      return samples[0].filter((a) => samples[1].some((b) => Math.hypot(a.x - b.x, a.y - b.y) < threshold)).length;
+    });
+    assert.ok(shared >= 0 && shared < 5, `different branches must not share a long arrow section: ${shared}`);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "Fit View", exact: true }).click();
+    await waitForViewport(page);
+    await conditionsInsideCanvas(page, 2);
+    for (const lane of ["集約", "展開", "現行配置"]) {
+      await page.getByRole("button", { name: lane, exact: true }).click();
+      await waitForViewport(page);
+      await conditionsInsideCanvas(page, 2);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
     const [positiveBox, zeroBox] = await page.locator(".scene-branch-label").evaluateAll((labels) => ["Available stock is at least one", "Available stock is zero"].map((text) => {
       const rect = labels.find((label) => label.textContent.includes(text))?.getBoundingClientRect();
       return rect && { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
