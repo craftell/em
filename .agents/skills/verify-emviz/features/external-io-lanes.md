@@ -24,7 +24,8 @@ identifiers from the existing model or contact providers.
    viewport with multiple markers. Check that labels avoid markers, each arrow
    ends visibly at its target boundary, and every path stays visible when one
    Processor has multiple external systems in the same direction. Check that
-   external markers do not cover the Processor's existing connections.
+   external markers do not cover the Processor's existing connections, and
+   their detours do not share a line with external connections.
 4. Open the copy without declarations. Confirm no external marker is inferred
    from Processor names, GWT, missing Events or Timeline boundaries. With the
    declared copy, check diff, manual import, and offline export retain their

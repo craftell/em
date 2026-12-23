@@ -486,6 +486,12 @@ export function toFlow(
     const y = rows.markers?.get(marker);
     return processor && visibleNodeIds.has(marker.processorId) && y !== undefined ? [{ ...marker, y, processorX: processor.x, processorY: processor.y }] : [];
   });
+  const markersByProcessor = new Map<string, typeof visibleExternalMarkers>();
+  for (const marker of visibleExternalMarkers) {
+    const markers = markersByProcessor.get(marker.processorId) ?? [];
+    markers.push(marker);
+    markersByProcessor.set(marker.processorId, markers);
+  }
   const endpoint = (id: string): string => {
     const storyId = membership.stableStoryByNode.get(id);
     return storyId && collapsedStoryIds.has(storyId) ? storyNodeIds.get(storyId) ?? id : id;
@@ -508,7 +514,10 @@ export function toFlow(
     const diffColor = diffEdgeColor(diffStatus);
     const sourceSlice = membership.sliceByNode.get(edge.source);
     const sourceStory = membership.stableStoryByNode.get(edge.source);
-    const externalObstacles = visibleExternalMarkers.filter((marker) => marker.processorId === edge.source || marker.processorId === edge.target);
+    const externalObstacles = [
+      ...(markersByProcessor.get(edge.source) ?? []),
+      ...(edge.target === edge.source ? [] : markersByProcessor.get(edge.target) ?? [])
+    ];
     const { sourceSide, targetSide, route } = proxy
       ? { sourceSide: "right", targetSide: "left", route: "event-read" }
       : routedSides(

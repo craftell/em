@@ -196,7 +196,9 @@ function positionVector(position: Position): { x: number; y: number } {
   return { x: -1, y: 0 };
 }
 
-function eventModelPath({
+type Curve = [[number, number], [number, number], [number, number], [number, number]];
+
+function eventModelCurve({
   sourceX,
   sourceY,
   targetX,
@@ -204,7 +206,7 @@ function eventModelPath({
   sourcePosition,
   targetPosition,
   data
-}: EdgeProps): string {
+}: EdgeProps): Curve {
   const route = data as EdgeRoute | undefined;
   const dx = targetX - sourceX;
   const dy = targetY - sourceY;
@@ -216,24 +218,24 @@ function eventModelPath({
     const sourceDirection = sourcePosition === Position.Top ? -1 : 1;
     const targetDirection = targetPosition === Position.Bottom ? 1 : -1;
     const lift = Math.max(72, Math.min(150, Math.abs(dy) * 0.65));
-    return `M ${sourceX},${sourceY} C ${sourceX},${sourceY + sourceDirection * lift} ${targetX},${targetY + targetDirection * lift} ${targetX},${targetY}`;
+    return [[sourceX, sourceY], [sourceX, sourceY + sourceDirection * lift], [targetX, targetY + targetDirection * lift], [targetX, targetY]];
   }
 
   if (route?.route === "event-read") {
     const sourceVector = positionVector(sourcePosition);
     const targetVector = positionVector(targetPosition);
-    return `M ${sourceX},${sourceY} C ${sourceX + sourceVector.x * bend},${sourceY + sourceVector.y * bend} ${targetX + targetVector.x * bend},${targetY + targetVector.y * bend} ${targetX},${targetY}`;
+    return [[sourceX, sourceY], [sourceX + sourceVector.x * bend, sourceY + sourceVector.y * bend], [targetX + targetVector.x * bend, targetY + targetVector.y * bend], [targetX, targetY]];
   }
 
   if (sourcePosition === Position.Bottom || sourcePosition === Position.Top) {
     const sourceDirection = sourcePosition === Position.Top ? -1 : 1;
     const targetDirection = targetPosition === Position.Top ? -1 : 1;
-    return `M ${sourceX},${sourceY} C ${sourceX},${sourceY + sourceDirection * verticalBend} ${targetX},${targetY + targetDirection * verticalBend} ${targetX},${targetY}`;
+    return [[sourceX, sourceY], [sourceX, sourceY + sourceDirection * verticalBend], [targetX, targetY + targetDirection * verticalBend], [targetX, targetY]];
   }
 
   const sourceDirection = sourcePosition === Position.Left ? -1 : 1;
   const targetDirection = targetPosition === Position.Left ? -1 : 1;
-  return `M ${sourceX},${sourceY} C ${sourceX + sourceDirection * horizontalBend},${sourceY} ${targetX + targetDirection * horizontalBend},${targetY} ${targetX},${targetY}`;
+  return [[sourceX, sourceY], [sourceX + sourceDirection * horizontalBend, sourceY], [targetX + targetDirection * horizontalBend, targetY], [targetX, targetY]];
 }
 
 function curveMayCross(points: readonly [number, number][], rect: NonNullable<EdgeRoute["externalObstacles"]>[number], depth = 0): boolean {
@@ -249,15 +251,13 @@ function curveMayCross(points: readonly [number, number][], rect: NonNullable<Ed
   return curveMayCross([a, ab, abc, center], rect, depth + 1) || curveMayCross([center, bcd, cd, d], rect, depth + 1);
 }
 
-function avoidExternalMarkers(path: string, props: EdgeProps, obstacles: NonNullable<EdgeRoute["externalObstacles"]>): string {
+function avoidExternalMarkers(points: Curve, props: EdgeProps, obstacles: NonNullable<EdgeRoute["externalObstacles"]>): string {
+  const path = `M ${points[0]} C ${points[1]} ${points[2]} ${points[3]}`;
   if (!obstacles.length || ![Position.Top, Position.Bottom].includes(props.sourcePosition) || ![Position.Top, Position.Bottom].includes(props.targetPosition)) return path;
-  const values = path.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi)?.map(Number);
-  if (!values || values.length !== 8) return path;
-  const points: [number, number][] = [[values[0], values[1]], [values[2], values[3]], [values[4], values[5]], [values[6], values[7]]];
   const blocked = obstacles.some((rect) => curveMayCross(points, rect));
   if (!blocked) return path;
-  const left = Math.min(...obstacles.map((rect) => rect.x)) - 12;
-  const right = Math.max(...obstacles.map((rect) => rect.x + rect.width)) + 12;
+  const left = Math.min(...obstacles.map((rect) => rect.x)) - 24;
+  const right = Math.max(...obstacles.map((rect) => rect.x + rect.width)) + 24;
   const cost = (x: number) => Math.abs(props.sourceX - x) + Math.abs(props.targetX - x);
   const side = cost(left) <= cost(right) ? left : right;
   const direction = props.targetY >= props.sourceY ? 1 : -1;
@@ -280,7 +280,7 @@ function EventModelEdge(props: EdgeProps) {
   return (
     <>
       <BaseEdge
-        path={avoidExternalMarkers(eventModelPath(props), props, route?.externalObstacles ?? [])}
+        path={avoidExternalMarkers(eventModelCurve(props), props, route?.externalObstacles ?? [])}
         markerEnd={props.markerEnd}
         style={{ ...props.style, stroke, strokeDasharray: route?.diffStatus === "removed" ? "7 5" : undefined, strokeWidth: route?.diffStatus && route.diffStatus !== "unchanged" ? 2.4 : undefined }}
         className={route?.active ? "edge-path-active" : "edge-path"}

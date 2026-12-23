@@ -49,6 +49,29 @@ async function graphPathsAvoidMarkers(page) {
   });
 }
 
+async function pathsHaveSeparateTrunks(page) {
+  return page.evaluate(() => {
+    function points(path) {
+      const length = path.getTotalLength();
+      const matrix = path.getScreenCTM();
+      const steps = Math.max(1, Math.ceil(length * Math.hypot(matrix.a, matrix.b) / 2));
+      return Array.from({ length: steps + 1 }, (_, i) => path.getPointAtLength(length * i / steps).matrixTransform(matrix));
+    }
+    const externalPaths = [...document.querySelectorAll(".external-connections > path")].map(points);
+    return [...document.querySelectorAll(".react-flow__edge path.react-flow__edge-path")].every((path) => {
+      const graphPoints = points(path);
+      return externalPaths.every((external) => {
+        let consecutive = 0;
+        return graphPoints.every((point) => {
+          const near = external.some((other) => Math.hypot(point.x - other.x, point.y - other.y) < 1.6);
+          consecutive = near ? consecutive + 1 : 0;
+          return consecutive < 5;
+        });
+      });
+    });
+  });
+}
+
 test("approved external lanes keep Processor selection and existing graph separate", async () => {
   const project = loadEventModelProject(resolve("../.."));
   const email = project.slices.find((slice) => slice.title === "Send Welcome Email");
@@ -122,6 +145,7 @@ test("approved external lanes keep Processor selection and existing graph separa
     await page.getByRole("heading", { name: "Welcome Email Processor" }).waitFor();
     assert.match(await page.locator(".panel-right").innerText(), /SendWelcomeEmailRequest/);
     assert.equal(await graphPathsAvoidMarkers(page), true, "compact existing connections must not run underneath external markers");
+    assert.equal(await pathsHaveSeparateTrunks(page), true, "compact graph and external connections must not share a trunk");
     const selection = await page.locator(".react-flow__node:has(.em-node.selected)").first().getAttribute("data-id");
     const viewport = await page.locator(".react-flow__viewport").getAttribute("style");
     await page.getByRole("button", { name: "展開", exact: true }).click();
@@ -129,6 +153,7 @@ test("approved external lanes keep Processor selection and existing graph separa
     assert.equal(await page.locator(".external-marker").count(), 4);
     assert.equal(await pathsAvoidOtherMarkers(page), true, "expanded external paths must not run underneath other markers");
     assert.equal(await graphPathsAvoidMarkers(page), true, "expanded existing connections must not run underneath external markers");
+    assert.equal(await pathsHaveSeparateTrunks(page), true, "expanded graph and external connections must not share a trunk");
     assert.equal(await page.locator(".react-flow__node:has(.em-node.selected)").first().getAttribute("data-id"), selection);
     assert.equal(await page.locator(".react-flow__viewport").getAttribute("style"), viewport);
     await page.mouse.move(250, 500);
