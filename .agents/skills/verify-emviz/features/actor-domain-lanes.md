@@ -19,6 +19,16 @@ Open an isolated Event Modeling project with the built CLI as described in the m
 5. At 1440, 680, and 390 pixels, exercise search, Details, pan, zoom, and fit. At 1440 pixels with the standard model, confirm the toolbar menu remains on the search row. At 1024 pixels and with a Timeline at 1440 pixels, search after the toolbar wraps; confirm the entire result list remains visible, including a long identifier and its type, and select a different result in each lane view. Check every edge against the unobscured Canvas. After fit, confirm Ctrl or Command scroll and browser-input pinch zoom in the intended direction. Report browser-input results separately from directly dispatched gesture events; neither establishes a physical trackpad or Safari result. At a readable zoom, focus an explicitly assigned Event and pan until its lane starts offscreen; confirm its domain label remains visible without covering a card. At a readable scale, bring a lane label beside the zoom controls, validation button, and navigation help; confirm it stays visible and clear of each. In Branch/Join, confirm the visible unassigned Event lane has its name.
 6. In a Timeline consultation, use Return to source for a node outside the Timeline with the preceding All stories Story collapsed. Confirm selection and camera target the displayed destination. Exercise connections, GWT, consultation, and application using their existing journeys. Record screenshots and node geometry outside the checkout.
 
+For the filtered collapsed-story regression, include the feature file from
+`docs/examples/customer-onboarding.feature.yaml` in the disposable model. In
+**All stories** and **Onboarding overview**, choose **All** under **Edges**,
+click **Collapse all stories**, and select only **Customer** under **Actors**.
+Use the canvas fit control. Check all three layouts: the **Register customer**
+header stays separate from the other stories and still connects to **View
+customer home**. The Timeline continues to show external Events without their
+owning stories. This check reproduced overlap before the 0.12.1 fix and passed
+after it in Chromium 149 at 1440 × 900, in all six combinations.
+
 Run `pnpm --filter @emviz/app test:browser:lanes` for the repository-model browser regression. It uses an intercepted model API and does not replace the real CLI journey.
 
 ## Gotchas

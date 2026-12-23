@@ -270,12 +270,38 @@ export function toFlow(
   const actorFilter = options.actorFilter ?? { actorIds: [], includeUnassigned: false };
   const actorView = actorVisibility(project, actorFilter, options.previousNodes);
   const actorFiltered = actorFilter.actorIds.length > 0 || actorFilter.includeUnassigned;
+  const collapsedStoryIds = options.collapsedStoryIds ?? new Set<string>();
+  const visibleStories = visibleStoryNames(project, options.focusedStory, options.scope ?? "all");
+  const baseVisibleIds = new Set<string>();
+  const retainedStoryIds = new Set<string>();
+  const scenariosByNode = new Map<string, ProjectNode[]>();
+  const passesDiff = (id: string) => !options.diffFilter || options.diffFilter === "all" || options.diffNodeStatus?.[id] === options.diffFilter;
+  for (const node of project.nodes) {
+    const scenarios = node.type === "gwt" ? project.nodes.filter((candidate) => {
+      if (candidate.type !== "gwt" || !actorView.nodeIds.has(candidate.id) || !passesDiff(candidate.id)) return false;
+      const sameSlice = node.sourcePath ? candidate.sourcePath === node.sourcePath : candidate.sliceTitle === node.sliceTitle;
+      const candidateStory = nodeStoryKey(candidate);
+      return sameSlice && (!candidateStory || visibleStories.has(candidateStory));
+    }) : undefined;
+    if (scenarios) scenariosByNode.set(node.id, scenarios);
+    const story = membership.storyByNode.get(node.id);
+    if (!actorView.nodeIds.has(node.id) || (story && !visibleStories.has(story)) ||
+      (scenarios ? scenarios[0]?.id !== node.id : !passesDiff(node.id))) continue;
+    baseVisibleIds.add(node.id);
+    const storyId = membership.stableStoryByNode.get(node.id);
+    if (node.type !== "story" && storyId && collapsedStoryIds.has(storyId)) retainedStoryIds.add(storyId);
+  }
   const visibleSlicePaths = new Set(project.nodes.filter((node) => node.type === "slice" && actorView.nodeIds.has(node.id)).map((node) => membership.sliceByNode.get(node.id)));
+  const layoutNodes = actorFiltered ? project.nodes.filter((node) => {
+    const storyId = membership.stableStoryByNode.get(node.id);
+    return actorView.nodeIds.has(node.id) || (node.type === "story" && storyId && retainedStoryIds.has(storyId));
+  }) : project.nodes;
+  const layoutStoryIds = new Set(layoutNodes.filter((node) => node.type === "story").map((node) => membership.stableStoryByNode.get(node.id)));
   const layoutProject = actorFiltered ? {
     ...project,
-    stories: project.stories.filter((story) => project.nodes.some((node) => node.type === "story" && actorView.nodeIds.has(node.id) && membership.stableStoryByNode.get(node.id) === stableStoryId(story))),
+    stories: project.stories.filter((story) => layoutStoryIds.has(stableStoryId(story))),
     slices: project.slices.filter((slice) => visibleSlicePaths.has(slice.path)),
-    nodes: project.nodes.filter((node) => actorView.nodeIds.has(node.id)),
+    nodes: layoutNodes,
     edges: project.edges.filter((edge) => actorView.nodeIds.has(edge.source) && actorView.nodeIds.has(edge.target))
   } : project;
   const nodeById = new Map(project.nodes.map((node) => [node.id, node]));
@@ -285,7 +311,6 @@ export function toFlow(
   const sliceCounts = new Map(project.stories.map((story) => [
     stableStoryId(story), new Set(story.slices.filter((path) => existingSlicePaths.has(path))).size
   ]));
-  const collapsedStoryIds = options.collapsedStoryIds ?? new Set<string>();
   const storyNodeIds = new Map<string, string>();
   for (const node of project.nodes) {
     const storyId = membership.stableStoryByNode.get(node.id);
@@ -297,7 +322,6 @@ export function toFlow(
   const positions = new Map<string, { x: number; y: number }>();
   const rects = new Map<string, Rect>();
   const connectedIds = new Set<string>();
-  const visibleStories = visibleStoryNames(project, options.focusedStory, options.scope ?? "all");
   const visibleEdgeKinds = edgeKindsForDetail(options.edgeDetail ?? "normal");
 
   if (selectedId) {
@@ -382,7 +406,6 @@ export function toFlow(
     }
   }
 
-  const baseVisibleIds = new Set<string>();
   const nodes = project.nodes.map((node) => {
     const position = positions.get(node.id) ?? { x: 0, y: 0 };
     const isContainer = node.type === "story" || node.type === "slice";
@@ -399,12 +422,10 @@ export function toFlow(
       height: nodeHeight
     });
 
-    const scenarios = node.type === "gwt" ? project.nodes.filter((candidate) => candidate.type === "gwt" && (node.sourcePath ? candidate.sourcePath === node.sourcePath : candidate.sliceTitle === node.sliceTitle)).filter((candidate) => actorView.nodeIds.has(candidate.id) && (!nodeStoryKey(candidate) || visibleStories.has(nodeStoryKey(candidate)!))).filter((candidate) => !options.diffFilter || options.diffFilter === "all" || options.diffNodeStatus?.[candidate.id] === options.diffFilter) : undefined;
+    const scenarios = scenariosByNode.get(node.id);
     const collapsed = Boolean(storyId && collapsedStoryIds.has(storyId));
-    const baseHidden = !actorView.nodeIds.has(node.id) || Boolean(scenarios && scenarios[0]?.id !== node.id) ||
-      Boolean(membership.storyByNode.get(node.id) && !visibleStories.has(membership.storyByNode.get(node.id)!)) ||
-      Boolean(!scenarios && options.diffFilter && options.diffFilter !== "all" && options.diffNodeStatus?.[node.id] !== options.diffFilter);
-    if (!baseHidden) baseVisibleIds.add(node.id);
+    const baseVisible = baseVisibleIds.has(node.id);
+    const visible = node.type === "story" ? baseVisible || Boolean(storyId && retainedStoryIds.has(storyId)) : baseVisible && !collapsed;
     return {
       id: node.id,
       type: isContainer ? "groupNode" : "eventModelNode",
@@ -426,7 +447,7 @@ export function toFlow(
         actorRelated: actorView.relatedNodeIds.has(node.id),
         diffStatus: options.diffNodeStatus?.[node.id]
       },
-      hidden: baseHidden || (node.type !== "story" && collapsed),
+      hidden: !visible,
       style: isContainer
         ? { width, height, zIndex: node.type === "story" ? -20 : -10, opacity: actorView.relatedNodeIds.has(node.id) ? 0.72 : 1 }
         : { width: nodeWidth, height: node.type === "gwt" ? GWT_HEIGHT : undefined, opacity: actorView.relatedNodeIds.has(node.id) ? 0.72 : 1 },
@@ -434,12 +455,6 @@ export function toFlow(
     };
   });
 
-  // A collapsed container remains available when its filtered contents match.
-  for (const node of nodes) {
-    if (node.data.projectNode.type !== "story" || !node.data.collapsed) continue;
-    if (project.nodes.some((member) => member.type !== "story" && baseVisibleIds.has(member.id) &&
-      membership.stableStoryByNode.get(member.id) === node.data.storyId)) node.hidden = false;
-  }
   const visibleNodeIds = new Set(nodes.filter((node) => !node.hidden).map((node) => node.id));
   const endpoint = (id: string): string => {
     const storyId = membership.stableStoryByNode.get(id);

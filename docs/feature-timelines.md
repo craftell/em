@@ -112,7 +112,7 @@ occurrences or a future schema extension.
 
 Use the toolbar's **Timeline** selector to choose a timeline.
 The default **All stories** view keeps the existing overview.
-Actor filters apply within the selected timeline.
+Actor filters apply within the selected timeline. If an in-scope collapsed story remains visible because it owns a connected Event, its header keeps a place at its timeline rank. Events from outside the timeline do not bring their stories into it.
 In diff views, timeline selection is disabled and the canvas shows all stories so
 removed model elements remain available for review. Returning to Current restores
 the selected timeline preference. A layout-change notice flags changed timeline
