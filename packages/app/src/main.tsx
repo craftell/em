@@ -26,7 +26,7 @@ import { CanvasNavigation } from "./CanvasNavigation";
 import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM } from "./canvasViewport";
 import { ScreenLink } from "./ScreenLink";
 import { browserImportRoot, canvasMembership, canvasStorageKey, readCollapsedStories, readLaneView, stableStoryId, writeCollapsedStories, writeLaneView } from "./canvasState";
-import { timelineForView } from "./timeline";
+import { projectTimeline, timelineForView } from "./timeline";
 import { eventProducers, storySummaries, type EventProducer } from "./chapterNavigation";
 import { traverseHistory, visiblePlaceSelection, type CanvasPlace, type HistoryEntry } from "./canvasHistory";
 import { actorOptions, pruneActorFilter, screenActors, type ActorFilter } from "./actors";
@@ -34,7 +34,7 @@ import { AgentPanel, useFeedbackSession, type SessionController } from "./feedba
 import { ConsultationPanel } from "./consultation";
 import { changedAfterReply, diskUpdate, diskUpdateSummary, loadFailure, type DiskUpdate, type DisplayedModel } from "./modelUpdates";
 import { emptyFeedbackWorkspace, reconcileFeedbackQueue, restoreFeedbackWorkspace, serializeFeedbackWorkspace, type FeedbackQueue, type FeedbackWorkspace } from "./feedbackQueue";
-import { connectionsAfter, connectionsBefore, feedbackDraftKey, previousNodeFor, resolveSelection, selectionForNode, updateFeedbackDraft, type FeedbackView, type NodeSelection } from "./feedbackState";
+import { connectionsAfter, connectionsBefore, feedbackDraftKey, previousNodeFor, resolveSelection, selectionForNode, selectionForOccurrence, updateFeedbackDraft, type FeedbackView, type NodeSelection } from "./feedbackState";
 import type { EventModelProject, FieldFlow, GraphDiff, GraphDiffStatus, ProjectNode, ValidationFinding, ValidationReport } from "./types";
 import { loadEventModelProjectFromFiles, type InMemoryEventModelFile } from "@emviz/parser/browser";
 import { validateEventModelProject as validateImportedProject } from "@emviz/validator/browser";
@@ -171,6 +171,10 @@ function GroupNode({ data }: NodeProps) {
         {node.type === "slice" && nodeData.actorRelated ? <span className="actor-related-badge">Related</span> : null}
       </div>
       {node.description && !nodeData.collapsed ? <div className="group-description">{node.description}</div> : null}
+      {node.type === "slice" && node.screenState ? <div className="occurrence-state" aria-label={`Screen state ${node.screenState.name}`}>
+        <strong>{node.screenState.name}</strong>
+        <code>{node.screenState.id}</code>
+      </div> : null}
     </div>
   );
 }
@@ -596,6 +600,9 @@ function SourcePanel({
   project,
   showExternal,
   selectedNode: currentNode,
+  occurrenceNode,
+  occurrenceNodes,
+  onSelectOccurrence,
   diff,
   findings,
   selectedFieldName,
@@ -618,6 +625,9 @@ function SourcePanel({
   project: EventModelProject;
   showExternal: boolean;
   selectedNode?: ProjectNode;
+  occurrenceNode?: ProjectNode;
+  occurrenceNodes: ProjectNode[];
+  onSelectOccurrence: (nodeId: string) => void;
   diff?: GraphDiff;
   findings: ValidationFinding[];
   selectedFieldName?: string;
@@ -688,7 +698,7 @@ function SourcePanel({
         }}>Clear filter</button>
       </div>
       <p role="status">{results.length ? `${results.length} of ${gwtList.length} scenarios` : "No scenarios match this name."}</p>
-      <div className="gwt-all-list">{results.map((scenario) => <button type="button" key={scenario.id} aria-current={selectedNode?.id === scenario.id ? "true" : undefined} onClick={() => {
+      <div className="gwt-all-list">{results.map((scenario) => <button type="button" key={scenario.id} aria-current={selectedNode?.id === (scenario.canonicalId ?? scenario.id) ? "true" : undefined} onClick={() => {
         // Focus can scroll the list before the browser delivers its scroll event.
         listScroll.current = listPanel.current?.scrollTop ?? listScroll.current;
         onSelect(scenario.id);
@@ -762,6 +772,20 @@ function SourcePanel({
         <p className="muted">YAML below is the source slice, not an individual scenario excerpt.</p>
       </section> : null}
       <div className="meta-row"><span>Type</span><strong>{selectedNode.type}</strong></div>
+      {occurrenceNode ? <section className="occurrence-panel" aria-label="Slice occurrence">
+        <h3>Screen state</h3>
+        <p><strong>{occurrenceNode.screenState?.name ?? "No screen state"}</strong>{occurrenceNode.screenState ? <code>{occurrenceNode.screenState.id}</code> : null}</p>
+        {occurrenceNode.screenState?.values ? <pre>{JSON.stringify(occurrenceNode.screenState.values, null, 2)}</pre> : null}
+        <div className="meta-row"><span>Occurrence</span><code>{occurrenceNode.occurrenceId}</code></div>
+        <div className="meta-row"><span>Definition</span><code>{occurrenceNode.sourcePath}</code></div>
+        <h3>Same definition</h3>
+        <div className="occurrence-list">
+          {occurrenceNodes.map((node) => <button type="button" key={node.id} aria-current={node.occurrenceId === occurrenceNode.occurrenceId ? "true" : undefined} onClick={() => onSelectOccurrence(node.id)}>
+            <span>{node.screenState?.name ?? node.stepId ?? node.occurrenceId}</span>
+            <small>{node.stepId}</small>
+          </button>)}
+        </div>
+      </section> : null}
       <ActorChips node={selectedNode} />
       <ScreenLink node={selectedNode} />
       {showExternal && selectedNode.type === "processor" && project.slices.find((slice) => slice.path === selectedNode.sourcePath)?.screen?.externalIO?.length ? <section aria-label="External input and output">
@@ -1029,6 +1053,7 @@ function FlowWorkspace() {
   const [selection, setSelection] = useState<NodeSelection>();
   const [gwtListSelection, setGwtListSelection] = useState<NodeSelection>();
   const selectedId = resolveSelection(project, selection)?.id;
+  const selectedOccurrenceId = selection?.occurrenceId;
   const gwtListId = resolveSelection(project, gwtListSelection)?.id;
   const gwtOpener = useRef<HTMLElement | null>(null);
   const [backStack, setBackStack] = useState<HistoryEntry[]>([]);
@@ -1153,22 +1178,22 @@ function FlowWorkspace() {
     [report, selectedId]
   );
   const fieldFlows = useMemo(() => project ? buildFieldFlows(project) : new Map<string, FieldFlow>(), [project]);
+  const projectedProject = useMemo(() => project ? projectTimeline(project, project.timelines?.find((item) => item.id === timelineForView(timelineId, Boolean(diff)))) : undefined, [project, timelineId, diff]);
+  const selectedViewNode = selectedOccurrenceId
+    ? projectedProject?.nodes.find((node) => node.canonicalId === selectedId && node.occurrenceId === selectedOccurrenceId)
+    : projectedProject?.nodes.find((node) => node.id === selectedId);
+  const fieldEdgeIds = useMemo(() => fieldFlowEdgeIdsForField(fieldFlows, selectedFieldName), [fieldFlows, selectedFieldName]);
+  const focusCanonicalEdges = Boolean(hoveredEdgeId || fieldEdgeIds);
   const focusedEdgeIds = useMemo(() => {
     if (hoveredEdgeId) return new Set([hoveredEdgeId]);
-    const fieldEdgeIds = fieldFlowEdgeIdsForField(fieldFlows, selectedFieldName);
     if (fieldEdgeIds) return fieldEdgeIds;
-    if (!project || !selectedId) return undefined;
-    const edgeIds = new Set<string>();
-    for (const edge of project.edges) {
-      if (isBehaviorConnection(edge.kind) && (edge.source === selectedId || edge.target === selectedId)) {
-        edgeIds.add(edge.id);
-      }
-    }
-    return edgeIds;
-  }, [fieldFlows, hoveredEdgeId, project, selectedFieldName, selectedId]);
+    if (!projectedProject || !selectedViewNode) return undefined;
+    return new Set(projectedProject.edges.filter((edge) => isBehaviorConnection(edge.kind) &&
+      (edge.source === selectedViewNode.id || edge.target === selectedViewNode.id)).map((edge) => edge.id));
+  }, [fieldEdgeIds, hoveredEdgeId, projectedProject, selectedViewNode]);
   const [screenHeights, setScreenHeights] = useState<ReadonlyMap<string, number>>(new Map());
   const onNodesChange = useCallback((changes: NodeChange[]) => {
-    const screenIds = new Set(project?.nodes.filter((node) => ["screen", "processor", "command", "query", "event"].includes(node.type)).map((node) => node.id));
+    const screenIds = new Set(projectedProject?.nodes.filter((node) => ["screen", "processor", "command", "query", "event"].includes(node.type)).map((node) => node.id));
     setScreenHeights((current) => {
       const next = new Map(current);
       for (const change of changes) {
@@ -1178,7 +1203,7 @@ function FlowWorkspace() {
       }
       return next.size === current.size && [...next].every(([id, height]) => current.get(id) === height) ? current : next;
     });
-  }, [project]);
+  }, [projectedProject]);
   const flow = useMemo(
     () => project ? toFlow(project, selectedId, {
       screenHeights,
@@ -1186,6 +1211,7 @@ function FlowWorkspace() {
       edgeVisibility,
       collapsedStoryIds,
       focusedEdgeIds,
+      focusCanonicalEdges,
       edgeFieldFlows: fieldFlows,
       selectedFieldName,
       onSelectField: setSelectedFieldName,
@@ -1194,34 +1220,43 @@ function FlowWorkspace() {
       diffFilter,
       actorFilter,
       previousNodes: diff?.previousNodes,
-      laneView
-    }) : { nodes: [], edges: [], bands: [], externalMarkers: [], counts: { stories: 0, slices: 0, events: 0 } },
-    [laneView, screenHeights, timelineId, edgeVisibility, collapsedStoryIds, actorFilter, diff?.previousNodes, diff?.edgeStatus, diff?.nodeStatus, diffFilter, fieldFlows, focusedEdgeIds, project, selectedFieldName, selectedId]
+      laneView,
+      selectedOccurrenceId
+    }) : { nodes: [], edges: [], bands: [], externalMarkers: [], counts: { stories: 0, slices: 0, events: 0 }, occurrences: 0 },
+    [laneView, screenHeights, timelineId, edgeVisibility, collapsedStoryIds, actorFilter, diff?.previousNodes, diff?.edgeStatus, diff?.nodeStatus, diffFilter, fieldFlows, focusedEdgeIds, focusCanonicalEdges, project, selectedFieldName, selectedId, selectedOccurrenceId]
   );
   const flowNodes = useMemo(() => flow.nodes.map((node) => ({
     ...node,
     measured: getInternalNode(node.id)?.measured,
-    ...(diskNotice?.nodeIds.has(node.id) ? { className: "recently-updated" } : {})
+    ...(diskNotice?.nodeIds.has(node.data.projectNode.canonicalId ?? node.id) ? { className: "recently-updated" } : {})
   })), [diskNotice, flow.nodes, getInternalNode]);
+  const selectedOccurrenceNode = selectedOccurrenceId ? selectedViewNode : undefined;
+  const occurrenceNodes = selectedOccurrenceNode
+    ? projectedProject?.nodes.filter((node) => node.type === "slice" && node.sourcePath === selectedOccurrenceNode.sourcePath) ?? []
+    : [];
   useEffect(() => {
     if (timelineId && project && !project.timelines?.some((item) => item.id === timelineId)) setTimelineId(undefined);
   }, [project, timelineId]);
   useEffect(() => {
     if (!timelineId || diff) return;
-    const present = new Set(flow.nodes.map((node) => node.id));
+    const present = new Set(flow.nodes.map((node) => node.data.projectNode.canonicalId ?? node.id));
     if (selectedId && !present.has(selectedId)) setSelection(undefined);
     if (gwtListId && !present.has(gwtListId)) setGwtListSelection(undefined);
   }, [flow.nodes, timelineId, selectedId, gwtListId, diff]);
   const searchResults = useMemo(() => {
     if (!project || search.trim().length < 2) return [];
     const needle = search.trim().toLowerCase();
-    const present = new Set(flow.nodes.map((node) => node.id));
-    return project.nodes.filter((node) => present.has(node.id) && `${node.label} ${node.type} ${node.sourcePath ?? ""}`.toLowerCase().includes(needle)).slice(0, 8);
-  }, [project, search, flow.nodes]);
+    if (!projectedProject) return [];
+    return projectedProject.nodes.filter((node) => `${node.label} ${node.type} ${node.sourcePath ?? ""}`.toLowerCase().includes(needle)).slice(0, 8);
+  }, [project, projectedProject, search]);
 
   const focusNode = useCallback((nodeId: string, recordHistory = true, moveToNode = false) => {
     let destinationNodes = flow.nodes;
-    let node = destinationNodes.find((candidate) => candidate.id === nodeId);
+    const neighborIds = new Set(projectedProject?.edges.flatMap((edge) => edge.source === selectedViewNode?.id ? [edge.target] : edge.target === selectedViewNode?.id ? [edge.source] : []) ?? []);
+    let node = destinationNodes.find((candidate) => candidate.id === nodeId) ??
+      destinationNodes.find((candidate) => neighborIds.has(candidate.id) && candidate.data.projectNode.canonicalId === nodeId) ??
+      destinationNodes.find((candidate) => candidate.data.projectNode.canonicalId === nodeId && candidate.data.projectNode.occurrenceId === selectedOccurrenceId) ??
+      destinationNodes.find((candidate) => candidate.data.projectNode.canonicalId === nodeId);
     const leaveTimeline = Boolean(!node && timelineId && project?.nodes.some((candidate) => candidate.id === nodeId));
     if (leaveTimeline && project) {
       setTimelineId(undefined);
@@ -1231,7 +1266,7 @@ function FlowWorkspace() {
       node = destinationNodes.find((candidate) => candidate.id === nodeId);
     }
     setHoveredEdgeId(undefined);
-    if (recordHistory && selectedId && selectedId !== nodeId) {
+    if (recordHistory && selectedId && (selectedId !== (node?.data.projectNode.canonicalId ?? nodeId) || selectedOccurrenceId !== node?.data.projectNode.occurrenceId)) {
       if (selection) setBackStack((stack) => [...stack, { kind: "selection", selection }]);
       setForwardStack([]);
     }
@@ -1242,7 +1277,9 @@ function FlowWorkspace() {
     }
     if (!isGwt) gwtOpener.current = null;
     setGwtListSelection(undefined);
-    if (project) setSelection(selectionForNode(project, nodeId));
+    if (project) setSelection(node?.data.projectNode.canonicalId
+      ? selectionForOccurrence(project, node.data.projectNode)
+      : selectionForNode(project, nodeId));
     if (node && moveToNode) {
       if (node.hidden && node.data.storyId) {
         node = destinationNodes.find((candidate) => candidate.data.collapsed && candidate.data.storyId === node!.data.storyId) ?? node;
@@ -1251,7 +1288,7 @@ function FlowWorkspace() {
       if (leaveTimeline) window.setTimeout(() => void setCenter(center.x, center.y, { zoom: 1.2, duration: 350 }), 50);
       else void setCenter(center.x, center.y, { zoom: 1.2, duration: 350 });
     }
-  }, [actorFilter, collapsedByScope, flow.nodes, laneViewFor, project, screenHeights, selection, selectedId, setCenter, timelineId]);
+  }, [actorFilter, collapsedByScope, flow.nodes, laneViewFor, project, projectedProject, screenHeights, selection, selectedId, selectedOccurrenceId, selectedViewNode, setCenter, timelineId]);
 
   const clearFocus = useCallback(() => {
     setSelection(undefined);
@@ -1269,11 +1306,12 @@ function FlowWorkspace() {
 
   const showGwtList = useCallback((id: string) => {
     if (!gwtOpener.current) gwtOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    if (project) setGwtListSelection(selectionForNode(project, id));
-  }, [project]);
+    const node = (flow.nodes.find((candidate) => candidate.id === id) ?? flow.nodes.find((candidate) => candidate.data.projectNode.canonicalId === id && candidate.data.projectNode.occurrenceId === selectedOccurrenceId))?.data.projectNode;
+    if (project) setGwtListSelection(node?.canonicalId ? selectionForOccurrence(project, node) : selectionForNode(project, id));
+  }, [project, flow.nodes, selectedOccurrenceId]);
   const gwtActions = useMemo(() => ({ open: focusNode, list: showGwtList }), [focusNode, showGwtList]);
   const gwtListNode = project?.nodes.find((node) => node.id === gwtListId);
-  const gwtList = gwtListNode ? project?.nodes.filter((node) => node.type === "gwt" && (gwtListNode.sourcePath ? node.sourcePath === gwtListNode.sourcePath : node.sliceTitle === gwtListNode.sliceTitle)).filter((node) => !diff || diffFilter === "all" || diff.nodeStatus[node.id] === diffFilter) : undefined;
+  const gwtList = gwtListNode ? projectedProject?.nodes.filter((node) => node.type === "gwt" && node.occurrenceId === gwtListSelection?.occurrenceId && (gwtListNode.sourcePath ? node.sourcePath === gwtListNode.sourcePath : node.sliceTitle === gwtListNode.sliceTitle)).filter((node) => !diff || diffFilter === "all" || diff.nodeStatus[node.canonicalId ?? node.id] === diffFilter) : undefined;
   useEffect(() => {
     if (gwtListId || selectedNode?.type === "gwt") {
       const selectedResult = gwtListId ? document.querySelector<HTMLElement>(".gwt-all-list button[aria-current]") : null;
@@ -1319,7 +1357,9 @@ function FlowWorkspace() {
 
   const capturePlace = (): CanvasPlace => {
     const viewport = getViewport();
-    const anchor = flow.nodes.find((node) => node.id === selectedId && !node.hidden);
+    const anchor = flow.nodes.find((node) => !node.hidden && (selection?.occurrenceId
+      ? node.data.projectNode.canonicalId === selectedId && node.data.projectNode.occurrenceId === selection.occurrenceId
+      : node.id === selectedId));
     return {
       timelineId, collapsed: new Set(collapsedStoryIds), selection, viewport,
       anchor: anchor ? { nodeId: anchor.id, x: viewport.x + anchor.position.x * viewport.zoom, y: viewport.y + anchor.position.y * viewport.zoom } : undefined
@@ -1331,17 +1371,22 @@ function FlowWorkspace() {
     const validTimeline = !place.timelineId || project.timelines?.some((item) => item.id === place.timelineId);
     const nextTimeline = validTimeline ? place.timelineId : undefined;
     const key = canvasStorageKey(project, nextTimeline);
-    const validStories = new Set(project.stories.map(stableStoryId));
-    const collapsed = new Set([...place.collapsed].filter((id) => validStories.has(id)));
     const nodes = toFlow(project, undefined, { timelineId: nextTimeline, laneView: laneViewFor(nextTimeline), screenHeights, collapsedStoryIds: new Set(), actorFilter }).nodes;
-    const selectionNode = visiblePlaceSelection(project, new Set(nodes.filter((node) => !node.hidden).map((node) => node.id)), place.selection);
+    const validStories = new Set(projectTimeline(project, project.timelines?.find((item) => item.id === nextTimeline)).stories.map(stableStoryId));
+    const collapsed = new Set([...place.collapsed].filter((id) => validStories.has(id)));
+    const visibleIds = new Set(nodes.filter((node) => !node.hidden).map((node) => node.id));
+    const occurrenceIds = new Set(nodes.filter((node) => !node.hidden).map((node) => node.data.projectNode.occurrenceId).filter((id): id is string => Boolean(id)));
+    const selectionNode = visiblePlaceSelection(project, visibleIds, place.selection, occurrenceIds);
     const shown = Boolean(selectionNode);
+    const anchorNode = place.selection?.occurrenceId
+      ? nodes.find((node) => !node.hidden && node.data.projectNode.canonicalId === selectionNode?.id && node.data.projectNode.occurrenceId === place.selection?.occurrenceId)
+      : selectionNode ? nodes.find((node) => !node.hidden && node.id === selectionNode.id) : undefined;
     setTravelNotice(!validTimeline ? "The original Timeline no longer exists." : place.selection && !shown ? "The original selection is unavailable or hidden by the Actor filter." : undefined);
     setTimelineId(nextTimeline);
     setCollapsedByScope((current) => new Map(current).set(key, collapsed));
     writeCollapsedStories(key, collapsed);
     setSelection(shown ? place.selection : undefined);
-    pendingViewport.current = { ...place, timelineId: nextTimeline, collapsed, anchor: place.anchor && selectionNode ? { ...place.anchor, nodeId: selectionNode.id } : undefined };
+    pendingViewport.current = { ...place, timelineId: nextTimeline, collapsed, anchor: place.anchor && anchorNode ? { ...place.anchor, nodeId: anchorNode.id } : undefined };
   };
 
   useLayoutEffect(() => {
@@ -1402,7 +1447,11 @@ function FlowWorkspace() {
     if (entry.kind === "place") restorePlace(entry.place);
     else {
       const node = resolveSelection(project, entry.selection);
-      if (node) focusNode(node.id, false);
+      const occurrenceNode = entry.selection.occurrenceId
+        ? flow.nodes.find((candidate) => candidate.data.projectNode.canonicalId === node?.id && candidate.data.projectNode.occurrenceId === entry.selection.occurrenceId)
+        : undefined;
+      if (occurrenceNode) focusNode(occurrenceNode.id, false);
+      else if (node) focusNode(node.id, false);
     }
   };
 
@@ -1468,6 +1517,7 @@ function FlowWorkspace() {
           <strong>emviz</strong>
           <span>{flow.counts.stories} stories</span>
           <span>{flow.counts.slices} slices</span>
+          {flow.occurrences > 0 ? <span>{flow.occurrences} scenes</span> : null}
           <span>{flow.counts.events} events</span>
         </div>
         {Boolean(project.timelines?.length) ? <label className="timeline-picker">
@@ -1500,7 +1550,7 @@ function FlowWorkspace() {
         </div> : null}
         <div className="segmented story-controls" aria-label="Story visibility">
           <button type="button" onClick={() => changeCollapsedStories(new Set())}>Expand all stories</button>
-          <button type="button" onClick={() => changeCollapsedStories(new Set(project.stories.map(stableStoryId)))}>Collapse all stories</button>
+          <button type="button" onClick={() => changeCollapsedStories(new Set(projectedProject?.stories.map(stableStoryId) ?? []))}>Collapse all stories</button>
         </div>
         {lanesAvailable ? <details className="story-navigation">
           <summary>Stories</summary>
@@ -1633,6 +1683,9 @@ function FlowWorkspace() {
         project={project}
         showExternal={lanesAvailable}
         selectedNode={selectedNode}
+        occurrenceNode={selectedOccurrenceNode}
+        occurrenceNodes={occurrenceNodes}
+        onSelectOccurrence={focusNode}
         findings={selectedFindings}
         selectedFieldName={selectedFieldName}
         onSelect={focusNode}

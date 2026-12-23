@@ -10,7 +10,7 @@
     {
       "id": 2,
       "prompt": "Create a customer-onboarding feature with registration, welcome email, and home stories. Write an overview timeline where email and home follow registration, and a customer timeline that reuses registration and home. Keep slice definitions separate.",
-      "expected_output": "Writes a *.feature.yaml under configured features_dir with kind feature, numeric schema_version 1, stable feature/local story/timeline/step IDs, stories and timelines arrays, and project-root-relative slice paths. Uses after predecessor step IDs for layout only. Reuses stories across timelines without cloning slices or adding domain edges. Does not also create duplicate standalone stories.",
+      "expected_output": "Writes a *.feature.yaml under configured features_dir with kind feature, numeric schema_version 1, stable feature/local story/timeline/step IDs, stories and timelines arrays, and project-root-relative slice paths. Uses after predecessor step IDs for layout; occurrence timelines also use them to select existing producer-scene links. Reuses stories across timelines without cloning slices or adding domain edges. Does not also create duplicate standalone stories.",
       "files": []
     },
     {
@@ -36,6 +36,11 @@
       "prompt": "Update the welcome email Processor in an existing model without removing its external_io output to mail-provider.",
       "expected_output": "Preserves every explicit external_io direction, system and signal when making the requested edit; does not infer missing exchanges.",
       "files": []
+    },
+    {
+      "id": 7,
+      "prompt": "Model a cart lifecycle where the same cart slice is added, removed, and added again. Keep one slice definition and give each timeline step its own screen_state.",
+      "expected_output": "Writes one cart slice and three explicit step.slice occurrences with unique step IDs and screen_state id, name, and JSON-compatible values. Uses after for display order and existing producer-scene links, preserves the shared definition path, and creates no duplicate slice or domain edge."
     }
   ]
 }

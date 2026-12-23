@@ -36,6 +36,11 @@
       "prompt": "Lint a model with a duplicate Processor external_io entry, an invalid direction, and an external_io field on a user screen.",
       "expected_output": "Reports L11 for each invalid declaration with the source path and relevant entry; does not edit YAML or infer external systems.",
       "files": []
+    },
+    {
+      "id": 7,
+      "prompt": "Lint a feature timeline with three explicit slice steps sharing one cart definition and distinct screen states. Include invalid cases with screen_state but no slice, duplicate state IDs are valid, missing state names, non-JSON values, and a slice reused by a story-only step. Do not edit.",
+      "expected_output": "Accepts the valid repeated slice occurrences and their distinct states. Reports F1 for screen_state without slice, missing state id or name, invalid values, and mixed story-only/explicit slice use. Does not reject repeated state IDs across different occurrences or repeated explicit slice paths. Distinguishes after-based producer-scene projection from a new domain dependency."
     }
   ]
 }

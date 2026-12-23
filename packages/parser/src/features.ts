@@ -1,7 +1,7 @@
 import YAML from "yaml";
 import { parseScreenLink } from "./screen-link.js";
 import { parseExternalIO } from "./external-io.js";
-import type { ModelIssue, StoryModel, TimelineModel } from "./types.js";
+import type { ModelIssue, ScreenState, ScreenStateValue, StoryModel, TimelineModel } from "./types.js";
 
 type SourceFile = { path: string; content: string };
 type RecordValue = Record<string, unknown>;
@@ -12,6 +12,44 @@ function record(value: unknown): value is RecordValue {
 
 function identifier(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.trim() === value;
+}
+
+function sliceReference(value: unknown): string | undefined {
+  if (!identifier(value) || value.startsWith("/") || /^[A-Za-z]:/.test(value) || value.includes("\\")) return undefined;
+  if (value.split("/").includes("..")) return undefined;
+  const normalized = value.split("/").filter((part) => part && part !== ".").join("/");
+  return normalized || undefined;
+}
+
+function jsonCompatible(value: unknown, ancestors = new Set<object>()): value is ScreenStateValue {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return true;
+  if (typeof value === "number") return Number.isFinite(value);
+  if (typeof value !== "object" || ancestors.has(value)) return false;
+  ancestors.add(value);
+  const valid = Array.isArray(value)
+    ? value.every((item) => jsonCompatible(item, ancestors))
+    : Object.values(value).every((item) => jsonCompatible(item, ancestors));
+  ancestors.delete(value);
+  return valid;
+}
+
+function parseScreenState(value: unknown, issue: (message: string) => void): ScreenState | undefined {
+  if (!record(value)) {
+    issue("screen_state must be a mapping.");
+    return undefined;
+  }
+  if (!identifier(value.id)) issue("screen_state requires a nonempty string id.");
+  if (!identifier(value.name)) issue("screen_state requires a nonempty string name.");
+  if (value.values !== undefined && (!record(value.values) || !jsonCompatible(value.values))) {
+    issue("screen_state values must be a JSON-compatible mapping.");
+  }
+  if (!identifier(value.id) || !identifier(value.name) ||
+    (value.values !== undefined && (!record(value.values) || !jsonCompatible(value.values)))) return undefined;
+  return {
+    id: value.id,
+    name: value.name,
+    ...(value.values === undefined ? {} : { values: value.values as Record<string, ScreenStateValue> })
+  };
 }
 
 export function documentIssues(content: string, path: string, kind: string): ModelIssue[] {
@@ -88,13 +126,11 @@ export function parseFeatureFiles(files: SourceFile[]): { stories: StoryModel[];
           issue(`Story "${entry.id}" slices must be an array.`);
         } else {
           for (const slice of entry.slices) {
-            if (!identifier(slice) || slice.startsWith("/") || /^[A-Za-z]:/.test(slice) || slice.includes("\\") || slice.split("/").includes("..")) {
-              issue(`Story "${entry.id}" slice references must be project-relative paths without parent traversal.`);
-              continue;
-            }
-            const normalized = slice.split("/").filter((part) => part && part !== ".").join("/");
+            const normalized = sliceReference(slice);
             if (!normalized) {
-              issue(`Story "${entry.id}" slice reference must identify a file, not the project root.`);
+              const root = typeof slice === "string" && slice.split("/").filter((part) => part && part !== ".").length === 0;
+              if (root) issue(`Story "${entry.id}" slice reference must identify a file, not the project root.`);
+              else issue(`Story "${entry.id}" slice references must be project-relative paths without parent traversal.`);
               continue;
             }
             if (slices.includes(normalized)) issue(`Story "${entry.id}" repeats slice "${normalized}".`);
@@ -140,6 +176,8 @@ export function parseFeatureFiles(files: SourceFile[]): { stories: StoryModel[];
       const stepIds = new Set<string>();
       const usedStories = new Set<string>();
       const usedSlices = new Set<string>();
+      const storyOnlySlices = new Set<string>();
+      const timelineId = JSON.stringify([raw.id, entry.id]);
       for (const step of entry.steps) {
         if (!record(step) || !identifier(step.id)) {
           issue(`Timeline "${entry.id}" requires a string id for every step.`);
@@ -152,11 +190,28 @@ export function parseFeatureFiles(files: SourceFile[]): { stories: StoryModel[];
           issue(`Timeline "${entry.id}" step "${step.id}" references unknown story "${String(step.story)}".`);
           continue;
         }
-        if (usedStories.has(story.id!)) issue(`Timeline "${entry.id}" repeats story "${step.story}". Use separate timelines for alternative presentations.`);
-        usedStories.add(story.id!);
-        for (const slice of story.slices) {
-          if (usedSlices.has(slice)) issue(`Timeline "${entry.id}" repeats slice "${slice}" across stories.`);
-          usedSlices.add(slice);
+        const occurrenceId = JSON.stringify([raw.id, entry.id, step.id]);
+        let slicePath: string | undefined;
+        if (step.slice !== undefined) {
+          slicePath = sliceReference(step.slice);
+          if (!slicePath) issue(`Timeline "${entry.id}" step "${step.id}" slice must be a project-relative path without parent traversal.`);
+          else if (!story.slices.includes(slicePath)) issue(`Timeline "${entry.id}" step "${step.id}" references slice "${slicePath}" outside story "${step.story}".`);
+          else if (storyOnlySlices.has(slicePath)) issue(`Timeline "${entry.id}" repeats slice "${slicePath}" across stories.`);
+        }
+        const screenState = step.screen_state === undefined ? undefined : parseScreenState(step.screen_state, issue);
+        if (step.screen_state !== undefined && slicePath === undefined) {
+          issue(`Timeline "${entry.id}" step "${step.id}" screen_state requires slice.`);
+        }
+        if (slicePath === undefined) {
+          if (usedStories.has(story.id!)) issue(`Timeline "${entry.id}" repeats story "${step.story}". Use a step slice for repeated occurrences.`);
+          usedStories.add(story.id!);
+          for (const slice of story.slices) {
+            if (usedSlices.has(slice)) issue(`Timeline "${entry.id}" repeats slice "${slice}" across stories.`);
+            usedSlices.add(slice);
+            storyOnlySlices.add(slice);
+          }
+        } else {
+          usedSlices.add(slicePath);
         }
         const after: string[] = [];
         if (step.after !== undefined) {
@@ -169,7 +224,7 @@ export function parseFeatureFiles(files: SourceFile[]): { stories: StoryModel[];
             }
           }
         }
-        steps.push({ id: step.id, storyId: story.id!, after });
+        steps.push({ id: step.id, storyId: story.id!, after, occurrenceId, ...(slicePath === undefined ? {} : { slice: slicePath }), ...(screenState === undefined ? {} : { screenState }) });
       }
       for (const step of steps) {
         for (const predecessor of step.after) {
@@ -187,7 +242,7 @@ export function parseFeatureFiles(files: SourceFile[]): { stories: StoryModel[];
       }
       if (modelIssues.length === issueStart) {
         timelines.push({
-          id: JSON.stringify([raw.id, entry.id]),
+          id: timelineId,
           name: entry.name as string,
           path: file.path,
           steps

@@ -25,11 +25,28 @@ export type EventRegistryEntry = {
 
 export type ModelIssue = { check: string; message: string; path: string };
 
+export type ScreenStateValue = null | boolean | number | string | ScreenStateValue[] | { [key: string]: ScreenStateValue };
+
+export type ScreenState = {
+  id: string;
+  name: string;
+  values?: Record<string, ScreenStateValue>;
+};
+
+export type TimelineStep = {
+  id: string;
+  storyId: string;
+  after: string[];
+  slice?: string;
+  occurrenceId?: string;
+  screenState?: ScreenState;
+};
+
 export type TimelineModel = {
   id: string;
   name: string;
   path: string;
-  steps: { id: string; storyId: string; after: string[] }[];
+  steps: TimelineStep[];
 };
 
 export type StoryModel = {

@@ -22,7 +22,7 @@
     {
       "id": 4,
       "prompt": "Draft a new feature from this codebase alongside existing headerless standalone stories. Several functions run sequentially, but there is no evidence of a domain event between them. Do not write files yet.",
-      "expected_output": "Proposes feature stories and timelines with confidence labels and stable IDs, keeps existing legacy documents, and distinguishes layout after from domain causality. Does not invent events or duplicate existing stories. Does not write model or extraction state before authorization.",
+      "expected_output": "Proposes feature stories and timelines with confidence labels and stable IDs, keeps existing legacy documents, and distinguishes layout after from domain causality. Explains that occurrence timelines use after to select existing producer-scene links, not to invent domain edges. Does not invent events or duplicate existing stories. Does not write model or extraction state before authorization.",
       "files": []
     },
     {
@@ -42,6 +42,11 @@
       "prompt": "Reconcile a billing model from changed source while preserving a user-confirmed external_io declaration on the payment Processor.",
       "expected_output": "Retains confirmed direction, system and signal, reports uncertainty instead of inferring new external connections, and proposes changes before writing.",
       "files": []
+    },
+    {
+      "id": 8,
+      "prompt": "Update an existing cart feature from changed code. Its timeline repeats one cart slice with manually confirmed screen_state values. Propose changes without writing files.",
+      "expected_output": "Preserves the slice definition, occurrence step IDs, and confirmed inline screen states. Labels proposed new occurrences and inferred state evidence separately, and does not replace the timeline with story-only steps or invent state values."
     }
   ]
 }

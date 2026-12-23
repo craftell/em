@@ -10,6 +10,10 @@ export type GwtItemRef = {
 
 export type ProjectNode = {
   id: string;
+  canonicalId?: string;
+  occurrenceId?: string;
+  stepId?: string;
+  screenState?: ScreenState;
   type: GraphNodeType;
   label: string;
   storyName?: string;
@@ -31,6 +35,7 @@ export type ProjectNode = {
 
 export type ProjectEdge = {
   id: string;
+  canonicalId?: string;
   kind: string;
   source: string;
   target: string;
@@ -52,6 +57,9 @@ export type ProjectStory = {
   id?: string;
   localId?: string;
   featureName?: string;
+  definitionId?: string;
+  occurrenceId?: string;
+  stepId?: string;
   name: string;
   description: string;
   path: string;
@@ -83,16 +91,34 @@ export type ExternalIO = { direction: "in" | "out"; system: string; signal: stri
 export type ProjectSlice = {
   screen?: { externalIO?: ExternalIO[] };
   storyId?: string;
+  occurrenceId?: string;
   title: string;
   path: string;
   storyName?: string;
+};
+
+export type ScreenStateValue = null | boolean | number | string | ScreenStateValue[] | { [key: string]: ScreenStateValue };
+
+export type ScreenState = {
+  id: string;
+  name: string;
+  values?: Record<string, ScreenStateValue>;
+};
+
+export type TimelineStep = {
+  id: string;
+  storyId: string;
+  after: string[];
+  slice?: string;
+  occurrenceId?: string;
+  screenState?: ScreenState;
 };
 
 export type TimelineModel = {
   id: string;
   name: string;
   path: string;
-  steps: { id: string; storyId: string; after: string[] }[];
+  steps: TimelineStep[];
 };
 
 export type EventModelProject = {

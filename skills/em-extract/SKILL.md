@@ -83,7 +83,9 @@ and edge fields are present.
    - `conflict`: current evidence disagrees with existing YAML in a way that may
      reflect a deliberate human modeling decision
 9. Preserve feature IDs, local story and timeline IDs, and existing layout constraints.
-   Do not infer domain dependencies from timeline `after`: it only controls display.
+   Do not infer domain dependencies from timeline `after`. It controls display
+   order and, in occurrence timelines, selects nearest preceding producer scenes
+   for existing Event-to-Query links when the Query scene has no producer.
    Preserve existing model identifiers, file paths, story ordering, and user
    notes unless the evidence clearly justifies a change. Preserve actor IDs and
    user-chosen names and colors. Infer roles only for user screens, never processors.

@@ -186,6 +186,17 @@
       "prompt": "In Current, show the payment Processor and its explicitly declared provider output in compact and expanded lanes.",
       "expected_output": "Explains that external markers are display-only, selects the existing Processor and shows declared signals in Details; does not invent absent external input.",
       "files": []
+    },
+    {
+      "id": 32,
+      "prompt": "In Current, one cart slice appears three times with states 追加前, 削除後, and 再追加後. How do I compare them without losing my place?",
+      "expected_output": "Checks viewer support, selects an occurrence, explains the Screen state values and occurrence/definition IDs, and uses Same definition to move between scenes while preserving the camera. Explains that three occurrences represent one slice definition."
+    },
+    {
+      "id": 33,
+      "prompt": "A Query scene reads an Event produced in earlier scenes in a Timeline with a branch and join. What does the Canvas connect?",
+      "expected_output": "Explains that the Canvas connects the Query to each nearest preceding producer scene at a join, without treating a later or unrelated scene as its producer. Explains that after orders scenes without adding domain edges and notes that older viewers reject a timeline that repeats a story.",
+      "files": []
     }
   ]
 }

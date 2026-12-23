@@ -60,10 +60,11 @@ A feature file keeps short story definitions beside the presentations that use
 them. A separate file for every timeline and story would add references and
 navigation without moving much content out of the feature file.
 
-The viewer selects a timeline over the canonical model instead of cloning a
-graph for every occurrence. Events and feedback targets retain their canonical
-identities. This choice currently prevents repeating a story or slice within
-one timeline. Another timeline can reuse the same stories.
+The viewer selects a timeline over the canonical model instead of rewriting its
+source files. Events and feedback targets retain their canonical identities.
+A step without `slice` keeps the original story-level presentation. A step with
+`slice` presents that slice as one occurrence, so the same slice can appear
+several times in one timeline. Another timeline can reuse the same stories.
 
 ## Schema version 1
 
@@ -80,11 +81,62 @@ Each timeline has a feature-local `id`, a `name`, and a nonempty `steps` array.
 Each step has a timeline-local `id` and a `story` reference to a story in the same feature.
 Its optional `after` array refers to step IDs in that timeline.
 
+Optional `step.slice` selects one project-root-relative slice path owned by that
+story. It makes the step an occurrence of the slice rather than a whole story.
+Optional `step.screen_state` records the screen state at that occurrence and
+requires `step.slice`. It has a nonempty `id`, a display `name`, and optional
+`values`, a JSON-compatible mapping. State belongs to the occurrence; editing
+the slice does not overwrite it. Use a state ID that distinguishes this moment
+from other states of the same slice.
+
+```yaml
+timelines:
+  - id: cart-lifecycle
+    name: Cart lifecycle
+    steps:
+      - id: add
+        story: cart
+        slice: event-model/features/cart/cart.slice.yaml
+        screen_state:
+          id: empty
+          name: 追加前
+          values:
+            items: []
+      - id: remove
+        story: cart
+        slice: event-model/features/cart/cart.slice.yaml
+        screen_state:
+          id: filled
+          name: 削除後
+          values:
+            items: [商品A]
+        after: [add]
+      - id: add-again
+        story: cart
+        slice: event-model/features/cart/cart.slice.yaml
+        screen_state:
+          id: refilled
+          name: 再追加後
+          values:
+            items: [商品A, 商品B]
+        after: [remove]
+```
+
+An occurrence ID is the JSON array `[feature ID, timeline ID, step ID]`.
+The definition remains the slice source path. Renaming a state or reordering
+steps does not change these IDs; changing a step ID does.
+
+The canvas header counts distinct slice definitions and shows occurrences
+separately. A selected occurrence shows its screen state, occurrence and
+definition IDs, and a list of other occurrences of the same definition.
+Selecting an occurrence or moving through that list preserves the camera.
+
 Story and timeline identity combines the feature ID with the local ID.
 Renaming a display name does not change that identity.
 Moving the feature file preserves those IDs if the feature ID and local IDs stay unchanged.
 Moving a story to a different feature ID changes its identity.
-Slice identity still follows its source path.
+Slice identity still follows its source path. Occurrence identity adds the
+feature-local timeline and step IDs to that stable definition.
 
 ## Layout order and domain connections
 
@@ -99,14 +151,17 @@ Omitting `after` adds no predecessor constraint.
 The renderer calculates positions without a project-wide sequence number.
 
 The domain graph still comes from screen reads and executes, command produces,
-and query from_events. Timeline order creates no domain edge.
+and query from_events. Timeline order creates no domain edge. In occurrence
+timelines, `after` selects the nearest preceding producer scene for an existing
+Event-to-Query connection when the Query scene has no producer. At a join, all
+nearest producer scenes are connected.
 Two stories can appear next to each other without a causal relationship.
 Do not add a fictitious event or query just to change their positions.
 
-A story can appear in several timelines.
-Within one timeline, a story can appear only once, and its slice paths cannot
-also appear in another step. Repeated execution and loops need separate modeled
-occurrences or a future schema extension.
+A story can appear in several timelines. Within one timeline, use a separate
+`step.slice` for every repeated occurrence. Story-only steps still appear once,
+and their slice paths cannot also appear in another step. A repeated step ID or
+a `screen_state` without `step.slice` is invalid.
 
 ## Viewer selection
 
@@ -152,8 +207,10 @@ story centers its summary.
 ## Validation and compatibility
 
 Feature-format errors appear as F1 findings. These include an unsupported schema
-version, duplicate IDs, unknown story or predecessor references, repeated stories
-or slices in one timeline, and cycles in `after`.
+version, duplicate IDs, unknown story or predecessor references, repeated
+story-only steps, the same slice used by story-only steps and explicit
+occurrences, `screen_state` without `slice`, invalid state IDs or names,
+non-JSON-compatible state values, and cycles in `after`.
 An invalid timeline is excluded from selectable timelines.
 Structural feature or story errors prevent that feature's timelines from loading.
 Read the findings instead of relying on a partial canvas.

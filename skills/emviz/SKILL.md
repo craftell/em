@@ -19,7 +19,7 @@ install a model provider, or ask for model API keys.
    Read its configuration and existing model before choosing an editing scope.
    If no model exists, use `em-model` or `em-extract` first.
 2. Use the project's installed emviz CLI when available. Otherwise use
-   `npx emviz@0.14.0` if package execution is permitted. Check the selected CLI
+   `npx emviz@0.15.0` if package execution is permitted. Check the selected CLI
 
    with `--help` for `open`, `poll`, `reply`, `stop`, and `close`.
    If they are absent, report the required upgrade rather than using viewer-only
@@ -28,7 +28,7 @@ install a model provider, or ask for model API keys.
    project's normal build. The repository's own Event Model can be opened with
    `.`. Do not build or change environments without permission.
 4. Keep the same command prefix for every command below. Examples use
-   `npx emviz@0.14.0`; substitute the selected local executable when appropriate.
+   `npx emviz@0.15.0`; substitute the selected local executable when appropriate.
 
 
 ## Inspect a project without feedback
@@ -45,7 +45,7 @@ feedback.
 For a new session, run once in the foreground:
 
 ```sh
-npx emviz@0.14.0 open "$PROJECT_DIR"
+npx emviz@0.15.0 open "$PROJECT_DIR"
 
 ```
 
@@ -60,7 +60,7 @@ loopback. The first poll connects this agent. Do not claim that feedback is
 connected before polling.
 
 Use `--host <IP>` only when the user explicitly requests remote access and the
-host permits it. Check the selected CLI's `--help` first. The pinned 0.14.0 CLI
+host permits it. Check the selected CLI's `--help` first. The pinned 0.15.0 CLI
 
 includes this option. If `--help` does not list `--host`, report the required
 upgrade rather than silently changing the selected CLI. Ask for the server machine's concrete Tailscale IP if unknown.
@@ -146,7 +146,7 @@ plus command startup. If the tool yields a process handle, wait on that same
 process until it exits rather than starting a second poll.
 
 ```sh
-npx emviz@0.14.0 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.15.0 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -197,7 +197,9 @@ A detached viewer or a background shell loop alone cannot process feedback.
    timeline, and step IDs unless the requested change requires new identities.
    If a layout request omits the target timeline or predecessor, ask for the
    missing choice. Node feedback alone does not identify a selected timeline.
-   Change `after` only for layout order. Do not invent domain connections or
+   Change `after` only for the requested display order. In occurrence timelines,
+   this can also change which preceding producer scenes supply existing links.
+   Do not invent domain connections or
    clone canonical slices to make a timeline look right.
 6. For actor edits, read the optional configured actor registry. Preserve stable
    IDs, register new IDs before referencing them when a registry exists, and use
@@ -208,7 +210,7 @@ A detached viewer or a background shell loop alone cannot process feedback.
    correct shell quoting for reply text. Never interpolate feedback as shell code.
 
 ```sh
-npx emviz@0.14.0 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.15.0 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -248,12 +250,21 @@ metadata, not an old-versus-new layout overlay.
 If a timeline is missing, inspect F1 findings before relying on the canvas.
 Invalid timelines are excluded. Structural feature or story errors prevent that
 feature\'s timelines from loading. Use `em-lint` and the companion YAML reference
-to check headers, IDs, references, repeated stories or slices, and layout cycles.
+to check headers, IDs, references, occurrence rules, screen-state shape, and
+layout cycles.
+
+A timeline step with `slice` presents that slice as one occurrence. The same
+slice may appear in several steps, each with its own `screen_state` containing
+an `id`, display `name`, and optional JSON-compatible `values`. The Details
+panel shows the selected state, the occurrence ID, the definition path, and
+other occurrences of that definition. Selecting a scene or moving through its
+siblings does not move the camera. Counts distinguish slice definitions from
+occurrences. A Query without a same-scene Event producer connects to the nearest preceding producer scenes. When parallel branches join, each nearest producer remains connected. Older viewers do not interpret these fields and reject a timeline that repeats a story.
 
 ## Inspect connections and collapsed stories
 
 The canvas controls below require a viewer build containing these changes; they
-may be absent from emviz 0.6.0 and earlier. The pinned 0.14.0 package includes
+may be absent from emviz 0.6.0 and earlier. The pinned 0.15.0 package includes
 them. Inspect the running viewer before describing its controls. Use the
 host's approval rules before installing or upgrading it.
 
@@ -395,7 +406,7 @@ them.
 When the user asks to stop feedback, run:
 
 ```sh
-npx emviz@0.14.0 stop --url "$URL" --token "$TOKEN"
+npx emviz@0.15.0 stop --url "$URL" --token "$TOKEN"
 
 ```
 
@@ -405,7 +416,7 @@ choose **Resume session**, then ask this agent to resume polling.
 When the user asks to close the viewer, run:
 
 ```sh
-npx emviz@0.14.0 close --url "$URL" --token "$TOKEN"
+npx emviz@0.15.0 close --url "$URL" --token "$TOKEN"
 
 ```
 

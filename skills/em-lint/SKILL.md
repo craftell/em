@@ -44,8 +44,8 @@ Run the full check set from `references/checks.md`:
 
 - config, event registry, and actor registry checks
 - story checks
-- feature schema version, stable IDs, local references, repeated story or slice
-  use within a timeline, and layout cycle checks
+- feature schema version, stable IDs, local references, story-only and explicit
+  slice occurrence rules, screen-state shape, and layout cycle checks
 - slice schema checks, including optional user-only `screen.url` strings with
   absolute HTTP or HTTPS URLs
 - within-slice references
@@ -54,9 +54,15 @@ Run the full check set from `references/checks.md`:
 - slice modeling warnings
 - graph info summaries
 
-Treat timeline `after` as a layout constraint. Do not add its links to the domain
-graph or report a missing business dependency from its absence. Unsupported
-versions and malformed header pairs are F1 findings, not silent migrations. Invalid Event Registry `domain` values also produce F1 findings and remain unassigned.
+Treat timeline `after` as a layout constraint. In occurrence timelines it also
+selects nearest preceding producer scenes for existing Event-to-Query links when the Query scene has no producer.
+Do not add its links to the domain graph or report a missing business dependency
+from its absence. Explicit
+`step.slice` entries represent occurrences of one definition and may repeat in a
+timeline; `step.screen_state` records that occurrence's state and requires
+`slice`. Unsupported versions and malformed header pairs are F1 findings, not
+silent migrations. Invalid Event Registry `domain` values also produce F1
+findings and remain unassigned.
 
 Check screen URL syntax without opening the destination. Report invalid values
 with their slice paths and field names. Omitted URLs are valid. Remote access

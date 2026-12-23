@@ -111,6 +111,17 @@ describe("feature timelines", () => {
     expect(projects[0].modelIssues!.some((issue) => issue.message.includes(message))).toBe(true);
   });
 
+  it.each(["/event-model/features/profile.slice.yaml", "../profile.slice.yaml"])("reports only the relative-path error for an invalid story slice %s", (path) => {
+    const content = feature.replace("event-model/features/profile.slice.yaml", path);
+    const projects = loadBoth(files(content));
+    for (const project of projects) {
+      const messages = project.modelIssues!.map((issue) => issue.message);
+      expect(messages.filter((message) => message.includes("slice reference"))).toEqual([
+        'Story "profile" slice references must be project-relative paths without parent traversal.'
+      ]);
+    }
+  });
+
   it("diagnoses repeated slice paths inside one timeline", () => {
     const input = feature.replace("event-model/features/profile.slice.yaml", "event-model/features/register.slice.yaml");
     const project = loadEventModelProjectFromFiles(files(input));
@@ -182,5 +193,151 @@ timelines:
     const after = loadEventModelProjectFromFiles(files(feature.replace("name: Registration", "name: Sign up")));
     expect(before.nodes.filter((node) => node.type === "story").map((node) => node.id))
       .toEqual(after.nodes.filter((node) => node.type === "story").map((node) => node.id));
+  });
+
+  it("loads repeated slice occurrences with stable scene identities and inline screen state", () => {
+    const input = files(`kind: feature
+id: cart
+schema_version: 1
+name: Cart
+stories:
+  - id: cart
+    name: Cart
+    slices: [event-model/features/register.slice.yaml]
+timelines:
+  - id: cart
+    name: Cart lifecycle
+    steps:
+      - id: add
+        story: cart
+        slice: event-model/features/register.slice.yaml
+        screen_state: { id: empty, name: 追加前, values: { items: [] } }
+      - id: remove
+        story: cart
+        slice: event-model/features/register.slice.yaml
+        screen_state: { id: filled, name: 削除後, values: { items: [商品A] } }
+        after: [add]
+      - id: add-again
+        story: cart
+        slice: event-model/features/register.slice.yaml
+        screen_state: { id: refilled, name: 再追加後, values: { items: [商品A, 商品B] } }
+        after: [remove]
+`);
+    const projects = loadBoth(input);
+    expect(projects[0]).toEqual(projects[1]);
+    const timeline = projects[0].timelines![0];
+    expect(projects[0].modelIssues).toEqual([]);
+    expect(timeline.steps.map((step) => step.occurrenceId)).toEqual([
+      JSON.stringify(["cart", "cart", "add"]),
+      JSON.stringify(["cart", "cart", "remove"]),
+      JSON.stringify(["cart", "cart", "add-again"])
+    ]);
+    expect(timeline.steps.map((step) => step.slice)).toEqual(Array(3).fill("event-model/features/register.slice.yaml"));
+    expect(timeline.steps.map((step) => step.screenState?.name)).toEqual(["追加前", "削除後", "再追加後"]);
+    expect(timeline.steps[2].screenState?.values).toEqual({ items: ["商品A", "商品B"] });
+    expect(projects[0].slices).toHaveLength(3);
+    expect(projects[0].nodes.filter((node) => node.type === "slice")).toHaveLength(3);
+  });
+
+  it.each([
+    ["state without slice", "screen_state: { id: empty, name: Empty }", "screen_state requires slice"],
+    ["state id", "slice: event-model/features/register.slice.yaml\n        screen_state: { name: Empty }", "screen_state requires a nonempty string id"],
+    ["state name", "slice: event-model/features/register.slice.yaml\n        screen_state: { id: empty }", "screen_state requires a nonempty string name"],
+    ["state values", "slice: event-model/features/register.slice.yaml\n        screen_state: { id: empty, name: Empty, values: [] }", "JSON-compatible mapping"],
+    ["non-finite state value", "slice: event-model/features/register.slice.yaml\n        screen_state: { id: empty, name: Empty, values: { count: .nan } }", "JSON-compatible mapping"],
+    ["slice outside story", "slice: event-model/features/profile.slice.yaml", "outside story"],
+    ["absolute slice", "slice: /event-model/features/register.slice.yaml", "project-relative path"],
+    ["traversal slice", "slice: ../register.slice.yaml", "project-relative path"]
+  ])("reports %s in both loaders", (_name, replacement, message) => {
+    const content = `kind: feature
+id: cart
+schema_version: 1
+name: Cart
+stories:
+  - id: cart
+    name: Cart
+    slices: [event-model/features/register.slice.yaml]
+timelines:
+  - id: cart
+    name: Cart lifecycle
+    steps:
+      - id: add
+        story: cart
+        ${replacement}
+`;
+    const projects = loadBoth(files(content));
+    expect(projects[0]).toEqual(projects[1]);
+    expect(projects[0].modelIssues!.some((issue) => issue.message.includes(message))).toBe(true);
+    expect(projects[0].timelines).toEqual([]);
+  });
+
+  it("keeps occurrence identity stable across order and display-name changes", () => {
+    const occurrenceFeature = (steps: string, name = "Cart") => `kind: feature
+id: cart
+schema_version: 1
+name: ${name}
+stories:
+  - id: cart
+    name: Cart
+    slices: [event-model/features/register.slice.yaml]
+timelines:
+  - id: cart
+    name: Cart lifecycle
+    steps:
+${steps}
+`;
+    const add = "      - id: add\n        story: cart\n        slice: event-model/features/register.slice.yaml\n        screen_state: { id: empty, name: 追加前, values: { items: [] } }";
+    const remove = "      - id: remove\n        story: cart\n        slice: event-model/features/register.slice.yaml\n        screen_state: { id: filled, name: 削除後, values: { items: [商品A] } }\n        after: [add]";
+    const before = loadEventModelProjectFromFiles(files(occurrenceFeature(`${add}\n${remove}`)));
+    const after = loadEventModelProjectFromFiles(files(occurrenceFeature(`${remove}\n${add}`, "Shopping cart")));
+    expect(after.timelines![0].steps.map((step) => step.occurrenceId)).toEqual([
+      JSON.stringify(["cart", "cart", "remove"]),
+      JSON.stringify(["cart", "cart", "add"])
+    ]);
+    expect(new Set(after.timelines![0].steps.map((step) => step.occurrenceId)))
+      .toEqual(new Set(before.timelines![0].steps.map((step) => step.occurrenceId)));
+    expect(after.timelines![0].steps.every((step) => step.slice === "event-model/features/register.slice.yaml")).toBe(true);
+  });
+
+  it("checks every step-id and occurrence-mode combination up to four steps", () => {
+    const choices = ["story", "slice"] as const;
+    const ids = ["a", "b"];
+    for (let length = 1; length <= 4; length++) {
+      const patterns = Array.from({ length: 4 ** length }, (_, value) => {
+        let encoded = value;
+        return Array.from({ length }, () => {
+          const choice = encoded % 4;
+          encoded = Math.floor(encoded / 4);
+          return { id: ids[choice & 1], mode: choices[(choice >> 1) & 1] };
+        });
+      });
+      for (const pattern of patterns) {
+        const uniqueIds = new Set(pattern.map((step) => step.id)).size === pattern.length;
+        const storyOnlyCount = pattern.filter((step) => step.mode === "story").length;
+        const expectedValid = uniqueIds && storyOnlyCount <= 1 && !(storyOnlyCount > 0 && storyOnlyCount < length);
+        const steps = pattern.map((step) => `      - id: ${step.id}\n        story: register${step.mode === "slice" ? "\n        slice: event-model/features/register.slice.yaml" : ""}`).join("\n");
+        const content = `kind: feature
+id: bounded
+schema_version: 1
+name: Bounded
+stories:
+  - id: register
+    name: Register
+    slices: [event-model/features/register.slice.yaml]
+timelines:
+  - id: main
+    name: Main
+    steps:\n${steps}\n`;
+        const project = loadEventModelProjectFromFiles(files(content));
+        expect(project.modelIssues!.length === 0, JSON.stringify(pattern)).toBe(expectedValid);
+        if (expectedValid) {
+          expect(project.timelines).toHaveLength(1);
+          expect(new Set(project.timelines![0].steps.map((step) => step.occurrenceId)).size).toBe(length);
+          expect(project.timelines![0].steps.every((step) => step.occurrenceId === JSON.stringify(["bounded", "main", step.id]))).toBe(true);
+        } else {
+          expect(project.timelines).toEqual([]);
+        }
+      }
+    }
   });
 });

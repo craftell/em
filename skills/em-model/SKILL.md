@@ -40,8 +40,10 @@ model.
 2. Group behavior into stories. A story is a user journey composed of slices.
    For a feature with several stories, keep the story definitions and timelines
    in one versioned `.feature.yaml` file under the configured features directory.
-   Preserve the feature ID and local IDs. Use `after` only for display order;
-   domain connections still come from events and queries.
+   Preserve the feature ID and local IDs. Use `after` for display order; in
+   occurrence timelines it also selects the nearest preceding producer scenes
+   for existing Event-to-Query links when the Query scene has no producer. Domain connections still come from events
+   and queries.
 3. Make each slice one responsibility:
    - command slice: screen executes command, command produces events
    - view slice: screen reads query, query consumes events
@@ -62,6 +64,11 @@ model.
   user screens only. Do not invent URLs or add links to system processors.
   Preserve omitted fields on existing screens.
 - `screen.reads` and `screen.executes` reference names in the same slice only.
+- Timeline `step.slice` repeats an existing slice definition as an occurrence.
+  Keep one definition file and put `screen_state` on the occurrence when its
+  `id`, `name`, and optional JSON-compatible `values` are known. Story-only steps
+  remain whole-story presentations and cannot share their slices with explicit
+  occurrences.
 - Events are produced by `commands[].produces`; never add top-level `events:`.
 - `fields` must be a block scalar string, not a YAML map.
 - No `external:` flags. Model internal processing as a system/translator slice; record a confirmed external counterpart in `screen.external_io`.

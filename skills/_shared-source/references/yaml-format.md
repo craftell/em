@@ -568,17 +568,33 @@ timelines:
 - Timeline entries require feature-local `id`, `name`, and nonempty `steps`.
 - Step entries require timeline-local `id` and a `story` ID from this feature.
   Optional `after` lists predecessor step IDs in the same timeline.
-- `after` controls layout only. It adds no event, query, or other domain edge.
+- Optional `slice` selects one project-root-relative slice path owned by the
+  referenced story. Each explicit slice step is a separate occurrence, so one
+  slice can reappear in the same timeline. Keep the slice definition in its own
+  file.
+- Optional `screen_state` requires `slice`. It has a nonempty string `id`, a
+  nonempty display `name`, and optional `values`, a JSON-compatible mapping.
+  Values may contain nested objects, arrays, strings, finite numbers, booleans,
+  and null. The state belongs to the occurrence, not the slice definition.
+- Occurrence identity is `[feature ID, timeline ID, step ID]`; slice identity
+  remains its source path. Display-name and ordering changes preserve both.
+- The viewer counts distinct slice definitions and lists occurrences separately.
+  Selecting an occurrence shows its state and sibling occurrences without
+  moving the camera.
+- `after` controls layout and, in occurrence timelines, selects the nearest preceding producer scenes for an existing Event-to-Query connection when the Query scene has no producer. At a join, all nearest producers remain connected. It adds no event, query, or other domain edge.
   Two steps after one predecessor have no relative order; this does not imply
-  simultaneous execution. Multiple predecessors express a visual join only.
-- Stories can be reused across timelines. A timeline cannot repeat a story or
-  contain the same slice through several stories.
+  simultaneous execution. Multiple predecessors do not express a runtime wait or business rule.
+- Stories can be reused across timelines. Within a timeline, a story-only step
+  appears once. Use explicit `slice` steps for repeated occurrences; a slice
+  used by a story-only step cannot also appear in another step.
 - Feature and local IDs define story and timeline identity. Preserve them across
   display-name changes and file moves. Moving a story to another feature ID
   changes its identity. Slice identity remains source-path-based.
-- Unsupported versions, duplicate IDs, unknown references, repeated slices, and
-  layout cycles produce F1 findings. Invalid timelines are excluded. Structural
-  feature or story errors prevent that feature's timelines from loading.
+- Unsupported versions, duplicate IDs, unknown references, repeated story-only
+  steps, conflicting story-only and explicit slice use, malformed
+  `screen_state`, and layout cycles produce F1 findings. Invalid timelines are
+  excluded. Structural feature or story errors prevent that feature's timelines
+  from loading.
 
 Existing standalone story files remain supported. Avoid maintaining the same
 journey in both a legacy story file and a feature story unless that duplication

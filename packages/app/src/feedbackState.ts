@@ -79,6 +79,7 @@ export type NodeSelection = {
   identity: NodeIdentity;
   nodeId: string;
   snapshotNodes: ProjectNode[];
+  occurrenceId?: string;
 };
 
 export function identityForNode(node: NodeIdentity): NodeIdentity {
@@ -102,6 +103,16 @@ function matchesIdentity(node: ProjectNode, identity: NodeIdentity): boolean {
 export function selectionForNode(project: EventModelProject, nodeId: string): NodeSelection | undefined {
   const node = project.nodes.find((candidate) => candidate.id === nodeId);
   return node ? { identity: identityForNode(node), nodeId, snapshotNodes: project.nodes } : undefined;
+}
+
+export function selectionForOccurrence(project: EventModelProject, node: ProjectNode): NodeSelection | undefined {
+  const canonical = project.nodes.find((candidate) => candidate.id === node.canonicalId);
+  return canonical ? {
+    identity: identityForNode(canonical),
+    nodeId: canonical.id,
+    snapshotNodes: project.nodes,
+    ...(node.occurrenceId === undefined ? {} : { occurrenceId: node.occurrenceId })
+  } : undefined;
 }
 
 export function resolveSelection(project: EventModelProject | undefined, selection: NodeSelection | undefined): ProjectNode | undefined {

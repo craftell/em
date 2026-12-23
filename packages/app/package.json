@@ -13,6 +13,7 @@
     "test:browser:timelines": "node --test tests/timelines.browser.mjs",
     "test:browser:navigation": "node --test tests/navigation.browser.mjs",
     "test:browser:chapter": "node --test tests/chapter-navigation.browser.mjs",
+    "test:browser:occurrences": "node --test tests/slice-occurrences.browser.mjs",
     "test:browser:validation": "node --test tests/validation.browser.mjs",
     "test:browser:lanes": "node --test tests/lanes.browser.mjs",
     "test:browser:links": "node --test tests/links.browser.mjs",
