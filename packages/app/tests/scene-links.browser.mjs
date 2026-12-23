@@ -200,6 +200,16 @@ timelines:
     await page.locator(".react-flow__node").first().waitFor();
     const timeline = page.getByLabel("Timeline", { exact: true });
     await timeline.selectOption(await timeline.locator("option").filter({ hasText: "Ordering" }).getAttribute("value"));
+    const positive = page.locator(".scene-branch-label").filter({ hasText: "Available stock is at least one" });
+    const zero = page.locator(".scene-branch-label").filter({ hasText: "Available stock is zero" });
+    await positive.waitFor();
+    await zero.waitFor();
+    const [positiveBox, zeroBox] = await page.locator(".scene-branch-label").evaluateAll((labels) => ["Available stock is at least one", "Available stock is zero"].map((text) => {
+      const rect = labels.find((label) => label.textContent.includes(text))?.getBoundingClientRect();
+      return rect && { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+    }));
+    assert.ok(positiveBox && zeroBox, "both stock conditions are visible");
+    assert.ok(positiveBox.x + positiveBox.width <= zeroBox.x || zeroBox.x + zeroBox.width <= positiveBox.x || positiveBox.y + positiveBox.height <= zeroBox.y || zeroBox.y + zeroBox.height <= positiveBox.y, `stock conditions must not cover each other: ${JSON.stringify({ positiveBox, zeroBox })}`);
     for (const [step, value, source] of [["place", "2", "count-two"], ["reject", "0", "count-zero"]]) {
       const occurrence = encodeURIComponent(JSON.stringify(["order", "ordering", step]));
       await page.locator(`.react-flow__node[data-id$="${occurrence}"] .em-node-command`).filter({ hasText: "PlaceOrder" }).click();
@@ -318,8 +328,23 @@ test("review: show malformed branch bases and orphaned diagnostics without hidin
     await page.locator(".react-flow__node").first().waitFor();
     const timeline = page.getByLabel("Timeline", { exact: true });
     await timeline.selectOption(await timeline.locator("option").filter({ hasText: "Cart lifecycle" }).getAttribute("value"));
-    assert.equal(await page.locator(".scene-branch-label").count(), 1);
-    assert.match(await page.locator(".scene-branch-label").innerText(), /Item can be removed\s+Another route to remove/);
+    const branchLabel = page.locator(".scene-branch-label");
+    await branchLabel.waitFor();
+    assert.equal(await branchLabel.count(), 1);
+    assert.match(await branchLabel.innerText(), /Item can be removed\s+Another route to remove/);
+    const geometry = await branchLabel.evaluate((label) => {
+      const box = (element) => {
+        const rect = element.getBoundingClientRect();
+        return { x: rect.x, y: rect.y, width: rect.width, height: rect.height, text: element.textContent };
+      };
+      return { label: box(label), commands: [...document.querySelectorAll(".react-flow__node .em-node-command")].map(box) };
+    });
+    assert.ok(geometry.commands.length > 0, "expanded Command cards are visible");
+    for (const box of geometry.commands) {
+      assert.ok(box.width && box.height && box.text, "Command card text is visible");
+      const labelBox = geometry.label;
+      assert.ok(labelBox.x + labelBox.width <= box.x || box.x + box.width <= labelBox.x || labelBox.y + labelBox.height <= box.y || box.y + box.height <= labelBox.y, "branch conditions must not cover an expanded Command card");
+    }
     const select = async (step, type, name) => {
       const id = encodeURIComponent(JSON.stringify(["cart", "lifecycle", step]));
       await page.locator(`.react-flow__node[data-id$="${id}"] .em-node-${type}`).filter({ hasText: name }).click();

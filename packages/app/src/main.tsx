@@ -9,6 +9,7 @@ import {
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
+  useStore,
   type EdgeProps,
   type NodeProps,
   type NodeChange,
@@ -312,10 +313,19 @@ function EventModelEdge(props: EdgeProps) {
 
 function SceneBranchEdge(props: EdgeProps) {
   const data = props.data as { condition: string; dashed?: boolean };
+  const labelTop = useStore((state) => {
+    const top = state.nodes.reduce((min, node) => node.hidden ? min : Math.min(min, node.position.y), Infinity);
+    let offset = 0;
+    for (const edge of state.edges) {
+      if (edge.id === props.id) break;
+      if (edge.type === "sceneBranchEdge" && !edge.hidden && !edge.data?.dashed) offset += String(edge.data?.condition ?? "").split("\n").length * 22 + 8;
+    }
+    return top - offset;
+  });
   const [a, b, c, d] = eventModelCurve(props);
   return <>
     <BaseEdge path={`M ${a} C ${b} ${c} ${d}`} markerEnd={props.markerEnd} style={{ stroke: "#7c3aed", strokeWidth: 2, strokeDasharray: data.dashed ? "6 4" : undefined }} />
-    {!data.dashed ? <EdgeLabelRenderer><div className="scene-branch-label nodrag nopan" style={{ transform: `translate(-50%, -50%) translate(${(props.sourceX + props.targetX) / 2}px, ${(props.sourceY + props.targetY) / 2}px)` }}>{data.condition}</div></EdgeLabelRenderer> : null}
+    {!data.dashed ? <EdgeLabelRenderer><div className="scene-branch-label nodrag nopan" style={{ transform: `translate(-50%, -100%) translate(${(props.sourceX + props.targetX) / 2}px, ${Math.min(labelTop, props.sourceY, props.targetY) - 12}px)` }}>{data.condition}</div></EdgeLabelRenderer> : null}
   </>;
 }
 
