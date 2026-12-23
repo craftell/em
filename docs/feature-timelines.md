@@ -138,9 +138,16 @@ Collapsed-story connections summarize real domain edges and respect the edge
 mode. An `after` relation never creates a connection between story summaries.
 Use All and expanded stories when comparing the complete rendered domain graph.
 
-Selection, search/history, connection hover/clicks, and story expand/collapse
-preserve the viewport. Use **Focus selected node** or the canvas fit control for
-deliberate movement; focusing a node inside a collapsed story centers its summary.
+In CLI Current, **Stories** opens an overview or a Story without closing other
+open stories. All stories has no specified order. **Open producer** on an Event
+moves to All stories and selects that Event. Back and Forward restore the earlier
+Timeline, collapsed stories, selection, and viewport after an explicit move.
+A filter that hides the destination must be cleared explicitly.
+
+Selection, search, ordinary selection history, connection hover/clicks, and
+story expand/collapse preserve the viewport. Use **Focus selected node** or the
+canvas fit control for deliberate movement; focusing a node inside a collapsed
+story centers its summary.
 
 ## Validation and compatibility
 

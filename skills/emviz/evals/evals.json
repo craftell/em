@@ -174,6 +174,12 @@
       "prompt": "I collapsed all stories and filtered to Customer. Register customer still appears. Should I tag its Sign Up screen as Customer to stop the story cards from overlapping?",
       "expected_output": "Explains that a collapsed story can remain because it owns an Event that a matching Query reads. Checks the running emviz version and explains that 0.12.1 places the retained header separately in all three layouts. Leaves actor tags and canonical YAML unchanged. Uses Edges: All when checking the visible proxy connection.",
       "files": []
+    },
+    {
+      "id": 30,
+      "prompt": "In a Timeline I found an Event from another Story. Open its producer, then return to the same Timeline and view without changing my Actor filter.",
+      "expected_output": "Uses Open producer on the Event in CLI Current, explains that it selects the Event in All stories, and uses Back to restore the earlier Timeline, collapse state, selection, and camera. If the Actor filter hides the destination, explains how to clear it rather than silently changing it. Does not infer ordering or create model connections.",
+      "files": []
     }
   ]
 }
