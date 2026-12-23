@@ -173,6 +173,12 @@ agent-evaluation result only after an actual evaluation run.
 
 Follow the [lane journey](features/actor-domain-lanes.md) for the CLI Current view.
 
+## Verify Story and Event producer navigation
+
+Follow the [Story navigation journey](features/chapter-navigation.md) for CLI
+Current. The browser regression uses repository data, but the real CLI journey
+is a separate check.
+
 ## Verify screen links
 
 The [screen links journey](features/screen-links.md) and
