@@ -151,7 +151,10 @@ test("lane labels remain readable beside Canvas controls and between Branch/Join
         await testPage.getByRole("button", { name: mode, exact: true }).click();
         const search = testPage.getByLabel("Search event model");
         await search.fill("PaymentCollected");
-        const result = testPage.locator(".search-results button").filter({ has: testPage.locator("small", { hasText: "event" }), hasText: "PaymentCollected" });
+        await testPage.locator(".search-results button").filter({ has: testPage.locator("small", { hasText: "event" }), hasText: "PaymentCollected" }).click();
+        assert.equal(await testPage.locator(".panel-right").getByRole("heading", { name: "PaymentCollected", exact: true }).count(), 1);
+        await search.fill("PendingPaymentCollectionsForBillingProcessor");
+        const result = testPage.locator(".search-results button").filter({ has: testPage.locator("small", { hasText: "query" }), hasText: "PendingPaymentCollectionsForBillingProcessor" });
         await result.waitFor();
         const bounds = await testPage.evaluate(() => {
           const input = document.querySelector(".search-box input").getBoundingClientRect();
@@ -161,8 +164,15 @@ test("lane labels remain readable beside Canvas controls and between Branch/Join
         });
         assert.ok(bounds.inputTop > bounds.firstTop + 20 && bounds.inputLeft < 50, JSON.stringify({ mode, ...bounds }));
         assert.ok(bounds.left >= 0 && bounds.right <= bounds.width, JSON.stringify({ mode, ...bounds }));
+        const label = await result.locator("span").evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const menu = el.closest(".search-results").getBoundingClientRect();
+          const type = el.parentElement.querySelector("small").getBoundingClientRect();
+          return { left: box.left, right: box.right, height: box.height, scrollWidth: el.scrollWidth, clientWidth: el.clientWidth, menuLeft: menu.left, menuRight: menu.right, typeRight: type.right };
+        });
+        assert.ok(label.left >= label.menuLeft && label.right <= label.menuRight && label.typeRight <= label.menuRight && label.scrollWidth <= label.clientWidth && label.height > 20, JSON.stringify(label));
         await result.click();
-        assert.equal(await testPage.locator(".panel-right").getByText("PaymentCollected", { exact: true }).count(), 1);
+        assert.equal(await testPage.locator(".panel-right").getByRole("heading", { name: "PendingPaymentCollectionsForBillingProcessor", exact: true }).count(), 1);
       }
     }
     await page.getByRole("button", { name: "展開", exact: true }).click();

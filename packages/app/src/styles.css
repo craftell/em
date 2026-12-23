@@ -253,6 +253,16 @@ button[aria-pressed="true"] {
   cursor: pointer;
 }
 
+.app-shell:has(.lane-controls) .search-results button span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.app-shell:has(.lane-controls) .search-results button small {
+  flex-shrink: 0;
+}
+
 .search-results button:hover {
   background: #edf6ff;
 }
