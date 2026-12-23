@@ -153,3 +153,7 @@ whether `.event-modeling/extraction-state.json` was created or updated.
 
 Use the `emviz` skill when the user wants to review the extracted model in the
 viewer and send feedback to this agent. Keep inferred actors labeled as inferred.
+
+## Event ownership
+
+An Event Registry entry may carry an explicit optional `domain` identifier. Preserve confirmed values; never infer ownership from feature names, paths, or producer slices. Missing ownership remains unassigned. See `references/yaml-format.md`.

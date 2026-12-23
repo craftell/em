@@ -19,9 +19,12 @@ import "./styles.css";
 import { apiFetch } from "./api";
 import { buildFieldFlows, fieldFlowEdgeIdsForField, parseFieldNames } from "./fieldFlow";
 import { toFlow } from "./layout";
+import { LaneBands, LANE_LABEL_GUTTER } from "./LaneBands";
+import type { LaneView } from "./lanes";
 import { CanvasNavigation } from "./CanvasNavigation";
+import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM } from "./canvasViewport";
 import { ScreenLink } from "./ScreenLink";
-import { browserImportRoot, canvasStorageKey, readCollapsedStories, stableStoryId, writeCollapsedStories } from "./canvasState";
+import { browserImportRoot, canvasStorageKey, readCollapsedStories, readLaneView, stableStoryId, writeCollapsedStories, writeLaneView } from "./canvasState";
 import { timelineForView } from "./timeline";
 import { actorOptions, pruneActorFilter, screenActors, type ActorFilter } from "./actors";
 import { AgentPanel, useFeedbackSession, type SessionController } from "./feedback";
@@ -902,6 +905,10 @@ function CanvasOverlays({
   );
 }
 
+function fitOptions(view: LaneView) {
+  return view === "off" ? { padding: 0.18, duration: 300 } : { padding: { left: `${LANE_LABEL_GUTTER + 8}px` as const, right: "24px" as const, y: "24px" as const }, duration: 300 };
+}
+
 function FlowWorkspace() {
   const [project, setProject] = useState<EventModelProject>();
   const [report, setReport] = useState<ValidationReport>();
@@ -923,11 +930,20 @@ function FlowWorkspace() {
     else ids.add(id);
     changeCollapsedStories(ids);
   }, [changeCollapsedStories, collapsedStoryIds]);
+  const [sourceMode, setSourceMode] = useState<"remote" | "local">("remote");
+  const [laneViewByScope, setLaneViewByScope] = useState<Map<string, LaneView>>(() => new Map());
+  const lanesAvailable = sourceMode === "remote" && !diff && !window.__EMVIZ_EXPORT__;
+  const laneViewFor = useCallback((timeline: string | undefined): LaneView => {
+    if (!project || !lanesAvailable) return "off";
+    const key = canvasStorageKey(project, timeline, "lane-view");
+    return laneViewByScope.get(key) ?? readLaneView(key);
+  }, [laneViewByScope, lanesAvailable, project]);
+  const laneView = laneViewFor(timelineId);
+  const minZoom = laneView === "off" ? CANVAS_MIN_ZOOM : 0.01;
   const [diffFilter, setDiffFilter] = useState<DiffFilter>("all");
   const [actorFilter, setActorFilter] = useState<ActorFilter>({ actorIds: [], includeUnassigned: false });
   const actorProjectRoot = useRef<string | undefined>(undefined);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "import">("loading");
-  const [sourceMode, setSourceMode] = useState<"remote" | "local">("remote");
   const [importError, setImportError] = useState<string>();
   const [menuOpen, setMenuOpen] = useState(false);
   const [exportState, setExportState] = useState<"idle" | "exporting">("idle");
@@ -1009,7 +1025,8 @@ function FlowWorkspace() {
       setReport(validation);
       setDiff(diffPayload);
       setLoadState("ready");
-      window.setTimeout(() => void fitView({ padding: 0.18, duration: 300 }), 50);
+      const restoredView = !diffPayload ? readLaneView(canvasStorageKey(model, undefined, "lane-view")) : "off";
+      window.setTimeout(() => void fitView(fitOptions(restoredView)), 50);
     }).catch(() => {
       if (!cancelled) setLoadState("import");
     });
@@ -1040,7 +1057,10 @@ function FlowWorkspace() {
     setDiff(snapshot.diff);
     setLoadState("ready");
     setHoveredEdgeId(undefined);
-    if (firstSnapshot) window.setTimeout(() => void fitView({ padding: 0.18, duration: 300 }), 50);
+    if (firstSnapshot) {
+      const restoredView = !snapshot.diff ? readLaneView(canvasStorageKey(snapshot.project, undefined, "lane-view")) : "off";
+      window.setTimeout(() => void fitView(fitOptions(restoredView)), 50);
+    }
   }, [fitView, session.snapshot, session.snapshotView, snapshotKey, view]);
 
   useEffect(() => {
@@ -1097,7 +1117,7 @@ function FlowWorkspace() {
   }, [fieldFlows, hoveredEdgeId, project, selectedFieldName, selectedId]);
   const [screenHeights, setScreenHeights] = useState<ReadonlyMap<string, number>>(new Map());
   const onNodesChange = useCallback((changes: NodeChange[]) => {
-    const screenIds = new Set(project?.nodes.filter((node) => node.type === "screen").map((node) => node.id));
+    const screenIds = new Set(project?.nodes.filter((node) => ["screen", "processor", "command", "query", "event"].includes(node.type)).map((node) => node.id));
     setScreenHeights((current) => {
       const next = new Map(current);
       for (const change of changes) {
@@ -1122,9 +1142,10 @@ function FlowWorkspace() {
       diffEdgeStatus: diff?.edgeStatus,
       diffFilter,
       actorFilter,
-      previousNodes: diff?.previousNodes
-    }) : { nodes: [], edges: [], counts: { stories: 0, slices: 0, events: 0 } },
-    [screenHeights, timelineId, edgeVisibility, collapsedStoryIds, actorFilter, diff?.previousNodes, diff?.edgeStatus, diff?.nodeStatus, diffFilter, fieldFlows, focusedEdgeIds, project, selectedFieldName, selectedId]
+      previousNodes: diff?.previousNodes,
+      laneView
+    }) : { nodes: [], edges: [], bands: [], counts: { stories: 0, slices: 0, events: 0 } },
+    [laneView, screenHeights, timelineId, edgeVisibility, collapsedStoryIds, actorFilter, diff?.previousNodes, diff?.edgeStatus, diff?.nodeStatus, diffFilter, fieldFlows, focusedEdgeIds, project, selectedFieldName, selectedId]
   );
   const flowNodes = useMemo(() => flow.nodes.map((node) => ({
     ...node,
@@ -1148,11 +1169,15 @@ function FlowWorkspace() {
   }, [project, search, flow.nodes]);
 
   const focusNode = useCallback((nodeId: string, recordHistory = true, moveToNode = false) => {
-    let node = flow.nodes.find((candidate) => candidate.id === nodeId);
+    let destinationNodes = flow.nodes;
+    let node = destinationNodes.find((candidate) => candidate.id === nodeId);
     const leaveTimeline = Boolean(!node && timelineId && project?.nodes.some((candidate) => candidate.id === nodeId));
     if (leaveTimeline && project) {
       setTimelineId(undefined);
-      node = toFlow(project).nodes.find((candidate) => candidate.id === nodeId);
+      const allKey = canvasStorageKey(project, undefined);
+      const allCollapsed = collapsedByScope.get(allKey) ?? readCollapsedStories(allKey);
+      destinationNodes = toFlow(project, undefined, { laneView: laneViewFor(undefined), screenHeights, collapsedStoryIds: allCollapsed, actorFilter }).nodes;
+      node = destinationNodes.find((candidate) => candidate.id === nodeId);
     }
     setHoveredEdgeId(undefined);
     if (recordHistory && selectedId && selectedId !== nodeId) {
@@ -1169,13 +1194,13 @@ function FlowWorkspace() {
     if (project) setSelection(selectionForNode(project, nodeId));
     if (node && moveToNode) {
       if (node.hidden && node.data.storyId) {
-        node = flow.nodes.find((candidate) => candidate.data.collapsed && candidate.data.storyId === node!.data.storyId) ?? node;
+        node = destinationNodes.find((candidate) => candidate.data.collapsed && candidate.data.storyId === node!.data.storyId) ?? node;
       }
       const center = { x: node.position.x + (node.initialWidth ?? 178) / 2, y: node.position.y + (node.initialHeight ?? 92) / 2 };
       if (leaveTimeline) window.setTimeout(() => void setCenter(center.x, center.y, { zoom: 1.2, duration: 350 }), 50);
       else void setCenter(center.x, center.y, { zoom: 1.2, duration: 350 });
     }
-  }, [flow.nodes, project, selection, selectedId, setCenter, timelineId]);
+  }, [actorFilter, collapsedByScope, flow.nodes, laneViewFor, project, screenHeights, selection, selectedId, setCenter, timelineId]);
 
   const clearFocus = useCallback(() => {
     setSelection(undefined);
@@ -1298,6 +1323,14 @@ function FlowWorkspace() {
     });
   }, [fitView]);
 
+  const changeLaneView = (next: LaneView) => {
+    if (!project || next === laneView) return;
+    const key = canvasStorageKey(project, timelineId, "lane-view");
+    setLaneViewByScope((current) => new Map(current).set(key, next));
+    writeLaneView(key, next);
+    if (laneView === "off" || next === "off") window.setTimeout(() => void fitView(fitOptions(next)), 50);
+  };
+
   if (loadState === "import") {
     return <ImportPanel onImport={importFiles} error={importError} />;
   }
@@ -1307,7 +1340,7 @@ function FlowWorkspace() {
   }
 
   return (
-    <div className={`app-shell ${diff ? "diff-mode" : ""}`}>
+    <div className={`app-shell ${diff ? "diff-mode" : ""} ${laneView !== "off" ? "lanes-active" : ""}`}>
       <header className="toolbar">
         <div className="model-summary">
           <strong>emviz</strong>
@@ -1325,7 +1358,7 @@ function FlowWorkspace() {
             setForwardStack([]);
             setHoveredEdgeId(undefined);
             setSelectedFieldName(undefined);
-            window.setTimeout(() => void fitView({ padding: 0.18, duration: 300 }), 50);
+            window.setTimeout(() => void fitView(fitOptions(laneViewFor(event.target.value || undefined))), 50);
           }}>
             <option value="">All stories</option>
             {project.timelines?.map((timeline) => <option key={timeline.id} value={timeline.id}>{timeline.name} · {timeline.path}</option>)}
@@ -1339,6 +1372,10 @@ function FlowWorkspace() {
             <option value="all">All</option>
           </select>
         </label>
+        {lanesAvailable ? <div className="segmented lane-controls" role="group" aria-label="Lanes">
+          {([["off", "現行配置"], ["compact", "集約"], ["expanded", "展開"]] as const).map(([value, label]) =>
+            <button key={value} type="button" aria-pressed={laneView === value} className={laneView === value ? "active" : ""} onClick={() => changeLaneView(value)}>{label}</button>)}
+        </div> : null}
         <div className="segmented story-controls" aria-label="Story visibility">
           <button type="button" onClick={() => changeCollapsedStories(new Set())}>Expand all stories</button>
           <button type="button" onClick={() => changeCollapsedStories(new Set(project.stories.map(stableStoryId)))}>Collapse all stories</button>
@@ -1470,7 +1507,7 @@ function FlowWorkspace() {
         onPreviewConnection={previewConnection}
         onClearPreview={clearPreviewConnection}
       />
-      <CanvasNavigation>
+      <CanvasNavigation minZoom={minZoom}>
         {failure || showTurnNotice || diskNotice ? <div className="canvas-notices" data-canvas-navigation-ignore>
           {failure ? <section className="canvas-notice canvas-notice-error" role="alert" aria-label="Model reload failed">
             <strong>Model reload failed. The diagram shows the last valid model.</strong>
@@ -1497,8 +1534,9 @@ function FlowWorkspace() {
           onNodesChange={onNodesChange}
           onNodeClick={(_, node) => focusNode(node.id)}
           fitView
-          minZoom={0.2}
-          maxZoom={1.8}
+          {...(laneView !== "off" ? { fitViewOptions: fitOptions(laneView) } : {})}
+          minZoom={minZoom}
+          maxZoom={CANVAS_MAX_ZOOM}
           nodesDraggable={false}
           panOnScroll={false}
           zoomOnScroll={false}
@@ -1510,7 +1548,8 @@ function FlowWorkspace() {
           colorMode="light"
         >
           <Background gap={18} size={1} />
-          <Controls />
+          <LaneBands bands={flow.bands} />
+          <Controls {...(laneView !== "off" ? { fitViewOptions: fitOptions(laneView) } : {})} />
         </ReactFlow>
         </GwtActions.Provider>
         </StoryActions.Provider>

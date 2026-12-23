@@ -169,6 +169,10 @@ history, connection clicks/hover, and story toggles must not move the viewport;
 The distributable skill's new eval cases are authored expectations. Record an
 agent-evaluation result only after an actual evaluation run.
 
+## Verify actor and Event domain lanes
+
+Follow the [lane journey](features/actor-domain-lanes.md) for the CLI Current view.
+
 ## Verify screen links
 
 The [screen links journey](features/screen-links.md) and

@@ -440,6 +440,8 @@ For existing slice, story, events, and actors documents, accept no headers or
 both matching `kind` and `schema_version: 1`. Report incomplete pairs,
 unsupported versions, and mismatched kinds.
 
+An Event Registry entry may contain an optional `domain`. A non-string value or a string with surrounding whitespace produces an F1 finding for that Event and leaves its domain unassigned. Missing, null, and empty values remain unassigned without a finding.
+
 Include the source file and offending ID or version in the finding.
 An invalid timeline is omitted from selectable timelines. Structural feature or
 story errors prevent the feature's timelines from loading. Inspect diagnostics

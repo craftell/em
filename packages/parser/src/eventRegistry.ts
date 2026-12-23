@@ -1,0 +1,29 @@
+import { parseYamlSource } from "./yamlSource.js";
+import type { EventRegistryEntry, ModelIssue } from "./types.js";
+
+type RawEventsFile = {
+  events?: Record<string, { fields?: unknown; description?: unknown; domain?: unknown }>;
+} & Record<string, unknown>;
+
+export function parseEventsText(sourcePath: string, content: string): { events: EventRegistryEntry[]; issues: ModelIssue[] } {
+  const raw = parseYamlSource(sourcePath, content) as RawEventsFile | null;
+  const eventMap = raw?.events && typeof raw.events === "object"
+    ? raw.events
+    : (raw as Record<string, { fields?: unknown; description?: unknown; domain?: unknown }> | null) ?? {};
+  const issues: ModelIssue[] = [];
+  const events = Object.entries(eventMap).map(([name, entry]) => {
+    const value = entry?.domain;
+    const domain = typeof value === "string" && value.length > 0 && value.trim() === value ? value : undefined;
+    if (value !== undefined && value !== null && value !== "" && domain === undefined) {
+      issues.push({ check: "F1", path: sourcePath, message: `Event "${name}" domain must be a nonempty identifier without surrounding whitespace.` });
+    }
+    return {
+      name,
+      fields: typeof entry?.fields === "string" ? entry.fields : undefined,
+      description: typeof entry?.description === "string" ? entry.description : undefined,
+      ...(domain === undefined ? {} : { domain }),
+      sourcePath
+    };
+  });
+  return { events, issues };
+}

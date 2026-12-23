@@ -1,4 +1,5 @@
 import { nodeStoryKey, storyKey } from "./timeline";
+import type { LaneView } from "./lanes";
 import type { EventModelProject, ProjectEdge, ProjectNode, ProjectStory } from "./types";
 
 export type EdgeVisibility = "auto" | "intra-slice" | "all";
@@ -101,14 +102,14 @@ export function visibleDomainEdge(
 }
 
 /** Collision-free project and timeline namespaces; view preferences never enter model YAML. */
-export function canvasStorageKey(project: EventModelProject, timelineId?: string): string {
+export function canvasStorageKey(project: EventModelProject, timelineId?: string, purpose: "collapsed-stories" | "lane-view" = "collapsed-stories"): string {
   const modelId = project.graphSidecar?.model?.id;
   const projectIdentity = project.root && project.root !== "browser-import"
     ? ["root", project.root, modelId ?? null]
     : modelId && modelId !== "browser_import"
       ? ["model", modelId]
       : ["sources", ...new Set(project.stories.map((story) => story.path).sort())];
-  return "emviz:collapsed-stories:v1:" + encodeURIComponent(JSON.stringify([projectIdentity, timelineId ?? null]));
+  return `emviz:${purpose}:v1:` + encodeURIComponent(JSON.stringify([projectIdentity, timelineId ?? null]));
 }
 
 type ReadStorage = Pick<Storage, "getItem">;
@@ -129,6 +130,24 @@ export function readCollapsedStories(key: string, validIds?: ReadonlySet<string>
 export function writeCollapsedStories(key: string, ids: ReadonlySet<string>, storage?: WriteStorage): boolean {
   try {
     (storage ?? window.localStorage).setItem(key, JSON.stringify([...ids].sort()));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function readLaneView(key: string, storage?: ReadStorage): LaneView {
+  try {
+    const raw = (storage ?? window.localStorage).getItem(key);
+    return raw === "compact" || raw === "expanded" ? raw : "off";
+  } catch {
+    return "off";
+  }
+}
+
+export function writeLaneView(key: string, view: LaneView, storage?: WriteStorage): boolean {
+  try {
+    (storage ?? window.localStorage).setItem(key, view);
     return true;
   } catch {
     return false;

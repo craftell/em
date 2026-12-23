@@ -60,6 +60,8 @@ Never share a fixture, agent ID, port, or browser profile between verification r
   warning, and discard. Its real-CLI Chromium journey passed on 2026-12-22.
   Real model services, other operating systems, and power loss remain untested.
 
+- [Actor and Event domain lanes](actor-domain-lanes.md) covers the CLI Current lane views, scoped settings, camera preservation, and fit at narrow widths.
+
 ## Proof reporting
 
 Record each entry point you exercised. The real-server script covers search selection, an unsent queue across reload, a two-node batch and a GWT turn without `crypto.randomUUID`, diff review, stop, resume, close, and export. The fixture-driven suite also checks Edit, Remove, and exact retry after a failed response and reload. The existing GWT browser suite covers additional list, keyboard, and canvas paths with fixtures.

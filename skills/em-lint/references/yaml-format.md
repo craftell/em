@@ -340,6 +340,7 @@ Conventions:
 - Map keyed by event name (PascalCase, past tense).
 - `fields` uses the same multi-line string format as slices for consistency.
 - `description` is optional and written in the configured language.
+- `domain` is an optional explicit Event ownership identifier, for example `domain: payments`. Use a nonempty string without surrounding whitespace. A missing, empty, or null value is unassigned. Do not infer ownership from features, paths, or producers; ask when ownership is not known.
 
 When generating slices, append/merge new event names here so the registry stays
 the union of every slice's producers and consumers.

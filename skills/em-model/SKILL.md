@@ -82,3 +82,7 @@ changes scoped to configured event-model paths. After writing files, summarize:
 For interactive review, use the `emviz` skill to open the project and receive
 browser feedback. Do not treat `em-lint` as an emviz CLI subcommand.
 
+
+## Event ownership
+
+An Event Registry entry may carry an explicit optional `domain` identifier. Preserve confirmed values; never infer ownership from feature names, paths, or producer slices. Missing ownership remains unassigned. See `references/yaml-format.md`.

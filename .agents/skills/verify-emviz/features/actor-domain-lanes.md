@@ -1,0 +1,26 @@
+# Actor and Event domain lanes
+
+A preliminary isolated CLI and Chromium run exercised the lane views, a shared screen, explicit domain, Branch/Join, scoped restoration, pan, zoom, and fit. The full journey below covers additional paths.
+
+## Sub-features
+
+CLI Current offers the existing layout, compact lanes, and expanded lanes. Expanded lanes separate single-actor, shared, and unassigned screens, and explicitly registered Event domains from unassigned Events. Shared screens remain one node. Compact and expanded preserve selection and camera; preferences are scoped by project and timeline. Diff, offline export, and manual import retain the current layout.
+
+## How to get to it (user POV)
+
+Open an isolated Event Modeling project with the built CLI as described in the main skill. Use Current and select **現行配置**, **集約**, or **展開** in the toolbar. Use an isolated copy of the repository Event Model, including Onboarding, Checkout, and the Branch/Join timeline. Add explicit domain identifiers to selected Event Registry entries in the copy and leave others unassigned.
+
+## Driving it with Chromium
+
+1. Confirm the initial layout is the existing layout. Select compact and then expanded; inspect the lanes, nodes, edges, and Details.
+2. Select the shared screen through each actor filter. Confirm there is one node and all actor chips remain. Confirm explicit and unassigned Events are distinct, including boundary Events.
+3. Pan and zoom, select a node, and switch between compact and expanded. Compare the selected ID and viewport transform. Check selection when switching from Current.
+4. Switch timelines and reload. Confirm each project and timeline restores its own lane setting. Confirm diff and standalone export remain in the current layout.
+5. At 1440, 680, and 390 pixels, exercise search, Details, pan, zoom, and fit. At 1440 pixels with the standard model, confirm the toolbar menu remains on the search row. At 1024 pixels and with a Timeline at 1440 pixels, search after the toolbar wraps; confirm the entire result list remains visible, including a long identifier and its type, and select a different result in each lane view. Check every edge against the unobscured Canvas. After fit, confirm Ctrl or Command scroll and browser-input pinch zoom in the intended direction. Report browser-input results separately from directly dispatched gesture events; neither establishes a physical trackpad or Safari result. At a readable zoom, focus an explicitly assigned Event and pan until its lane starts offscreen; confirm its domain label remains visible without covering a card. At a readable scale, bring a lane label beside the zoom controls, validation button, and navigation help; confirm it stays visible and clear of each. In Branch/Join, confirm the visible unassigned Event lane has its name.
+6. In a Timeline consultation, use Return to source for a node outside the Timeline with the preceding All stories Story collapsed. Confirm selection and camera target the displayed destination. Exercise connections, GWT, consultation, and application using their existing journeys. Record screenshots and node geometry outside the checkout.
+
+Run `pnpm --filter @emviz/app test:browser:lanes` for the repository-model browser regression. It uses an intercepted model API and does not replace the real CLI journey.
+
+## Gotchas
+
+A recorded run must name the tested commit and which actions actually passed. Browser storage is origin-scoped, so a changed CLI port may prevent restoration. The authored eval cases are not agent evaluations until they run.
