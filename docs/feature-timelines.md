@@ -206,7 +206,9 @@ story centers its summary.
 
 ## Validation and compatibility
 
-Feature-format errors appear as F1 findings. These include an unsupported schema
+Feature document structure errors appear as F1 findings. Scene-link declaration
+errors and broken scene references instead produce F2 and do not remove the
+Timeline. F1 errors include an unsupported schema
 version, duplicate IDs, unknown story or predecessor references, repeated
 story-only steps, the same slice used by story-only steps and explicit
 occurrences, `screen_state` without `slice`, invalid state IDs or names,

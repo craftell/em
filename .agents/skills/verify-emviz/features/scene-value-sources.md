@@ -22,8 +22,10 @@ broken, and unspecified examples. Never change the repository Event Model.
 ## Driving it with Chromium
 
 Select the removal occurrence, inspect the L1 source, navigate to the first
-addition and return. Select both order destinations and navigate to their stock
-bases. Check all three diagnostic states and that an F2 Timeline remains
+addition and return, checking the original selection, camera position, and
+collapsed stories match the state before travel. Open a branch destination in a
+different Timeline and verify its occurrence. Select both order destinations
+and navigate to their stock bases. Check all three diagnostic states and that an F2 Timeline remains
 selectable. Check branch and source edges in Auto, All, and Intra-slice only,
 with one and both stories collapsed, both lane views, and an Actor filter.
 Compare the same legacy model, diff, export, and imported folder against the

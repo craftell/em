@@ -85,7 +85,7 @@ describe("scene links from the approved value provenance request", () => {
   ])("keeps the timeline and reports %s for explicit invalid references", (reason, feature) => {
     const project = model(feature);
     expect(project.timelines).toHaveLength(1);
-    expect(project.modelIssues?.some((issue) => issue.check === "F2" && issue.message.includes(reason))).toBe(true);
+    expect(project.modelIssues?.some((issue) => issue.check === "F2" && new RegExp(`: ${reason}(?=[: (])`).test(issue.message))).toBe(true);
   });
 
   it("rejects a duplicate receiver rather than silently choosing a source", () => {
@@ -149,6 +149,64 @@ describe("scene links from the approved value provenance request", () => {
     expect(project.sceneLinks).toBeUndefined();
     expect(project.modelIssues).toEqual([]);
     expect(project.timelines?.[0].steps.every((step) => step.links === undefined)).toBe(true);
+  });
+});
+
+describe("independent review: preserve explicit references and diagnostics", () => {
+  it("distinguishes receiver names and fields containing the same separator", () => {
+    const feature = base.replace("command: RemoveItem, field: lineId", "command: Read.Item, field: id") + `          - to: { command: Read, field: Item.id }
+            from: [{ step: add-first, event: ItemAdded, field: lineId }]
+`;
+    const project = model(feature, `  - name: Read.Item
+    fields: 'id: string'
+    produces: []
+  - name: Read
+    fields: 'Item.id: string'
+    produces: []
+`);
+    expect(project.modelIssues).toEqual([]);
+    expect(project.sceneLinks![JSON.stringify(["cart", "ordering", "remove"])].values.map((value) => value.receiver.status)).toEqual(["resolved", "resolved"]);
+  });
+
+  it("reports original array positions after malformed entries", () => {
+    const feature = base.replace(`          - to: { command: RemoveItem, field: lineId }
+            from: [{ step: add-first, event: ItemAdded, field: lineId }]`, `          - invalid
+          - to: { command: RemoveItem, field: lineId }
+            from: [invalid, { step: missing, event: ItemAdded, field: lineId }]
+        branches:
+          - invalid
+          - condition: Continue
+            to: { step: missing }
+            basis: [invalid, { step: missing, event: ItemAdded, field: lineId }]`);
+    const messages = model(feature).modelIssues!.map((issue) => issue.message);
+    expect(messages.some((message) => message.includes("value_sources[1].from[1]: unknown-step"))).toBe(true);
+    expect(messages.some((message) => message.includes("branches[1].to: unknown-step"))).toBe(true);
+    expect(messages.some((message) => message.includes("branches[1].basis[1]: unknown-step"))).toBe(true);
+    const missingTarget = model(feature.replace("command: RemoveItem, field: lineId", "command: Missing, field: lineId"));
+    expect(missingTarget.modelIssues!.some((issue) => issue.message.includes("value_sources[1].to: unknown-target"))).toBe(true);
+  });
+
+  it("carries malformed basis diagnostics to the destination without discarding valid basis", () => {
+    const feature = base.replace("event_values: { ItemAdded: { lineId: L1 } }", `event_values: { ItemAdded: { lineId: L1 } }
+        branches:
+          - condition: Continue
+            to: { step: remove }
+            basis: [invalid, { step: add-first, event: ItemAdded, field: lineId }]`);
+    const project = model(feature);
+    const source = project.sceneLinks![JSON.stringify(["cart", "ordering", "add-first"])].outcomes[0];
+    const destination = project.sceneLinks![JSON.stringify(["cart", "ordering", "remove"])].incoming[0];
+    expect(source.basis).toMatchObject([{ status: "resolved", value: "L1" }]);
+    expect(source.basisMalformed).toMatchObject([{ at: "branches[0].basis[0]" }]);
+    expect(destination.basisMalformed).toEqual(source.basisMalformed);
+  });
+
+  it("keeps two explicitly valid fields distinct across both occurrences", () => {
+    const events = "events:\n  ItemAdded:\n    fields: |\n      lineId: string\n      sku: string\n";
+    for (const step of ["add-first", "add-second"]) for (const field of ["lineId", "sku"]) {
+      const feature = base.replace("step: add-first, event: ItemAdded, field: lineId", `step: ${step}, event: ItemAdded, field: ${field}`);
+      const source = model(feature, "", [], events).sceneLinks![JSON.stringify(["cart", "ordering", "remove"])].values[0].from[0];
+      expect(source).toMatchObject({ status: "resolved", occurrenceId: JSON.stringify(["cart", "ordering", step]), field });
+    }
   });
 });
 

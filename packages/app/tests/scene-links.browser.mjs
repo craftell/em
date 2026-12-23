@@ -78,21 +78,31 @@ test("approved request: trace removal to L1 and return to its scene", async () =
     const timeline = page.getByLabel("Timeline", { exact: true });
     await timeline.selectOption(await timeline.locator("option").filter({ hasText: "Cart lifecycle" }).getAttribute("value"));
     await page.locator(".react-flow__edge.scene-branch").waitFor();
+    const second = encodeURIComponent(JSON.stringify(["cart", "lifecycle", "add-second"]));
+    await page.locator(`.react-flow__node[data-id$="${second}"] .group-story .story-toggle`).click();
     assert.match(await page.locator(".scene-branch-label").innerText(), /Item can be removed/);
     const occurrence = encodeURIComponent(JSON.stringify(["cart", "lifecycle", "remove"]));
     await page.locator(`.react-flow__node[data-id$="${occurrence}"] .em-node-command`).filter({ hasText: "RemoveItem" }).click();
     const details = page.getByLabel("Scene links");
     await page.locator(".react-flow__edge.value-source").waitFor();
+    const first = encodeURIComponent(JSON.stringify(["cart", "lifecycle", "add-first"]));
+    const sourceId = await page.locator(`.react-flow__node[data-id$="${first}"]:has(.em-node-event)`).getAttribute("data-id");
+    const receiverId = await page.locator(`.react-flow__node[data-id$="${occurrence}"]:has(.em-node-command)`).filter({ hasText: "RemoveItem" }).getAttribute("data-id");
+    assert.equal(await page.locator(".react-flow__edge.value-source").getAttribute("aria-label"), `Edge from ${sourceId} to ${receiverId}`);
     await page.getByLabel("Edge visibility", { exact: true }).selectOption("intra-slice");
     assert.equal(await page.locator(".react-flow__edge.scene-branch, .react-flow__edge.value-source").count(), 0);
     await page.getByLabel("Edge visibility", { exact: true }).selectOption("all");
     await page.locator(".react-flow__edge.value-source").waitFor();
-    await details.getByText("Example value: \"L1\"").first().waitFor();
-    assert.equal(await details.getByText("Example value: \"L2\"").count(), 0);
-    await details.getByRole("button", { name: /ItemAdded.lineId/ }).first().click();
+    const source = details.getByRole("group", { name: "Value source for lineId" });
+    await source.getByText("Example value: \"L1\"").waitFor();
+    assert.equal(await source.getByText("Example value: \"L2\"").count(), 0);
+    const beforeCamera = await page.locator(".react-flow__viewport").getAttribute("style");
+    await source.getByRole("button", { name: /ItemAdded.lineId/ }).click();
     await page.getByLabel("Slice occurrence").getByText('["cart","lifecycle","add-first"]').waitFor();
     await page.getByRole("button", { name: /back/i }).first().click();
     await page.getByLabel("Slice occurrence").getByText('["cart","lifecycle","remove"]').waitFor();
+    assert.equal(await page.locator(".react-flow__viewport").getAttribute("style"), beforeCamera);
+    assert.equal(await page.locator(`.react-flow__node[data-id$="${second}"] .group-story .story-toggle`).getAttribute("aria-expanded"), "false");
     for (const step of ["add-first", "remove"]) {
       const id = encodeURIComponent(JSON.stringify(["cart", "lifecycle", step]));
       await page.locator(`.react-flow__node[data-id$="${id}"] .group-story .story-toggle`).click();
@@ -152,6 +162,8 @@ timelines:
         story: order
         slice: ${order}
         branches:
+          - condition: Inspect counted stock
+            to: { feature: stock, timeline: counting, step: count-two }
           - condition: Available stock is at least one
             to: { step: place }
             basis: [{ feature: stock, timeline: counting, step: count-two, event: StockCounted, field: available }]
@@ -189,6 +201,12 @@ timelines:
       await page.getByRole("button", { name: /back/i }).first().click();
       await page.getByLabel("Slice occurrence").getByText(JSON.stringify(["order", "ordering", step])).waitFor();
     }
+    const check = encodeURIComponent(JSON.stringify(["order", "ordering", "check"]));
+    await page.locator(`.react-flow__node[data-id$="${check}"] .em-node-command`).filter({ hasText: "PlaceOrder" }).click();
+    await page.getByLabel("Scene links").getByRole("button", { name: "Counting · count-two", exact: true }).click();
+    await page.getByLabel("Slice occurrence").getByText('["stock","counting","count-two"]').waitFor();
+    await page.getByRole("button", { name: /back/i }).first().click();
+    await page.getByLabel("Slice occurrence").getByText('["order","ordering","check"]').waitFor();
   } finally { await context.close(); }
 });
 
@@ -234,8 +252,10 @@ test("approved request: Actor filters hide unavailable source scenes and their l
     ...file,
     content: file.content.replace(`slices: [${slicePath}]`, `slices: [${slicePath}, ${warehouseSlice}]`)
       .replace(`id: remove\n        story: cart\n        slice: ${slicePath}`, `id: remove\n        story: cart\n        slice: ${warehouseSlice}`)
+      .replace("command: RemoveItem, field: lineId", "query: CartStatus, field: lineId")
+      .replace("after: [add-second]", "after: [add-first]")
   } : file);
-  files.push({ path: warehouseSlice, content: modelFiles.find((file) => file.path === slicePath).content.replace("actors: [customer]", "actors: [warehouse]") });
+  files.push({ path: warehouseSlice, content: modelFiles.find((file) => file.path === slicePath).content.replace("actors: [customer]", "actors: [warehouse]").replace("produces: [ItemAdded]", "produces: []").replace("  executes: [AddItem, RemoveItem]", "  executes: [AddItem, RemoveItem]\n  reads: [CartStatus]") + "queries:\n  - name: CartStatus\n    fields: 'lineId: string'\n    from_events: [ItemAdded]\n" });
   const filtered = loadEventModelProjectFromFiles(files);
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
@@ -252,12 +272,60 @@ test("approved request: Actor filters hide unavailable source scenes and their l
     await page.getByLabel("warehouse", { exact: true }).check();
     await page.locator(".actor-filter summary").click();
     const occurrence = encodeURIComponent(JSON.stringify(["cart", "lifecycle", "remove"]));
-    await page.locator(`.react-flow__node[data-id$="${occurrence}"] .em-node-command`).filter({ hasText: "RemoveItem" }).click();
+    await page.locator(`.react-flow__node[data-id$="${occurrence}"] .em-node-query`).filter({ hasText: "CartStatus" }).click();
+    const producer = encodeURIComponent(JSON.stringify(["cart", "lifecycle", "add-first"]));
+    await page.locator(`.react-flow__node[data-id$="${producer}"] .em-node-event`).filter({ hasText: "ItemAdded" }).waitFor();
     assert.equal(await page.locator(".react-flow__edge.scene-branch, .react-flow__edge.value-source").count(), 0);
     await page.getByLabel("Scene links").getByRole("button", { name: /ItemAdded.lineId/ }).first().click();
     await page.getByText("The destination is unavailable or hidden by the Actor filter. Clear the filter to open it.").waitFor();
     await page.getByLabel("Slice occurrence").getByText('["cart","lifecycle","remove"]').waitFor();
     await page.locator(".actor-filter summary").click();
     assert.equal(await page.getByLabel("warehouse", { exact: true }).isChecked(), true);
+  } finally { await context.close(); }
+});
+
+test("review: show malformed branch bases and orphaned diagnostics without hiding valid links", async () => {
+  const feature = modelFiles.find((file) => file.path.endsWith(".feature.yaml")).content
+    .replace("event_values: { ItemAdded: { lineId: L1 } }", "event_values: { ItemAdded: { lineId: L1, missing: 1 } }")
+    .replace("basis: [{ step: add-first, event: ItemAdded, field: lineId }]", `basis: [invalid, { step: add-first, event: ItemAdded, field: lineId }]
+          - condition: Another route to remove
+            to: { step: remove }
+            basis: invalid`)
+    .replace("          - to: { command: RemoveItem, field: lineId }", `          - to: { command: Missing, field: lineId }
+            from: [{ step: add-first, event: ItemAdded, field: lineId }]
+          - to: { command: RemoveItem, field: missing }
+            from: [{ step: add-first, event: ItemAdded, field: lineId }]
+          - to: { command: RemoveItem, field: lineId }`);
+  const reviewed = loadEventModelProjectFromFiles(modelFiles.map((file) => file.path.endsWith(".feature.yaml") ? { ...file, content: feature } : file));
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  try {
+    await page.route("**/api/*", (route) => route.fulfill({ json: new URL(route.request().url()).pathname === "/api/model" ? reviewed : { findings: [], errors: 0, warnings: 0 } }));
+    await page.route("**/api/session?**", (route) => route.fulfill({ status: 404, body: "" }));
+    await page.route("**/api/diff", (route) => route.fulfill({ status: 404, body: "" }));
+    await page.goto(url);
+    await page.locator(".react-flow__node").first().waitFor();
+    const timeline = page.getByLabel("Timeline", { exact: true });
+    await timeline.selectOption(await timeline.locator("option").filter({ hasText: "Cart lifecycle" }).getAttribute("value"));
+    assert.equal(await page.locator(".scene-branch-label").count(), 1);
+    assert.match(await page.locator(".scene-branch-label").innerText(), /Item can be removed\s+Another route to remove/);
+    const select = async (step, type, name) => {
+      const id = encodeURIComponent(JSON.stringify(["cart", "lifecycle", step]));
+      await page.locator(`.react-flow__node[data-id$="${id}"] .em-node-${type}`).filter({ hasText: name }).click();
+    };
+    await select("add-first", "event", "ItemAdded");
+    const details = page.getByLabel("Scene links");
+    await details.getByText(/Broken reference: unknown-field.*ItemAdded.missing/).waitFor();
+    await details.getByText(/Invalid scene link: branches\[0\].basis\[0\]/).waitFor();
+    await details.getByText(/Invalid scene link: branches\[1\].basis/).waitFor();
+    assert.equal(await details.getByText("Basis not specified").count(), 0);
+    await select("remove", "command", "RemoveItem");
+    await details.getByText(/Broken reference: unknown-target · command Missing.lineId/).waitFor();
+    await details.getByText(/Broken reference: unknown-target-field · command RemoveItem.missing/).waitFor();
+    await details.getByText(/Invalid scene link: branches\[0\].basis\[0\]/).waitFor();
+    await details.getByText(/Invalid scene link: branches\[1\].basis/).waitFor();
+    assert.equal(await details.getByText("Basis not specified").count(), 0);
+    await details.getByRole("group", { name: "Value source for lineId" }).getByText('Example value: "L1"').waitFor();
   } finally { await context.close(); }
 });

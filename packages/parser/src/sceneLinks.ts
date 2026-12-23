@@ -3,12 +3,13 @@ import type { EventModelProject, GraphNode, ModelIssue, ScreenStateValue, SliceM
 
 export type SceneRef = { featureId: string; timelineId: string; stepId: string };
 export type EventFieldRef = { scene: SceneRef; event: string; field: string };
+type LocatedEventFieldRef = EventFieldRef & { at: string };
 export type ValueTarget = { kind: "command" | "query"; name: string; field: string };
 export type Malformed = { at: string; message: string };
 
 export type SceneDeclarations = {
-  valueSources: { to: ValueTarget; from: EventFieldRef[] }[];
-  branches: { condition: string; to: SceneRef; basis: EventFieldRef[] }[];
+  valueSources: { at: string; to: ValueTarget; from: LocatedEventFieldRef[] }[];
+  branches: { at: string; condition: string; to: SceneRef; basis: LocatedEventFieldRef[]; basisMalformed: Malformed[] }[];
   eventValues: { event: string; field: string; value: ScreenStateValue }[];
   malformed: Malformed[];
 };
@@ -23,8 +24,8 @@ export type ScenePlace = { timelineId: string; occurrenceId: string; canonicalNo
 export type EventFieldPlace = ScenePlace & { event: string; field: string; value?: ScreenStateValue };
 export type SceneLinks = {
   values: { target: ValueTarget; receiver: Resolved<ScenePlace>; from: Resolved<EventFieldPlace>[] }[];
-  outcomes: { condition: string; to: Resolved<ScenePlace>; basis: Resolved<EventFieldPlace>[] }[];
-  incoming: { condition: string; from: ScenePlace; basis: Resolved<EventFieldPlace>[] }[];
+  outcomes: { condition: string; to: Resolved<ScenePlace>; basis: Resolved<EventFieldPlace>[]; basisMalformed: Malformed[] }[];
+  incoming: { condition: string; from: ScenePlace; basis: Resolved<EventFieldPlace>[]; basisMalformed: Malformed[] }[];
   eventValues: Resolved<EventFieldPlace>[];
   malformed: Malformed[];
 };
@@ -50,12 +51,12 @@ export function parseSceneDeclarations(step: Raw, own: SceneRef, hasSlice: boole
     if (!text(value.feature) || !text(value.timeline)) return bad(at, "another timeline requires feature, timeline and step together.");
     return { featureId: value.feature, timelineId: value.timeline, stepId: value.step };
   };
-  const eventField = (value: unknown, at: string): EventFieldRef | undefined => {
+  const eventField = (value: unknown, at: string): LocatedEventFieldRef | undefined => {
     if (!record(value)) return bad(at, "must be a mapping with step, event and field.");
     if (!text(value.event)) return bad(`${at}.event`, "must be an event name.");
     if (!text(value.field)) return bad(`${at}.field`, "must be a field name.");
     const at_ = scene(value, at);
-    return at_ && { scene: at_, event: value.event, field: value.field };
+    return at_ && { scene: at_, event: value.event, field: value.field, at };
   };
   const list = (key: string, value: unknown): unknown[] => {
     if (value === undefined) return [];
@@ -70,15 +71,16 @@ export function parseSceneDeclarations(step: Raw, own: SceneRef, hasSlice: boole
     if ((command === undefined) === (query === undefined) || (command !== undefined && !text(command)) || (query !== undefined && !text(query)) || !text(field)) return bad(`${at}.to`, "must name exactly one command or query and a field.");
     if (!Array.isArray(entry.from) || !entry.from.length) return bad(`${at}.from`, "must be a nonempty array.");
     const from = entry.from.map((item, position) => eventField(item, `${at}.from[${position}]`)).filter((item) => item !== undefined);
-    if (from.length) result.valueSources.push({ to: { kind: text(command) ? "command" : "query", name: (text(command) ? command : query) as string, field }, from });
+    if (from.length) result.valueSources.push({ at, to: { kind: text(command) ? "command" : "query", name: (text(command) ? command : query) as string, field }, from });
   });
   list("branches", step.branches).forEach((entry, index) => {
     const at = `branches[${index}]`;
     if (!record(entry) || typeof entry.condition !== "string" || !entry.condition.trim()) return bad(`${at}.condition`, "must be nonempty text.");
     if (!record(entry.to)) return bad(`${at}.to`, "must be a mapping with step.");
     const to = scene(entry.to, `${at}.to`);
+    const malformedStart = result.malformed.length;
     const basis = list(`${at}.basis`, entry.basis).map((item, position) => eventField(item, `${at}.basis[${position}]`)).filter((item) => item !== undefined);
-    if (to) result.branches.push({ condition: entry.condition, to, basis });
+    if (to) result.branches.push({ at, condition: entry.condition, to, basis, basisMalformed: result.malformed.slice(malformedStart) });
   });
   if (step.event_values !== undefined && !record(step.event_values)) bad("event_values", "must be a mapping of event name to field values.");
   else for (const [event, fields] of Object.entries((step.event_values ?? {}) as Raw)) {
@@ -147,29 +149,29 @@ export function resolveSceneLinks(project: Omit<EventModelProject, "sceneLinks">
       continue;
     }
     const seen = new Set<string>();
-    links.values = declared.valueSources.map(({ to, from }, index) => {
-      const at = `value_sources[${index}]`;
+    links.values = declared.valueSources.map(({ at, to, from }) => {
       const written = `${to.kind} ${to.name}.${to.field}`;
       const matches = nodesIn(scene.slice, to.kind, to.name);
-      const receiver: Resolved<ScenePlace> = seen.has(written) ? broken("duplicate-target", written)
+      const identity = JSON.stringify([to.kind, to.name, to.field]);
+      const receiver: Resolved<ScenePlace> = seen.has(identity) ? broken("duplicate-target", written)
         : matches.length === 0 ? broken("unknown-target", written)
         : matches.length > 1 ? broken("ambiguous-target", written)
         : !parseFieldNames(matches[0].fields).includes(to.field) ? broken("unknown-target-field", written)
         : { status: "resolved", ...place(scene, matches[0].id) };
-      seen.add(written);
-      return { target: to, receiver: check(`${at}.to`, receiver), from: from.map((ref, position) => check(`${at}.from[${position}]`, eventField(ref))) };
+      seen.add(identity);
+      return { target: to, receiver: check(`${at}.to`, receiver), from: from.map((ref) => check(ref.at, eventField(ref))) };
     });
-    links.outcomes = declared.branches.map(({ condition, to, basis }, index) => {
-      const at = `branches[${index}]`;
+    links.outcomes = declared.branches.map(({ at, condition, to, basis, basisMalformed }) => {
       const destination = findScene(to);
       const outcome = {
         condition,
         to: check<ScenePlace>(`${at}.to`, typeof destination === "string" ? broken(destination, sceneText(to)) : { status: "resolved", ...slicePlace(destination) }),
-        basis: basis.map((ref, position) => check(`${at}.basis[${position}]`, eventField(ref)))
+        basis: basis.map((ref) => check(ref.at, eventField(ref))),
+        basisMalformed
       };
       if (typeof destination !== "string") {
         const target = sceneLinks[destination.occurrenceId] ??= { values: [], outcomes: [], incoming: [], eventValues: [], malformed: [] };
-        target.incoming.push({ condition, from: slicePlace(scene), basis: outcome.basis });
+        target.incoming.push({ condition, from: slicePlace(scene), basis: outcome.basis, basisMalformed });
       }
       return outcome;
     });
