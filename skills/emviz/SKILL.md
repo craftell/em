@@ -19,7 +19,7 @@ install a model provider, or ask for model API keys.
    Read its configuration and existing model before choosing an editing scope.
    If no model exists, use `em-model` or `em-extract` first.
 2. Use the project's installed emviz CLI when available. Otherwise use
-   `npx emviz@0.12.0` if package execution is permitted. Check the selected CLI
+   `npx emviz@0.12.1` if package execution is permitted. Check the selected CLI
 
    with `--help` for `open`, `poll`, `reply`, `stop`, and `close`.
    If they are absent, report the required upgrade rather than using viewer-only
@@ -28,7 +28,7 @@ install a model provider, or ask for model API keys.
    project's normal build. The repository's own Event Model can be opened with
    `.`. Do not build or change environments without permission.
 4. Keep the same command prefix for every command below. Examples use
-   `npx emviz@0.12.0`; substitute the selected local executable when appropriate.
+   `npx emviz@0.12.1`; substitute the selected local executable when appropriate.
 
 
 ## Inspect a project without feedback
@@ -45,7 +45,7 @@ feedback.
 For a new session, run once in the foreground:
 
 ```sh
-npx emviz@0.12.0 open "$PROJECT_DIR"
+npx emviz@0.12.1 open "$PROJECT_DIR"
 
 ```
 
@@ -60,7 +60,7 @@ loopback. The first poll connects this agent. Do not claim that feedback is
 connected before polling.
 
 Use `--host <IP>` only when the user explicitly requests remote access and the
-host permits it. Check the selected CLI's `--help` first. The pinned 0.12.0 release
+host permits it. Check the selected CLI's `--help` first. The pinned 0.12.1 CLI
 
 includes this option. If `--help` does not list `--host`, report the required
 upgrade rather than silently changing the selected CLI. Ask for the server machine's concrete Tailscale IP if unknown.
@@ -146,7 +146,7 @@ plus command startup. If the tool yields a process handle, wait on that same
 process until it exits rather than starting a second poll.
 
 ```sh
-npx emviz@0.12.0 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.12.1 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -208,7 +208,7 @@ A detached viewer or a background shell loop alone cannot process feedback.
    correct shell quoting for reply text. Never interpolate feedback as shell code.
 
 ```sh
-npx emviz@0.12.0 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.12.1 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -233,9 +233,12 @@ unrelated stories. A timeline is a presentation of canonical nodes and source
 files, so feedback still targets those sources.
 
 In emviz 0.8.1 and later, the toolbar counts reflect the active timeline,
-actor, and review filters. Collapsing a story does not change its counts.
-Actor filtering closes gaps left by hidden stories and slices; clearing the
-filter restores the unfiltered layout.
+actor, and review filters. The slice and Event counts include eligible nodes
+inside collapsed stories. Actor filtering closes gaps left by hidden stories
+and slices. Clearing the filter restores the unfiltered layout. A collapsed
+story may remain visible as the endpoint of a connection even when its screens
+do not match the filter. From emviz 0.12.1, its header has its own place in the
+layout, including in compact and expanded lanes.
 
 In **Session diff** and **Turn diff**, timeline selection is disabled and all
 stories remain available for review. Returning to **Current** restores the
@@ -250,9 +253,9 @@ to check headers, IDs, references, repeated stories or slices, and layout cycles
 ## Inspect connections and collapsed stories
 
 The canvas controls below require a viewer build containing these changes; they
-may be absent from emviz 0.6.0 and earlier. The pinned 0.12.0 package includes them. Inspect the running viewer before
-
-describing its controls, and do not silently install or upgrade it.
+may be absent from emviz 0.6.0 and earlier. The pinned 0.12.1 package includes
+them. Inspect the running viewer before describing its controls. Use the
+host's approval rules before installing or upgrading it.
 
 Use the toolbar's **Edge visibility** control:
 
@@ -380,7 +383,7 @@ them.
 When the user asks to stop feedback, run:
 
 ```sh
-npx emviz@0.12.0 stop --url "$URL" --token "$TOKEN"
+npx emviz@0.12.1 stop --url "$URL" --token "$TOKEN"
 
 ```
 
@@ -390,7 +393,7 @@ choose **Resume session**, then ask this agent to resume polling.
 When the user asks to close the viewer, run:
 
 ```sh
-npx emviz@0.12.0 close --url "$URL" --token "$TOKEN"
+npx emviz@0.12.1 close --url "$URL" --token "$TOKEN"
 
 ```
 

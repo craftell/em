@@ -60,7 +60,7 @@ Never share a fixture, agent ID, port, or browser profile between verification r
   warning, and discard. Its real-CLI Chromium journey passed on 2026-12-22.
   Real model services, other operating systems, and power loss remain untested.
 
-- [Actor and Event domain lanes](actor-domain-lanes.md) covers the CLI Current lane views, scoped settings, camera preservation, and fit at narrow widths.
+- [Actor and Event domain lanes](actor-domain-lanes.md) covers the CLI Current lane views, scoped settings, camera preservation, fit at narrow widths, and placement of collapsed stories retained by Actor filters.
 
 ## Proof reporting
 

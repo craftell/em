@@ -168,6 +168,12 @@
       "prompt": "In CLI Current, show shared screens and explicitly assigned Event domains, then preserve the camera while switching lane views.",
       "expected_output": "Use expanded lanes on the existing Canvas; shared screens remain single nodes, and switching compact and expanded preserves selection and camera.",
       "files": []
+    },
+    {
+      "id": 29,
+      "prompt": "I collapsed all stories and filtered to Customer. Register customer still appears. Should I tag its Sign Up screen as Customer to stop the story cards from overlapping?",
+      "expected_output": "Explains that a collapsed story can remain because it owns an Event that a matching Query reads. Checks the running emviz version and explains that 0.12.1 places the retained header separately in all three layouts. Leaves actor tags and canonical YAML unchanged. Uses Edges: All when checking the visible proxy connection.",
+      "files": []
     }
   ]
 }
