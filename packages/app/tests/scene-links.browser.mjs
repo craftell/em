@@ -151,7 +151,7 @@ test("approved request: trace removal to L1 and return to its scene", async () =
   } finally { await context.close(); }
 });
 
-test("approved request: navigate from both order outcomes to their stock examples", async () => {
+test("approved request: navigate both outcomes; possible arrow clipping was not reproduced and this bounds check passes on the old implementation", async () => {
   const stock = "event-model/features/stock/count.slice.yaml";
   const order = "event-model/features/order/order.slice.yaml";
   const inventory = loadEventModelProjectFromFiles([
@@ -228,6 +228,15 @@ timelines:
     const zero = page.locator(".scene-branch-label").filter({ hasText: "Available stock is zero" });
     await positive.waitFor();
     await zero.waitFor();
+    const controls = page.locator(".react-flow__controls button");
+    const count = await controls.count();
+    for (let index = 0; index < count - 1; index++) {
+      const first = await controls.nth(index).boundingBox(), next = await controls.nth(index + 1).boundingBox();
+      assert.ok(first && next && first.y < next.y, "control visual order follows Tab order");
+      await controls.nth(index).focus();
+      await page.keyboard.press("Tab");
+      assert.equal(await controls.nth(index + 1).evaluate((button) => button === document.activeElement), true);
+    }
     const associations = await page.locator(".scene-branch-label").evaluateAll((labels) => labels.map((label) => {
       const edge = [...document.querySelectorAll(".react-flow__edge.scene-branch")].find((item) => item.getAttribute("data-id") === label.getAttribute("data-edge-id"));
       const path = edge?.querySelector(".react-flow__edge-path");
@@ -242,6 +251,17 @@ timelines:
     }));
     assert.equal(associations.length, 2);
     assert.ok(associations.every((distance) => distance !== undefined && distance < 12), `each condition must be beside its own arrow: ${JSON.stringify(associations)}`);
+    for (const [condition, destination] of [["Available stock is at least one", "place"], ["Available stock is zero", "reject"]]) {
+      const edgeId = await page.locator(".scene-branch-label").filter({ hasText: condition }).getAttribute("data-edge-id");
+      const endpoint = await page.locator(".react-flow__edge.scene-branch").evaluateAll((edges, id) => {
+        const path = edges.find((edge) => edge.getAttribute("data-id") === id)?.querySelector(".react-flow__edge-path");
+        const point = path.getPointAtLength(path.getTotalLength()).matrixTransform(path.getScreenCTM());
+        return { x: point.x, y: point.y };
+      }, edgeId);
+      const occurrence = encodeURIComponent(JSON.stringify(["order", "ordering", destination]));
+      const target = await page.locator(`.react-flow__node[data-id$="${occurrence}"]:has(.group-story)`).boundingBox();
+      assert.ok(target && endpoint.x >= target.x - 5 && endpoint.x <= target.x + target.width + 5 && endpoint.y >= target.y - 5 && endpoint.y <= target.y + target.height + 5, `${condition} must end at ${destination}: ${JSON.stringify({ endpoint, target })}`);
+    }
     const shared = await page.locator(".scene-branch-label").evaluateAll((labels) => {
       const paths = labels.map((label) => [...document.querySelectorAll(".react-flow__edge.scene-branch")].find((edge) => edge.getAttribute("data-id") === label.getAttribute("data-edge-id"))?.querySelector(".react-flow__edge-path"));
       if (paths.some((path) => !path)) return -1;
@@ -261,6 +281,14 @@ timelines:
       await page.getByRole("button", { name: lane, exact: true }).click();
       await waitForViewport(page);
       await conditionsInsideCanvas(page, 2);
+      const bounds = await page.evaluate(() => {
+        const canvas = document.querySelector('.react-flow').getBoundingClientRect();
+        const nodes = [...document.querySelectorAll('.react-flow__node')].map((node) => node.getBoundingClientRect());
+        const paths = [...document.querySelectorAll('.react-flow__edge.scene-branch .react-flow__edge-path')].map((path) => path.getBoundingClientRect());
+        return { canvas: { left: canvas.left, right: canvas.right, top: canvas.top, bottom: canvas.bottom }, nodeLeft: Math.min(...nodes.map((node) => node.left)), paths: paths.map(({ left, right, top, bottom }) => ({ left, right, top, bottom })) };
+      });
+      if (lane !== "現行配置") assert.ok(bounds.nodeLeft >= bounds.canvas.left + 175, `lane gutter must remain visible: ${JSON.stringify(bounds)}`);
+      assert.ok(bounds.paths.every((path) => path.left >= bounds.canvas.left - 1 && path.right <= bounds.canvas.right + 1 && path.top >= bounds.canvas.top - 1 && path.bottom <= bounds.canvas.bottom + 1), `branch arrows must fit: ${JSON.stringify(bounds)}`);
     }
     await page.setViewportSize({ width: 1440, height: 900 });
     const [positiveBox, zeroBox] = await page.locator(".scene-branch-label").evaluateAll((labels) => ["Available stock is at least one", "Available stock is zero"].map((text) => {

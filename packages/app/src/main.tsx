@@ -7,6 +7,7 @@ import {
   ControlButton,
   EdgeLabelRenderer,
   Handle,
+  getViewportForBounds,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
@@ -1143,24 +1144,26 @@ function FlowWorkspace() {
   const [hoveredEdgeId, setHoveredEdgeId] = useState<string>();
   const [selectedFieldName, setSelectedFieldName] = useState<string>();
   const [validationOpen, setValidationOpen] = useState(false);
-  const { setCenter, fitView, fitBounds, getNodes, getNodesBounds, screenToFlowPosition, getInternalNode, getViewport, setViewport } = useReactFlow();
+  const { setCenter, fitView, getNodes, getNodesBounds, screenToFlowPosition, getInternalNode, getViewport, setViewport } = useReactFlow();
   const fitCanvas = useCallback((options: ReturnType<typeof fitOptions>) => {
     const labels = [...document.querySelectorAll<HTMLElement>(".scene-branch-label")];
     const nodes = getNodes().filter((node) => !node.hidden);
     if (!labels.length || !nodes.length) return fitView(options);
     const bounds = getNodesBounds(nodes);
     let left = bounds.x, top = bounds.y, right = bounds.x + bounds.width, bottom = bounds.y + bounds.height;
-    for (const label of labels) {
-      const rect = label.getBoundingClientRect();
+    const paths = [...document.querySelectorAll<SVGPathElement>(".react-flow__edge.scene-branch .react-flow__edge-path")];
+    for (const element of [...labels, ...paths]) {
+      const rect = element.getBoundingClientRect();
       const a = screenToFlowPosition({ x: rect.left, y: rect.top });
       const b = screenToFlowPosition({ x: rect.right, y: rect.bottom });
       left = Math.min(left, a.x); top = Math.min(top, a.y);
       right = Math.max(right, b.x); bottom = Math.max(bottom, b.y);
     }
-    const width = document.querySelector<HTMLElement>(".react-flow")?.clientWidth ?? 1;
-    const padding = typeof options.padding === "number" ? options.padding : (LANE_LABEL_GUTTER + 8) / width;
-    return fitBounds({ x: left, y: top, width: right - left, height: bottom - top }, { padding, duration: options.duration });
-  }, [fitBounds, fitView, getNodes, getNodesBounds, screenToFlowPosition]);
+    const canvas = document.querySelector<HTMLElement>(".react-flow");
+    if (!canvas) return fitView(options);
+    const viewport = getViewportForBounds({ x: left, y: top, width: right - left, height: bottom - top }, canvas.clientWidth, canvas.clientHeight, typeof options.padding === "number" ? CANVAS_MIN_ZOOM : 0.01, CANVAS_MAX_ZOOM, options.padding);
+    return setViewport(viewport, { duration: options.duration });
+  }, [fitView, getNodes, getNodesBounds, screenToFlowPosition, setViewport]);
   const [travelNotice, setTravelNotice] = useState<string>();
   const pendingViewport = useRef<CanvasPlace | undefined>(undefined);
   const [view, setView] = useState<FeedbackView>("current");
@@ -1844,11 +1847,11 @@ function FlowWorkspace() {
           <Background gap={18} size={1} />
           <LaneBands bands={flow.bands} markers={flow.externalMarkers} />
           <ExternalMarkers markers={flow.externalMarkers} />
-          <Controls showFitView={false}>
+          {flow.edges.some((edge) => edge.type === "sceneBranchEdge" && !edge.hidden && !edge.data?.dashed) ? <Controls showFitView={false}>
             <ControlButton aria-label="Fit View" title="Fit View" onClick={() => void fitCanvas(fitOptions(laneView))}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5v2H6v3H4zm11-5h5v5h-2V6h-3V4zM4 15h2v3h3v2H4v-5zm14 0h2v5h-5v-2h3v-3z" /></svg>
             </ControlButton>
-          </Controls>
+          </Controls> : <Controls {...(laneView !== "off" ? { fitViewOptions: fitOptions(laneView) } : {})} />}
         </ReactFlow>
         </GwtActions.Provider>
         </StoryActions.Provider>

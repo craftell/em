@@ -28,6 +28,10 @@ different Timeline and verify its occurrence. Select both order destinations
 and navigate to their stock bases. Check all three diagnostic states and that an F2 Timeline remains
 selectable. Check branch and source edges in Auto, All, and Intra-slice only,
 with one and both stories collapsed, both lane views, and an Actor filter.
+With cards expanded, verify each stock condition is close to its own arrow and
+trace that arrow to the matching place or reject scene. After Fit View at narrow
+width and after switching lanes, check both conditions and their complete arrows
+remain inside the Canvas.
 Compare the same legacy model, diff, export, and imported folder against the
 baseline. Record screenshots and command output outside the checkout.
 

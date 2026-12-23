@@ -46,6 +46,7 @@ test("lane views preserve selection and camera and fit the repository model", as
   const { page, context } = await openPage();
   try {
     assert.equal(await page.getByRole("button", { name: "現行配置", exact: true }).getAttribute("aria-pressed"), "true");
+    assert.equal(await page.locator(".react-flow__controls-fitview").count(), 1, "a model without branches retains the standard Fit View control");
     const toolbarRow = await page.evaluate(() => {
       const search = document.querySelector(".search-box").getBoundingClientRect();
       const menu = document.querySelector(".toolbar-menu").getBoundingClientRect();
