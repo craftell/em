@@ -411,8 +411,9 @@ export function toFlow(
   if (laneView !== "off") {
     const slicesByPath = new Map(project.slices.map((slice) => [slice.path, slice]));
     for (const cell of cells) {
-      if (cell.node.type !== "processor" || !cell.slicePath) continue;
-      const declared = slicesByPath.get(cell.slicePath)?.screen?.externalIO ?? [];
+      if (cell.node.type !== "processor" || !cell.sliceKey) continue;
+      const slicePath = sliceByKey.get(cell.sliceKey)?.path ?? "";
+      const declared = slicesByPath.get(slicePath)?.screen?.externalIO ?? [];
       const groups = new Map<string, typeof declared>();
       for (const entry of declared) {
         const key = JSON.stringify([entry.direction, entry.system]);
@@ -424,7 +425,7 @@ export function toFlow(
         const { direction, system } = entries[0];
         const story = membership.storyByNode.get(cell.node.id);
         const filtered = Boolean(story && !visibleStories.has(story)) || Boolean(options.diffFilter && options.diffFilter !== "all" && options.diffNodeStatus?.[cell.node.id] !== options.diffFilter);
-        externalMarkers.push({ processorId: cell.node.id, processorWidth: cell.width, processorHeight: options.screenHeights?.get(cell.node.id) ?? NODE_HEIGHT, slicePath: cell.slicePath, direction, system,
+        externalMarkers.push({ processorId: cell.node.id, processorWidth: cell.width, processorHeight: options.screenHeights?.get(cell.node.id) ?? NODE_HEIGHT, slicePath: cell.sliceKey, direction, system,
           signals: entries.map((entry) => entry.signal), x: cell.x + (direction === "in" ? -95 : 123),
           width: 150, height: 42, hidden: cell.hidden || filtered });
       }
