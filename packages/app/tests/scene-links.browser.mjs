@@ -96,13 +96,23 @@ test("approved request: trace removal to L1 and return to its scene", async () =
     const source = details.getByRole("group", { name: "Value source for lineId" });
     await source.getByText("Example value: \"L1\"").waitFor();
     assert.equal(await source.getByText("Example value: \"L2\"").count(), 0);
+    const firstToggle = page.locator(`.react-flow__node[data-id$="${first}"] .group-story .story-toggle`);
+    await firstToggle.click();
+    assert.equal(await firstToggle.getAttribute("aria-expanded"), "false");
     const beforeCamera = await page.locator(".react-flow__viewport").getAttribute("style");
     await source.getByRole("button", { name: /ItemAdded.lineId/ }).click();
     await page.getByLabel("Slice occurrence").getByText('["cart","lifecycle","add-first"]').waitFor();
+    await page.getByRole("complementary", { name: "Node details" }).getByRole("heading", { name: "ItemAdded", exact: true }).waitFor();
+    await page.locator(`.react-flow__node[data-id$="${first}"] .em-node-event.selected`).waitFor();
+    assert.equal(await firstToggle.getAttribute("aria-expanded"), "true");
     await page.getByRole("button", { name: /back/i }).first().click();
     await page.getByLabel("Slice occurrence").getByText('["cart","lifecycle","remove"]').waitFor();
+    await page.getByRole("complementary", { name: "Node details" }).getByRole("heading", { name: "RemoveItem", exact: true }).waitFor();
+    await page.locator(`.react-flow__node[data-id$="${occurrence}"] .em-node-command.selected`).filter({ hasText: "RemoveItem" }).waitFor();
+    assert.equal(await firstToggle.getAttribute("aria-expanded"), "false");
     assert.equal(await page.locator(".react-flow__viewport").getAttribute("style"), beforeCamera);
     assert.equal(await page.locator(`.react-flow__node[data-id$="${second}"] .group-story .story-toggle`).getAttribute("aria-expanded"), "false");
+    await firstToggle.click();
     for (const step of ["add-first", "remove"]) {
       const id = encodeURIComponent(JSON.stringify(["cart", "lifecycle", step]));
       await page.locator(`.react-flow__node[data-id$="${id}"] .group-story .story-toggle`).click();
@@ -327,5 +337,74 @@ test("review: show malformed branch bases and orphaned diagnostics without hidin
     await details.getByText(/Invalid scene link: branches\[1\].basis/).waitFor();
     assert.equal(await details.getByText("Basis not specified").count(), 0);
     await details.getByRole("group", { name: "Value source for lineId" }).getByText('Example value: "L1"').waitFor();
+  } finally { await context.close(); }
+});
+
+test("review: attribute malformed sources only to their identified receiver", async () => {
+  const files = modelFiles.map((file) => file.path === slicePath ? {
+    ...file,
+    content: file.content.replace("- name: RemoveItem\n    fields: 'lineId: string'", "- name: RemoveItem\n    fields: |\n      lineId: string\n      sku: string")
+  } : file.path.endsWith(".feature.yaml") ? {
+    ...file,
+    content: file.content.replace("from: [{ step: add-first, event: ItemAdded, field: lineId }]", "from: invalid")
+  } : file);
+  const reviewed = loadEventModelProjectFromFiles(files);
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  try {
+    await page.route("**/api/*", (route) => route.fulfill({ json: new URL(route.request().url()).pathname === "/api/model" ? reviewed : { findings: [], errors: 0, warnings: 0 } }));
+    await page.route("**/api/session?**", (route) => route.fulfill({ status: 404, body: "" }));
+    await page.route("**/api/diff", (route) => route.fulfill({ status: 404, body: "" }));
+    await page.goto(url);
+    await page.locator(".react-flow__node").first().waitFor();
+    const timeline = page.getByLabel("Timeline", { exact: true });
+    await timeline.selectOption(await timeline.locator("option").filter({ hasText: "Cart lifecycle" }).getAttribute("value"));
+    const id = encodeURIComponent(JSON.stringify(["cart", "lifecycle", "remove"]));
+    await page.locator(`.react-flow__node[data-id$="${id}"] .em-node-command`).filter({ hasText: "RemoveItem" }).click();
+    const details = page.getByLabel("Scene links");
+    const line = details.getByRole("group", { name: "Value source for lineId" });
+    const sku = details.getByRole("group", { name: "Value source for sku" });
+    await line.getByText(/Invalid scene link: value_sources\[0\].from/).waitFor();
+    assert.equal(await line.getByText("Source not specified").count(), 0);
+    await sku.getByText("Source not specified").waitFor();
+    assert.equal(await sku.getByText(/Invalid scene link/).count(), 0);
+  } finally { await context.close(); }
+});
+
+test("review: story-only steps do not offer value sources but retain invalid declarations", async () => {
+  const archive = "event-model/features/cart/archive.slice.yaml";
+  const feature = modelFiles.find((file) => file.path.endsWith(".feature.yaml")).content
+    .replace("timelines:\n", `  - id: archive\n    name: Archive\n    slices: [${archive}]\ntimelines:\n`)
+    + "      - id: archive\n        story: archive\n        event_values: invalid\n";
+  const files = modelFiles.map((file) => file.path.endsWith(".feature.yaml") ? { ...file, content: feature } : file);
+  files.push({ path: archive, content: "slice: Archive\nscreen:\n  name: Archive\n  executes: [ArchiveItem]\ncommands:\n  - name: ArchiveItem\n    fields: 'lineId: string'\n    produces: []\n" });
+  let reviewed = loadEventModelProjectFromFiles(files);
+  assert.equal(reviewed.timelines.length, 1);
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  try {
+    await page.route("**/api/*", (route) => route.fulfill({ json: new URL(route.request().url()).pathname === "/api/model" ? reviewed : { findings: [], errors: 0, warnings: 0 } }));
+    await page.route("**/api/session?**", (route) => route.fulfill({ status: 404, body: "" }));
+    await page.route("**/api/diff", (route) => route.fulfill({ status: 404, body: "" }));
+    await page.goto(url);
+    await page.locator(".react-flow__node").first().waitFor();
+    const timeline = page.getByLabel("Timeline", { exact: true });
+    await timeline.selectOption(await timeline.locator("option").filter({ hasText: "Cart lifecycle" }).getAttribute("value"));
+    const id = encodeURIComponent(JSON.stringify(["cart", "lifecycle", "archive"]));
+    await page.locator(`.react-flow__node[data-id$="${id}"] .em-node-command`).filter({ hasText: "ArchiveItem" }).click();
+    const details = page.getByLabel("Scene links");
+    assert.equal(await details.getByText("Source not specified").count(), 0);
+    assert.equal(await details.getByRole("heading", { name: "Value sources" }).count(), 0);
+    await details.getByText(/Invalid scene link: event_values.*requires slice/).waitFor();
+    reviewed = loadEventModelProjectFromFiles(files.map((file) => file.path.endsWith(".feature.yaml") ? { ...file, content: file.content.replace("        event_values: invalid\n", "") } : file));
+    await page.reload();
+    await page.locator(".react-flow__node").first().waitFor();
+    await timeline.selectOption(await timeline.locator("option").filter({ hasText: "Cart lifecycle" }).getAttribute("value"));
+    await page.locator(`.react-flow__node[data-id$="${id}"] .em-node-command`).filter({ hasText: "ArchiveItem" }).click();
+    assert.equal(await details.getByText("Source not specified").count(), 0);
+    assert.equal(await details.getByRole("heading", { name: "Value sources" }).count(), 0);
+    assert.equal(await details.getByText(/Invalid scene link/).count(), 0);
   } finally { await context.close(); }
 });

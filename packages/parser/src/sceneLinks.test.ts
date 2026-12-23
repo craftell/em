@@ -168,6 +168,13 @@ describe("independent review: preserve explicit references and diagnostics", () 
     expect(project.sceneLinks![JSON.stringify(["cart", "ordering", "remove"])].values.map((value) => value.receiver.status)).toEqual(["resolved", "resolved"]);
   });
 
+  it("keeps malformed source entries associated with their receiver and retains valid alternatives", () => {
+    const feature = base.replace("from: [{ step: add-first, event: ItemAdded, field: lineId }]", "from: [invalid, { step: add-first, event: ItemAdded, field: lineId }]");
+    const links = model(feature).sceneLinks![JSON.stringify(["cart", "ordering", "remove"])];
+    expect(links.malformed).toMatchObject([{ at: "value_sources[0].from[0]", target: { kind: "command", name: "RemoveItem", field: "lineId" } }]);
+    expect(links.values[0].from).toMatchObject([{ status: "resolved", value: "L1" }]);
+  });
+
   it("reports original array positions after malformed entries", () => {
     const feature = base.replace(`          - to: { command: RemoveItem, field: lineId }
             from: [{ step: add-first, event: ItemAdded, field: lineId }]`, `          - invalid

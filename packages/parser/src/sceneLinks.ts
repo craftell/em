@@ -5,7 +5,7 @@ export type SceneRef = { featureId: string; timelineId: string; stepId: string }
 export type EventFieldRef = { scene: SceneRef; event: string; field: string };
 type LocatedEventFieldRef = EventFieldRef & { at: string };
 export type ValueTarget = { kind: "command" | "query"; name: string; field: string };
-export type Malformed = { at: string; message: string };
+export type Malformed = { at: string; message: string; target?: ValueTarget };
 
 export type SceneDeclarations = {
   valueSources: { at: string; to: ValueTarget; from: LocatedEventFieldRef[] }[];
@@ -40,7 +40,7 @@ export function parseSceneDeclarations(step: Raw, own: SceneRef, hasSlice: boole
   const written = KEYS.filter((key) => step[key] !== undefined);
   if (!written.length) return undefined;
   const result: SceneDeclarations = { valueSources: [], branches: [], eventValues: [], malformed: [] };
-  const bad = (at: string, message: string) => { result.malformed.push({ at, message }); return undefined; };
+  const bad = (at: string, message: string, target?: ValueTarget) => { result.malformed.push({ at, message, ...(target ? { target } : {}) }); return undefined; };
   if (!hasSlice) {
     for (const key of written) bad(key, "requires slice on the same step.");
     return result;
@@ -69,9 +69,14 @@ export function parseSceneDeclarations(step: Raw, own: SceneRef, hasSlice: boole
     if (!record(entry) || !record(entry.to)) return bad(`${at}.to`, "must name a command or query and a field.");
     const { command, query, field } = entry.to;
     if ((command === undefined) === (query === undefined) || (command !== undefined && !text(command)) || (query !== undefined && !text(query)) || !text(field)) return bad(`${at}.to`, "must name exactly one command or query and a field.");
-    if (!Array.isArray(entry.from) || !entry.from.length) return bad(`${at}.from`, "must be a nonempty array.");
+    const target: ValueTarget = { kind: text(command) ? "command" : "query", name: (text(command) ? command : query) as string, field };
+    if (!Array.isArray(entry.from) || !entry.from.length) {
+      return bad(`${at}.from`, "must be a nonempty array.", target);
+    }
+    const malformedStart = result.malformed.length;
     const from = entry.from.map((item, position) => eventField(item, `${at}.from[${position}]`)).filter((item) => item !== undefined);
-    if (from.length) result.valueSources.push({ at, to: { kind: text(command) ? "command" : "query", name: (text(command) ? command : query) as string, field }, from });
+    result.malformed.slice(malformedStart).forEach((item) => { item.target = target; });
+    if (from.length) result.valueSources.push({ at, to: target, from });
   });
   list("branches", step.branches).forEach((entry, index) => {
     const at = `branches[${index}]`;
