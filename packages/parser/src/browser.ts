@@ -8,6 +8,7 @@ import { documentIssues, parseFeatureFiles } from "./features.js";
 import { loadActors, parseActorReferences } from "./actors.js";
 export { actorColor } from "./actors.js";
 import { buildGraph } from "./graph.js";
+import { resolveSceneLinks } from "./sceneLinks.js";
 import type {
   CommandModel,
   EventModelProject,
@@ -199,5 +200,9 @@ export function loadEventModelProjectFromFiles(files: InMemoryEventModelFile[], 
     ...actorData
   };
   const graph = buildGraph(projectWithoutGraph);
-  return { ...projectWithoutGraph, ...graph };
+  const { sceneLinks, issues } = resolveSceneLinks({ ...projectWithoutGraph, ...graph });
+  return { ...projectWithoutGraph, ...graph, modelIssues: [...modelIssues, ...issues], ...(Object.keys(sceneLinks).length ? { sceneLinks } : {}) };
 }
+export type { SceneLinks } from "./sceneLinks.js";
+
+export { parseFieldNames } from "./fieldNames.js";

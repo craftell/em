@@ -11,7 +11,7 @@ Severity legend: **E** = error, **W** = warning, **I** = info.
 
 - [Config & registry](#config--registry) — C1–C4
 - [Actors](#actors) - A1
-- [Feature documents](#feature-documents) - F1
+- [Feature documents](#feature-documents) - F1–F2
 - [Stories](#stories) — S1–S4
 - [Slice schema](#slice-schema) — L1–L11
 - [Within-slice references](#within-slice-references) — W1–W2
@@ -454,8 +454,20 @@ unsupported versions, and mismatched kinds.
 An Event Registry entry may contain an optional `domain`. A non-string value or a string with surrounding whitespace produces an F1 finding for that Event and leaves its domain unassigned. Missing, null, and empty values remain unassigned without a finding.
 
 Include the source file and offending ID or version in the finding.
-An invalid timeline is omitted from selectable timelines. Structural feature or
+An F1-invalid timeline is omitted from selectable timelines. F2 scene-link
+findings retain the Timeline. Structural feature or
 story errors prevent the feature's timelines from loading. Inspect diagnostics
 even when remaining canonical slices still render.
 
 Do not treat `after` as a domain dependency. It affects layout and, in occurrence timelines, selects the nearest preceding producer scenes for existing Event-to-Query connections when the Query scene has no producer. At a join, all nearest producers remain connected; no domain edge is added.
+
+### F2 — scene links are well formed and resolve (E)
+
+Check explicit `value_sources`, `branches`, and `event_values` on a slice
+occurrence. Resolve the exact feature, timeline, step, Event, and field; do not
+infer a producer from layout order. Check Command and Query targets only in the
+same slice, reporting duplicate or ambiguous targets. An Event must be produced
+by that occurrence's slice. Report malformed and broken references with their
+location while keeping the Timeline available. A missing declaration is not a
+finding. Conditions are prose and are not evaluated; event values are examples,
+not actual records.

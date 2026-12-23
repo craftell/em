@@ -11,6 +11,7 @@ import { documentIssues, parseFeatureFiles } from "./features.js";
 import { loadActors, parseActorReferences } from "./actors.js";
 export { actorColor } from "./actors.js";
 import { buildGraph } from "./graph.js";
+import { resolveSceneLinks } from "./sceneLinks.js";
 import { findProjectRoot, readConfig } from "./config.js";
 import type {
   CommandModel,
@@ -208,11 +209,11 @@ export function loadEventModelProject(startDir: string): EventModelProject {
   const projectWithoutGraph = { root, config, events, stories, slices, timelines: featureData.timelines, modelIssues, ...actorData };
   const graph = buildGraph(projectWithoutGraph);
 
-  return {
-    ...projectWithoutGraph,
-    ...graph
-  };
+  const { sceneLinks, issues } = resolveSceneLinks({ ...projectWithoutGraph, ...graph });
+  return { ...projectWithoutGraph, ...graph, modelIssues: [...modelIssues, ...issues], ...(Object.keys(sceneLinks).length ? { sceneLinks } : {}) };
 }
 
 export { loadEventModelProjectFromFiles } from "./browser.js";
 export type { InMemoryEventModelFile, InMemoryLoadOptions } from "./browser.js";
+
+export { parseFieldNames } from "./fieldNames.js";

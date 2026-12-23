@@ -610,3 +610,23 @@ match the file: `story`, `slice`, `events`, or `actors`.
 The version is the YAML schema version, not the installed emviz version.
 Unsupported versions, wrong kinds, and incomplete pairs produce F1 findings.
 Do not rename a schema version to make a newer format appear compatible.
+
+## Occurrence value sources and branches
+
+For a feature timeline step with `slice`, `value_sources` links a local Command
+or Query field to one or more explicitly named Event fields. A same-timeline
+reference uses `{step, event, field}`; another timeline uses
+`{feature, timeline, step, event, field}`. Only Events produced by the referenced
+slice's Command are valid. Field names match the existing field parser. A target
+uses `{command, field}` or `{query, field}` and is unique per step.
+
+`branches` contains `{condition, to, basis}`. The condition is nonempty prose,
+not evaluated; `to` is a scene reference and `basis` is an optional list of
+Event field references. `event_values` maps produced Events to field/value
+examples in JSON-compatible form. These are examples, not event records. Do not
+invent value sources, branch conditions, or example values. Preserve `after` as
+layout order; it does not establish a business branch or explicit source.
+
+Malformed declarations and broken references produce F2 without dropping the
+Timeline. Missing declarations are not findings. See `docs/feature-timelines.md`
+for a complete example and compatibility notes.

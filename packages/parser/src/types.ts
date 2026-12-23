@@ -1,3 +1,4 @@
+import type { SceneDeclarations, SceneLinks } from "./sceneLinks.js";
 export type ScreenType = "user" | "system";
 
 export type ActorDefinition = { id: string; name: string; color: string };
@@ -40,6 +41,7 @@ export type TimelineStep = {
   slice?: string;
   occurrenceId?: string;
   screenState?: ScreenState;
+  links?: SceneDeclarations;
 };
 
 export type TimelineModel = {
@@ -171,4 +173,5 @@ export type EventModelProject = {
   slices: SliceModel[];
   nodes: GraphNode[];
   edges: GraphEdge[];
+  sceneLinks?: Record<string, SceneLinks>;
 };

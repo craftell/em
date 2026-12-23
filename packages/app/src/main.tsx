@@ -4,11 +4,14 @@ import {
   Background,
   BaseEdge,
   Controls,
+  ControlButton,
   EdgeLabelRenderer,
   Handle,
+  getViewportForBounds,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
+  useStore,
   type EdgeProps,
   type NodeProps,
   type NodeChange,
@@ -310,7 +313,38 @@ function EventModelEdge(props: EdgeProps) {
   );
 }
 
+function SceneBranchEdge(props: EdgeProps) {
+  const data = props.data as { condition: string; dashed?: boolean };
+  const labelTop = useStore((state) => {
+    const top = state.nodes.reduce((min, node) => node.hidden ? min : Math.min(min, node.position.y), Infinity);
+    let offset = 0;
+    for (const edge of state.edges) {
+      if (edge.id === props.id) break;
+      if (edge.type === "sceneBranchEdge" && !edge.hidden && !edge.data?.dashed) offset += String(edge.data?.condition ?? "").split("\n").length * 22 + 8;
+    }
+    return top - offset;
+  });
+  const branchIndex = useStore((state) => {
+    let index = 0;
+    for (const edge of state.edges) {
+      if (edge.id === props.id) break;
+      if (edge.type === "sceneBranchEdge" && !edge.hidden && !edge.data?.dashed) index++;
+    }
+    return index;
+  });
+  const [a, b, c, d] = eventModelCurve(props);
+  const laneY = Math.min(labelTop, props.sourceY, props.targetY) - 12;
+  const sourceLaneX = props.sourceX + (branchIndex + 1) * 30;
+  const targetLaneX = props.targetX - (branchIndex + 1) * 30;
+  const path = data.dashed ? `M ${a} C ${b} ${c} ${d}` : `M ${props.sourceX} ${props.sourceY} C ${sourceLaneX} ${props.sourceY}, ${sourceLaneX} ${props.sourceY}, ${sourceLaneX} ${props.sourceY - 24} L ${sourceLaneX} ${laneY} L ${targetLaneX} ${laneY} L ${targetLaneX} ${props.targetY - 24} C ${targetLaneX} ${props.targetY}, ${targetLaneX} ${props.targetY}, ${props.targetX} ${props.targetY}`;
+  return <>
+    <BaseEdge path={path} markerEnd={props.markerEnd} style={{ stroke: "#7c3aed", strokeWidth: 2, strokeDasharray: data.dashed ? "6 4" : undefined }} />
+    {!data.dashed ? <EdgeLabelRenderer><div className="scene-branch-label nodrag nopan" data-edge-id={props.id} style={{ transform: `translate(-50%, -100%) translate(${(sourceLaneX + targetLaneX) / 2}px, ${laneY - 3}px)` }}>{data.condition}</div></EdgeLabelRenderer> : null}
+  </>;
+}
+
 const edgeTypes = {
+  sceneBranchEdge: SceneBranchEdge,
   eventModelEdge: EventModelEdge
 };
 
@@ -596,6 +630,51 @@ function InspectorTabs({ tab, onTab }: { tab: InspectorTab; onTab: (tab: Inspect
   </div>;
 }
 
+type ScenePlace = import("@emviz/parser/browser").SceneLinks["incoming"][number]["from"];
+
+function keyedValues<T>(values: readonly T[]): { key: string; value: T }[] {
+  const counts = new Map<string, number>();
+  return values.map((value) => {
+    const identity = JSON.stringify(value);
+    const count = counts.get(identity) ?? 0;
+    counts.set(identity, count + 1);
+    return { key: JSON.stringify([identity, count]), value };
+  });
+}
+
+function SceneLinkDetails({ project, node, occurrenceId, onScene }: { project: EventModelProject; node: ProjectNode; occurrenceId: string; onScene: (place: ScenePlace) => void }) {
+  const links = project.sceneLinks?.[occurrenceId];
+  const sceneName = (place: ScenePlace) => {
+    const timeline = project.timelines?.find((item) => item.id === place.timelineId);
+    const step = timeline?.steps.find((item) => item.occurrenceId === place.occurrenceId);
+    return `${timeline?.name ?? place.timelineId} · ${step?.id ?? place.occurrenceId}`;
+  };
+  const eventLink = (event: import("@emviz/parser/browser").SceneLinks["eventValues"][number], key: string) => event.status === "broken"
+    ? <p key={key}>Broken reference: {event.reason} · {event.written}</p>
+    : <p key={key}><button type="button" onClick={() => onScene(event)}>{event.event}.{event.field} · {sceneName(event)}</button>{"value" in event ? <> · Example value: {JSON.stringify(event.value)}</> : null}</p>;
+  const placeLink = (place: import("@emviz/parser/browser").SceneLinks["outcomes"][number]["to"]) => place.status === "broken"
+    ? <span>Broken reference: {place.reason} · {place.written}</span>
+    : <button type="button" onClick={() => onScene(place)}>{sceneName(place)}</button>;
+  const hasSlice = project.timelines?.some((timeline) => timeline.steps.some((step) => step.occurrenceId === occurrenceId && step.slice !== undefined)) ?? false;
+  const fields = hasSlice && (node.type === "command" || node.type === "query") ? parseFieldNames(node.fields) : [];
+  const values = links?.values.filter((item) => item.target.kind === node.type && item.target.name === node.label) ?? [];
+  const eventValues = links?.eventValues.filter((item) => item.status === "resolved" && item.event === node.label) ?? [];
+  return <section className="scene-links" aria-label="Scene links">
+    {fields.length ? <><h3>Value sources</h3>{fields.map((field) => {
+      const sources = values.filter((item) => item.target.field === field);
+      const malformed = links?.malformed.filter((item) => item.target?.kind === node.type && item.target.name === node.label && item.target.field === field) ?? [];
+      const unidentified = links?.malformed.some((item) => item.at.startsWith("value_sources") && !item.target) ?? false;
+      return <div key={field} role="group" aria-label={`Value source for ${field}`}><strong>{field}</strong>{sources.length ? keyedValues(sources).map(({ value: item, key }) => <div key={key}>{item.receiver.status === "broken" ? <p>Broken reference: {item.receiver.reason} · {item.receiver.written}</p> : keyedValues(item.from).map(({ value: entry, key: sourceKey }) => eventLink(entry, sourceKey))}</div>) : malformed.length || unidentified ? null : <p>Source not specified</p>}{keyedValues(malformed).map(({ value: item, key }) => <p key={key}>Invalid scene link: {item.at} · {item.message}</p>)}</div>;
+    })}</> : null}
+    {node.type === "event" && eventValues.length ? <><h3>Example values</h3><p className="muted">Example values are not records of actual events.</p>{keyedValues(eventValues).map(({ value: item, key }) => item.status === "resolved" ? <p key={key}>{item.field}: {JSON.stringify(item.value)}</p> : null)}</> : null}
+    {links?.outcomes.length ? <><h3>Branches</h3>{keyedValues(links.outcomes).map(({ value: branch, key }) => <div key={key}><p>{branch.condition} → {placeLink(branch.to)}</p>{branch.basis.length ? keyedValues(branch.basis).map(({ value: item, key: basisKey }) => eventLink(item, basisKey)) : branch.basisMalformed.length ? null : <p>Basis not specified</p>}{keyedValues(branch.basisMalformed).map(({ value: item, key: issueKey }) => <p key={issueKey}>Invalid scene link: {item.at} · {item.message}</p>)}</div>)}</> : null}
+    {links?.incoming.length ? <><h3>Reached by</h3>{keyedValues(links.incoming).map(({ value: branch, key }) => <div key={key}><p>{branch.condition} ← <button type="button" onClick={() => onScene(branch.from)}>{sceneName(branch.from)}</button></p>{branch.basis.length ? keyedValues(branch.basis).map(({ value: item, key: basisKey }) => eventLink(item, basisKey)) : branch.basisMalformed.length ? null : <p>Basis not specified</p>}{keyedValues(branch.basisMalformed).map(({ value: item, key: issueKey }) => <p key={issueKey}>Invalid scene link: {item.at} · {item.message}</p>)}</div>)}</> : null}
+    {links && keyedValues(links.malformed.filter((item) => !(item.target?.kind === node.type && item.target.name === node.label && fields.includes(item.target.field)) && !links.outcomes.some((branch) => branch.basisMalformed.some((issue) => issue.at === item.at && issue.message === item.message)))).map(({ value: item, key }) => <p key={key}>Invalid scene link: {item.at} · {item.message}</p>)}
+    {links && keyedValues(links.values.filter((item) => item.receiver.status === "broken" && ["unknown-target", "unknown-target-field"].includes(item.receiver.reason))).map(({ value: item, key }) => item.receiver.status === "broken" ? <p key={key}>Broken reference: {item.receiver.reason} · {item.receiver.written}</p> : null)}
+    {links && keyedValues(links.eventValues.filter((item) => item.status === "broken")).map(({ value: item, key }) => item.status === "broken" ? <p key={key}>Broken reference: {item.reason} · {item.written}</p> : null)}
+  </section>;
+}
+
 function SourcePanel({
   project,
   showExternal,
@@ -603,6 +682,7 @@ function SourcePanel({
   occurrenceNode,
   occurrenceNodes,
   onSelectOccurrence,
+  onScene,
   diff,
   findings,
   selectedFieldName,
@@ -627,6 +707,7 @@ function SourcePanel({
   selectedNode?: ProjectNode;
   occurrenceNode?: ProjectNode;
   occurrenceNodes: ProjectNode[];
+  onScene: (place: { timelineId: string; occurrenceId: string; canonicalNodeId: string }) => void;
   onSelectOccurrence: (nodeId: string) => void;
   diff?: GraphDiff;
   findings: ValidationFinding[];
@@ -786,6 +867,7 @@ function SourcePanel({
           </button>)}
         </div>
       </section> : null}
+      {showExternal && occurrenceNode?.occurrenceId ? <SceneLinkDetails project={project} node={selectedNode} occurrenceId={occurrenceNode.occurrenceId} onScene={onScene} /> : null}
       <ActorChips node={selectedNode} />
       <ScreenLink node={selectedNode} />
       {showExternal && selectedNode.type === "processor" && project.slices.find((slice) => slice.path === selectedNode.sourcePath)?.screen?.externalIO?.length ? <section aria-label="External input and output">
@@ -1062,7 +1144,26 @@ function FlowWorkspace() {
   const [hoveredEdgeId, setHoveredEdgeId] = useState<string>();
   const [selectedFieldName, setSelectedFieldName] = useState<string>();
   const [validationOpen, setValidationOpen] = useState(false);
-  const { setCenter, fitView, getInternalNode, getViewport, setViewport } = useReactFlow();
+  const { setCenter, fitView, getNodes, getNodesBounds, screenToFlowPosition, getInternalNode, getViewport, setViewport } = useReactFlow();
+  const fitCanvas = useCallback((options: ReturnType<typeof fitOptions>) => {
+    const labels = [...document.querySelectorAll<HTMLElement>(".scene-branch-label")];
+    const nodes = getNodes().filter((node) => !node.hidden);
+    if (!labels.length || !nodes.length) return fitView(options);
+    const bounds = getNodesBounds(nodes);
+    let left = bounds.x, top = bounds.y, right = bounds.x + bounds.width, bottom = bounds.y + bounds.height;
+    const paths = [...document.querySelectorAll<SVGPathElement>(".react-flow__edge.scene-branch .react-flow__edge-path")];
+    for (const element of [...labels, ...paths]) {
+      const rect = element.getBoundingClientRect();
+      const a = screenToFlowPosition({ x: rect.left, y: rect.top });
+      const b = screenToFlowPosition({ x: rect.right, y: rect.bottom });
+      left = Math.min(left, a.x); top = Math.min(top, a.y);
+      right = Math.max(right, b.x); bottom = Math.max(bottom, b.y);
+    }
+    const canvas = document.querySelector<HTMLElement>(".react-flow");
+    if (!canvas) return fitView(options);
+    const viewport = getViewportForBounds({ x: left, y: top, width: right - left, height: bottom - top }, canvas.clientWidth, canvas.clientHeight, typeof options.padding === "number" ? CANVAS_MIN_ZOOM : 0.01, CANVAS_MAX_ZOOM, options.padding);
+    return setViewport(viewport, { duration: options.duration });
+  }, [fitView, getNodes, getNodesBounds, screenToFlowPosition, setViewport]);
   const [travelNotice, setTravelNotice] = useState<string>();
   const pendingViewport = useRef<CanvasPlace | undefined>(undefined);
   const [view, setView] = useState<FeedbackView>("current");
@@ -1084,7 +1185,7 @@ function FlowWorkspace() {
       setReport(window.__EMVIZ_EXPORT__.report);
       setDiff(window.__EMVIZ_EXPORT__.diff);
       setLoadState("ready");
-      window.setTimeout(() => void fitView({ padding: 0.18, duration: 300 }), 50);
+      window.setTimeout(() => void fitCanvas({ padding: 0.18, duration: 300 }), 50);
       return;
     }
 
@@ -1102,12 +1203,12 @@ function FlowWorkspace() {
       setDiff(diffPayload);
       setLoadState("ready");
       const restoredView = !diffPayload ? readLaneView(canvasStorageKey(model, undefined, "lane-view")) : "off";
-      window.setTimeout(() => void fitView(fitOptions(restoredView)), 50);
+      window.setTimeout(() => void fitCanvas(fitOptions(restoredView)), 50);
     }).catch(() => {
       if (!cancelled) setLoadState("import");
     });
     return () => { cancelled = true; };
-  }, [fitView, session.connection, sourceMode]);
+  }, [fitCanvas, session.connection, sourceMode]);
 
   useEffect(() => {
     const snapshot = session.snapshot;
@@ -1135,9 +1236,9 @@ function FlowWorkspace() {
     setHoveredEdgeId(undefined);
     if (firstSnapshot) {
       const restoredView = !snapshot.diff ? readLaneView(canvasStorageKey(snapshot.project, undefined, "lane-view")) : "off";
-      window.setTimeout(() => void fitView(fitOptions(restoredView)), 50);
+      window.setTimeout(() => void fitCanvas(fitOptions(restoredView)), 50);
     }
-  }, [fitView, session.snapshot, session.snapshotView, snapshotKey, view]);
+  }, [fitCanvas, session.snapshot, session.snapshotView, snapshotKey, view]);
 
   useEffect(() => {
     if (!diskNotice) return;
@@ -1334,7 +1435,8 @@ function FlowWorkspace() {
     setExportState("exporting");
     setExportError(undefined);
     setMenuOpen(false);
-    void createStandaloneHtml(project, report, diff, timelineId)
+    const { sceneLinks: _sceneLinks, ...exportProject } = project;
+    void createStandaloneHtml(exportProject, report, diff, timelineId)
       .then((html) => {
         downloadTextFile(`${modelFileBaseName(project)}.emviz.html`, html);
       })
@@ -1402,22 +1504,27 @@ function FlowWorkspace() {
     void setViewport(viewport);
   }, [flow.nodes, setViewport, timelineId]);
 
-  const travelTo = (destination: { kind: "overview" } | { kind: "story"; storyId: string } | { kind: "event"; eventId: string; producer: EventProducer }) => {
+  const travelTo = (destination: { kind: "overview" } | { kind: "story"; storyId: string } | { kind: "event"; eventId: string; producer: EventProducer } | { kind: "scene"; timelineId: string; occurrenceId: string; canonicalNodeId: string }) => {
     if (!project) return;
-    const nextTimeline = destination.kind === "event" ? undefined : timelineId;
+    const nextTimeline = destination.kind === "scene" ? destination.timelineId : destination.kind === "event" ? undefined : timelineId;
     const key = canvasStorageKey(project, nextTimeline);
     const collapsed = new Set(nextTimeline === timelineId ? collapsedStoryIds : collapsedByScope.get(key) ?? readCollapsedStories(key));
     if (destination.kind === "overview") storySummaries(project, timelineId).forEach((story) => collapsed.add(story.id));
     if (destination.kind === "story") collapsed.delete(destination.storyId);
+    if (destination.kind === "scene") {
+      const story = projectTimeline(project, project.timelines?.find((item) => item.id === nextTimeline)).stories.find((item) => item.occurrenceId === destination.occurrenceId);
+      if (story) collapsed.delete(stableStoryId(story));
+    }
     if (destination.kind === "event") {
       if (destination.producer.storyId) collapsed.delete(destination.producer.storyId);
       const eventOwner = canvasMembership(project).stableStoryByNode.get(destination.eventId);
       if (eventOwner) collapsed.delete(eventOwner);
     }
     const nodes = toFlow(project, undefined, { timelineId: nextTimeline, laneView: laneViewFor(nextTimeline), screenHeights, collapsedStoryIds: collapsed, actorFilter }).nodes;
-    const target = destination.kind === "story" ? nodes.find((node) => node.data.projectNode.type === "story" && node.data.storyId === destination.storyId) : destination.kind === "event" ? nodes.find((node) => node.id === destination.eventId) : undefined;
+    const target = destination.kind === "scene" ? nodes.find((node) => node.data.projectNode.occurrenceId === destination.occurrenceId && node.data.projectNode.canonicalId === destination.canonicalNodeId) : destination.kind === "story" ? nodes.find((node) => node.data.projectNode.type === "story" && node.data.storyId === destination.storyId) : destination.kind === "event" ? nodes.find((node) => node.id === destination.eventId) : undefined;
     const producerNode = destination.kind === "event" ? nodes.find((node) => node.id === destination.producer.commandId) : undefined;
-    if (destination.kind !== "overview" && (!target || target.hidden || (destination.kind === "event" && (!producerNode || producerNode.hidden)))) {
+    const sceneSlice = destination.kind === "scene" ? nodes.find((node) => node.data.projectNode.type === "slice" && node.data.projectNode.occurrenceId === destination.occurrenceId) : undefined;
+    if (destination.kind !== "overview" && (!target || target.hidden || (destination.kind === "event" && (!producerNode || producerNode.hidden)) || (destination.kind === "scene" && (!sceneSlice || sceneSlice.hidden)))) {
       setTravelNotice("The destination is unavailable or hidden by the Actor filter. Clear the filter to open it.");
       return;
     }
@@ -1429,6 +1536,7 @@ function FlowWorkspace() {
     setCollapsedByScope((current) => new Map(current).set(key, collapsed));
     writeCollapsedStories(key, collapsed);
     if (destination.kind === "event") setSelection(selectionForNode(project, destination.eventId));
+    if (destination.kind === "scene" && target) setSelection(selectionForOccurrence(project, target.data.projectNode));
     if (target) {
       const zoom = Math.max(getViewport().zoom, 0.7);
       const pane = document.querySelector(".react-flow")?.getBoundingClientRect();
@@ -1459,7 +1567,7 @@ function FlowWorkspace() {
     void filesFromFileList(fileList).then((files) => {
       const sidecar = graphSidecarFromFiles(files);
       const parserProject = loadEventModelProjectFromFiles(files, { root: browserImportRoot(sidecar?.model?.id, crypto.getRandomValues(new Uint32Array(4)).join("-")) });
-      const importedProject = parserProject as EventModelProject;
+      const { sceneLinks: _sceneLinks, ...importedProject } = parserProject as EventModelProject;
       importedProject.graphSidecar = sidecar ?? {
         model: {
           id: "browser_import",
@@ -1487,19 +1595,19 @@ function FlowWorkspace() {
       setForwardStack([]);
       setLoadState("ready");
       setImportError(undefined);
-      window.setTimeout(() => void fitView({ padding: 0.18, duration: 300 }), 50);
+      window.setTimeout(() => void fitCanvas({ padding: 0.18, duration: 300 }), 50);
     }).catch((error) => {
       setImportError(error instanceof Error ? error.message : String(error));
       setLoadState("import");
     });
-  }, [fitView]);
+  }, [fitCanvas]);
 
   const changeLaneView = (next: LaneView) => {
     if (!project || next === laneView) return;
     const key = canvasStorageKey(project, timelineId, "lane-view");
     setLaneViewByScope((current) => new Map(current).set(key, next));
     writeLaneView(key, next);
-    if (laneView === "off" || next === "off") window.setTimeout(() => void fitView(fitOptions(next)), 50);
+    if (laneView === "off" || next === "off") window.setTimeout(() => void fitCanvas(fitOptions(next)), 50);
   };
 
   if (loadState === "import") {
@@ -1530,7 +1638,7 @@ function FlowWorkspace() {
             setForwardStack([]);
             setHoveredEdgeId(undefined);
             setSelectedFieldName(undefined);
-            window.setTimeout(() => void fitView(fitOptions(laneViewFor(event.target.value || undefined))), 50);
+            window.setTimeout(() => void fitCanvas(fitOptions(laneViewFor(event.target.value || undefined))), 50);
           }}>
             <option value="">All stories</option>
             {project.timelines?.map((timeline) => <option key={timeline.id} value={timeline.id}>{timeline.name} · {timeline.path}</option>)}
@@ -1685,6 +1793,7 @@ function FlowWorkspace() {
         selectedNode={selectedNode}
         occurrenceNode={selectedOccurrenceNode}
         occurrenceNodes={occurrenceNodes}
+        onScene={(place) => travelTo({ kind: "scene", ...place })}
         onSelectOccurrence={focusNode}
         findings={selectedFindings}
         selectedFieldName={selectedFieldName}
@@ -1738,7 +1847,11 @@ function FlowWorkspace() {
           <Background gap={18} size={1} />
           <LaneBands bands={flow.bands} markers={flow.externalMarkers} />
           <ExternalMarkers markers={flow.externalMarkers} />
-          <Controls {...(laneView !== "off" ? { fitViewOptions: fitOptions(laneView) } : {})} />
+          {flow.edges.some((edge) => edge.type === "sceneBranchEdge" && !edge.hidden && !edge.data?.dashed) ? <Controls showFitView={false}>
+            <ControlButton aria-label="Fit View" title="Fit View" onClick={() => void fitCanvas(fitOptions(laneView))}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5v2H6v3H4zm11-5h5v5h-2V6h-3V4zM4 15h2v3h3v2H4v-5zm14 0h2v5h-5v-2h3v-3z" /></svg>
+            </ControlButton>
+          </Controls> : <Controls {...(laneView !== "off" ? { fitViewOptions: fitOptions(laneView) } : {})} />}
         </ReactFlow>
         </GwtActions.Provider>
         </StoryActions.Provider>

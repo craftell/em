@@ -41,6 +41,12 @@
       "id": 7,
       "prompt": "Model a cart lifecycle where the same cart slice is added, removed, and added again. Keep one slice definition and give each timeline step its own screen_state.",
       "expected_output": "Writes one cart slice and three explicit step.slice occurrences with unique step IDs and screen_state id, name, and JSON-compatible values. Uses after for display order and existing producer-scene links, preserves the shared definition path, and creates no duplicate slice or domain edge."
+    },
+    {
+      "id": 8,
+      "prompt": "Model a cart where removal uses the first ItemAdded lineId, not a later addition.",
+      "expected_output": "Writes an explicit value_sources reference to the first scene and preserves after as layout order. Does not infer sources or claim event_values are records.",
+      "files": []
     }
   ]
 }

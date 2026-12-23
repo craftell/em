@@ -206,7 +206,9 @@ story centers its summary.
 
 ## Validation and compatibility
 
-Feature-format errors appear as F1 findings. These include an unsupported schema
+Feature document structure errors appear as F1 findings. Scene-link declaration
+errors and broken scene references instead produce F2 and do not remove the
+Timeline. F1 errors include an unsupported schema
 version, duplicate IDs, unknown story or predecessor references, repeated
 story-only steps, the same slice used by story-only steps and explicit
 occurrences, `screen_state` without `slice`, invalid state IDs or names,
@@ -230,3 +232,49 @@ as a deliberate model change. emviz does not migrate or rewrite your YAML automa
 The canonical skill references live in `skills/_shared-source/references/`.
 After editing them, run `pnpm skills:sync` to refresh the copies for
 `em-model`, `em-lint`, and `em-extract`.
+
+## Scene value sources and branches
+
+Occurrence steps may declare explicit value sources and business branches. These
+annotations do not create domain graph edges or change `after`, which remains a
+layout constraint. Never infer a source from the nearest Event. This excerpt
+requires the referenced `place` step and stock Timeline to be defined separately.
+
+```yaml
+- id: add-first
+  story: cart
+  slice: event-model/features/cart/add.slice.yaml
+  event_values: { ItemAdded: { lineId: L1 } }
+- id: remove
+  story: cart
+  slice: event-model/features/cart/remove.slice.yaml
+  after: [add-first]
+  value_sources:
+    - to: { command: RemoveItem, field: lineId }
+      from: [{ step: add-first, event: ItemAdded, field: lineId }]
+  branches:
+    - condition: Inventory is available
+      to: { step: place }
+      basis: [{ feature: stock, timeline: counting, step: count-two, event: StockCounted, field: available }]
+```
+
+A reference in the same timeline uses `step`; another timeline requires all of
+`feature`, `timeline`, and `step`. Both the declaring and referenced steps need
+`slice`. The referenced Event must be in that slice's Command `produces`, and
+field names must match the Event Registry exactly. A receiver names exactly one
+Command or Query in the declaring slice and one of its fields. `from` has at
+least one possible source; multiple entries express alternatives, not priority.
+Duplicate receiver fields are invalid.
+
+A branch condition is nonempty text, not an executable expression. Its `to`
+selects a destination occurrence; `basis` may be omitted or empty. Optional
+`event_values` gives JSON-compatible example values for fields of Events that
+this occurrence produces. These examples are not records of actual events.
+
+F2 reports malformed declarations and broken references without removing the
+Timeline. An unspecified source is not an error and is not guessed. In Current,
+Details distinguishes missing sources, broken references, and invalid syntax.
+It links resolved references to their exact occurrences. Same-Timeline branches
+are solid and labeled; source links are dashed. Cross-Timeline references use
+Details rather than canvas lines. Diff, HTML export, and manual import retain
+their existing presentation. Version 0.15.0 silently ignores the new keys.
