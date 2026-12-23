@@ -18,11 +18,27 @@ async function waitForViewport(page) {
   }));
 }
 
+async function pathsAvoidOtherMarkers(page) {
+  return page.evaluate(() => {
+    const paths = [...document.querySelectorAll(".external-connections > path")];
+    const markers = [...document.querySelectorAll(".external-marker")];
+    return paths.every((path, index) => {
+      const length = path.getTotalLength();
+      const matrix = path.getScreenCTM();
+      return Array.from({ length: 99 }, (_, step) => path.getPointAtLength(length * (step + 1) / 100).matrixTransform(matrix)).every((point) => markers.every((marker, markerIndex) => {
+        if (markerIndex === index) return true;
+        const rect = marker.getBoundingClientRect();
+        return point.x <= rect.left || point.x >= rect.right || point.y <= rect.top || point.y >= rect.bottom;
+      }));
+    });
+  });
+}
+
 test("approved external lanes keep Processor selection and existing graph separate", async () => {
   const project = loadEventModelProject(resolve("../.."));
   const email = project.slices.find((slice) => slice.title === "Send Welcome Email");
   const payment = project.slices.find((slice) => slice.title === "Collect Payment");
-  email.screen.externalIO = [{ direction: "in", system: "mail-provider", signal: "DeliveryStatusReceived" }, { direction: "out", system: "mail-provider", signal: "SendWelcomeEmailRequest" }];
+  email.screen.externalIO = [{ direction: "in", system: "mail-provider", signal: "DeliveryStatusReceived" }, { direction: "out", system: "mail-provider", signal: "SendWelcomeEmailRequest" }, { direction: "out", system: "backup-mail-provider", signal: "SendWelcomeEmailRequest" }];
   payment.screen.externalIO = [{ direction: "out", system: "payment-provider", signal: "CollectPaymentRequest" }];
   const server = await createServer({ server: { host: "127.0.0.1", port: 0 } });
   let browser;
@@ -39,8 +55,8 @@ test("approved external lanes keep Processor selection and existing graph separa
     await page.getByRole("button", { name: "集約", exact: true }).click();
     await page.locator(".external-marker").first().waitFor();
     await waitForViewport(page);
-    assert.equal(await page.locator(".external-marker").count(), 3);
-    assert.equal(await page.locator(".external-connections > path").count(), 3);
+    assert.equal(await page.locator(".external-marker").count(), 4);
+    assert.equal(await page.locator(".external-connections > path").count(), 4);
     const overlap = await page.evaluate(() => {
       const boxes = (selector) => [...document.querySelectorAll(selector)].map((element) => element.getBoundingClientRect());
       const markers = boxes(".external-marker");
@@ -66,6 +82,7 @@ test("approved external lanes keep Processor selection and existing graph separa
       });
     });
     assert.equal(arrowTipsOnTargets, true, "each arrow must end at the target card boundary");
+    assert.equal(await pathsAvoidOtherMarkers(page), true, "compact external paths must not run underneath other markers");
     const firstMarker = page.locator(".external-marker").first();
     for (let index = 0; index < 6; index++) {
       await page.locator(".react-flow__controls-zoomin").click();
@@ -93,7 +110,8 @@ test("approved external lanes keep Processor selection and existing graph separa
     const viewport = await page.locator(".react-flow__viewport").getAttribute("style");
     await page.getByRole("button", { name: "展開", exact: true }).click();
     await page.locator('[data-lane="external:out:payment-provider"]').waitFor();
-    assert.equal(await page.locator(".external-marker").count(), 3);
+    assert.equal(await page.locator(".external-marker").count(), 4);
+    assert.equal(await pathsAvoidOtherMarkers(page), true, "expanded external paths must not run underneath other markers");
     assert.equal(await page.locator(".react-flow__node:has(.em-node.selected)").first().getAttribute("data-id"), selection);
     assert.equal(await page.locator(".react-flow__viewport").getAttribute("style"), viewport);
     await page.mouse.move(250, 500);

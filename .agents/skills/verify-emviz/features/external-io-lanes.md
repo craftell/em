@@ -6,9 +6,10 @@ The real-CLI journey has not yet been executed for this feature.
 ## Setup
 
 Use an isolated copy of the repository model with the welcome email and payment
-Processors. Add explicit mail and payment outputs and a separate translator
-with an explicit external input. Keep one copy without declarations. Do not
-infer external identifiers from the existing model or contact providers.
+Processors. Add explicit mail and payment outputs, including two outputs from
+one Processor to different systems, and a separate translator with an explicit
+external input. Keep one copy without declarations. Do not infer external
+identifiers from the existing model or contact providers.
 
 ## Drive
 
@@ -20,8 +21,9 @@ infer external identifiers from the existing model or contact providers.
    coordinates, graph connections, search results and counts.
 3. Collapse the owning Story and apply Actor filters. Confirm markers disappear
    with a hidden Processor and reappear when it is visible. Pan and zoom a narrow
-   viewport with multiple markers. Check that labels avoid markers and each arrow
-   ends visibly at its target boundary.
+   viewport with multiple markers. Check that labels avoid markers, each arrow
+   ends visibly at its target boundary, and every path stays visible when one
+   Processor has multiple external systems in the same direction.
 4. Open the copy without declarations. Confirm no external marker is inferred
    from Processor names, GWT, missing Events or Timeline boundaries. With the
    declared copy, check diff, manual import, and offline export retain their

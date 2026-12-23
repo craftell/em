@@ -8,6 +8,26 @@ function edge(center: [number, number], size: [number, number], toward: [number,
   return [center[0] + dx * scale, center[1] + dy * scale];
 }
 
+function crossesMarker(start: [number, number], end: [number, number], marker: DrawnExternalMarker): boolean {
+  let lower = 0;
+  let upper = 1;
+  for (const [origin, delta, min, max] of [
+    [start[0], end[0] - start[0], marker.x, marker.x + marker.width],
+    [start[1], end[1] - start[1], marker.y, marker.y + marker.height]
+  ]) {
+    if (delta === 0) {
+      if (origin <= min || origin >= max) return false;
+      continue;
+    }
+    const first = (min - origin) / delta;
+    const second = (max - origin) / delta;
+    lower = Math.max(lower, Math.min(first, second));
+    upper = Math.min(upper, Math.max(first, second));
+    if (lower >= upper) return false;
+  }
+  return true;
+}
+
 export function ExternalMarkers({ markers }: { markers: readonly DrawnExternalMarker[] }) {
   if (!markers.length) return null;
   return <ViewportPortal>
@@ -20,7 +40,20 @@ export function ExternalMarkers({ markers }: { markers: readonly DrawnExternalMa
         const processorEdge = edge(processor, [marker.processorWidth, marker.processorHeight], external);
         const start = marker.direction === "in" ? externalEdge : processorEdge;
         const end = marker.direction === "in" ? processorEdge : externalEdge;
-        return <path key={JSON.stringify([marker.processorId, marker.direction, marker.system])} data-processor={marker.processorId} data-direction={marker.direction} d={`M ${start[0]} ${start[1]} L ${end[0]} ${end[1]}`} markerEnd="url(#external-arrow)" />;
+        const siblings = markers.filter((other) => other !== marker && other.processorId === marker.processorId && other.direction === marker.direction);
+        let d = `M ${start[0]} ${start[1]} L ${end[0]} ${end[1]}`;
+        if (siblings.some((other) => crossesMarker(start, end, other))) {
+          const input = marker.direction === "in";
+          const sideX = input
+            ? Math.min(marker.x, ...siblings.map((other) => other.x), marker.processorX) - 12
+            : Math.max(marker.x + marker.width, ...siblings.map((other) => other.x + other.width), marker.processorX + marker.processorWidth) + 12;
+          const externalSide: [number, number] = [input ? marker.x : marker.x + marker.width, external[1]];
+          const processorSide: [number, number] = [input ? marker.processorX : marker.processorX + marker.processorWidth, processor[1]];
+          const from = input ? externalSide : processorSide;
+          const to = input ? processorSide : externalSide;
+          d = `M ${from[0]} ${from[1]} L ${sideX} ${from[1]} L ${sideX} ${to[1]} L ${to[0]} ${to[1]}`;
+        }
+        return <path key={JSON.stringify([marker.processorId, marker.direction, marker.system])} data-processor={marker.processorId} data-direction={marker.direction} d={d} markerEnd="url(#external-arrow)" />;
       })}
     </svg>
     {markers.map((marker) => <div className="external-marker" key={JSON.stringify([marker.processorId, marker.direction, marker.system])}
