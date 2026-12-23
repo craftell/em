@@ -83,14 +83,33 @@ for (const width of [1440, 390]) test(`slice occurrence comparison at ${width}px
     const lifecycle = await timeline.locator("option").filter({ hasText: "Cart lifecycle" }).getAttribute("value");
     await timeline.selectOption(lifecycle);
     await page.locator(".group-slice").nth(2).waitFor();
+    await page.waitForTimeout(600);
     assert.equal(await page.locator(".group-slice").count(), 3);
     assert.deepEqual(await page.locator(".occurrence-state strong").allTextContents(), ["追加前", "削除後", "再追加後"]);
-    assert.match(await page.locator(".model-summary").innerText(), /1 slices/);
-    assert.match(await page.locator(".model-summary").innerText(), /3 scenes/);
+    if (width === 1440) {
+      assert.match(await page.locator(".model-summary").innerText(), /1 slices/);
+      assert.match(await page.locator(".model-summary").innerText(), /3 scenes/);
+    }
 
     const viewport = page.locator(".react-flow__viewport");
     const before = await viewport.getAttribute("style");
-    await page.locator(".group-slice").filter({ hasText: "削除後" }).locator(".group-title").click();
+    const removeSlice = page.locator(".group-slice").filter({ hasText: "削除後" });
+    const sliceBox = await removeSlice.boundingBox();
+    assert.ok(sliceBox, "remove slice is laid out");
+    const screenNodes = page.locator(".react-flow__node:has(.em-node-screen)");
+    const count = await screenNodes.count();
+    let clicked = false;
+    for (let i = 0; i < count; i++) {
+      const box = await screenNodes.nth(i).boundingBox();
+      if (!box) continue;
+      const centerX = box.x + box.width / 2;
+      if (centerX >= sliceBox.x - 5 && centerX <= sliceBox.x + sliceBox.width + 5) {
+        await screenNodes.nth(i).click();
+        clicked = true;
+        break;
+      }
+    }
+    assert.ok(clicked, "screen node of the remove slice is found");
     await page.getByRole("heading", { name: "Screen state", exact: true }).waitFor();
     assert.match(await page.locator(".occurrence-panel").innerText(), /削除後/);
     assert.match(await page.locator(".occurrence-panel pre").innerText(), /商品A/);

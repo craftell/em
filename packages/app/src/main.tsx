@@ -1242,7 +1242,7 @@ function FlowWorkspace() {
   }, [project, timelineId]);
   useEffect(() => {
     if (!timelineId || diff) return;
-    const present = new Set(flow.nodes.map((node) => node.id));
+    const present = new Set(flow.nodes.map((node) => node.data.projectNode.canonicalId ?? node.id));
     if (selectedId && !present.has(selectedId)) setSelection(undefined);
     if (gwtListId && !present.has(gwtListId)) setGwtListSelection(undefined);
   }, [flow.nodes, timelineId, selectedId, gwtListId, diff]);
