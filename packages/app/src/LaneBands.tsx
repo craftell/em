@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { ViewportPortal, useNodes, useStore, useViewport } from "@xyflow/react";
 import type { LaneBand } from "./rows";
+import type { DrawnExternalMarker } from "./layout";
 
 /** Screen pixels kept free left of the bands when the camera is fitted, so names do not cover cards. */
 export const LANE_LABEL_GUTTER = 168;
@@ -8,7 +9,7 @@ export const LANE_LABEL_GUTTER = 168;
 type Rect = { left: number; right: number; top: number; bottom: number };
 type Measurements = { widths: Record<string, number>; overlays: Rect[] };
 
-export function LaneBands({ bands }: { bands: readonly LaneBand[] }) {
+export function LaneBands({ bands, markers }: { bands: readonly LaneBand[]; markers: readonly DrawnExternalMarker[] }) {
   const { x, y, zoom } = useViewport();
   const nodes = useNodes();
   const paneWidth = useStore((state) => state.width);
@@ -58,7 +59,7 @@ export function LaneBands({ bands }: { bands: readonly LaneBand[] }) {
         let left = start >= LANE_LABEL_GUTTER ? Math.max(8, start - LANE_LABEL_GUTTER) : Math.max(8, start);
         const right = Math.min(paneWidth - 8, end);
         const labelTop = visibleTop + 3;
-        const occupied = [...measurements.overlays, ...nodes.filter((node) => !node.hidden && !["story", "slice"].includes((node.data.projectNode as { type?: string } | undefined)?.type ?? ""))
+        const occupied = [...measurements.overlays, ...markers.map((marker) => ({ left: x + marker.x * zoom, right: x + (marker.x + marker.width) * zoom, top: y + marker.y * zoom, bottom: y + (marker.y + marker.height) * zoom })), ...nodes.filter((node) => !node.hidden && !["story", "slice"].includes((node.data.projectNode as { type?: string } | undefined)?.type ?? ""))
           .map((node) => ({ left: x + node.position.x * zoom, right: x + (node.position.x + (node.measured?.width ?? node.initialWidth ?? 0)) * zoom, top: y + node.position.y * zoom, bottom: y + (node.position.y + (node.measured?.height ?? node.initialHeight ?? 0)) * zoom }))]
           .filter((rect) => rect.top < labelTop + 20 && rect.bottom > labelTop)
           .sort((a, b) => a.left - b.left);

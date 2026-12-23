@@ -24,6 +24,19 @@ export type LayoutCell = {
   readonly width: number;
   readonly height: number;
 };
+export type ExternalMarker = {
+  readonly processorId: string;
+  readonly processorWidth: number;
+  readonly processorHeight: number;
+  readonly slicePath: string;
+  readonly direction: "in" | "out";
+  readonly system: string;
+  readonly signals: readonly string[];
+  readonly x: number;
+  readonly width: number;
+  readonly height: number;
+  readonly hidden: boolean;
+};
 export type LayoutSlice = { readonly path: string; readonly storyId?: string; readonly x: number; readonly width: number };
 export type LayoutStory = { readonly id: string; readonly x: number; readonly width: number; readonly collapsed: boolean };
 
@@ -31,10 +44,11 @@ export type Columns = {
   readonly stories: readonly LayoutStory[];
   readonly slices: readonly LayoutSlice[];
   readonly cells: readonly LayoutCell[];
+  readonly externalMarkers?: readonly ExternalMarker[];
 };
 
 export type Extent = { readonly y: number; readonly height: number };
-export type LaneTone = "actor" | "shared" | "unassigned" | "system" | "main" | "domain" | "examples" | "events" | "screens";
+export type LaneTone = "actor" | "shared" | "unassigned" | "system" | "external" | "main" | "domain" | "examples" | "events" | "screens";
 export type LaneBand = Extent & {
   readonly key: string;
   readonly laneId: string;
@@ -50,6 +64,7 @@ export type Rows = {
   readonly stories: ReadonlyMap<string, Extent>;
   readonly slices: ReadonlyMap<string, Extent>;
   readonly bands: readonly LaneBand[];
+  readonly markers?: ReadonlyMap<ExternalMarker, number>;
 };
 export type RowPolicy = (columns: Columns) => Rows;
 

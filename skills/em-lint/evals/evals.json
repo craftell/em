@@ -30,6 +30,12 @@
       "prompt": "Check an Event Registry entry with domain: \" payments \".",
       "expected_output": "Report an F1 finding for the invalid surrounding whitespace and leave the Event domain unassigned.",
       "files": []
+    },
+    {
+      "id": 6,
+      "prompt": "Lint a model with a duplicate Processor external_io entry, an invalid direction, and an external_io field on a user screen.",
+      "expected_output": "Reports L11 for each invalid declaration with the source path and relevant entry; does not edit YAML or infer external systems.",
+      "files": []
     }
   ]
 }

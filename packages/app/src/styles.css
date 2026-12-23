@@ -2011,3 +2011,10 @@ pre {
 .lane-label, .lane-label-measure { position: absolute; max-width: 160px; overflow: hidden; text-overflow: ellipsis; padding: 1px 6px; border: 1px solid #94a3b8; border-radius: 4px; background: rgba(255, 255, 255, .92); color: #334155; font-size: 11px; line-height: 16px; white-space: nowrap; }
 
 .lane-label-measure { visibility: hidden; }
+
+.lane-band.lane-external { background: rgba(14, 165, 164, .1); border-left-color: #0f766e; }
+.external-connections { position: absolute; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+.external-connections path { fill: none; stroke: #0f766e; stroke-width: 2; }
+.external-connections marker path { fill: #0f766e; stroke: none; }
+.external-marker { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; padding: 3px 8px; border: 1px solid #0f766e; border-radius: 6px; background: #f0fdfa; color: #134e4a; pointer-events: none; font-size: 11px; }
+.external-marker strong, .external-marker span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

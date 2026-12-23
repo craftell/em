@@ -15,7 +15,8 @@
     "test:browser:chapter": "node --test tests/chapter-navigation.browser.mjs",
     "test:browser:validation": "node --test tests/validation.browser.mjs",
     "test:browser:lanes": "node --test tests/lanes.browser.mjs",
-    "test:browser:links": "node --test tests/links.browser.mjs"
+    "test:browser:links": "node --test tests/links.browser.mjs",
+    "test:browser:external-lanes": "node --test tests/external-lanes.browser.mjs"
   },
   "dependencies": {
     "@emviz/graph": "workspace:*",

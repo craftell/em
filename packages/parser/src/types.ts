@@ -42,12 +42,15 @@ export type StoryModel = {
   slices: string[];
 };
 
+export type ExternalIO = { direction: "in" | "out"; system: string; signal: string };
+
 export type ScreenModel = {
   type: ScreenType;
   name?: string;
   url?: string;
   actors: string[];
   actorIssues?: string[];
+  externalIO?: ExternalIO[];
   reads: string[];
   executes: string[];
 };

@@ -64,7 +64,7 @@ model.
 - `screen.reads` and `screen.executes` reference names in the same slice only.
 - Events are produced by `commands[].produces`; never add top-level `events:`.
 - `fields` must be a block scalar string, not a YAML map.
-- No `external:` flags. Model external systems as system/translator slices.
+- No `external:` flags. Model internal processing as a system/translator slice; record a confirmed external counterpart in `screen.external_io`.
 - GWT describes alternative paths only; the slice structure is the critical path.
 - Prefer fewer precise domain events over many UI/runtime events.
 
@@ -86,3 +86,9 @@ browser feedback. Do not treat `em-lint` as an emviz CLI subcommand.
 ## Event ownership
 
 An Event Registry entry may carry an explicit optional `domain` identifier. Preserve confirmed values; never infer ownership from feature names, paths, or producer slices. Missing ownership remains unassigned. See `references/yaml-format.md`.
+
+## External input and output
+
+Preserve explicit `screen.external_io` declarations on system Processors.
+Use only confirmed exchanges; do not infer external systems or signals from
+names, GWT, or missing Events. See `references/yaml-format.md`.

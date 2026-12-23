@@ -2,6 +2,7 @@ import { parseYamlSource } from "./yamlSource.js";
 import { parseEventsText } from "./eventRegistry.js";
 export { ModelSourceError } from "./yamlSource.js";
 import { parseScreenLink } from "./screen-link.js";
+import { parseExternalIO } from "./external-io.js";
 export { safeScreenUrl } from "./screen-link.js";
 import { documentIssues, parseFeatureFiles } from "./features.js";
 import { loadActors, parseActorReferences } from "./actors.js";
@@ -38,6 +39,7 @@ type RawSlice = {
     type?: unknown;
     name?: unknown;
     url?: unknown;
+    external_io?: unknown;
     actors?: unknown;
     reads?: unknown;
     executes?: unknown;
@@ -114,11 +116,13 @@ function parseGwt(value: unknown): GwtScenario[] {
 }
 
 function parseScreen(raw: RawSlice["screen"]): ScreenModel {
+  const externalIO = parseExternalIO(raw).entries;
   return {
     type: raw?.type === "system" ? "system" : "user",
     name: typeof raw?.name === "string" ? raw.name : undefined,
     ...parseActorReferences(raw?.actors),
     ...parseScreenLink(raw).link,
+    ...(externalIO.length ? { externalIO } : {}),
     reads: asStringArray(raw?.reads),
     executes: asStringArray(raw?.executes)
   };

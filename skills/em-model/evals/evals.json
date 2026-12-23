@@ -30,6 +30,12 @@
       "prompt": "Model a checkout event with no confirmed owner.",
       "expected_output": "Leave the Event Registry domain unassigned; do not infer it from the feature.",
       "files": []
+    },
+    {
+      "id": 6,
+      "prompt": "Update the welcome email Processor in an existing model without removing its external_io output to mail-provider.",
+      "expected_output": "Preserves every explicit external_io direction, system and signal when making the requested edit; does not infer missing exchanges.",
+      "files": []
     }
   ]
 }

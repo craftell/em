@@ -20,6 +20,7 @@ import { apiFetch } from "./api";
 import { buildFieldFlows, fieldFlowEdgeIdsForField, parseFieldNames } from "./fieldFlow";
 import { toFlow } from "./layout";
 import { LaneBands, LANE_LABEL_GUTTER } from "./LaneBands";
+import { ExternalMarkers } from "./ExternalMarkers";
 import type { LaneView } from "./lanes";
 import { CanvasNavigation } from "./CanvasNavigation";
 import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM } from "./canvasViewport";
@@ -187,6 +188,7 @@ type EdgeRoute = {
   fieldFlow?: FieldFlow;
   selectedFieldName?: string;
   onSelectField?: (fieldName: string) => void;
+  externalObstacles?: readonly { x: number; y: number; width: number; height: number }[];
 };
 
 function positionVector(position: Position): { x: number; y: number } {
@@ -196,7 +198,9 @@ function positionVector(position: Position): { x: number; y: number } {
   return { x: -1, y: 0 };
 }
 
-function eventModelPath({
+type Curve = [[number, number], [number, number], [number, number], [number, number]];
+
+function eventModelCurve({
   sourceX,
   sourceY,
   targetX,
@@ -204,7 +208,7 @@ function eventModelPath({
   sourcePosition,
   targetPosition,
   data
-}: EdgeProps): string {
+}: EdgeProps): Curve {
   const route = data as EdgeRoute | undefined;
   const dx = targetX - sourceX;
   const dy = targetY - sourceY;
@@ -216,24 +220,52 @@ function eventModelPath({
     const sourceDirection = sourcePosition === Position.Top ? -1 : 1;
     const targetDirection = targetPosition === Position.Bottom ? 1 : -1;
     const lift = Math.max(72, Math.min(150, Math.abs(dy) * 0.65));
-    return `M ${sourceX},${sourceY} C ${sourceX},${sourceY + sourceDirection * lift} ${targetX},${targetY + targetDirection * lift} ${targetX},${targetY}`;
+    return [[sourceX, sourceY], [sourceX, sourceY + sourceDirection * lift], [targetX, targetY + targetDirection * lift], [targetX, targetY]];
   }
 
   if (route?.route === "event-read") {
     const sourceVector = positionVector(sourcePosition);
     const targetVector = positionVector(targetPosition);
-    return `M ${sourceX},${sourceY} C ${sourceX + sourceVector.x * bend},${sourceY + sourceVector.y * bend} ${targetX + targetVector.x * bend},${targetY + targetVector.y * bend} ${targetX},${targetY}`;
+    return [[sourceX, sourceY], [sourceX + sourceVector.x * bend, sourceY + sourceVector.y * bend], [targetX + targetVector.x * bend, targetY + targetVector.y * bend], [targetX, targetY]];
   }
 
   if (sourcePosition === Position.Bottom || sourcePosition === Position.Top) {
     const sourceDirection = sourcePosition === Position.Top ? -1 : 1;
     const targetDirection = targetPosition === Position.Top ? -1 : 1;
-    return `M ${sourceX},${sourceY} C ${sourceX},${sourceY + sourceDirection * verticalBend} ${targetX},${targetY + targetDirection * verticalBend} ${targetX},${targetY}`;
+    return [[sourceX, sourceY], [sourceX, sourceY + sourceDirection * verticalBend], [targetX, targetY + targetDirection * verticalBend], [targetX, targetY]];
   }
 
   const sourceDirection = sourcePosition === Position.Left ? -1 : 1;
   const targetDirection = targetPosition === Position.Left ? -1 : 1;
-  return `M ${sourceX},${sourceY} C ${sourceX + sourceDirection * horizontalBend},${sourceY} ${targetX + targetDirection * horizontalBend},${targetY} ${targetX},${targetY}`;
+  return [[sourceX, sourceY], [sourceX + sourceDirection * horizontalBend, sourceY], [targetX + targetDirection * horizontalBend, targetY], [targetX, targetY]];
+}
+
+function curveMayCross(points: readonly [number, number][], rect: NonNullable<EdgeRoute["externalObstacles"]>[number], depth = 0): boolean {
+  const xs = points.map((point) => point[0]);
+  const ys = points.map((point) => point[1]);
+  if (Math.max(...xs) <= rect.x || Math.min(...xs) >= rect.x + rect.width || Math.max(...ys) <= rect.y || Math.min(...ys) >= rect.y + rect.height) return false;
+  // Bézier control bounds enclose the curve; an unresolved boundary is treated as a collision.
+  if (depth === 10) return true;
+  const mid = (a: readonly [number, number], b: readonly [number, number]): [number, number] => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const [a, b, c, d] = points;
+  const ab = mid(a, b), bc = mid(b, c), cd = mid(c, d);
+  const abc = mid(ab, bc), bcd = mid(bc, cd), center = mid(abc, bcd);
+  return curveMayCross([a, ab, abc, center], rect, depth + 1) || curveMayCross([center, bcd, cd, d], rect, depth + 1);
+}
+
+function avoidExternalMarkers(points: Curve, props: EdgeProps, obstacles: NonNullable<EdgeRoute["externalObstacles"]>): string {
+  const path = `M ${points[0]} C ${points[1]} ${points[2]} ${points[3]}`;
+  if (!obstacles.length || ![Position.Top, Position.Bottom].includes(props.sourcePosition) || ![Position.Top, Position.Bottom].includes(props.targetPosition)) return path;
+  const blocked = obstacles.some((rect) => curveMayCross(points, rect));
+  if (!blocked) return path;
+  const left = Math.min(...obstacles.map((rect) => rect.x)) - 24;
+  const right = Math.max(...obstacles.map((rect) => rect.x + rect.width)) + 24;
+  const cost = (x: number) => Math.abs(props.sourceX - x) + Math.abs(props.targetX - x);
+  const side = cost(left) <= cost(right) ? left : right;
+  const direction = props.targetY >= props.sourceY ? 1 : -1;
+  const startY = props.sourceY + direction * 8;
+  const endY = props.targetY - direction * 8;
+  return `M ${props.sourceX},${props.sourceY} L ${props.sourceX},${startY} L ${side},${startY} L ${side},${endY} L ${props.targetX},${endY} L ${props.targetX},${props.targetY}`;
 }
 
 function EventModelEdge(props: EdgeProps) {
@@ -250,7 +282,7 @@ function EventModelEdge(props: EdgeProps) {
   return (
     <>
       <BaseEdge
-        path={eventModelPath(props)}
+        path={avoidExternalMarkers(eventModelCurve(props), props, route?.externalObstacles ?? [])}
         markerEnd={props.markerEnd}
         style={{ ...props.style, stroke, strokeDasharray: route?.diffStatus === "removed" ? "7 5" : undefined, strokeWidth: route?.diffStatus && route.diffStatus !== "unchanged" ? 2.4 : undefined }}
         className={route?.active ? "edge-path-active" : "edge-path"}
@@ -562,6 +594,7 @@ function InspectorTabs({ tab, onTab }: { tab: InspectorTab; onTab: (tab: Inspect
 
 function SourcePanel({
   project,
+  showExternal,
   selectedNode: currentNode,
   diff,
   findings,
@@ -583,6 +616,7 @@ function SourcePanel({
   onVersion
 }: {
   project: EventModelProject;
+  showExternal: boolean;
   selectedNode?: ProjectNode;
   diff?: GraphDiff;
   findings: ValidationFinding[];
@@ -730,6 +764,10 @@ function SourcePanel({
       <div className="meta-row"><span>Type</span><strong>{selectedNode.type}</strong></div>
       <ActorChips node={selectedNode} />
       <ScreenLink node={selectedNode} />
+      {showExternal && selectedNode.type === "processor" && project.slices.find((slice) => slice.path === selectedNode.sourcePath)?.screen?.externalIO?.length ? <section aria-label="External input and output">
+        <h3>External input and output</h3>
+        <ul>{project.slices.find((slice) => slice.path === selectedNode.sourcePath)?.screen?.externalIO?.map((entry) => <li key={JSON.stringify([entry.direction, entry.system, entry.signal])}>{entry.direction === "in" ? "Input from" : "Output to"} {entry.system}: {entry.signal}</li>)}</ul>
+      </section> : null}
       <div className="meta-row"><span>Reference</span><code>{reference}</code></div>
       {selectedNode.sourcePath ? <div className="meta-row"><span>Source</span><code>{selectedNode.sourcePath}</code></div> : null}
       <details className="copy-section">
@@ -1157,7 +1195,7 @@ function FlowWorkspace() {
       actorFilter,
       previousNodes: diff?.previousNodes,
       laneView
-    }) : { nodes: [], edges: [], bands: [], counts: { stories: 0, slices: 0, events: 0 } },
+    }) : { nodes: [], edges: [], bands: [], externalMarkers: [], counts: { stories: 0, slices: 0, events: 0 } },
     [laneView, screenHeights, timelineId, edgeVisibility, collapsedStoryIds, actorFilter, diff?.previousNodes, diff?.edgeStatus, diff?.nodeStatus, diffFilter, fieldFlows, focusedEdgeIds, project, selectedFieldName, selectedId]
   );
   const flowNodes = useMemo(() => flow.nodes.map((node) => ({
@@ -1593,6 +1631,7 @@ function FlowWorkspace() {
         onFocusNode={(id) => focusNode(id, true, true)}
         onOpenProducer={lanesAvailable ? (eventId, producer) => travelTo({ kind: "event", eventId, producer }) : undefined}
         project={project}
+        showExternal={lanesAvailable}
         selectedNode={selectedNode}
         findings={selectedFindings}
         selectedFieldName={selectedFieldName}
@@ -1644,7 +1683,8 @@ function FlowWorkspace() {
           colorMode="light"
         >
           <Background gap={18} size={1} />
-          <LaneBands bands={flow.bands} />
+          <LaneBands bands={flow.bands} markers={flow.externalMarkers} />
+          <ExternalMarkers markers={flow.externalMarkers} />
           <Controls {...(laneView !== "off" ? { fitViewOptions: fitOptions(laneView) } : {})} />
         </ReactFlow>
         </GwtActions.Provider>
