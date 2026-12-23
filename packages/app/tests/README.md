@@ -96,6 +96,14 @@ After implementation changes, rerun the existing browser and timeline suites
 against a fresh build. Never present this checklist, a synthetic event test,
 or a prior-release pass as a real-device verification.
 
+## Canvas validation regression
+
+Run `pnpm --filter @emviz/app test:browser:validation` after `pnpm build`.
+The built CLI serves a disposable copy of the repository model. Chromium checks
+that the validation trigger and count leave the guide visible and that a
+normal click opens the findings. See the
+[Canvas validation journey](../../../.agents/skills/verify-emviz/features/canvas-validation.md).
+
 ## Connection identity regression
 
 The live and saved-HTML suite now parses actual YAML with 12 slices sharing command, query, and scenario names. It verifies direct incoming/outgoing neighbors, navigation to the correct source file, copied connection context, unique canvas IDs, deduplicated references, and disconnected GWT nodes. Hand-built graph fixtures alone cannot catch parser-generated ID collisions.

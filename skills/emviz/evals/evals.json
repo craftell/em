@@ -150,6 +150,12 @@
       "prompt": "In Chromium I only want to view my model. The Event Registry and stories are under catalog/, as set in .event-modeling/config.yaml. Which folder do I import?",
       "expected_output": "Uses emviz 0.11.1 or later and directs the user to select the project root with Import folder, not catalog/. Explains that the viewer resolves the configured paths relative to the selected root. Keeps manual import read-only and does not start an agent session or move YAML files.",
       "files": []
+    },
+    {
+      "id": 26,
+      "prompt": "In the emviz Canvas a yellow validation button covers the start of Space + drag. Where should I look for the warning without losing the shortcuts?",
+      "expected_output": "Checks the running version. Explains that in emviz 0.11.2 and later Open validation sits above the navigation guide when the guide is visible. Uses the button to inspect the warning without editing the model or claiming narrow views show the same guide.",
+      "files": []
     }
   ]
 }

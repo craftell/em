@@ -186,7 +186,6 @@ export function CanvasNavigation({ children }: { children: ReactNode }) {
   return (
     <main ref={canvasRef} className="canvas" tabIndex={-1} aria-label="Event model diagram" aria-description="Hold Space and drag to pan. Scroll to pan, Shift scroll to pan horizontally, Command on Mac or Control on Windows and Linux with scroll to zoom. Pinch to zoom." data-navigation-mode={mode}>
       {children}
-      <div className="canvas-navigation-help" aria-hidden="true">Space + drag to pan · Scroll to pan · Shift to pan sideways · ⌘/Ctrl + scroll to zoom</div>
     </main>
   );
 }

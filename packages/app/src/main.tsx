@@ -835,7 +835,7 @@ function SourcePanel({
   );
 }
 
-function ValidationPanel({
+function CanvasOverlays({
   report,
   onSelect,
   open,
@@ -854,17 +854,20 @@ function ValidationPanel({
 
   return (
     <>
-      <button
-        type="button"
-        className={`validation-fab ${errors > 0 ? "has-errors" : warnings > 0 ? "has-warnings" : ""}`}
-        onClick={onOpen}
-        aria-expanded={open}
-        aria-controls="validation-panel"
-        title="Open validation"
-      >
-        <span aria-hidden="true">!</span>
-        {total > 0 ? <strong aria-label={`${total} validation findings`}>{total}</strong> : null}
-      </button>
+      <div className="canvas-corner">
+        <button
+          type="button"
+          className={`validation-fab ${errors > 0 ? "has-errors" : warnings > 0 ? "has-warnings" : ""}`}
+          onClick={onOpen}
+          aria-expanded={open}
+          aria-controls="validation-panel"
+          title="Open validation"
+        >
+          <span aria-hidden="true">!</span>
+          {total > 0 ? <strong aria-label={`${total} validation findings`}>{total}</strong> : null}
+        </button>
+        <div className="canvas-navigation-help" aria-hidden="true">Space + drag to pan · Scroll to pan · Shift to pan sideways · ⌘/Ctrl + scroll to zoom</div>
+      </div>
       {open ? (
         <aside className="panel validation-drawer" id="validation-panel">
           <div className="panel-heading">
@@ -1415,7 +1418,7 @@ function FlowWorkspace() {
         {exportError ? <div className="toolbar-error" role="alert">{exportError}</div> : null}
       </header>
       <div className="workspace">
-      <ValidationPanel
+      <CanvasOverlays
         report={report}
         onSelect={focusNode}
         open={validationOpen}
