@@ -15,7 +15,7 @@ function overlap(a, b) {
   return Math.max(width, 0) * Math.max(height, 0);
 }
 
-test("Validation findings leave the canvas navigation guide readable", async (t) => {
+test("Canvas validation controls", async (t) => {
   const project = await mkdtemp(join(tmpdir(), "emviz-validation-"));
   let cli;
   let browser;
@@ -45,7 +45,7 @@ test("Validation findings leave the canvas navigation guide readable", async (t)
   t.diagnostic(`Chromium ${browser.version()}`);
 
   for (const width of [1440, 1024]) {
-    await t.test(`${width}px Canvas`, async (sub) => {
+    await t.test(`${width}px Canvas keeps the navigation guide readable`, async (sub) => {
       const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: "light" });
       sub.after(() => page.close());
       await page.goto(url);
@@ -66,6 +66,24 @@ test("Validation findings leave the canvas navigation guide readable", async (t)
       await page.getByRole("button", { name: "Close validation" }).click({ timeout: 5000 });
       await warning.waitFor({ state: "hidden", timeout: 5000 });
       assert.equal(await guide.isVisible(), true);
+    });
+  }
+
+  for (const width of [680, 390]) {
+    await t.test(`${width}px Canvas can close Validation without closing Details`, async (sub) => {
+      const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: "light" });
+      sub.after(() => page.close());
+      await page.goto(url);
+      const details = page.getByRole("complementary", { name: "Node details" });
+      const detailsTab = details.getByRole("tab", { name: "Details", selected: true });
+      await detailsTab.waitFor({ timeout: 5000 });
+
+      await page.getByTitle("Open validation").click({ timeout: 5000 });
+      const warning = page.getByText(/events per command slice/);
+      await warning.waitFor({ timeout: 5000 });
+      await page.getByRole("button", { name: "Close validation" }).click({ timeout: 5000 });
+      await warning.waitFor({ state: "hidden", timeout: 5000 });
+      assert.equal(await detailsTab.isVisible(), true, "Details is still the selected inspector tab");
     });
   }
 });
