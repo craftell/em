@@ -143,7 +143,28 @@ test("lane labels remain readable beside Canvas controls and between Branch/Join
   const model = loadEventModelProjectFromFiles(input);
   model.events = model.events.map((event) => event.name === "PaymentCollected" ? { ...event, domain: "payments" } : event);
   const { page, context } = await openPage(model);
+  const standard = await openPage();
   try {
+    for (const [testPage, width] of [[page, 1440], [standard.page, 1024]]) {
+      await testPage.setViewportSize({ width, height: 900 });
+      for (const mode of ["現行配置", "集約", "展開"]) {
+        await testPage.getByRole("button", { name: mode, exact: true }).click();
+        const search = testPage.getByLabel("Search event model");
+        await search.fill("PaymentCollected");
+        const result = testPage.locator(".search-results button").filter({ has: testPage.locator("small", { hasText: "event" }), hasText: "PaymentCollected" });
+        await result.waitFor();
+        const bounds = await testPage.evaluate(() => {
+          const input = document.querySelector(".search-box input").getBoundingClientRect();
+          const menu = document.querySelector(".search-results").getBoundingClientRect();
+          const first = document.querySelector(".model-summary").getBoundingClientRect();
+          return { inputLeft: input.left, inputTop: input.top, firstTop: first.top, left: menu.left, right: menu.right, width: innerWidth };
+        });
+        assert.ok(bounds.inputTop > bounds.firstTop + 20 && bounds.inputLeft < 50, JSON.stringify({ mode, ...bounds }));
+        assert.ok(bounds.left >= 0 && bounds.right <= bounds.width, JSON.stringify({ mode, ...bounds }));
+        await result.click();
+        assert.equal(await testPage.locator(".panel-right").getByText("PaymentCollected", { exact: true }).count(), 1);
+      }
+    }
     await page.getByRole("button", { name: "展開", exact: true }).click();
     const timeline = page.getByLabel("Timeline", { exact: true });
     const overview = await timeline.locator("option").filter({ hasText: "Onboarding overview" }).getAttribute("value");
@@ -172,5 +193,5 @@ test("lane labels remain readable beside Canvas controls and between Branch/Join
       });
       assert.equal(collisions, false, `Examples label overlaps ${selector}`);
     }
-  } finally { await context.close(); }
+  } finally { await standard.context.close(); await context.close(); }
 });

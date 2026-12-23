@@ -233,6 +233,10 @@ button[aria-pressed="true"] {
   overflow: hidden;
 }
 
+.app-shell:has(.lane-controls) .search-results {
+  width: min(360px, 100%);
+}
+
 /* Keep results clickable even without CSS anchor positioning. */
 .toolbar:has(.actor-filter[open]) .search-results {
   z-index: 1;
