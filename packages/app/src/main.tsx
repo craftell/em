@@ -25,8 +25,10 @@ import type { LaneView } from "./lanes";
 import { CanvasNavigation } from "./CanvasNavigation";
 import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM } from "./canvasViewport";
 import { ScreenLink } from "./ScreenLink";
-import { browserImportRoot, canvasStorageKey, readCollapsedStories, readLaneView, stableStoryId, writeCollapsedStories, writeLaneView } from "./canvasState";
+import { browserImportRoot, canvasMembership, canvasStorageKey, readCollapsedStories, readLaneView, stableStoryId, writeCollapsedStories, writeLaneView } from "./canvasState";
 import { timelineForView } from "./timeline";
+import { eventProducers, storySummaries, type EventProducer } from "./chapterNavigation";
+import { traverseHistory, visiblePlaceSelection, type CanvasPlace, type HistoryEntry } from "./canvasHistory";
 import { actorOptions, pruneActorFilter, screenActors, type ActorFilter } from "./actors";
 import { AgentPanel, useFeedbackSession, type SessionController } from "./feedback";
 import { ConsultationPanel } from "./consultation";
@@ -606,6 +608,7 @@ function SourcePanel({
   onGwtList,
   onClose,
   onFocusNode,
+  onOpenProducer,
   tab,
   onTab,
   agentPanel,
@@ -627,6 +630,7 @@ function SourcePanel({
   onGwtList: (id: string) => void;
   onClose: () => void;
   onFocusNode: (id: string) => void;
+  onOpenProducer?: (eventId: string, producer: EventProducer) => void;
   tab: InspectorTab;
   onTab: (tab: InspectorTab) => void;
   agentPanel: React.ReactNode;
@@ -802,6 +806,13 @@ function SourcePanel({
           />
         </div>
       </details>
+      {selectedNode.type === "event" && onOpenProducer ? <section aria-label="Event producers">
+        <h3>Event producers</h3>
+        {eventProducers(project, selectedNode.id).length === 0 ? <p>No producer is modeled for this event.</p> : eventProducers(project, selectedNode.id).map((producer) =>
+          <button type="button" key={producer.commandId} onClick={() => onOpenProducer(selectedNode.id, producer)}>
+            Open producer · {producer.commandName}{producer.storyName ? ` · ${producer.storyName}` : ""}
+          </button>)}
+      </section> : null}
       <h3>Connections</h3>
       <div className="connection-list">
         <strong>Incoming</strong>
@@ -1020,13 +1031,15 @@ function FlowWorkspace() {
   const selectedId = resolveSelection(project, selection)?.id;
   const gwtListId = resolveSelection(project, gwtListSelection)?.id;
   const gwtOpener = useRef<HTMLElement | null>(null);
-  const [backStack, setBackStack] = useState<NodeSelection[]>([]);
-  const [forwardStack, setForwardStack] = useState<NodeSelection[]>([]);
+  const [backStack, setBackStack] = useState<HistoryEntry[]>([]);
+  const [forwardStack, setForwardStack] = useState<HistoryEntry[]>([]);
   const [search, setSearch] = useState("");
   const [hoveredEdgeId, setHoveredEdgeId] = useState<string>();
   const [selectedFieldName, setSelectedFieldName] = useState<string>();
   const [validationOpen, setValidationOpen] = useState(false);
-  const { setCenter, fitView, getInternalNode } = useReactFlow();
+  const { setCenter, fitView, getInternalNode, getViewport, setViewport } = useReactFlow();
+  const [travelNotice, setTravelNotice] = useState<string>();
+  const pendingViewport = useRef<CanvasPlace | undefined>(undefined);
   const [view, setView] = useState<FeedbackView>("current");
   const session = useFeedbackSession(!window.__EMVIZ_EXPORT__ && sourceMode === "remote" && loadState !== "import", view);
   useEffect(() => {
@@ -1123,8 +1136,8 @@ function FlowWorkspace() {
     if (!project) return;
     if (selection && !resolveSelection(project, selection)) setSelection(undefined);
     if (gwtListSelection && !resolveSelection(project, gwtListSelection)) setGwtListSelection(undefined);
-    setBackStack((stack) => stack.filter((item) => resolveSelection(project, item)));
-    setForwardStack((stack) => stack.filter((item) => resolveSelection(project, item)));
+    setBackStack((stack) => stack.filter((item) => item.kind === "place" || resolveSelection(project, item.selection)));
+    setForwardStack((stack) => stack.filter((item) => item.kind === "place" || resolveSelection(project, item.selection)));
   }, [project, selection, gwtListSelection]);
 
   const selectedNode = useMemo(() => project?.nodes.find((node) => node.id === selectedId), [project, selectedId]);
@@ -1219,7 +1232,7 @@ function FlowWorkspace() {
     }
     setHoveredEdgeId(undefined);
     if (recordHistory && selectedId && selectedId !== nodeId) {
-      if (selection) setBackStack((stack) => [...stack, selection]);
+      if (selection) setBackStack((stack) => [...stack, { kind: "selection", selection }]);
       setForwardStack([]);
     }
     const isGwt = node?.data.projectNode.type === "gwt";
@@ -1304,23 +1317,94 @@ function FlowWorkspace() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [clearFocus]);
 
-  const goBack = useCallback(() => {
-    const previous = backStack.at(-1);
-    if (!previous) return;
-    setBackStack((stack) => stack.slice(0, -1));
-    if (selection) setForwardStack((stack) => [...stack, selection]);
-    const node = resolveSelection(project, previous);
-    if (node) focusNode(node.id, false);
-  }, [backStack, focusNode, project, selection]);
+  const capturePlace = (): CanvasPlace => {
+    const viewport = getViewport();
+    const anchor = flow.nodes.find((node) => node.id === selectedId && !node.hidden);
+    return {
+      timelineId, collapsed: new Set(collapsedStoryIds), selection, viewport,
+      anchor: anchor ? { nodeId: anchor.id, x: viewport.x + anchor.position.x * viewport.zoom, y: viewport.y + anchor.position.y * viewport.zoom } : undefined
+    };
+  };
 
-  const goForward = useCallback(() => {
-    const next = forwardStack.at(-1);
-    if (!next) return;
-    setForwardStack((stack) => stack.slice(0, -1));
-    if (selection) setBackStack((stack) => [...stack, selection]);
-    const node = resolveSelection(project, next);
-    if (node) focusNode(node.id, false);
-  }, [focusNode, forwardStack, project, selection]);
+  const restorePlace = (place: CanvasPlace) => {
+    if (!project) return;
+    const validTimeline = !place.timelineId || project.timelines?.some((item) => item.id === place.timelineId);
+    const nextTimeline = validTimeline ? place.timelineId : undefined;
+    const key = canvasStorageKey(project, nextTimeline);
+    const validStories = new Set(project.stories.map(stableStoryId));
+    const collapsed = new Set([...place.collapsed].filter((id) => validStories.has(id)));
+    const nodes = toFlow(project, undefined, { timelineId: nextTimeline, laneView: laneViewFor(nextTimeline), screenHeights, collapsedStoryIds: new Set(), actorFilter }).nodes;
+    const selectionNode = visiblePlaceSelection(project, new Set(nodes.filter((node) => !node.hidden).map((node) => node.id)), place.selection);
+    const shown = Boolean(selectionNode);
+    setTravelNotice(!validTimeline ? "The original Timeline no longer exists." : place.selection && !shown ? "The original selection is unavailable or hidden by the Actor filter." : undefined);
+    setTimelineId(nextTimeline);
+    setCollapsedByScope((current) => new Map(current).set(key, collapsed));
+    writeCollapsedStories(key, collapsed);
+    setSelection(shown ? place.selection : undefined);
+    pendingViewport.current = { ...place, timelineId: nextTimeline, collapsed, anchor: place.anchor && selectionNode ? { ...place.anchor, nodeId: selectionNode.id } : undefined };
+  };
+
+  useLayoutEffect(() => {
+    const place = pendingViewport.current;
+    if (!place || timelineId !== place.timelineId) return;
+    const anchor = place.anchor && flow.nodes.find((node) => node.id === place.anchor!.nodeId && !node.hidden);
+    const viewport = anchor && place.anchor ? {
+      x: place.anchor.x - anchor.position.x * place.viewport.zoom,
+      y: place.anchor.y - anchor.position.y * place.viewport.zoom,
+      zoom: place.viewport.zoom
+    } : place.viewport;
+    pendingViewport.current = undefined;
+    void setViewport(viewport);
+  }, [flow.nodes, setViewport, timelineId]);
+
+  const travelTo = (destination: { kind: "overview" } | { kind: "story"; storyId: string } | { kind: "event"; eventId: string; producer: EventProducer }) => {
+    if (!project) return;
+    const nextTimeline = destination.kind === "event" ? undefined : timelineId;
+    const key = canvasStorageKey(project, nextTimeline);
+    const collapsed = new Set(nextTimeline === timelineId ? collapsedStoryIds : collapsedByScope.get(key) ?? readCollapsedStories(key));
+    if (destination.kind === "overview") storySummaries(project, timelineId).forEach((story) => collapsed.add(story.id));
+    if (destination.kind === "story") collapsed.delete(destination.storyId);
+    if (destination.kind === "event") {
+      if (destination.producer.storyId) collapsed.delete(destination.producer.storyId);
+      const eventOwner = canvasMembership(project).stableStoryByNode.get(destination.eventId);
+      if (eventOwner) collapsed.delete(eventOwner);
+    }
+    const nodes = toFlow(project, undefined, { timelineId: nextTimeline, laneView: laneViewFor(nextTimeline), screenHeights, collapsedStoryIds: collapsed, actorFilter }).nodes;
+    const target = destination.kind === "story" ? nodes.find((node) => node.data.projectNode.type === "story" && node.data.storyId === destination.storyId) : destination.kind === "event" ? nodes.find((node) => node.id === destination.eventId) : undefined;
+    const producerNode = destination.kind === "event" ? nodes.find((node) => node.id === destination.producer.commandId) : undefined;
+    if (destination.kind !== "overview" && (!target || target.hidden || (destination.kind === "event" && (!producerNode || producerNode.hidden)))) {
+      setTravelNotice("The destination is unavailable or hidden by the Actor filter. Clear the filter to open it.");
+      return;
+    }
+    const place = capturePlace();
+    setBackStack((stack) => [...stack, { kind: "place", place }]);
+    setForwardStack([]);
+    setTravelNotice(undefined);
+    setTimelineId(nextTimeline);
+    setCollapsedByScope((current) => new Map(current).set(key, collapsed));
+    writeCollapsedStories(key, collapsed);
+    if (destination.kind === "event") setSelection(selectionForNode(project, destination.eventId));
+    if (target) {
+      const zoom = Math.max(getViewport().zoom, 0.7);
+      const pane = document.querySelector(".react-flow")?.getBoundingClientRect();
+      if (pane) void setViewport({ x: pane.width / 2 - (target.position.x + 89) * zoom, y: pane.height / 2 - (target.position.y + 46) * zoom, zoom });
+    }
+  };
+
+  const moveHistory = (direction: "back" | "forward") => {
+    const from = direction === "back" ? backStack : forwardStack;
+    const entry = from.at(-1);
+    if (!entry) return;
+    const current: HistoryEntry | undefined = entry.kind === "place" ? { kind: "place", place: capturePlace() } : selection ? { kind: "selection", selection } : undefined;
+    const next = traverseHistory(backStack, forwardStack, direction, current);
+    setBackStack(next.back);
+    setForwardStack(next.forward);
+    if (entry.kind === "place") restorePlace(entry.place);
+    else {
+      const node = resolveSelection(project, entry.selection);
+      if (node) focusNode(node.id, false);
+    }
+  };
 
   const importFiles = useCallback((fileList: FileList) => {
     void filesFromFileList(fileList).then((files) => {
@@ -1418,9 +1502,19 @@ function FlowWorkspace() {
           <button type="button" onClick={() => changeCollapsedStories(new Set())}>Expand all stories</button>
           <button type="button" onClick={() => changeCollapsedStories(new Set(project.stories.map(stableStoryId)))}>Collapse all stories</button>
         </div>
+        {lanesAvailable ? <details className="story-navigation">
+          <summary>Stories</summary>
+          <div className="story-navigation-menu">
+            <p>{timelineId ? "Timeline order" : "No order specified"}</p>
+            <button type="button" onClick={(event) => { travelTo({ kind: "overview" }); event.currentTarget.closest("details")?.removeAttribute("open"); }}>Story overview</button>
+            {storySummaries(project, timelineId).map((story) => <button type="button" key={story.id} onClick={(event) => { travelTo({ kind: "story", storyId: story.id }); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
+              {story.name} · {story.sliceCount} slices{story.order.kind === "timeline" && story.order.afterNames.length ? ` · after ${story.order.afterNames.join(", ")}` : ""}
+            </button>)}
+          </div>
+        </details> : null}
         <div className="segmented toolbar-history" aria-label="Selection history">
-          <button type="button" disabled={backStack.length === 0} onClick={goBack} aria-label="Back" title="Back">←</button>
-          <button type="button" disabled={forwardStack.length === 0} onClick={goForward} aria-label="Forward" title="Forward">→</button>
+          <button type="button" disabled={backStack.length === 0} onClick={() => moveHistory("back")} aria-label="Back" title="Back">←</button>
+          <button type="button" disabled={forwardStack.length === 0} onClick={() => moveHistory("forward")} aria-label="Forward" title="Forward">→</button>
         </div>
         <div className="search-box">
           <input aria-label="Search event model" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search nodes by name or type..." />
@@ -1535,6 +1629,7 @@ function FlowWorkspace() {
         onGwtList={showGwtList}
         onClose={clearFocus}
         onFocusNode={(id) => focusNode(id, true, true)}
+        onOpenProducer={lanesAvailable ? (eventId, producer) => travelTo({ kind: "event", eventId, producer }) : undefined}
         project={project}
         showExternal={lanesAvailable}
         selectedNode={selectedNode}
@@ -1562,6 +1657,7 @@ function FlowWorkspace() {
             <button type="button" aria-label="Dismiss update notice" onClick={() => setDiskNotice(undefined)}>×</button>
           </section> : null}
         </div> : null}
+        {travelNotice ? <div role="status" className="actor-empty">{travelNotice}</div> : null}
         {(actorFilter.actorIds.length > 0 || actorFilter.includeUnassigned) && !flow.nodes.some((node) => !node.hidden && ((node.data.projectNode.type !== "story" && node.data.projectNode.type !== "slice") || (node.data.collapsed && (node.data.sliceCount ?? 0) > 0))) ? <div className="actor-empty" role="status">No screens match the selected actors and current filters.</div> : null}
         <StoryActions.Provider value={toggleStory}>
         <GwtActions.Provider value={gwtActions}>

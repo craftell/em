@@ -64,6 +64,9 @@ Never share a fixture, agent ID, port, or browser profile between verification r
 
 - [Processor external I/O lanes](external-io-lanes.md) covers explicit input and output, Processor Details, and non-interference. It has been run with the real CLI and an isolated model.
 
+- [Navigate Stories and Event producers](chapter-navigation.md) covers overview,
+  explicit producer navigation, return history, filters, and narrow widths.
+
 ## Proof reporting
 
 Record each entry point you exercised. The real-server script covers search selection, an unsent queue across reload, a two-node batch and a GWT turn without `crypto.randomUUID`, diff review, stop, resume, close, and export. The fixture-driven suite also checks Edit, Remove, and exact retry after a failed response and reload. The existing GWT browser suite covers additional list, keyboard, and canvas paths with fixtures.

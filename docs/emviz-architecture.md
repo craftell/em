@@ -247,7 +247,7 @@ Cross-slice and cross-story dependencies happen through canonical event nodes.
 
 ## Canvas Layout
 
-As of 0.13.0, CLI Current retains the existing canvas and offers optional compact and expanded background lanes. Expanded lanes group screens by explicit actors, shared membership, or no actor, and Events by the Event Registry `domain` or no domain. The application does not infer domains from features. Explicit Processor external input and output appears in its own display-only lanes; it does not add graph nodes or edges. Missing external declarations are not inferred. Diff, offline export, and manual import retain the existing layout. The v1 design below records the original layout.
+As of 0.14.0, CLI Current retains the existing canvas and offers optional compact and expanded background lanes. Expanded lanes group screens by explicit actors, shared membership, or no actor, and Events by the Event Registry `domain` or no domain. The application does not infer domains from features. Explicit Processor external input and output appears in its own display-only lanes; it does not add graph nodes or edges. Missing external declarations are not inferred. Diff, offline export, and manual import retain the existing layout. The v1 design below records the original layout.
 
 The app should use an infinite canvas with pan and zoom, similar in feel to common whiteboard and diagramming tools.
 

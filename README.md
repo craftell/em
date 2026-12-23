@@ -97,7 +97,7 @@ The distributable skills live under `skills/`. Ask your running agent to use
 `emviz`, or invoke `/emviz` if your agent supports slash commands. Install all
 companion skills so modeling and validation references are available. Installing
 skills does not install the CLI. The launcher uses a project-local CLI or
-`npx emviz@0.13.0` when package execution is permitted.
+`npx emviz@0.14.0` when package execution is permitted.
 
 
 ## Usage
@@ -318,9 +318,15 @@ Collapse individual story headers, or use **Expand all stories** /
 and timeline with stable IDs. Summary connections represent real domain edges;
 timeline `after` order does not create connections.
 
-Selection, search/history, connection clicks/hover, and story toggles do not
-move the camera. Use **Focus selected node** to center the selection, including
-its story summary when collapsed, or use the canvas fit control.
+In CLI Current, **Stories** opens an overview or a Story's slices. All stories
+has no specified order; a Timeline shows its declared order without creating
+connections. **Open producer** on an Event opens its producer in All stories
+and selects that Event. If an Actor filter hides the destination, clear it first.
+Back and Forward restore the previous place after an explicit move.
+
+Selection, search, ordinary selection history, connection clicks/hover, and story
+toggles do not move the camera. Use **Focus selected node** to center the selection,
+including its story summary when collapsed, or use the canvas fit control.
 
 - **Space + drag** pans from the canvas, nodes, or edges. Releasing Space or
   leaving the window clears pan mode; typing fields retain normal behavior.

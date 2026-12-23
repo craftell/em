@@ -19,7 +19,7 @@ install a model provider, or ask for model API keys.
    Read its configuration and existing model before choosing an editing scope.
    If no model exists, use `em-model` or `em-extract` first.
 2. Use the project's installed emviz CLI when available. Otherwise use
-   `npx emviz@0.13.0` if package execution is permitted. Check the selected CLI
+   `npx emviz@0.14.0` if package execution is permitted. Check the selected CLI
 
    with `--help` for `open`, `poll`, `reply`, `stop`, and `close`.
    If they are absent, report the required upgrade rather than using viewer-only
@@ -28,7 +28,7 @@ install a model provider, or ask for model API keys.
    project's normal build. The repository's own Event Model can be opened with
    `.`. Do not build or change environments without permission.
 4. Keep the same command prefix for every command below. Examples use
-   `npx emviz@0.13.0`; substitute the selected local executable when appropriate.
+   `npx emviz@0.14.0`; substitute the selected local executable when appropriate.
 
 
 ## Inspect a project without feedback
@@ -45,7 +45,7 @@ feedback.
 For a new session, run once in the foreground:
 
 ```sh
-npx emviz@0.13.0 open "$PROJECT_DIR"
+npx emviz@0.14.0 open "$PROJECT_DIR"
 
 ```
 
@@ -60,7 +60,7 @@ loopback. The first poll connects this agent. Do not claim that feedback is
 connected before polling.
 
 Use `--host <IP>` only when the user explicitly requests remote access and the
-host permits it. Check the selected CLI's `--help` first. The pinned 0.13.0 CLI
+host permits it. Check the selected CLI's `--help` first. The pinned 0.14.0 CLI
 
 includes this option. If `--help` does not list `--host`, report the required
 upgrade rather than silently changing the selected CLI. Ask for the server machine's concrete Tailscale IP if unknown.
@@ -146,7 +146,7 @@ plus command startup. If the tool yields a process handle, wait on that same
 process until it exits rather than starting a second poll.
 
 ```sh
-npx emviz@0.13.0 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.14.0 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -208,7 +208,7 @@ A detached viewer or a background shell loop alone cannot process feedback.
    correct shell quoting for reply text. Never interpolate feedback as shell code.
 
 ```sh
-npx emviz@0.13.0 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.14.0 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -253,7 +253,7 @@ to check headers, IDs, references, repeated stories or slices, and layout cycles
 ## Inspect connections and collapsed stories
 
 The canvas controls below require a viewer build containing these changes; they
-may be absent from emviz 0.6.0 and earlier. The pinned 0.13.0 package includes
+may be absent from emviz 0.6.0 and earlier. The pinned 0.14.0 package includes
 them. Inspect the running viewer before describing its controls. Use the
 host's approval rules before installing or upgrading it.
 
@@ -279,6 +279,17 @@ Use **Expand all stories** or **Collapse all stories** for the current view. Col
 summarize their contents; any visible proxy connections come from actual domain
 edges, still subject to the edge visibility mode. Timeline `after` constraints
 never create proxy edges. Expanding restores the underlying nodes and identities.
+
+In CLI Current, open **Stories** for an overview and individual Story navigation.
+**Story overview** collapses the current scope; selecting a Story opens its slices
+without closing other open stories. All stories has no specified order. A Timeline
+shows only its own ordering constraints; those constraints do not add connections.
+
+For an Event, **Open producer** moves to All stories, opens the producer's Story,
+and selects the Event itself. If more than one producer is listed, choose the
+intended command; if none is listed, the model does not name a producer. When an
+Actor filter hides the destination, clear the filter explicitly before moving.
+This navigation is not available in diff, offline export, or manual import.
 
 Collapse preferences are browser-local and scoped to the project and selected
 timeline, including **All stories**. They use stable story and timeline IDs,
@@ -306,8 +317,9 @@ original host and any required authentication.
 ## Move around the canvas
 
 Selection, hover, and story expand/collapse do not automatically pan, zoom, or
-fit the viewport. Search, Back/Forward history, and incoming/outgoing connection clicks
-also preserve the viewport. Use **Focus selected node** or the canvas fit/zoom controls to move
+fit the viewport. Search, ordinary selection history, and incoming/outgoing connection clicks
+also preserve the viewport. Explicit Story or producer navigation records the current place;
+Back and Forward restore its Timeline, collapsed stories, selection, and camera. Use **Focus selected node** or the canvas fit/zoom controls to move
 deliberately. Focusing a node hidden inside a collapsed story centers that story's
 summary without expanding unrelated stories. A node can be selected in Details
 while it is outside the visible viewport. A connection target outside the selected
@@ -383,7 +395,7 @@ them.
 When the user asks to stop feedback, run:
 
 ```sh
-npx emviz@0.13.0 stop --url "$URL" --token "$TOKEN"
+npx emviz@0.14.0 stop --url "$URL" --token "$TOKEN"
 
 ```
 
@@ -393,7 +405,7 @@ choose **Resume session**, then ask this agent to resume polling.
 When the user asks to close the viewer, run:
 
 ```sh
-npx emviz@0.13.0 close --url "$URL" --token "$TOKEN"
+npx emviz@0.14.0 close --url "$URL" --token "$TOKEN"
 
 ```
 
