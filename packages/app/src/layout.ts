@@ -508,6 +508,7 @@ export function toFlow(
     const diffColor = diffEdgeColor(diffStatus);
     const sourceSlice = membership.sliceByNode.get(edge.source);
     const sourceStory = membership.stableStoryByNode.get(edge.source);
+    const externalObstacles = visibleExternalMarkers.filter((marker) => marker.processorId === edge.source || marker.processorId === edge.target);
     const { sourceSide, targetSide, route } = proxy
       ? { sourceSide: "right", targetSide: "left", route: "event-read" }
       : routedSides(
@@ -534,7 +535,7 @@ export function toFlow(
         fieldFlow: options.edgeFieldFlows?.get(edge.id),
         selectedFieldName: options.selectedFieldName,
         onSelectField: options.onSelectField,
-        externalObstacles: visibleExternalMarkers.filter((marker) => marker.processorId === edge.source || marker.processorId === edge.target)
+        ...(externalObstacles.length ? { externalObstacles } : {})
       },
       markerEnd: { type: MarkerType.ArrowClosed, color: active ? "#111827" : diffColor ?? edgeColor(edge.kind) },
       label: options.edgeDetail === "verbose" ? edge.label : undefined,
