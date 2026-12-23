@@ -94,7 +94,7 @@ test("lane views preserve selection and camera and fit the repository model", as
     assert.ok(restored.left >= 160 && restored.right <= restored.width, JSON.stringify(restored));
     for (const width of [1440, 680, 390]) {
       await page.setViewportSize({ width, height: 844 });
-      await page.locator(".react-flow__controls-fitview").click();
+      await page.getByRole("button", { name: "Fit View", exact: true }).click();
       await settleCamera(page);
       const bounds = await page.evaluate(() => {
         const pane = document.querySelector(".react-flow__pane").getBoundingClientRect();
