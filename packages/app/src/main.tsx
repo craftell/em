@@ -186,6 +186,7 @@ type EdgeRoute = {
   fieldFlow?: FieldFlow;
   selectedFieldName?: string;
   onSelectField?: (fieldName: string) => void;
+  externalObstacles?: readonly { x: number; y: number; width: number; height: number }[];
 };
 
 function positionVector(position: Position): { x: number; y: number } {
@@ -235,6 +236,36 @@ function eventModelPath({
   return `M ${sourceX},${sourceY} C ${sourceX + sourceDirection * horizontalBend},${sourceY} ${targetX + targetDirection * horizontalBend},${targetY} ${targetX},${targetY}`;
 }
 
+function curveMayCross(points: readonly [number, number][], rect: NonNullable<EdgeRoute["externalObstacles"]>[number], depth = 0): boolean {
+  const xs = points.map((point) => point[0]);
+  const ys = points.map((point) => point[1]);
+  if (Math.max(...xs) <= rect.x || Math.min(...xs) >= rect.x + rect.width || Math.max(...ys) <= rect.y || Math.min(...ys) >= rect.y + rect.height) return false;
+  // Bézier control bounds enclose the curve; an unresolved boundary is treated as a collision.
+  if (depth === 10) return true;
+  const mid = (a: readonly [number, number], b: readonly [number, number]): [number, number] => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const [a, b, c, d] = points;
+  const ab = mid(a, b), bc = mid(b, c), cd = mid(c, d);
+  const abc = mid(ab, bc), bcd = mid(bc, cd), center = mid(abc, bcd);
+  return curveMayCross([a, ab, abc, center], rect, depth + 1) || curveMayCross([center, bcd, cd, d], rect, depth + 1);
+}
+
+function avoidExternalMarkers(path: string, props: EdgeProps, obstacles: NonNullable<EdgeRoute["externalObstacles"]>): string {
+  if (!obstacles.length || ![Position.Top, Position.Bottom].includes(props.sourcePosition) || ![Position.Top, Position.Bottom].includes(props.targetPosition)) return path;
+  const values = path.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi)?.map(Number);
+  if (!values || values.length !== 8) return path;
+  const points: [number, number][] = [[values[0], values[1]], [values[2], values[3]], [values[4], values[5]], [values[6], values[7]]];
+  const blocked = obstacles.some((rect) => curveMayCross(points, rect));
+  if (!blocked) return path;
+  const left = Math.min(...obstacles.map((rect) => rect.x)) - 12;
+  const right = Math.max(...obstacles.map((rect) => rect.x + rect.width)) + 12;
+  const cost = (x: number) => Math.abs(props.sourceX - x) + Math.abs(props.targetX - x);
+  const side = cost(left) <= cost(right) ? left : right;
+  const direction = props.targetY >= props.sourceY ? 1 : -1;
+  const startY = props.sourceY + direction * 8;
+  const endY = props.targetY - direction * 8;
+  return `M ${props.sourceX},${props.sourceY} L ${props.sourceX},${startY} L ${side},${startY} L ${side},${endY} L ${props.targetX},${endY} L ${props.targetX},${props.targetY}`;
+}
+
 function EventModelEdge(props: EdgeProps) {
   const route = props.data as EdgeRoute | undefined;
   const diffStroke = route?.diffStatus === "added" ? "#15803d" : route?.diffStatus === "removed" ? "#b91c1c" : route?.diffStatus === "changed" ? "#b45309" : undefined;
@@ -249,7 +280,7 @@ function EventModelEdge(props: EdgeProps) {
   return (
     <>
       <BaseEdge
-        path={eventModelPath(props)}
+        path={avoidExternalMarkers(eventModelPath(props), props, route?.externalObstacles ?? [])}
         markerEnd={props.markerEnd}
         style={{ ...props.style, stroke, strokeDasharray: route?.diffStatus === "removed" ? "7 5" : undefined, strokeWidth: route?.diffStatus && route.diffStatus !== "unchanged" ? 2.4 : undefined }}
         className={route?.active ? "edge-path-active" : "edge-path"}

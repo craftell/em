@@ -34,6 +34,21 @@ async function pathsAvoidOtherMarkers(page) {
   });
 }
 
+async function graphPathsAvoidMarkers(page) {
+  return page.evaluate(() => {
+    const paths = [...document.querySelectorAll(".react-flow__edge path.react-flow__edge-path")];
+    const markers = [...document.querySelectorAll(".external-marker")];
+    return paths.every((path) => {
+      const length = path.getTotalLength();
+      const matrix = path.getScreenCTM();
+      return Array.from({ length: 199 }, (_, step) => path.getPointAtLength(length * (step + 1) / 200).matrixTransform(matrix)).every((point) => markers.every((marker) => {
+        const rect = marker.getBoundingClientRect();
+        return point.x <= rect.left || point.x >= rect.right || point.y <= rect.top || point.y >= rect.bottom;
+      }));
+    });
+  });
+}
+
 test("approved external lanes keep Processor selection and existing graph separate", async () => {
   const project = loadEventModelProject(resolve("../.."));
   const email = project.slices.find((slice) => slice.title === "Send Welcome Email");
@@ -106,12 +121,14 @@ test("approved external lanes keep Processor selection and existing graph separa
     await page.locator(".search-results button").filter({ hasText: "Welcome Email Processor" }).click();
     await page.getByRole("heading", { name: "Welcome Email Processor" }).waitFor();
     assert.match(await page.locator(".panel-right").innerText(), /SendWelcomeEmailRequest/);
+    assert.equal(await graphPathsAvoidMarkers(page), true, "compact existing connections must not run underneath external markers");
     const selection = await page.locator(".react-flow__node:has(.em-node.selected)").first().getAttribute("data-id");
     const viewport = await page.locator(".react-flow__viewport").getAttribute("style");
     await page.getByRole("button", { name: "展開", exact: true }).click();
     await page.locator('[data-lane="external:out:payment-provider"]').waitFor();
     assert.equal(await page.locator(".external-marker").count(), 4);
     assert.equal(await pathsAvoidOtherMarkers(page), true, "expanded external paths must not run underneath other markers");
+    assert.equal(await graphPathsAvoidMarkers(page), true, "expanded existing connections must not run underneath external markers");
     assert.equal(await page.locator(".react-flow__node:has(.em-node.selected)").first().getAttribute("data-id"), selection);
     assert.equal(await page.locator(".react-flow__viewport").getAttribute("style"), viewport);
     await page.mouse.move(250, 500);

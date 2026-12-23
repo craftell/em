@@ -481,6 +481,11 @@ export function toFlow(
   });
 
   const visibleNodeIds = new Set(nodes.filter((node) => !node.hidden).map((node) => node.id));
+  const visibleExternalMarkers = externalMarkers.flatMap((marker) => {
+    const processor = positions.get(marker.processorId);
+    const y = rows.markers?.get(marker);
+    return processor && visibleNodeIds.has(marker.processorId) && y !== undefined ? [{ ...marker, y, processorX: processor.x, processorY: processor.y }] : [];
+  });
   const endpoint = (id: string): string => {
     const storyId = membership.stableStoryByNode.get(id);
     return storyId && collapsedStoryIds.has(storyId) ? storyNodeIds.get(storyId) ?? id : id;
@@ -528,7 +533,8 @@ export function toFlow(
         diffStatus,
         fieldFlow: options.edgeFieldFlows?.get(edge.id),
         selectedFieldName: options.selectedFieldName,
-        onSelectField: options.onSelectField
+        onSelectField: options.onSelectField,
+        externalObstacles: visibleExternalMarkers.filter((marker) => marker.processorId === edge.source || marker.processorId === edge.target)
       },
       markerEnd: { type: MarkerType.ArrowClosed, color: active ? "#111827" : diffColor ?? edgeColor(edge.kind) },
       label: options.edgeDetail === "verbose" ? edge.label : undefined,
@@ -545,10 +551,5 @@ export function toFlow(
     if (type === "slice" && baseVisibleIds.has(node.id)) counts.slices++;
     if (type === "event" && baseVisibleIds.has(node.id)) counts.events++;
   }
-  const visibleExternalMarkers = externalMarkers.flatMap((marker) => {
-    const processor = positions.get(marker.processorId);
-    const y = rows.markers?.get(marker);
-    return processor && visibleNodeIds.has(marker.processorId) && y !== undefined ? [{ ...marker, y, processorX: processor.x, processorY: processor.y }] : [];
-  });
   return { nodes, edges, bands: rows.bands, externalMarkers: visibleExternalMarkers, counts };
 }
