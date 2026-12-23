@@ -581,9 +581,9 @@ timelines:
 - The viewer counts distinct slice definitions and lists occurrences separately.
   Selecting an occurrence shows its state and sibling occurrences without
   moving the camera.
-- `after` controls layout only. It adds no event, query, or other domain edge.
+- `after` controls layout and, in occurrence timelines, selects the nearest preceding producer scenes for an existing Event-to-Query connection when the Query scene has no producer. At a join, all nearest producers remain connected. It adds no event, query, or other domain edge.
   Two steps after one predecessor have no relative order; this does not imply
-  simultaneous execution. Multiple predecessors express a visual join only.
+  simultaneous execution. Multiple predecessors do not express a runtime wait or business rule.
 - Stories can be reused across timelines. Within a timeline, a story-only step
   appears once. Use explicit `slice` steps for repeated occurrences; a slice
   used by a story-only step cannot also appear in another step.

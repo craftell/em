@@ -13,6 +13,7 @@ const project = loadEventModelProjectFromFiles([
   { path: slicePath, content: `slice: Cart
 screen:
   name: Cart
+  actors: [customer]
   executes: [UpdateCart]
 commands:
   - name: UpdateCart
@@ -83,8 +84,8 @@ after(async () => {
   await server?.close();
 });
 
-async function openModel(page) {
-  await page.route("**/api/*", (route) => route.fulfill({ json: new URL(route.request().url()).pathname === "/api/model" ? project : { findings: [], errors: 0, warnings: 0 } }));
+async function openModel(page, model = project) {
+  await page.route("**/api/*", (route) => route.fulfill({ json: new URL(route.request().url()).pathname === "/api/model" ? model : { findings: [], errors: 0, warnings: 0 } }));
   await page.route("**/api/session?**", (route) => route.fulfill({ status: 404, body: "" }));
   await page.route("**/api/diff", (route) => route.fulfill({ status: 404, body: "" }));
   await page.goto(url);
@@ -140,6 +141,8 @@ for (const width of [1440, 390]) test(`slice occurrence comparison at ${width}px
       const panel = page.getByRole("complementary", { name: "Node details" });
       await page.getByLabel("Search event model", { exact: true }).fill("UpdateCart");
       await page.locator(".search-results").getByRole("button", { name: "UpdateCart command", exact: true }).nth(1).click();
+      await page.getByLabel("Edge visibility", { exact: true }).selectOption("all");
+      assert.equal(await page.locator(".react-flow__edge.edge-active").count(), 2, "only connections of the selected command scene are highlighted");
       await panel.getByRole("button", { name: "CartUpdated", exact: true }).click();
       assert.equal(await timeline.inputValue(), lifecycle, "a canonical connection stays in the selected timeline");
       await page.getByRole("button", { name: "Collapse all stories" }).click();
@@ -148,11 +151,19 @@ for (const width of [1440, 390]) test(`slice occurrence comparison at ${width}px
       assert.equal(await results.count(), 3, "search includes all scenes and scenarios in collapsed stories");
       await results.nth(1).click();
       await panel.getByRole("heading", { name: "Restore cart item", exact: true }).waitFor();
+      assert.match(await page.locator(".occurrence-panel").innerText(), /削除後/);
+      assert.equal(await page.locator(".occurrence-list button").count(), 3);
       assert.equal(await timeline.inputValue(), lifecycle);
       await panel.getByRole("button", { name: "All scenarios" }).click();
       assert.equal(await page.locator(".gwt-all-list button").count(), 4);
       await page.locator(".gwt-all-list").getByRole("button", { name: "Remove cart item", exact: true }).click();
       await panel.getByRole("heading", { name: "Remove cart item", exact: true }).waitFor();
+      await page.getByRole("button", { name: "Back", exact: true }).click();
+      await panel.getByRole("heading", { name: "Restore cart item", exact: true }).waitFor();
+      assert.match(await page.locator(".occurrence-panel").innerText(), /削除後/);
+      await page.getByRole("button", { name: "Forward", exact: true }).click();
+      await panel.getByRole("heading", { name: "Remove cart item", exact: true }).waitFor();
+      assert.match(await page.locator(".occurrence-panel").innerText(), /削除後/);
       assert.equal(await timeline.inputValue(), lifecycle);
       await page.getByRole("button", { name: "Expand all stories" }).click();
     }
@@ -174,4 +185,60 @@ for (const width of [1440, 390]) test(`slice occurrence comparison at ${width}px
   } finally {
     await context.close();
   }
+});
+
+test("scene navigation follows producer edges and preserves hidden selections", async () => {
+  const queryPath = "event-model/features/cart/status.slice.yaml";
+  const model = loadEventModelProjectFromFiles([
+    { path: ".event-modeling/config.yaml", content: "paths:\n  features_dir: event-model/features\n" },
+    { path: "event-model/events.yaml", content: "events:\n  CartUpdated: {}\n" },
+    { path: slicePath, content: "slice: Cart\nscreen: { name: Cart, actors: [customer], executes: [UpdateCart] }\ncommands:\n  - name: UpdateCart\n    produces: [CartUpdated]\n" },
+    { path: queryPath, content: "slice: Cart status\nscreen: { name: Cart status, reads: [CartStatus] }\nqueries:\n  - name: CartStatus\n    from_events: [CartUpdated]\n" },
+    { path: "event-model/features/cart/flow.feature.yaml", content: `kind: feature
+id: cart
+schema_version: 1
+name: Cart
+stories:
+  - id: cart
+    name: Cart
+    slices: [${slicePath}]
+  - id: status
+    name: Status
+    slices: [${queryPath}]
+timelines:
+  - id: flow
+    name: Cart flow
+    steps:
+      - { id: first, story: cart, slice: ${slicePath}, screen_state: { id: first, name: First } }
+      - { id: second, story: cart, slice: ${slicePath}, screen_state: { id: second, name: Second }, after: [first] }
+      - { id: read, story: status, slice: ${queryPath}, screen_state: { id: read, name: Read }, after: [second] }
+` }
+  ]);
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  try {
+    await openModel(page, model);
+    const timeline = page.getByLabel("Timeline", { exact: true });
+    await timeline.selectOption(await timeline.locator("option").filter({ hasText: "Cart flow" }).getAttribute("value"));
+    const search = page.getByLabel("Search event model", { exact: true });
+    await search.fill("CartStatus");
+    await page.locator(".search-results").getByRole("button", { name: "CartStatus query", exact: true }).click();
+    const panel = page.getByRole("complementary", { name: "Node details" });
+    await panel.getByRole("button", { name: "CartUpdated", exact: true }).click();
+    assert.match(await page.locator(".occurrence-panel").innerText(), /Second/, "the connected Event comes from the nearest producer scene");
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    assert.match(await page.locator(".occurrence-panel").innerText(), /Read/);
+    const forward = page.getByRole("button", { name: "Forward", exact: true });
+    assert.equal(await forward.isEnabled(), true);
+    await search.fill("CartStatus");
+    await page.locator(".search-results").getByRole("button", { name: "CartStatus query", exact: true }).click();
+    assert.equal(await forward.isEnabled(), true, "selecting the same scene does not change history");
+    await page.locator(".actor-filter summary").click();
+    await page.getByRole("checkbox", { name: "customer", exact: true }).check();
+    await page.locator(".actor-filter summary").click();
+    await search.fill("CartStatus");
+    assert.equal(await page.locator(".search-results").getByRole("button", { name: "CartStatus query", exact: true }).count(), 1, "search retains nodes hidden by the Actor filter");
+    await timeline.selectOption("");
+    assert.equal(await page.locator(".search-results").getByRole("button", { name: "CartStatus query", exact: true }).count(), 1, "All stories search retains Actor-filtered nodes");
+  } finally { await context.close(); }
 });

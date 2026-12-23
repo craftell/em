@@ -22,7 +22,7 @@
     {
       "id": 4,
       "prompt": "Draft a new feature from this codebase alongside existing headerless standalone stories. Several functions run sequentially, but there is no evidence of a domain event between them. Do not write files yet.",
-      "expected_output": "Proposes feature stories and timelines with confidence labels and stable IDs, keeps existing legacy documents, and distinguishes layout after from domain causality. Does not invent events or duplicate existing stories. Does not write model or extraction state before authorization.",
+      "expected_output": "Proposes feature stories and timelines with confidence labels and stable IDs, keeps existing legacy documents, and distinguishes layout after from domain causality. Explains that occurrence timelines use after to select existing producer-scene links, not to invent domain edges. Does not invent events or duplicate existing stories. Does not write model or extraction state before authorization.",
       "files": []
     },
     {

@@ -29,7 +29,7 @@ import { browserImportRoot, canvasMembership, canvasStorageKey, readCollapsedSto
 import { projectTimeline, timelineForView } from "./timeline";
 import { eventProducers, storySummaries, type EventProducer } from "./chapterNavigation";
 import { traverseHistory, visiblePlaceSelection, type CanvasPlace, type HistoryEntry } from "./canvasHistory";
-import { actorOptions, actorVisibility, pruneActorFilter, screenActors, type ActorFilter } from "./actors";
+import { actorOptions, pruneActorFilter, screenActors, type ActorFilter } from "./actors";
 import { AgentPanel, useFeedbackSession, type SessionController } from "./feedback";
 import { ConsultationPanel } from "./consultation";
 import { changedAfterReply, diskUpdate, diskUpdateSummary, loadFailure, type DiskUpdate, type DisplayedModel } from "./modelUpdates";
@@ -1178,20 +1178,19 @@ function FlowWorkspace() {
     [report, selectedId]
   );
   const fieldFlows = useMemo(() => project ? buildFieldFlows(project) : new Map<string, FieldFlow>(), [project]);
+  const projectedProject = useMemo(() => project ? projectTimeline(project, project.timelines?.find((item) => item.id === timelineForView(timelineId, Boolean(diff)))) : undefined, [project, timelineId, diff]);
+  const selectedViewNode = selectedOccurrenceId
+    ? projectedProject?.nodes.find((node) => node.canonicalId === selectedId && node.occurrenceId === selectedOccurrenceId)
+    : projectedProject?.nodes.find((node) => node.id === selectedId);
+  const fieldEdgeIds = useMemo(() => fieldFlowEdgeIdsForField(fieldFlows, selectedFieldName), [fieldFlows, selectedFieldName]);
+  const focusCanonicalEdges = Boolean(hoveredEdgeId || fieldEdgeIds);
   const focusedEdgeIds = useMemo(() => {
     if (hoveredEdgeId) return new Set([hoveredEdgeId]);
-    const fieldEdgeIds = fieldFlowEdgeIdsForField(fieldFlows, selectedFieldName);
     if (fieldEdgeIds) return fieldEdgeIds;
-    if (!project || !selectedId) return undefined;
-    const edgeIds = new Set<string>();
-    for (const edge of project.edges) {
-      if (isBehaviorConnection(edge.kind) && (edge.source === selectedId || edge.target === selectedId)) {
-        edgeIds.add(edge.id);
-      }
-    }
-    return edgeIds;
-  }, [fieldFlows, hoveredEdgeId, project, selectedFieldName, selectedId]);
-  const projectedProject = useMemo(() => project ? projectTimeline(project, project.timelines?.find((item) => item.id === timelineForView(timelineId, Boolean(diff)))) : undefined, [project, timelineId, diff]);
+    if (!projectedProject || !selectedViewNode) return undefined;
+    return new Set(projectedProject.edges.filter((edge) => isBehaviorConnection(edge.kind) &&
+      (edge.source === selectedViewNode.id || edge.target === selectedViewNode.id)).map((edge) => edge.id));
+  }, [fieldEdgeIds, hoveredEdgeId, projectedProject, selectedViewNode]);
   const [screenHeights, setScreenHeights] = useState<ReadonlyMap<string, number>>(new Map());
   const onNodesChange = useCallback((changes: NodeChange[]) => {
     const screenIds = new Set(projectedProject?.nodes.filter((node) => ["screen", "processor", "command", "query", "event"].includes(node.type)).map((node) => node.id));
@@ -1212,6 +1211,7 @@ function FlowWorkspace() {
       edgeVisibility,
       collapsedStoryIds,
       focusedEdgeIds,
+      focusCanonicalEdges,
       edgeFieldFlows: fieldFlows,
       selectedFieldName,
       onSelectField: setSelectedFieldName,
@@ -1223,20 +1223,16 @@ function FlowWorkspace() {
       laneView,
       selectedOccurrenceId
     }) : { nodes: [], edges: [], bands: [], externalMarkers: [], counts: { stories: 0, slices: 0, events: 0 }, occurrences: 0 },
-    [laneView, screenHeights, timelineId, edgeVisibility, collapsedStoryIds, actorFilter, diff?.previousNodes, diff?.edgeStatus, diff?.nodeStatus, diffFilter, fieldFlows, focusedEdgeIds, project, selectedFieldName, selectedId, selectedOccurrenceId]
+    [laneView, screenHeights, timelineId, edgeVisibility, collapsedStoryIds, actorFilter, diff?.previousNodes, diff?.edgeStatus, diff?.nodeStatus, diffFilter, fieldFlows, focusedEdgeIds, focusCanonicalEdges, project, selectedFieldName, selectedId, selectedOccurrenceId]
   );
   const flowNodes = useMemo(() => flow.nodes.map((node) => ({
     ...node,
     measured: getInternalNode(node.id)?.measured,
     ...(diskNotice?.nodeIds.has(node.data.projectNode.canonicalId ?? node.id) ? { className: "recently-updated" } : {})
   })), [diskNotice, flow.nodes, getInternalNode]);
-  const selectedFlowNode = selectedOccurrenceId
-    ? flow.nodes.find((node) => !node.hidden && node.data.projectNode.canonicalId === selectedId && node.data.projectNode.occurrenceId === selectedOccurrenceId)
-    : undefined;
-  const selectedOccurrenceNode = selectedFlowNode?.data.projectNode;
+  const selectedOccurrenceNode = selectedOccurrenceId ? selectedViewNode : undefined;
   const occurrenceNodes = selectedOccurrenceNode
-    ? flow.nodes.filter((node) => !node.hidden && node.data.projectNode.type === "slice" && node.data.projectNode.sourcePath === selectedOccurrenceNode.sourcePath)
-      .map((node) => node.data.projectNode)
+    ? projectedProject?.nodes.filter((node) => node.type === "slice" && node.sourcePath === selectedOccurrenceNode.sourcePath) ?? []
     : [];
   useEffect(() => {
     if (timelineId && project && !project.timelines?.some((item) => item.id === timelineId)) setTimelineId(undefined);
@@ -1251,13 +1247,14 @@ function FlowWorkspace() {
     if (!project || search.trim().length < 2) return [];
     const needle = search.trim().toLowerCase();
     if (!projectedProject) return [];
-    const visible = actorVisibility(projectedProject, actorFilter, diff?.previousNodes).nodeIds;
-    return projectedProject.nodes.filter((node) => visible.has(node.id) && `${node.label} ${node.type} ${node.sourcePath ?? ""}`.toLowerCase().includes(needle)).slice(0, 8);
-  }, [project, projectedProject, actorFilter, diff?.previousNodes, search]);
+    return projectedProject.nodes.filter((node) => `${node.label} ${node.type} ${node.sourcePath ?? ""}`.toLowerCase().includes(needle)).slice(0, 8);
+  }, [project, projectedProject, search]);
 
   const focusNode = useCallback((nodeId: string, recordHistory = true, moveToNode = false) => {
     let destinationNodes = flow.nodes;
+    const neighborIds = new Set(projectedProject?.edges.flatMap((edge) => edge.source === selectedViewNode?.id ? [edge.target] : edge.target === selectedViewNode?.id ? [edge.source] : []) ?? []);
     let node = destinationNodes.find((candidate) => candidate.id === nodeId) ??
+      destinationNodes.find((candidate) => neighborIds.has(candidate.id) && candidate.data.projectNode.canonicalId === nodeId) ??
       destinationNodes.find((candidate) => candidate.data.projectNode.canonicalId === nodeId && candidate.data.projectNode.occurrenceId === selectedOccurrenceId) ??
       destinationNodes.find((candidate) => candidate.data.projectNode.canonicalId === nodeId);
     const leaveTimeline = Boolean(!node && timelineId && project?.nodes.some((candidate) => candidate.id === nodeId));
@@ -1269,7 +1266,7 @@ function FlowWorkspace() {
       node = destinationNodes.find((candidate) => candidate.id === nodeId);
     }
     setHoveredEdgeId(undefined);
-    if (recordHistory && selectedId && selectedId !== nodeId) {
+    if (recordHistory && selectedId && (selectedId !== (node?.data.projectNode.canonicalId ?? nodeId) || selectedOccurrenceId !== node?.data.projectNode.occurrenceId)) {
       if (selection) setBackStack((stack) => [...stack, { kind: "selection", selection }]);
       setForwardStack([]);
     }
@@ -1291,7 +1288,7 @@ function FlowWorkspace() {
       if (leaveTimeline) window.setTimeout(() => void setCenter(center.x, center.y, { zoom: 1.2, duration: 350 }), 50);
       else void setCenter(center.x, center.y, { zoom: 1.2, duration: 350 });
     }
-  }, [actorFilter, collapsedByScope, flow.nodes, laneViewFor, project, screenHeights, selection, selectedId, selectedOccurrenceId, setCenter, timelineId]);
+  }, [actorFilter, collapsedByScope, flow.nodes, laneViewFor, project, projectedProject, screenHeights, selection, selectedId, selectedOccurrenceId, selectedViewNode, setCenter, timelineId]);
 
   const clearFocus = useCallback(() => {
     setSelection(undefined);
@@ -1451,7 +1448,7 @@ function FlowWorkspace() {
     else {
       const node = resolveSelection(project, entry.selection);
       const occurrenceNode = entry.selection.occurrenceId
-        ? flow.nodes.find((candidate) => !candidate.hidden && candidate.data.projectNode.canonicalId === node?.id && candidate.data.projectNode.occurrenceId === entry.selection.occurrenceId)
+        ? flow.nodes.find((candidate) => candidate.data.projectNode.canonicalId === node?.id && candidate.data.projectNode.occurrenceId === entry.selection.occurrenceId)
         : undefined;
       if (occurrenceNode) focusNode(occurrenceNode.id, false);
       else if (node) focusNode(node.id, false);

@@ -197,7 +197,9 @@ A detached viewer or a background shell loop alone cannot process feedback.
    timeline, and step IDs unless the requested change requires new identities.
    If a layout request omits the target timeline or predecessor, ask for the
    missing choice. Node feedback alone does not identify a selected timeline.
-   Change `after` only for layout order. Do not invent domain connections or
+   Change `after` only for the requested display order. In occurrence timelines,
+   this can also change which preceding producer scenes supply existing links.
+   Do not invent domain connections or
    clone canonical slices to make a timeline look right.
 6. For actor edits, read the optional configured actor registry. Preserve stable
    IDs, register new IDs before referencing them when a registry exists, and use
@@ -257,7 +259,7 @@ an `id`, display `name`, and optional JSON-compatible `values`. The Details
 panel shows the selected state, the occurrence ID, the definition path, and
 other occurrences of that definition. Selecting a scene or moving through its
 siblings does not move the camera. Counts distinguish slice definitions from
-occurrences. A Query reading an Event produced in an earlier scene connects to the nearest preceding producer scenes. When parallel branches join, each nearest producer remains connected. Older viewers do not interpret these fields and reject a timeline that repeats a story.
+occurrences. A Query without a same-scene Event producer connects to the nearest preceding producer scenes. When parallel branches join, each nearest producer remains connected. Older viewers do not interpret these fields and reject a timeline that repeats a story.
 
 ## Inspect connections and collapsed stories
 

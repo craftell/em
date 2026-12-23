@@ -54,8 +54,10 @@ Run the full check set from `references/checks.md`:
 - slice modeling warnings
 - graph info summaries
 
-Treat timeline `after` as a layout constraint. Do not add its links to the domain
-graph or report a missing business dependency from its absence. Explicit
+Treat timeline `after` as a layout constraint. In occurrence timelines it also
+selects nearest preceding producer scenes for existing Event-to-Query links when the Query scene has no producer.
+Do not add its links to the domain graph or report a missing business dependency
+from its absence. Explicit
 `step.slice` entries represent occurrences of one definition and may repeat in a
 timeline; `step.screen_state` records that occurrence's state and requires
 `slice`. Unsupported versions and malformed header pairs are F1 findings, not

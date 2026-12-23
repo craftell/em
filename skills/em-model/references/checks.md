@@ -458,4 +458,4 @@ An invalid timeline is omitted from selectable timelines. Structural feature or
 story errors prevent the feature's timelines from loading. Inspect diagnostics
 even when remaining canonical slices still render.
 
-Do not treat `after` as a domain dependency. It affects layout only.
+Do not treat `after` as a domain dependency. It affects layout and, in occurrence timelines, selects the nearest preceding producer scenes for existing Event-to-Query connections when the Query scene has no producer. At a join, all nearest producers remain connected; no domain edge is added.

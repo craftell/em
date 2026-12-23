@@ -195,7 +195,7 @@
     {
       "id": 33,
       "prompt": "A Query scene reads an Event produced in earlier scenes in a Timeline with a branch and join. What does the Canvas connect?",
-      "expected_output": "Explains that the Canvas connects the Query to each nearest preceding producer scene at a join, without treating a later or unrelated scene as its producer. Notes that older viewers reject a timeline that repeats a story.",
+      "expected_output": "Explains that the Canvas connects the Query to each nearest preceding producer scene at a join, without treating a later or unrelated scene as its producer. Explains that after orders scenes without adding domain edges and notes that older viewers reject a timeline that repeats a story.",
       "files": []
     }
   ]

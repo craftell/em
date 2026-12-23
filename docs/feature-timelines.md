@@ -151,7 +151,10 @@ Omitting `after` adds no predecessor constraint.
 The renderer calculates positions without a project-wide sequence number.
 
 The domain graph still comes from screen reads and executes, command produces,
-and query from_events. Timeline order creates no domain edge.
+and query from_events. Timeline order creates no domain edge. In occurrence
+timelines, `after` selects the nearest preceding producer scene for an existing
+Event-to-Query connection when the Query scene has no producer. At a join, all
+nearest producer scenes are connected.
 Two stories can appear next to each other without a causal relationship.
 Do not add a fictitious event or query just to change their positions.
 

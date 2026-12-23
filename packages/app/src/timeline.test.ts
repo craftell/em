@@ -105,6 +105,12 @@ describe("timeline projection and layout", () => {
     expect(drawnSlices.find((node) => node.data.selected)?.data.projectNode.screenState?.name).toBe("削除後");
     expect(flow.counts).toMatchObject({ slices: 1 });
     expect(flow.occurrences).toBe(3);
+    const sceneEdge = selected.edges.find((edge) => edge.canonicalId === "emit_register" && selected.nodes.find((node) => node.id === edge.source)?.stepId === "remove")!;
+    const focused = toFlow(project, "command_register", { timelineId: project.timelines[0].id, selectedOccurrenceId: JSON.stringify(["member", "repeat", "remove"]), edgeVisibility: "all", focusedEdgeIds: new Set([sceneEdge.id]) });
+    expect(focused.edges.filter((edge) => edge.className?.includes("edge-active")).map((edge) => edge.id)).toEqual([sceneEdge.id]);
+    const fieldFocused = toFlow(project, "command_register", { timelineId: project.timelines[0].id, selectedOccurrenceId: JSON.stringify(["member", "repeat", "remove"]), edgeVisibility: "all", focusedEdgeIds: new Set(["emit_register"]), focusCanonicalEdges: true });
+    expect(fieldFocused.edges.filter((edge) => edge.className?.includes("edge-active"))).toHaveLength(3);
+
     const summaries = storySummaries(project, project.timelines[0].id);
     expect(summaries.map((summary) => summary.order.kind === "timeline" ? summary.order.rank : -1)).toEqual([0, 1, 2]);
     expect(summaries[1].order).toMatchObject({ afterNames: ["Shared label"] });

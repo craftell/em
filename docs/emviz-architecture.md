@@ -413,3 +413,7 @@ Avoid a heavy UI framework in v1. Use focused custom components for toolbar, pan
 - GitHub import.
 - Hosted collaboration.
 - Event Modeling schema compatibility changes.
+
+## Occurrence timeline connections
+
+The canonical graph remains unchanged. In an occurrence timeline, `after` orders the visual scenes and selects the nearest preceding producer scenes for existing Event-to-Query edges when the Query scene has no producer. At a join, the projection connects each nearest producer. Without a preceding producer, the Event remains a boundary node.

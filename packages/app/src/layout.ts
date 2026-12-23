@@ -246,6 +246,7 @@ export function toFlow(
     edgeVisibility?: EdgeVisibility;
     collapsedStoryIds?: ReadonlySet<string>;
     focusedEdgeIds?: Set<string>;
+    focusCanonicalEdges?: boolean;
     edgeFieldFlows?: Map<string, FieldFlow>;
     selectedFieldName?: string;
     onSelectField?: (fieldName: string) => void;
@@ -518,7 +519,7 @@ export function toFlow(
     const proxy = source !== edge.source || target !== edge.target;
     const sourceNode = nodeById.get(edge.source);
     const targetNode = nodeById.get(edge.target);
-    const active = Boolean((options.focusedEdgeIds?.has(edge.id) || options.focusedEdgeIds?.has(edge.canonicalId ?? edge.id)));
+    const active = Boolean((options.focusedEdgeIds?.has(edge.id) || (options.focusCanonicalEdges && options.focusedEdgeIds?.has(edge.canonicalId ?? edge.id))));
     const diffStatus = options.diffEdgeStatus?.[edge.id];
     const diffColor = diffEdgeColor(diffStatus);
     const sourceSlice = membership.sliceByNode.get(edge.source);
