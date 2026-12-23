@@ -104,3 +104,9 @@ report came from manual inspection.
 ## Event ownership
 
 An Event Registry entry may carry an explicit optional `domain` identifier. Preserve confirmed values; never infer ownership from feature names, paths, or producer slices. Missing ownership remains unassigned. See `references/yaml-format.md`.
+
+## External input and output
+
+Preserve explicit `screen.external_io` declarations on system Processors.
+Use only confirmed exchanges; do not infer external systems or signals from
+names, GWT, or missing Events. See `references/yaml-format.md`.

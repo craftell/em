@@ -36,6 +36,12 @@
       "prompt": "Extract a model when PaymentCollected has no explicit owning domain.",
       "expected_output": "Do not infer Event domain from a feature, folder, or producer.",
       "files": []
+    },
+    {
+      "id": 7,
+      "prompt": "Reconcile a billing model from changed source while preserving a user-confirmed external_io declaration on the payment Processor.",
+      "expected_output": "Retains confirmed direction, system and signal, reports uncertainty instead of inferring new external connections, and proposes changes before writing.",
+      "files": []
     }
   ]
 }

@@ -3,7 +3,7 @@ import { canvasMembership, stableStoryId, visibleDomainEdge, type EdgeVisibility
 import { actorVisibility, type ActorFilter } from "./actors";
 import { MarkerType, type Edge, type Node, Position } from "@xyflow/react";
 import { rowPolicy, type LaneView } from "./lanes";
-import { GWT_HEIGHT, NODE_HEIGHT, STORY_Y, type LaneBand, type LayoutCell, type LayoutSlice, type LayoutStory } from "./rows";
+import { GWT_HEIGHT, NODE_HEIGHT, STORY_Y, type ExternalMarker, type LaneBand, type LayoutCell, type LayoutSlice, type LayoutStory } from "./rows";
 import type { EventModelProject, FieldFlow, GraphDiffStatus, ProjectNode, TimelineModel } from "./types";
 
 const STORY_X = 180;
@@ -149,6 +149,8 @@ function placeStories(project: EventModelProject, sliceMetrics: Map<string, Slic
   return layouts;
 }
 
+export type DrawnExternalMarker = ExternalMarker & { readonly y: number; readonly processorX: number; readonly processorY: number };
+
 export type VisibilityScope = "story" | "neighborhood" | "all";
 export type EdgeDetail = "essential" | "normal" | "verbose";
 
@@ -254,7 +256,7 @@ export function toFlow(
     screenHeights?: ReadonlyMap<string, number>;
     laneView?: LaneView;
   } = {}
-): { nodes: Node<NodeData>[]; edges: Edge[]; bands: readonly LaneBand[]; counts: { stories: number; slices: number; events: number } } {
+): { nodes: Node<NodeData>[]; edges: Edge[]; bands: readonly LaneBand[]; externalMarkers: readonly DrawnExternalMarker[]; counts: { stories: number; slices: number; events: number } } {
   const timeline = project.timelines?.find((item) => item.id === options.timelineId);
   project = projectTimeline(project, timeline);
   const originalNodes = new Map(project.nodes.map((node) => [node.id, node]));
@@ -393,7 +395,28 @@ export function toFlow(
     addCell([event], (slice?.x ?? STORY_X) + ((slice?.width ?? MIN_SLICE_WIDTH) - NODE_WIDTH) / 2, slice ? "slice" : "unplaced", slice?.path);
   }
 
-  const rows = rowPolicy(project, laneView)({ stories: [...storyLayouts.values()], slices, cells });
+  const externalMarkers: ExternalMarker[] = [];
+  if (laneView !== "off") {
+    const slicesByPath = new Map(project.slices.map((slice) => [slice.path, slice]));
+    for (const cell of cells) {
+      if (cell.node.type !== "processor" || !cell.slicePath) continue;
+      const declared = slicesByPath.get(cell.slicePath)?.screen?.externalIO ?? [];
+      const groups = new Map<string, typeof declared>();
+      for (const entry of declared) {
+        const key = JSON.stringify([entry.direction, entry.system]);
+        groups.set(key, [...(groups.get(key) ?? []), entry]);
+      }
+      for (const entries of groups.values()) {
+        const { direction, system } = entries[0];
+        const story = membership.storyByNode.get(cell.node.id);
+        const filtered = Boolean(story && !visibleStories.has(story)) || Boolean(options.diffFilter && options.diffFilter !== "all" && options.diffNodeStatus?.[cell.node.id] !== options.diffFilter);
+        externalMarkers.push({ processorId: cell.node.id, slicePath: cell.slicePath, direction, system,
+          signals: entries.map((entry) => entry.signal), x: cell.x + (direction === "in" ? -95 : 123),
+          width: 150, height: 42, hidden: cell.hidden || filtered });
+      }
+    }
+  }
+  const rows = rowPolicy(project, laneView)({ stories: [...storyLayouts.values()], slices, cells, externalMarkers });
   for (const cell of cells) for (const id of cell.ids) positions.set(id, { x: cell.x, y: rows.cells.get(cell)! });
   for (const node of layoutProject.nodes) {
     if (node.type === "story") {
@@ -520,5 +543,10 @@ export function toFlow(
     if (type === "slice" && baseVisibleIds.has(node.id)) counts.slices++;
     if (type === "event" && baseVisibleIds.has(node.id)) counts.events++;
   }
-  return { nodes, edges, bands: rows.bands, counts };
+  const visibleExternalMarkers = externalMarkers.flatMap((marker) => {
+    const processor = nodes.find((node) => node.id === marker.processorId && !node.hidden);
+    const y = rows.markers?.get(marker);
+    return processor && y !== undefined ? [{ ...marker, y, processorX: processor.position.x, processorY: processor.position.y }] : [];
+  });
+  return { nodes, edges, bands: rows.bands, externalMarkers: visibleExternalMarkers, counts };
 }

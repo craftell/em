@@ -78,7 +78,10 @@ export type ProjectConfig = {
   };
 };
 
+export type ExternalIO = { direction: "in" | "out"; system: string; signal: string };
+
 export type ProjectSlice = {
+  screen?: { externalIO?: ExternalIO[] };
   storyId?: string;
   title: string;
   path: string;

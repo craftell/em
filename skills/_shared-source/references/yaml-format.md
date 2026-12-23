@@ -69,6 +69,30 @@ screen:
   **in the same slice** (case-insensitive, whitespace-normalized). Cross-slice
   `screen.reads` references are not supported and will cause a hard parse failure.
 
+### External input and output
+
+A system Processor may declare explicit external exchanges with `screen.external_io`:
+
+```yaml
+screen:
+  type: system
+  name: Welcome Email Processor
+  external_io:
+    - direction: out
+      system: mail-provider
+      signal: SendWelcomeEmailRequest
+```
+
+`direction` is `in` or `out` from the model's perspective. `system` is a
+nonempty identifier, used as the initial display label; prefer lowercase
+kebab-case. `signal` is a nonempty name. Values are not trimmed. Omission or an
+empty array adds no external display. An invalid entry, duplicate tuple, or a
+declaration on a user screen produces an L11 finding and is not displayed.
+Do not infer external systems from names, missing Events, or GWT scenarios.
+External markers and boundary lines are display only; they do not add graph
+nodes, edges, or causal connections between slices. Preserve explicit entries
+when editing a slice. Old YAML needs no migration.
+
 ### Screen links
 
 `screen.url` is an optional nonempty string on user screens only. It accepts
@@ -295,9 +319,9 @@ gwt:
         type: event
 ```
 
-Notice there is **no `external:` flag**. External signals enter the model as
-the `given` of a translator slice. Past versions of the schema used `external:
-true` on events — that key now hard-fails the parser.
+GWT `given` describes a scenario and does not create an external marker or
+connection. When the external system and signal are known, declare them in
+`screen.external_io`. The old `external:` flag remains unsupported.
 
 ---
 

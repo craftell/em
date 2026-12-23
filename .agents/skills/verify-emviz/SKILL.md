@@ -173,6 +173,11 @@ agent-evaluation result only after an actual evaluation run.
 
 Follow the [lane journey](features/actor-domain-lanes.md) for the CLI Current view.
 
+## Verify Processor external input and output lanes
+
+Follow the [external I/O lane journey](features/external-io-lanes.md).
+The real-CLI journey is not yet recorded for this feature.
+
 ## Verify screen links
 
 The [screen links journey](features/screen-links.md) and

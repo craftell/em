@@ -20,6 +20,7 @@ import { apiFetch } from "./api";
 import { buildFieldFlows, fieldFlowEdgeIdsForField, parseFieldNames } from "./fieldFlow";
 import { toFlow } from "./layout";
 import { LaneBands, LANE_LABEL_GUTTER } from "./LaneBands";
+import { ExternalMarkers } from "./ExternalMarkers";
 import type { LaneView } from "./lanes";
 import { CanvasNavigation } from "./CanvasNavigation";
 import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM } from "./canvasViewport";
@@ -560,6 +561,7 @@ function InspectorTabs({ tab, onTab }: { tab: InspectorTab; onTab: (tab: Inspect
 
 function SourcePanel({
   project,
+  showExternal,
   selectedNode: currentNode,
   diff,
   findings,
@@ -580,6 +582,7 @@ function SourcePanel({
   onVersion
 }: {
   project: EventModelProject;
+  showExternal: boolean;
   selectedNode?: ProjectNode;
   diff?: GraphDiff;
   findings: ValidationFinding[];
@@ -726,6 +729,10 @@ function SourcePanel({
       <div className="meta-row"><span>Type</span><strong>{selectedNode.type}</strong></div>
       <ActorChips node={selectedNode} />
       <ScreenLink node={selectedNode} />
+      {showExternal && selectedNode.type === "processor" && project.slices.find((slice) => slice.path === selectedNode.sourcePath)?.screen?.externalIO?.length ? <section aria-label="External input and output">
+        <h3>External input and output</h3>
+        <ul>{project.slices.find((slice) => slice.path === selectedNode.sourcePath)?.screen?.externalIO?.map((entry) => <li key={JSON.stringify([entry.direction, entry.system, entry.signal])}>{entry.direction === "in" ? "Input from" : "Output to"} {entry.system}: {entry.signal}</li>)}</ul>
+      </section> : null}
       <div className="meta-row"><span>Reference</span><code>{reference}</code></div>
       {selectedNode.sourcePath ? <div className="meta-row"><span>Source</span><code>{selectedNode.sourcePath}</code></div> : null}
       <details className="copy-section">
@@ -1144,7 +1151,7 @@ function FlowWorkspace() {
       actorFilter,
       previousNodes: diff?.previousNodes,
       laneView
-    }) : { nodes: [], edges: [], bands: [], counts: { stories: 0, slices: 0, events: 0 } },
+    }) : { nodes: [], edges: [], bands: [], externalMarkers: [], counts: { stories: 0, slices: 0, events: 0 } },
     [laneView, screenHeights, timelineId, edgeVisibility, collapsedStoryIds, actorFilter, diff?.previousNodes, diff?.edgeStatus, diff?.nodeStatus, diffFilter, fieldFlows, focusedEdgeIds, project, selectedFieldName, selectedId]
   );
   const flowNodes = useMemo(() => flow.nodes.map((node) => ({
@@ -1498,6 +1505,7 @@ function FlowWorkspace() {
         onClose={clearFocus}
         onFocusNode={(id) => focusNode(id, true, true)}
         project={project}
+        showExternal={lanesAvailable}
         selectedNode={selectedNode}
         findings={selectedFindings}
         selectedFieldName={selectedFieldName}
@@ -1549,6 +1557,7 @@ function FlowWorkspace() {
         >
           <Background gap={18} size={1} />
           <LaneBands bands={flow.bands} />
+          <ExternalMarkers markers={flow.externalMarkers} />
           <Controls {...(laneView !== "off" ? { fitViewOptions: fitOptions(laneView) } : {})} />
         </ReactFlow>
         </GwtActions.Provider>

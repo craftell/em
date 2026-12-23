@@ -13,7 +13,7 @@ Severity legend: **E** = error, **W** = warning, **I** = info.
 - [Actors](#actors) - A1
 - [Feature documents](#feature-documents) - F1
 - [Stories](#stories) — S1–S4
-- [Slice schema](#slice-schema) — L1–L10
+- [Slice schema](#slice-schema) — L1–L11
 - [Within-slice references](#within-slice-references) — W1–W2
 - [Cross-slice graph](#cross-slice-graph) — G1–G3, G4a, G4b, G5–G7
 - [Domain-event validity](#domain-event-validity) — D1–D5
@@ -144,16 +144,16 @@ are documented in `events.yaml` and produced by `commands[].produces`.
 
 ### L4 — no `external:` key in commands/queries items (E)
 
-**Why**: External signals enter via translator slices
-(`screen.type: system`). The `external:` key inside `commands[]` or
+**Why**: External signals can be declared explicitly on system Processors
+with `screen.external_io`. The `external:` key inside `commands[]` or
 `queries[]` items hard-fails the parser. A top-level `external:` key is
 only a parser warning, but it still indicates a migration issue and should
 be reported as an error in the review.
 
 **Finding (inside item)**: `<path>:<line>` has `external:` inside a
 commands[] or queries[] item. Model the external signal as a translator
-slice with `screen.type: system` and use it as a `given` event in the
-translator's GWT.
+slice with `screen.type: system`; use `screen.external_io` only for explicitly
+known external exchanges. A GWT `given` remains a scenario, not a connection.
 
 **Finding (top-level)**: `<path>` has a top-level `external:` key. This
 is a parser warning, not a hard failure, but it signals an old schema
@@ -214,6 +214,14 @@ Omitted URLs remain valid. Do not trim or repair values silently.
 Validate syntax without opening the destination. A valid URL does not prove
 remote availability or access permission. An unavailable or private destination
 is distinct from a schema error.
+
+### L11 — explicit external input and output on system Processors (E)
+
+Accept an omitted or empty `screen.external_io` array. Each entry has
+`direction` (`in` or `out`), nonempty trimmed `system` and `signal` strings.
+Report the owning file and entry index for malformed or duplicate tuples and
+report any declaration on a user screen. Do not infer external exchanges from
+GWT, names, or missing Event definitions. Do not edit the model while linting.
 
 ## Within-slice references
 

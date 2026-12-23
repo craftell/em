@@ -1,5 +1,5 @@
 import { actorOptions, screenActors } from "./actors";
-import { ROW_GAP, STORY_GAP_Y, STORY_HEADER_HEIGHT, STORY_Y, storyRows, type Columns, type Extent, type LaneBand, type LaneTone, type LayoutCell, type RowPolicy } from "./rows";
+import { ROW_GAP, STORY_GAP_Y, STORY_HEADER_HEIGHT, STORY_Y, storyRows, type Columns, type Extent, type ExternalMarker, type LaneBand, type LaneTone, type LayoutCell, type RowPolicy } from "./rows";
 import type { EventModelProject, ProjectNode } from "./types";
 
 export type LaneView = "off" | "compact" | "expanded";
@@ -62,12 +62,13 @@ export function packRows<T extends Span>(items: readonly T[]): Map<T, number> {
 }
 
 /** Stories that do not overlap in X share one set of lanes, so a timeline reads across its ranks. */
-export function laneRows(laneOf: (node: ProjectNode) => Lane): RowPolicy {
+export function laneRows(laneOf: (node: ProjectNode) => Lane, mode: LaneMode): RowPolicy {
   return (columns: Columns) => {
     const stories = new Map<string, Extent>();
     const slices = new Map<string, Extent>();
     const cells = new Map<LayoutCell, number>();
     const bands: LaneBand[] = [];
+    const markers = new Map<ExternalMarker, number>();
 
     const orphanSlices = columns.slices.filter((slice) => !columns.stories.some((story) => story.id === slice.storyId));
     const trackByBlock = packRows<Span & { id?: string; path?: string }>([...columns.stories, ...orphanSlices]);
@@ -86,13 +87,23 @@ export function laneRows(laneOf: (node: ProjectNode) => Lane): RowPolicy {
     for (let track = 0; track < Math.max(1, ...[...trackByBlock.values()].map((value) => value + 1)); track++) {
       const members = columns.cells.filter((cell) => trackOf(cell) === track);
       const visible = members.filter((cell) => !cell.hidden);
+      const external = (columns.externalMarkers ?? []).filter((marker) => !marker.hidden && (trackOfSlice.get(marker.slicePath) ?? 0) === track);
       const left = Math.min(...[...trackByBlock].filter(([, value]) => value === track).map(([block]) => block.x), ...visible.map((cell) => cell.x));
       const right = Math.max(...[...trackByBlock].filter(([, value]) => value === track).map(([block]) => block.x + block.width), ...visible.map((cell) => cell.x + cell.width));
-      const lanes = new Map<string, { lane: Lane; cells: LayoutCell[] }>();
+      const lanes = new Map<string, { lane: Lane; cells: (LayoutCell | ExternalMarker)[] }>();
       for (const cell of visible) {
         const lane = laneOf(cell.node);
         const entry = lanes.get(lane.id) ?? { lane, cells: [] };
         entry.cells.push(cell);
+        lanes.set(lane.id, entry);
+      }
+      const systems = [...new Set(external.map((marker) => marker.system))].sort();
+      for (const marker of external) {
+        const lane: Lane = mode === "compact"
+          ? { id: "external", label: "External I/O", tone: "external", rank: [2.5, 0] }
+          : { id: `external:${marker.direction}:${marker.system}`, label: `${marker.direction === "in" ? "Input" : "Output"} · ${marker.system}`, tone: "external", rank: [marker.direction === "in" ? 1.5 : 2.5, systems.indexOf(marker.system)] };
+        const entry = lanes.get(lane.id) ?? { lane, cells: [] };
+        entry.cells.push(marker);
         lanes.set(lane.id, entry);
       }
       const sliceY = trackY + STORY_HEADER_HEIGHT;
@@ -102,7 +113,10 @@ export function laneRows(laneOf: (node: ProjectNode) => Lane): RowPolicy {
         const rowHeights: number[] = [];
         for (const [cell, row] of rowByCell) rowHeights[row] = Math.max(rowHeights[row] ?? 0, cell.height);
         const rowY = rowHeights.map((_, row) => y + LANE_PADDING_Y + rowHeights.slice(0, row).reduce((sum, height) => sum + height + ROW_GAP, 0));
-        for (const [cell, row] of rowByCell) cells.set(cell, rowY[row]);
+        for (const [cell, row] of rowByCell) {
+          if ("processorId" in cell) markers.set(cell, rowY[row]);
+          else cells.set(cell, rowY[row]);
+        }
         const height = LANE_PADDING_Y * 2 + rowHeights.reduce((sum, value) => sum + value, 0) + ROW_GAP * (rowHeights.length - 1);
         bands.push({ key: track + "/" + lane.id, laneId: lane.id, label: lane.label, tone: lane.tone, color: lane.color, x: left - BAND_PADDING_X, width: right - left + BAND_PADDING_X * 2, y, height });
         y += height;
@@ -117,10 +131,10 @@ export function laneRows(laneOf: (node: ProjectNode) => Lane): RowPolicy {
       for (const cell of members) if (!cells.has(cell)) cells.set(cell, sliceY);
       trackY += height + STORY_GAP_Y;
     }
-    return { cells, stories, slices, bands };
+    return { cells, stories, slices, bands, markers };
   };
 }
 
 export function rowPolicy(project: EventModelProject, view: LaneView): RowPolicy {
-  return view === "off" ? storyRows : laneRows(laneResolver(project, view));
+  return view === "off" ? storyRows : laneRows(laneResolver(project, view), view);
 }

@@ -62,6 +62,8 @@ Never share a fixture, agent ID, port, or browser profile between verification r
 
 - [Actor and Event domain lanes](actor-domain-lanes.md) covers the CLI Current lane views, scoped settings, camera preservation, fit at narrow widths, and placement of collapsed stories retained by Actor filters.
 
+- [Processor external I/O lanes](external-io-lanes.md) covers explicit input and output, Processor Details, and non-interference. The real-CLI journey is not yet recorded.
+
 ## Proof reporting
 
 Record each entry point you exercised. The real-server script covers search selection, an unsent queue across reload, a two-node batch and a GWT turn without `crypto.randomUUID`, diff review, stop, resume, close, and export. The fixture-driven suite also checks Edit, Remove, and exact retry after a failed response and reload. The existing GWT browser suite covers additional list, keyboard, and canvas paths with fixtures.
