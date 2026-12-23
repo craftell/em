@@ -1,0 +1,29 @@
+slice: Translate GPS Location
+
+screen:
+  type: system
+  name: GPS Translator
+  executes:
+    - TranslateGPSLocation
+
+commands:
+  - name: TranslateGPSLocation
+    fields: |
+      lat: float
+      lng: float
+      deviceId: string
+    produces:
+      - GuestLeftHotel
+
+gwt:
+  - name: Unknown device
+    description: GPS reading from a device not associated with any guest.
+    given:
+      - name: GPSLocationUpdated
+        type: event
+    when:
+      - name: TranslateGPSLocation
+        type: command
+    then:
+      - name: UnknownDeviceIgnored
+        type: event

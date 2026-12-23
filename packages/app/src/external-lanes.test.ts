@@ -58,8 +58,7 @@ describe("explicit external lanes (approved Canvas design)", () => {
   });
 
   it("does not infer external input from the documented GPS translator Given", () => {
-    const reference = readFileSync(resolve(root, "skills/_shared-source/references/yaml-format.md"), "utf8");
-    const translator = reference.split("## Translation slice example")[1].split("```yaml\n")[1].split("```")[0];
+    const translator = readFileSync(resolve(root, "packages/app/tests/fixtures/translate-gps-location.slice.yaml"), "utf8");
     const project = loadEventModelProjectFromFiles([...files, { path: "event-model/features/external-location/translate-gps-location.slice.yaml", content: translator }]);
     for (const laneView of ["compact", "expanded"] as const) {
       expect(toFlow(project, undefined, { laneView }).externalMarkers).toEqual([]);

@@ -404,13 +404,15 @@ export function toFlow(
       const groups = new Map<string, typeof declared>();
       for (const entry of declared) {
         const key = JSON.stringify([entry.direction, entry.system]);
-        groups.set(key, [...(groups.get(key) ?? []), entry]);
+        const group = groups.get(key) ?? [];
+        group.push(entry);
+        groups.set(key, group);
       }
       for (const entries of groups.values()) {
         const { direction, system } = entries[0];
         const story = membership.storyByNode.get(cell.node.id);
         const filtered = Boolean(story && !visibleStories.has(story)) || Boolean(options.diffFilter && options.diffFilter !== "all" && options.diffNodeStatus?.[cell.node.id] !== options.diffFilter);
-        externalMarkers.push({ processorId: cell.node.id, slicePath: cell.slicePath, direction, system,
+        externalMarkers.push({ processorId: cell.node.id, processorWidth: cell.width, processorHeight: options.screenHeights?.get(cell.node.id) ?? NODE_HEIGHT, slicePath: cell.slicePath, direction, system,
           signals: entries.map((entry) => entry.signal), x: cell.x + (direction === "in" ? -95 : 123),
           width: 150, height: 42, hidden: cell.hidden || filtered });
       }
@@ -544,9 +546,9 @@ export function toFlow(
     if (type === "event" && baseVisibleIds.has(node.id)) counts.events++;
   }
   const visibleExternalMarkers = externalMarkers.flatMap((marker) => {
-    const processor = nodes.find((node) => node.id === marker.processorId && !node.hidden);
+    const processor = positions.get(marker.processorId);
     const y = rows.markers?.get(marker);
-    return processor && y !== undefined ? [{ ...marker, y, processorX: processor.position.x, processorY: processor.position.y }] : [];
+    return processor && visibleNodeIds.has(marker.processorId) && y !== undefined ? [{ ...marker, y, processorX: processor.x, processorY: processor.y }] : [];
   });
   return { nodes, edges, bands: rows.bands, externalMarkers: visibleExternalMarkers, counts };
 }

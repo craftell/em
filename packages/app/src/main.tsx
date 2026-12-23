@@ -1556,7 +1556,7 @@ function FlowWorkspace() {
           colorMode="light"
         >
           <Background gap={18} size={1} />
-          <LaneBands bands={flow.bands} />
+          <LaneBands bands={flow.bands} markers={flow.externalMarkers} />
           <ExternalMarkers markers={flow.externalMarkers} />
           <Controls {...(laneView !== "off" ? { fitViewOptions: fitOptions(laneView) } : {})} />
         </ReactFlow>

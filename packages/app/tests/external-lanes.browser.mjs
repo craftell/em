@@ -5,6 +5,19 @@ import { chromium } from "playwright";
 import { createServer } from "vite";
 import { loadEventModelProject } from "@emviz/parser";
 
+async function waitForViewport(page) {
+  await page.evaluate(() => new Promise((resolve) => {
+    let last = "", stable = 0;
+    function frame() {
+      const value = document.querySelector(".react-flow__viewport").style.transform;
+      stable = value === last ? stable + 1 : 0;
+      last = value;
+      if (stable >= 12) resolve(); else requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }));
+}
+
 test("approved external lanes keep Processor selection and existing graph separate", async () => {
   const project = loadEventModelProject(resolve("../.."));
   const email = project.slices.find((slice) => slice.title === "Send Welcome Email");
@@ -25,16 +38,7 @@ test("approved external lanes keep Processor selection and existing graph separa
     assert.equal(await page.locator(".external-marker").count(), 0);
     await page.getByRole("button", { name: "集約", exact: true }).click();
     await page.locator(".external-marker").first().waitFor();
-    await page.evaluate(() => new Promise((resolve) => {
-      let last = "", stable = 0;
-      function frame() {
-        const value = document.querySelector(".react-flow__viewport").style.transform;
-        stable = value === last ? stable + 1 : 0;
-        last = value;
-        if (stable >= 12) resolve(); else requestAnimationFrame(frame);
-      }
-      requestAnimationFrame(frame);
-    }));
+    await waitForViewport(page);
     assert.equal(await page.locator(".external-marker").count(), 3);
     assert.equal(await page.locator(".external-connections > path").count(), 3);
     const overlap = await page.evaluate(() => {
@@ -46,6 +50,41 @@ test("approved external lanes keep Processor selection and existing graph separa
       return markers.some((marker) => [...cards, ...labels].some((box) => intersects(marker, box)));
     });
     assert.equal(overlap, false, "external markers must not cover cards or lane labels");
+    const arrowTipsOnTargets = await page.evaluate(() => {
+      const paths = [...document.querySelectorAll(".external-connections > path")];
+      const markers = [...document.querySelectorAll(".external-marker")];
+      return paths.every((path, index) => {
+        const point = path.getPointAtLength(path.getTotalLength()).matrixTransform(path.getScreenCTM());
+        const target = path.dataset.direction === "in"
+          ? [...document.querySelectorAll(".react-flow__node")].find((node) => node.dataset.id === path.dataset.processor)
+          : markers[index];
+        const rect = target.getBoundingClientRect();
+        const insideX = point.x >= rect.left - 2 && point.x <= rect.right + 2;
+        const insideY = point.y >= rect.top - 2 && point.y <= rect.bottom + 2;
+        const edgeDistance = Math.min(Math.abs(point.x - rect.left), Math.abs(point.x - rect.right), Math.abs(point.y - rect.top), Math.abs(point.y - rect.bottom));
+        return insideX && insideY && edgeDistance < 2;
+      });
+    });
+    assert.equal(arrowTipsOnTargets, true, "each arrow must end at the target card boundary");
+    const firstMarker = page.locator(".external-marker").first();
+    for (let index = 0; index < 6; index++) {
+      await page.locator(".react-flow__controls-zoomin").click();
+      await waitForViewport(page);
+    }
+    const zoomedMarker = await firstMarker.boundingBox();
+    const pane = await page.locator(".react-flow__pane").boundingBox();
+    const dragX = pane.x + pane.width * 0.7;
+    const dragY = pane.y + pane.height * 0.85;
+    await page.mouse.move(dragX, dragY);
+    await page.mouse.down();
+    await page.mouse.move(dragX + pane.x + 12 - zoomedMarker.x, dragY + pane.y + 300 - zoomedMarker.y, { steps: 5 });
+    await page.mouse.up();
+    await waitForViewport(page);
+    const compactOverlap = await page.evaluate(() => {
+      const boxes = (selector) => [...document.querySelectorAll(selector)].map((element) => element.getBoundingClientRect());
+      return boxes(".lane-label").some((a) => boxes(".external-marker").some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom));
+    });
+    assert.equal(compactOverlap, false, "compact lane labels must avoid markers at the left edge after pan and zoom");
     await page.getByLabel("Search event model").fill("Welcome Email Processor");
     await page.locator(".search-results button").filter({ hasText: "Welcome Email Processor" }).click();
     await page.getByRole("heading", { name: "Welcome Email Processor" }).waitFor();
@@ -57,6 +96,17 @@ test("approved external lanes keep Processor selection and existing graph separa
     assert.equal(await page.locator(".external-marker").count(), 3);
     assert.equal(await page.locator(".react-flow__node:has(.em-node.selected)").first().getAttribute("data-id"), selection);
     assert.equal(await page.locator(".react-flow__viewport").getAttribute("style"), viewport);
+    await page.mouse.move(250, 500);
+    await page.mouse.wheel(0, 400);
+    await page.mouse.down();
+    await page.mouse.move(500, 500, { steps: 5 });
+    await page.mouse.up();
+    await waitForViewport(page);
+    const labelsOverlapMarkers = await page.evaluate(() => {
+      const rects = (selector) => [...document.querySelectorAll(selector)].map((element) => element.getBoundingClientRect());
+      return rects(".lane-label").some((a) => rects(".external-marker").some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom));
+    });
+    assert.equal(labelsOverlapMarkers, false, "lane labels must avoid external markers after panning and zooming");
     await page.getByRole("button", { name: "Collapse all stories" }).click();
     assert.equal(await page.locator(".external-marker").count(), 0);
   } finally {

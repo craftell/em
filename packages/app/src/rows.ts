@@ -26,6 +26,8 @@ export type LayoutCell = {
 };
 export type ExternalMarker = {
   readonly processorId: string;
+  readonly processorWidth: number;
+  readonly processorHeight: number;
   readonly slicePath: string;
   readonly direction: "in" | "out";
   readonly system: string;

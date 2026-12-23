@@ -19,11 +19,16 @@ infer external identifiers from the existing model or contact providers.
    Check selection and camera remain unchanged. Compare existing node IDs, X
    coordinates, graph connections, search results and counts.
 3. Collapse the owning Story and apply Actor filters. Confirm markers disappear
-   with a hidden Processor and reappear when it is visible. Exercise a narrow
-   viewport and inspect long labels and nearby cards.
+   with a hidden Processor and reappear when it is visible. Pan and zoom a narrow
+   viewport with multiple markers. Check that labels avoid markers and each arrow
+   ends visibly at its target boundary.
 4. Open the copy without declarations. Confirm no external marker is inferred
-   from Processor names, GWT, missing Events or Timeline boundaries. Check that
-   diff, manual import, and offline export retain their existing presentation.
+   from Processor names, GWT, missing Events or Timeline boundaries. With the
+   declared copy, check diff, manual import, and offline export retain their
+   existing presentation without external markers.
+5. Use a supported existing YAML editing operation on a declared Processor slice,
+   then reload it and compare every external declaration before and after. This
+   does not establish preservation by every agent or third-party editing Tool.
 
 `pnpm --filter @emviz/app test:browser:external-lanes` runs a fixture-driven
 browser check. It does not replace the real-CLI journey or validate real
