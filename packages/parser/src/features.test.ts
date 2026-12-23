@@ -111,6 +111,17 @@ describe("feature timelines", () => {
     expect(projects[0].modelIssues!.some((issue) => issue.message.includes(message))).toBe(true);
   });
 
+  it.each(["/event-model/features/profile.slice.yaml", "../profile.slice.yaml"])("reports only the relative-path error for an invalid story slice %s", (path) => {
+    const content = feature.replace("event-model/features/profile.slice.yaml", path);
+    const projects = loadBoth(files(content));
+    for (const project of projects) {
+      const messages = project.modelIssues!.map((issue) => issue.message);
+      expect(messages.filter((message) => message.includes("slice reference"))).toEqual([
+        'Story "profile" slice references must be project-relative paths without parent traversal.'
+      ]);
+    }
+  });
+
   it("diagnoses repeated slice paths inside one timeline", () => {
     const input = feature.replace("event-model/features/profile.slice.yaml", "event-model/features/register.slice.yaml");
     const project = loadEventModelProjectFromFiles(files(input));

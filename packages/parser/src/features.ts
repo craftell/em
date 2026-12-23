@@ -129,8 +129,8 @@ export function parseFeatureFiles(files: SourceFile[]): { stories: StoryModel[];
             const normalized = sliceReference(slice);
             if (!normalized) {
               const root = typeof slice === "string" && slice.split("/").filter((part) => part && part !== ".").length === 0;
-              issue(`Story "${entry.id}" slice reference must identify a file, not the project root.`);
-              if (!root) issue(`Story "${entry.id}" slice references must be project-relative paths without parent traversal.`);
+              if (root) issue(`Story "${entry.id}" slice reference must identify a file, not the project root.`);
+              else issue(`Story "${entry.id}" slice references must be project-relative paths without parent traversal.`);
               continue;
             }
             if (slices.includes(normalized)) issue(`Story "${entry.id}" repeats slice "${normalized}".`);

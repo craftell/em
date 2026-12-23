@@ -1,4 +1,4 @@
-import { nodeStoryKey, projectTimeline, storyKey, timelineRanks } from "./timeline";
+import { nodeStoryKey, projectTimeline, storyKey, timelineRanks, viewSliceKey } from "./timeline";
 import { canvasMembership, stableStoryId, visibleDomainEdge, type EdgeVisibility } from "./canvasState";
 import { actorVisibility, type ActorFilter } from "./actors";
 import { MarkerType, type Edge, type Node, Position } from "@xyflow/react";
@@ -78,10 +78,6 @@ type SliceMetrics = {
 
 function rowWidth(count: number, nodeWidth: number): number {
   return count === 0 ? 0 : count * nodeWidth + (count - 1) * ROW_GAP_X;
-}
-
-function viewSliceKey(slice: EventModelProject["slices"][number]): string {
-  return slice.occurrenceId ?? slice.path;
 }
 
 function sliceNodes(project: EventModelProject, slice: EventModelProject["slices"][number], type: ProjectNode["type"]): ProjectNode[] {
@@ -292,7 +288,7 @@ export function toFlow(
       if (candidate.type !== "gwt" || !actorView.nodeIds.has(candidate.id) || !passesDiff(candidate.id)) return false;
       const sameSlice = node.sourcePath ? candidate.sourcePath === node.sourcePath : candidate.sliceTitle === node.sliceTitle;
       const candidateStory = nodeStoryKey(candidate);
-      return sameSlice && (!candidateStory || visibleStories.has(candidateStory));
+      return sameSlice && candidate.occurrenceId === node.occurrenceId && (!candidateStory || visibleStories.has(candidateStory));
     }) : undefined;
     if (scenarios) scenariosByNode.set(node.id, scenarios);
     const story = membership.storyByNode.get(node.id);
@@ -327,7 +323,7 @@ export function toFlow(
     const storyId = membership.stableStoryByNode.get(node.id);
     if (node.type === "story" && storyId) storyNodeIds.set(storyId, node.id);
   }
-  const sliceKey = (node?: ProjectNode) => node?.occurrenceId ?? node?.sourcePath ?? project.slices.find((slice) => slice.title === (node?.sliceTitle ?? node?.label))?.occurrenceId ?? project.slices.find((slice) => slice.title === (node?.sliceTitle ?? node?.label))?.path ?? "";
+  const sliceKey = (node?: ProjectNode) => node?.occurrenceId && node.sourcePath ? viewSliceKey({ occurrenceId: node.occurrenceId, path: node.sourcePath }) : node?.sourcePath ?? project.slices.find((slice) => slice.title === (node?.sliceTitle ?? node?.label))?.path ?? "";
   const laneView = options.laneView ?? "off";
   const storyLayouts = placeStories(layoutProject, sliceMetrics, membership.stableStoryBySlice, storyStages(layoutProject, timeline, laneView), collapsedStoryIds);
   const positions = new Map<string, { x: number; y: number }>();
@@ -425,7 +421,7 @@ export function toFlow(
         const { direction, system } = entries[0];
         const story = membership.storyByNode.get(cell.node.id);
         const filtered = Boolean(story && !visibleStories.has(story)) || Boolean(options.diffFilter && options.diffFilter !== "all" && options.diffNodeStatus?.[cell.node.id] !== options.diffFilter);
-        externalMarkers.push({ processorId: cell.node.id, processorWidth: cell.width, processorHeight: options.screenHeights?.get(cell.node.id) ?? NODE_HEIGHT, slicePath: cell.sliceKey, direction, system,
+        externalMarkers.push({ processorId: cell.node.id, processorWidth: cell.width, processorHeight: options.screenHeights?.get(cell.node.id) ?? NODE_HEIGHT, sliceKey: cell.sliceKey, direction, system,
           signals: entries.map((entry) => entry.signal), x: cell.x + (direction === "in" ? -95 : 123),
           width: 150, height: 42, hidden: cell.hidden || filtered });
       }
@@ -479,7 +475,7 @@ export function toFlow(
         sliceCount: node.type === "story" ? sliceCounts.get(storyId ?? "") ?? 0 : undefined,
         scenarios,
         scenarioStatus: options.diffNodeStatus,
-        selectedScenarioId: selectedId,
+        selectedScenarioId: selectedViewId,
         selected: node.id === selectedViewId || Boolean(scenarios?.some((scenario) => scenario.id === selectedViewId)),
         connected: connectedIds.has(node.id),
         actorRelated: actorView.relatedNodeIds.has(node.id),
@@ -522,7 +518,7 @@ export function toFlow(
     const proxy = source !== edge.source || target !== edge.target;
     const sourceNode = nodeById.get(edge.source);
     const targetNode = nodeById.get(edge.target);
-    const active = Boolean(options.focusedEdgeIds?.has(edge.id));
+    const active = Boolean((options.focusedEdgeIds?.has(edge.id) || options.focusedEdgeIds?.has(edge.canonicalId ?? edge.id)));
     const diffStatus = options.diffEdgeStatus?.[edge.id];
     const diffColor = diffEdgeColor(diffStatus);
     const sourceSlice = membership.sliceByNode.get(edge.source);
@@ -554,7 +550,7 @@ export function toFlow(
         route,
         active,
         diffStatus,
-        fieldFlow: options.edgeFieldFlows?.get(edge.id),
+        fieldFlow: options.edgeFieldFlows?.get(edge.canonicalId ?? edge.id),
         selectedFieldName: options.selectedFieldName,
         onSelectField: options.onSelectField,
         ...(externalObstacles.length ? { externalObstacles } : {})
@@ -570,6 +566,7 @@ export function toFlow(
   const counts = { stories: 0, slices: 0, events: 0 };
   const sliceDefinitions = new Set<string>();
   let occurrences = 0;
+  const eventDefinitions = new Set<string>();
   for (const node of nodes) {
     const type = node.data.projectNode.type;
     if (type === "story" && !node.hidden) counts.stories++;
@@ -577,8 +574,9 @@ export function toFlow(
       if (node.data.projectNode.sourcePath) sliceDefinitions.add(node.data.projectNode.sourcePath);
       if (node.data.projectNode.occurrenceId) occurrences++;
     }
-    if (type === "event" && baseVisibleIds.has(node.id)) counts.events++;
+    if (type === "event" && baseVisibleIds.has(node.id)) eventDefinitions.add(node.data.projectNode.canonicalId ?? node.id);
   }
   counts.slices = sliceDefinitions.size;
+  counts.events = eventDefinitions.size;
   return { nodes, edges, bands: rows.bands, externalMarkers: visibleExternalMarkers, counts, occurrences };
 }

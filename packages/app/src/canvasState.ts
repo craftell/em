@@ -1,4 +1,4 @@
-import { nodeStoryKey, storyKey } from "./timeline";
+import { nodeStoryKey, storyKey, viewSliceKey } from "./timeline";
 import type { LaneView } from "./lanes";
 import type { EventModelProject, ProjectEdge, ProjectNode, ProjectStory } from "./types";
 
@@ -22,7 +22,7 @@ export function canvasMembership(project: EventModelProject, boundaryEvents = fa
   const storyByNode = new Map<string, string>();
   const stableStoryByNode = new Map<string, string>();
   const stableStoryBySlice = new Map<string, string>();
-  const byKey = new Map(project.slices.map((slice) => [slice.occurrenceId ?? slice.path, slice]));
+  const byKey = new Map(project.slices.map((slice) => [viewSliceKey(slice), slice]));
   const storiesByStableId = new Map(project.stories.map((story) => [stableStoryId(story), story]));
   const resolveStory = (node: ProjectNode): ProjectStory | undefined => {
     const key = node.storyId ?? (node.type === "story" ? node.label : nodeStoryKey(node));
@@ -33,7 +33,7 @@ export function canvasMembership(project: EventModelProject, boundaryEvents = fa
     return sourceMatches.length === 1 ? sourceMatches[0] : matches.length === 1 ? matches[0] : undefined;
   };
   for (const slice of project.slices) {
-    const key = slice.occurrenceId ?? slice.path;
+    const key = viewSliceKey(slice);
     const ownerKey = slice.storyId ?? slice.storyName;
     const matches = project.stories.filter((story) => storyKey(story) === ownerKey);
     // Preserve a canonical owner for shared slices, using membership to disambiguate legacy names.
@@ -45,7 +45,7 @@ export function canvasMembership(project: EventModelProject, boundaryEvents = fa
   const resolveSlice = (node: ProjectNode): string | undefined => {
     if (node.occurrenceId && node.sourcePath) {
       const matches = project.slices.filter((slice) => slice.occurrenceId === node.occurrenceId && slice.path === node.sourcePath);
-      return matches.length === 1 ? node.occurrenceId : undefined;
+      return matches.length === 1 ? viewSliceKey(matches[0]) : undefined;
     }
     if (node.sourcePath && byKey.has(node.sourcePath)) return node.sourcePath;
     const title = node.sliceTitle ?? (node.type === "slice" ? node.label : undefined);

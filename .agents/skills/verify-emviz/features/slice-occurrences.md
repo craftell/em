@@ -40,6 +40,8 @@ not inject Canvas selection state.
 6. Choose **Legacy cart**. Confirm one story-level slice card, no occurrence-state
    badges, and no scene count. Confirm the original model still loads.
 
+For the existing-operations journey, also check canonical-node navigation, GWT lists and search, collapsed stories, field highlighting, and Query links to nearest preceding Event producer scenes, including a branch join. Record these separately; the fixture above does not cover all of them.
+
 The screenshots and parser/app tests prove the fixture-driven browser behavior,
 not a real CLI server or a physical device. For a real-CLI check, open the same
 disposable model through the built CLI, repeat steps 1 through 6, and retain new

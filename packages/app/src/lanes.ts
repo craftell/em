@@ -87,7 +87,7 @@ export function laneRows(laneOf: (node: ProjectNode) => Lane, mode: LaneMode): R
     for (let track = 0; track < Math.max(1, ...[...trackByBlock.values()].map((value) => value + 1)); track++) {
       const members = columns.cells.filter((cell) => trackOf(cell) === track);
       const visible = members.filter((cell) => !cell.hidden);
-      const external = (columns.externalMarkers ?? []).filter((marker) => !marker.hidden && (trackOfSlice.get(marker.slicePath) ?? 0) === track);
+      const external = (columns.externalMarkers ?? []).filter((marker) => !marker.hidden && (trackOfSlice.get(marker.sliceKey) ?? 0) === track);
       const left = Math.min(...[...trackByBlock].filter(([, value]) => value === track).map(([block]) => block.x), ...visible.map((cell) => cell.x));
       const right = Math.max(...[...trackByBlock].filter(([, value]) => value === track).map(([block]) => block.x + block.width), ...visible.map((cell) => cell.x + cell.width));
       const lanes = new Map<string, { lane: Lane; cells: (LayoutCell | ExternalMarker)[] }>();

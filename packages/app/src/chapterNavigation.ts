@@ -1,5 +1,5 @@
 import { canvasMembership, stableStoryId } from "./canvasState";
-import { projectTimeline, storyKey, timelineRanks } from "./timeline";
+import { isOccurrenceTimeline, projectTimeline, storyKey, timelineRanks } from "./timeline";
 import type { EventModelProject } from "./types";
 
 export type StoryOrder =
@@ -19,11 +19,12 @@ export function storySummaries(project: EventModelProject, timelineId?: string):
   const scoped = projectTimeline(project, timeline);
   const membership = canvasMembership(scoped, Boolean(timeline));
   const ranks = timeline ? timelineRanks(timeline) : new Map<string, number>();
+  const occurrenceMode = timeline ? isOccurrenceTimeline(timeline) : false;
   return scoped.stories.flatMap((story) => {
     const id = stableStoryId(story);
     const node = scoped.nodes.find((candidate) => candidate.type === "story" && membership.stableStoryByNode.get(candidate.id) === id);
     if (!node) return [];
-    const step = timeline?.steps.find((candidate) => timeline.steps.some((item) => item.slice !== undefined)
+    const step = timeline?.steps.find((candidate) => occurrenceMode
       ? candidate.occurrenceId === storyKey(story)
       : candidate.storyId === storyKey(story));
     return [{
@@ -34,11 +35,11 @@ export function storySummaries(project: EventModelProject, timelineId?: string):
       order: step ? {
         kind: "timeline" as const,
         stepId: step.id,
-        rank: ranks.get(step.storyId) ?? 0,
+        rank: ranks.get(occurrenceMode ? step.occurrenceId ?? step.storyId : step.storyId) ?? 0,
         after: step.after,
         afterNames: step.after.flatMap((id) => {
           const previous = timeline?.steps.find((item) => item.id === id);
-          const name = scoped.stories.find((item) => storyKey(item) === previous?.storyId)?.name;
+          const name = scoped.stories.find((item) => storyKey(item) === (occurrenceMode ? previous?.occurrenceId : previous?.storyId))?.name;
           return name ? [name] : [];
         })
       } : { kind: "unspecified" as const }

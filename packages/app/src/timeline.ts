@@ -2,11 +2,14 @@ import type { EventModelProject, ProjectNode, ProjectStory, TimelineModel } from
 
 export const storyKey = (story: ProjectStory): string => story.id ?? story.name;
 export const nodeStoryKey = (node: ProjectNode): string | undefined => node.storyId ?? node.storyName;
+export const isOccurrenceTimeline = (timeline: TimelineModel): boolean => timeline.steps.some((step) => step.slice !== undefined);
+export const viewSliceKey = (slice: { occurrenceId?: string; path: string }): string =>
+  slice.occurrenceId ? JSON.stringify([slice.occurrenceId, slice.path]) : slice.path;
 
-/** A view projection only: canonical IDs, source paths, raw source and edges survive unchanged. */
+/** A view projection only: canonical graph data remains unchanged. */
 export function projectTimeline(project: EventModelProject, timeline?: TimelineModel): EventModelProject {
   if (!timeline) return project;
-  return timeline.steps.some((step) => step.slice !== undefined)
+  return isOccurrenceTimeline(timeline)
     ? projectOccurrenceTimeline(project, timeline)
     : projectStoryTimeline(project, timeline);
 }
@@ -106,12 +109,39 @@ function projectOccurrenceTimeline(project: EventModelProject, timeline: Timelin
       edges.push({
         ...edge,
         id: occurrenceNodeId(edge.id, occurrenceId),
+        canonicalId: edge.id,
         source: occurrenceNodeId(edge.source, occurrenceId),
         target: occurrenceNodeId(edge.target, occurrenceId)
       });
     }
   }
-  return { ...project, stories, slices, nodes, edges };
+  const stepsById = new Map(timeline.steps.map((step) => [step.id, step]));
+  const ancestors = (id: string): Set<string> => {
+    const found = new Set<string>();
+    const pending = [...(stepsById.get(id)?.after ?? [])];
+    while (pending.length) {
+      const previous = pending.pop()!;
+      if (found.has(previous) || previous === id) continue;
+      found.add(previous);
+      pending.push(...(stepsById.get(previous)?.after ?? []));
+    }
+    return found;
+  };
+  const nodeByViewId = new Map(nodes.map((node) => [node.id, node]));
+  const removedEvents = new Set<string>();
+  for (const edge of [...edges]) {
+    if (edge.kind !== "event-query") continue;
+    const event = nodeByViewId.get(edge.source);
+    const query = nodeByViewId.get(edge.target);
+    if (!event?.stepId || !query?.stepId || edges.some((candidate) => candidate.kind === "command-event" && candidate.target === event.id)) continue;
+    const previous = ancestors(query.stepId);
+    const producers = nodes.filter((candidate) => candidate.type === "event" && candidate.canonicalId === event.canonicalId && candidate.stepId && previous.has(candidate.stepId) && edges.some((link) => link.kind === "command-event" && link.target === candidate.id));
+    const nearest = producers.filter((candidate) => !producers.some((other) => other !== candidate && other.stepId && candidate.stepId && ancestors(other.stepId).has(candidate.stepId)));
+    if (!nearest.length) continue;
+    edges.splice(edges.indexOf(edge), 1, ...nearest.map((producer) => ({ ...edge, id: JSON.stringify([edge.id, producer.id]), source: producer.id })));
+    removedEvents.add(event.id);
+  }
+  return { ...project, stories, slices, nodes: nodes.filter((node) => !removedEvents.has(node.id)), edges };
 }
 
 /** Invalid/cyclic steps do not hang the viewer; validation reports them separately. */
@@ -133,7 +163,7 @@ export function timelineRanks(timeline: TimelineModel): Map<string, number> {
       break;
     }
   }
-  const occurrenceMode = timeline.steps.some((step) => step.slice !== undefined);
+  const occurrenceMode = isOccurrenceTimeline(timeline);
   return new Map(timeline.steps.map((step) => [
     occurrenceMode ? step.occurrenceId ?? JSON.stringify([timeline.id, step.id]) : step.storyId,
     ranks.get(step.id) ?? 0

@@ -35,6 +35,7 @@ export type ProjectNode = {
 
 export type ProjectEdge = {
   id: string;
+  canonicalId?: string;
   kind: string;
   source: string;
   target: string;

@@ -28,7 +28,7 @@ export type ExternalMarker = {
   readonly processorId: string;
   readonly processorWidth: number;
   readonly processorHeight: number;
-  readonly slicePath: string;
+  readonly sliceKey: string;
   readonly direction: "in" | "out";
   readonly system: string;
   readonly signals: readonly string[];

@@ -191,6 +191,12 @@
       "id": 32,
       "prompt": "In Current, one cart slice appears three times with states 追加前, 削除後, and 再追加後. How do I compare them without losing my place?",
       "expected_output": "Checks viewer support, selects an occurrence, explains the Screen state values and occurrence/definition IDs, and uses Same definition to move between scenes while preserving the camera. Explains that three occurrences represent one slice definition."
+    },
+    {
+      "id": 33,
+      "prompt": "A Query scene reads an Event produced in earlier scenes in a Timeline with a branch and join. What does the Canvas connect?",
+      "expected_output": "Explains that the Canvas connects the Query to each nearest preceding producer scene at a join, without treating a later or unrelated scene as its producer. Notes that older viewers reject a timeline that repeats a story.",
+      "files": []
     }
   ]
 }

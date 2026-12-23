@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toFlow } from "./layout";
+import { storySummaries } from "./chapterNavigation";
 import { projectTimeline, timelineRanks, timelineForView } from "./timeline";
 import type { EventModelProject } from "./types";
 
@@ -104,6 +105,63 @@ describe("timeline projection and layout", () => {
     expect(drawnSlices.find((node) => node.data.selected)?.data.projectNode.screenState?.name).toBe("削除後");
     expect(flow.counts).toMatchObject({ slices: 1 });
     expect(flow.occurrences).toBe(3);
+    const summaries = storySummaries(project, project.timelines[0].id);
+    expect(summaries.map((summary) => summary.order.kind === "timeline" ? summary.order.rank : -1)).toEqual([0, 1, 2]);
+    expect(summaries[1].order).toMatchObject({ afterNames: ["Shared label"] });
+  });
+
+  it("keeps mixed story slices separate and groups GWT scenarios only within their scene", () => {
+    const project = fixture();
+    project.timelines = [{ id: "mixed", name: "Mixed", path: "members.feature.yaml", steps: [
+      { id: "a", storyId: "profile", slice: "profile.slice.yaml", occurrenceId: "scene-a", after: [] },
+      { id: "b", storyId: "register", occurrenceId: "scene-b", after: ["a"] },
+      { id: "c", storyId: "profile", slice: "profile.slice.yaml", occurrenceId: "scene-c", after: ["b"] }
+    ] }];
+    const flow = toFlow(project, undefined, { timelineId: "mixed" });
+    const commands = flow.nodes.filter((node) => node.data.projectNode.type === "command" && node.data.projectNode.occurrenceId === "scene-b");
+    expect(commands).toHaveLength(2);
+    expect(commands[0].position.x).not.toBe(commands[1].position.x);
+    const slices = flow.nodes.filter((node) => node.data.projectNode.type === "slice" && node.data.projectNode.occurrenceId === "scene-b");
+    expect(slices).toHaveLength(2);
+    expect(slices[0].position.x).not.toBe(slices[1].position.x);
+    const scenes = flow.nodes.filter((node) => node.data.projectNode.canonicalId === "case_profile");
+    expect(scenes.filter((node) => !node.hidden)).toHaveLength(2);
+    expect(scenes.map((node) => node.data.scenarios?.length)).toEqual([1, 1]);
+    expect(flow.counts.events).toBe(4);
+  });
+
+  it("connects a query to every nearest preceding producer in a fork", () => {
+    const project = fixture();
+    project.edges.push({ id: "read_register", kind: "event-query", source: "event_register", target: "query_profile" });
+    project.timelines = [{ id: "fork", name: "Fork", path: "members.feature.yaml", steps: [
+      { id: "root", storyId: "register", slice: "register.slice.yaml", occurrenceId: "root", after: [] },
+      { id: "left", storyId: "register", slice: "register.slice.yaml", occurrenceId: "left", after: ["root"] },
+      { id: "right", storyId: "register", slice: "register.slice.yaml", occurrenceId: "right", after: ["root"] },
+      { id: "join", storyId: "profile", slice: "profile.slice.yaml", occurrenceId: "join", after: ["left", "right"] }
+    ] }];
+    const projected = projectTimeline(project, project.timelines[0]);
+    const reads = projected.edges.filter((edge) => edge.canonicalId === "read_register");
+    const producers = reads.map((edge) => projected.nodes.find((node) => node.id === edge.source)?.stepId).sort();
+    expect(producers).toEqual(["left", "right"]);
+    expect(projected.nodes.some((node) => node.canonicalId === "event_register" && node.stepId === "join")).toBe(false);
+  });
+
+  it.each([
+    ["000", ["query"]], ["001", ["s2"]], ["010", ["s1"]], ["011", ["s2"]],
+    ["100", ["s0"]], ["101", ["s2"]], ["110", ["s1"]], ["111", ["s2"]]
+  ])("selects the latest producer in every three-scene chain (%s)", (producers, expected) => {
+    const project = fixture();
+    project.edges.push({ id: "read_register", kind: "event-query", source: "event_register", target: "query_profile" });
+    const steps = [...producers].map((present, index) => ({
+      id: `s${index}`, storyId: "register", slice: `${present === "1" ? "register" : "confirm"}.slice.yaml`,
+      occurrenceId: `s${index}`, after: index ? [`s${index - 1}`] : []
+    }));
+    project.timelines = [{ id: "chain", name: "Chain", path: "members.feature.yaml", steps: [
+      ...steps, { id: "query", storyId: "profile", slice: "profile.slice.yaml", occurrenceId: "query", after: ["s2"] }
+    ] }];
+    const projected = projectTimeline(project, project.timelines[0]);
+    const reads = projected.edges.filter((edge) => edge.canonicalId === "read_register");
+    expect(reads.map((edge) => projected.nodes.find((node) => node.id === edge.source)?.stepId)).toEqual(expected);
   });
 
   it("keeps all-stories mode and handles out-of-order declarations and cycles without hanging", () => {

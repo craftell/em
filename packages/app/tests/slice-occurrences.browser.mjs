@@ -17,6 +17,23 @@ screen:
 commands:
   - name: UpdateCart
     produces: [CartUpdated]
+gwt:
+  - name: Add cart item
+    given: []
+    when: []
+    then: []
+  - name: Remove cart item
+    given: []
+    when: []
+    then: []
+  - name: Restore cart item
+    given: []
+    when: []
+    then: []
+  - name: Reopen cart item
+    given: []
+    when: []
+    then: []
 ` },
   { path: "event-model/features/cart/cart.feature.yaml", content: `kind: feature
 id: cart
@@ -118,6 +135,27 @@ for (const width of [1440, 390]) test(`slice occurrence comparison at ${width}px
     await page.locator(".occurrence-list button").filter({ hasText: "再追加後" }).click();
     assert.match(await page.locator(".occurrence-panel pre").innerText(), /商品B/);
     assert.equal(await viewport.getAttribute("style"), before, "comparison navigation does not move the camera");
+
+    if (width === 1440) {
+      const panel = page.getByRole("complementary", { name: "Node details" });
+      await page.getByLabel("Search event model", { exact: true }).fill("UpdateCart");
+      await page.locator(".search-results").getByRole("button", { name: "UpdateCart command", exact: true }).nth(1).click();
+      await panel.getByRole("button", { name: "CartUpdated", exact: true }).click();
+      assert.equal(await timeline.inputValue(), lifecycle, "a canonical connection stays in the selected timeline");
+      await page.getByRole("button", { name: "Collapse all stories" }).click();
+      await page.getByLabel("Search event model", { exact: true }).fill("Restore cart item");
+      const results = page.locator(".search-results").getByRole("button", { name: "Restore cart item gwt", exact: true });
+      assert.equal(await results.count(), 3, "search includes all scenes and scenarios in collapsed stories");
+      await results.nth(1).click();
+      await panel.getByRole("heading", { name: "Restore cart item", exact: true }).waitFor();
+      assert.equal(await timeline.inputValue(), lifecycle);
+      await panel.getByRole("button", { name: "All scenarios" }).click();
+      assert.equal(await page.locator(".gwt-all-list button").count(), 4);
+      await page.locator(".gwt-all-list").getByRole("button", { name: "Remove cart item", exact: true }).click();
+      await panel.getByRole("heading", { name: "Remove cart item", exact: true }).waitFor();
+      assert.equal(await timeline.inputValue(), lifecycle);
+      await page.getByRole("button", { name: "Expand all stories" }).click();
+    }
 
     if (process.env.EMVIZ_EVIDENCE_DIR) {
       await mkdir(process.env.EMVIZ_EVIDENCE_DIR, { recursive: true });

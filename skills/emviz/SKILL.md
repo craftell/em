@@ -257,7 +257,7 @@ an `id`, display `name`, and optional JSON-compatible `values`. The Details
 panel shows the selected state, the occurrence ID, the definition path, and
 other occurrences of that definition. Selecting a scene or moving through its
 siblings does not move the camera. Counts distinguish slice definitions from
-occurrences. Older viewers without these fields retain story-level timelines.
+occurrences. A Query reading an Event produced in an earlier scene connects to the nearest preceding producer scenes. When parallel branches join, each nearest producer remains connected. Older viewers do not interpret these fields and reject a timeline that repeats a story.
 
 ## Inspect connections and collapsed stories
 
