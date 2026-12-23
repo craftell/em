@@ -1,9 +1,11 @@
 import { resolveSelection, type NodeSelection } from "./feedbackState";
 import type { EventModelProject } from "./types";
 
-export function visiblePlaceSelection(project: EventModelProject, visibleIds: ReadonlySet<string>, selection?: NodeSelection) {
+export function visiblePlaceSelection(project: EventModelProject, visibleIds: ReadonlySet<string>, selection?: NodeSelection, occurrenceIds?: ReadonlySet<string>) {
   const node = resolveSelection(project, selection);
-  return node && visibleIds.has(node.id) ? node : undefined;
+  if (!node) return undefined;
+  if (selection?.occurrenceId) return occurrenceIds?.has(selection.occurrenceId) ? node : undefined;
+  return visibleIds.has(node.id) ? node : undefined;
 }
 
 export type CanvasPlace = {

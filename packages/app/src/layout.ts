@@ -80,13 +80,17 @@ function rowWidth(count: number, nodeWidth: number): number {
   return count === 0 ? 0 : count * nodeWidth + (count - 1) * ROW_GAP_X;
 }
 
-function sliceNodes(project: EventModelProject, slicePath: string, type: ProjectNode["type"]): ProjectNode[] {
-  const slice = project.slices.find((candidate) => candidate.path === slicePath);
-  return project.nodes.filter((node) => node.type === type && (node.sourcePath ? node.sourcePath === slicePath : node.sliceTitle === slice?.title));
+function viewSliceKey(slice: EventModelProject["slices"][number]): string {
+  return slice.occurrenceId ?? slice.path;
 }
 
-function eventNodesForSlice(project: EventModelProject, nodeById: Map<string, ProjectNode>, slicePath: string): ProjectNode[] {
-  const commands = new Set(sliceNodes(project, slicePath, "command").map((node) => node.id));
+function sliceNodes(project: EventModelProject, slice: EventModelProject["slices"][number], type: ProjectNode["type"]): ProjectNode[] {
+  return project.nodes.filter((node) => node.type === type && (node.sourcePath ? node.sourcePath === slice.path : node.sliceTitle === slice.title) &&
+    (slice.occurrenceId === undefined ? node.occurrenceId === undefined : node.occurrenceId === slice.occurrenceId));
+}
+
+function eventNodesForSlice(project: EventModelProject, nodeById: Map<string, ProjectNode>, slice: EventModelProject["slices"][number]): ProjectNode[] {
+  const commands = new Set(sliceNodes(project, slice, "command").map((node) => node.id));
   const eventIds = new Set(
     project.edges
       .filter((edge) => edge.kind === "command-event" && commands.has(edge.source) && project.edges.find((candidate) => candidate.kind === "command-event" && candidate.target === edge.target)?.id === edge.id)
@@ -99,10 +103,11 @@ function eventNodesForSlice(project: EventModelProject, nodeById: Map<string, Pr
 function buildSliceMetrics(project: EventModelProject, nodeById: Map<string, ProjectNode>): Map<string, SliceMetrics> {
   return new Map(
     project.slices.map((slice) => {
-      const queries = sliceNodes(project, slice.path, "query");
-      const commands = sliceNodes(project, slice.path, "command");
-      const events = eventNodesForSlice(project, nodeById, slice.path);
-      const gwts = sliceNodes(project, slice.path, "gwt");
+      const key = viewSliceKey(slice);
+      const queries = sliceNodes(project, slice, "query");
+      const commands = sliceNodes(project, slice, "command");
+      const events = eventNodesForSlice(project, nodeById, slice);
+      const gwts = sliceNodes(project, slice, "gwt");
       const queryBandWidth = rowWidth(queries.length, NODE_WIDTH);
       const commandBandWidth = rowWidth(commands.length, NODE_WIDTH);
       const mainRowWidth = queryBandWidth + commandBandWidth + (queryBandWidth > 0 && commandBandWidth > 0 ? MAIN_BAND_GAP_X : 0);
@@ -110,7 +115,7 @@ function buildSliceMetrics(project: EventModelProject, nodeById: Map<string, Pro
       const gwtRowWidth = gwts.length ? GWT_WIDTH : 0;
       const width = Math.max(MIN_SLICE_WIDTH, mainRowWidth + SLICE_PADDING_X * 2, eventRowWidth + SLICE_PADDING_X * 2, gwtRowWidth + SLICE_PADDING_X * 2);
 
-      return [slice.path, { width, queries, commands, events, gwts }];
+      return [key, { width, queries, commands, events, gwts }];
     })
   );
 }
@@ -124,7 +129,7 @@ function storyStages(project: EventModelProject, timeline: TimelineModel | undef
   return laneView !== "off" ? (story) => order.get(story)! : () => 0;
 }
 
-function placeStories(project: EventModelProject, sliceMetrics: Map<string, SliceMetrics>, storyBySlice: ReadonlyMap<string, string>, stageOf: (story: EventModelProject["stories"][number]) => number, collapsedStoryIds: ReadonlySet<string>): Map<string, LayoutStory> {
+function placeStories(project: EventModelProject, sliceMetrics: Map<string, SliceMetrics>, ownerBySlice: ReadonlyMap<string, string>, stageOf: (story: EventModelProject["stories"][number]) => number, collapsedStoryIds: ReadonlySet<string>): Map<string, LayoutStory> {
   const layouts = new Map<string, LayoutStory>();
   let nextX = STORY_X;
   const groups = new Map<number, typeof project.stories>();
@@ -139,7 +144,7 @@ function placeStories(project: EventModelProject, sliceMetrics: Map<string, Slic
     for (const story of groups.get(stage)!) {
       const id = stableStoryId(story);
       const collapsed = collapsedStoryIds.has(id);
-      const widths = project.slices.filter((slice) => storyBySlice.get(slice.path) === id).map((slice) => sliceMetrics.get(slice.path)!.width);
+      const widths = project.slices.filter((slice) => ownerBySlice.get(viewSliceKey(slice)) === id).map((slice) => sliceMetrics.get(viewSliceKey(slice))!.width);
       const width = collapsed ? MIN_SLICE_WIDTH : Math.max(widths.reduce((sum, value) => sum + value, 0) + Math.max(widths.length - 1, 0) * SLICE_GAP_X, MIN_SLICE_WIDTH);
       layouts.set(id, { id, x: nextX, width, collapsed });
       maxWidth = Math.max(maxWidth, width);
@@ -255,10 +260,14 @@ export function toFlow(
     previousNodes?: Record<string, ProjectNode>;
     screenHeights?: ReadonlyMap<string, number>;
     laneView?: LaneView;
+    selectedOccurrenceId?: string;
   } = {}
-): { nodes: Node<NodeData>[]; edges: Edge[]; bands: readonly LaneBand[]; externalMarkers: readonly DrawnExternalMarker[]; counts: { stories: number; slices: number; events: number } } {
+): { nodes: Node<NodeData>[]; edges: Edge[]; bands: readonly LaneBand[]; externalMarkers: readonly DrawnExternalMarker[]; counts: { stories: number; slices: number; events: number }; occurrences: number } {
   const timeline = project.timelines?.find((item) => item.id === options.timelineId);
   project = projectTimeline(project, timeline);
+  const selectedViewId = options.selectedOccurrenceId
+    ? project.nodes.find((node) => node.canonicalId === selectedId && node.occurrenceId === options.selectedOccurrenceId)?.id
+    : selectedId;
   const originalNodes = new Map(project.nodes.map((node) => [node.id, node]));
   project = {
     ...project,
@@ -302,7 +311,7 @@ export function toFlow(
   const layoutProject = actorFiltered ? {
     ...project,
     stories: project.stories.filter((story) => layoutStoryIds.has(stableStoryId(story))),
-    slices: project.slices.filter((slice) => visibleSlicePaths.has(slice.path)),
+    slices: project.slices.filter((slice) => visibleSlicePaths.has(viewSliceKey(slice))),
     nodes: layoutNodes,
     edges: project.edges.filter((edge) => actorView.nodeIds.has(edge.source) && actorView.nodeIds.has(edge.target))
   } : project;
@@ -318,7 +327,7 @@ export function toFlow(
     const storyId = membership.stableStoryByNode.get(node.id);
     if (node.type === "story" && storyId) storyNodeIds.set(storyId, node.id);
   }
-  const sliceKey = (node?: ProjectNode) => node?.sourcePath ?? project.slices.find((slice) => slice.title === (node?.sliceTitle ?? node?.label))?.path ?? "";
+  const sliceKey = (node?: ProjectNode) => node?.occurrenceId ?? node?.sourcePath ?? project.slices.find((slice) => slice.title === (node?.sliceTitle ?? node?.label))?.occurrenceId ?? project.slices.find((slice) => slice.title === (node?.sliceTitle ?? node?.label))?.path ?? "";
   const laneView = options.laneView ?? "off";
   const storyLayouts = placeStories(layoutProject, sliceMetrics, membership.stableStoryBySlice, storyStages(layoutProject, timeline, laneView), collapsedStoryIds);
   const positions = new Map<string, { x: number; y: number }>();
@@ -326,13 +335,13 @@ export function toFlow(
   const connectedIds = new Set<string>();
   const visibleEdgeKinds = edgeKindsForDetail(options.edgeDetail ?? "normal");
 
-  if (selectedId) {
-    connectedIds.add(selectedId);
+  if (selectedViewId) {
+    connectedIds.add(selectedViewId);
     for (const edge of project.edges) {
-      if (edge.source === selectedId) {
+      if (edge.source === selectedViewId) {
         connectedIds.add(edge.target);
       }
-      if (edge.target === selectedId) {
+      if (edge.target === selectedViewId) {
         connectedIds.add(edge.source);
       }
     }
@@ -342,47 +351,50 @@ export function toFlow(
   for (const story of layoutProject.stories) {
     const storyId = stableStoryId(story);
     let nextX = storyLayouts.get(storyId)!.x;
-    for (const slicePath of new Set(story.slices)) {
-      if (!sliceMetrics.has(slicePath) || membership.stableStoryBySlice.get(slicePath) !== storyId) continue;
-      sliceX.set(slicePath, nextX);
-      nextX += sliceMetrics.get(slicePath)!.width + SLICE_GAP_X;
+    for (const path of new Set(story.slices)) {
+      const slice = layoutProject.slices.find((candidate) => candidate.path === path && membership.stableStoryBySlice.get(viewSliceKey(candidate)) === storyId);
+      if (!slice || !sliceMetrics.has(viewSliceKey(slice))) continue;
+      const key = viewSliceKey(slice);
+      sliceX.set(key, nextX);
+      nextX += sliceMetrics.get(key)!.width + SLICE_GAP_X;
     }
   }
   const slices: LayoutSlice[] = layoutProject.slices.map((slice) => ({
-    path: slice.path, storyId: membership.stableStoryBySlice.get(slice.path), x: sliceX.get(slice.path) ?? STORY_X, width: sliceMetrics.get(slice.path)!.width
+    key: viewSliceKey(slice), path: slice.path, storyId: membership.stableStoryBySlice.get(viewSliceKey(slice)), x: sliceX.get(viewSliceKey(slice)) ?? STORY_X, width: sliceMetrics.get(viewSliceKey(slice))!.width
   }));
-  const sliceByPath = new Map(slices.map((slice) => [slice.path, slice]));
+  const sliceByKey = new Map(slices.map((slice) => [slice.key, slice]));
 
   const cells: LayoutCell[] = [];
   const placed = new Set<string>();
-  const addCell = (members: ProjectNode[], x: number, origin: LayoutCell["origin"], slicePath?: string) => {
+  const addCell = (members: ProjectNode[], x: number, origin: LayoutCell["origin"], key?: string) => {
     const [node] = members;
     const storyId = membership.stableStoryByNode.get(node.id);
     cells.push({
-      ids: members.map((member) => member.id) as [string, ...string[]], node, slicePath, origin, x,
+      ids: members.map((member) => member.id) as [string, ...string[]], node, sliceKey: key, origin, x,
       hidden: Boolean(storyId && collapsedStoryIds.has(storyId)),
       width: node.type === "gwt" ? GWT_WIDTH : NODE_WIDTH,
       height: node.type === "gwt" ? GWT_HEIGHT : node.type === "screen" || (laneView !== "off" && ["processor", "command", "query", "event"].includes(node.type)) ? Math.max(NODE_HEIGHT, options.screenHeights?.get(node.id) ?? NODE_HEIGHT) : NODE_HEIGHT
     });
     for (const member of members) placed.add(member.id);
   };
-  const addRow = (members: ProjectNode[], startX: number, slicePath: string) =>
-    members.forEach((node, index) => addCell([node], startX + index * (NODE_WIDTH + ROW_GAP_X), "slice", slicePath));
+  const addRow = (members: ProjectNode[], startX: number, key: string) =>
+    members.forEach((node, index) => addCell([node], startX + index * (NODE_WIDTH + ROW_GAP_X), "slice", key));
   for (const node of layoutProject.nodes) {
     if (node.type !== "screen" && node.type !== "processor") continue;
-    const slice = sliceByPath.get(sliceKey(node));
-    addCell([node], (slice?.x ?? STORY_X) + ((slice?.width ?? MIN_SLICE_WIDTH) - NODE_WIDTH) / 2, slice ? "slice" : "unplaced", slice?.path);
+    const slice = sliceByKey.get(sliceKey(node));
+    addCell([node], (slice?.x ?? STORY_X) + ((slice?.width ?? MIN_SLICE_WIDTH) - NODE_WIDTH) / 2, slice ? "slice" : "unplaced", slice?.key);
   }
   for (const slice of slices) {
-    const { queries, commands, events, gwts } = sliceMetrics.get(slice.path)!;
+    const key = slice.key;
+    const { queries, commands, events, gwts } = sliceMetrics.get(key)!;
     const queryWidth = rowWidth(queries.length, NODE_WIDTH);
     const commandWidth = rowWidth(commands.length, NODE_WIDTH);
     const gap = queryWidth > 0 && commandWidth > 0 ? MAIN_BAND_GAP_X : 0;
     const mainX = slice.x + (slice.width - queryWidth - commandWidth - gap) / 2;
-    addRow(queries, mainX, slice.path);
-    addRow(commands, mainX + queryWidth + gap, slice.path);
-    addRow(events, slice.x + (slice.width - rowWidth(events.length, NODE_WIDTH)) / 2, slice.path);
-    if (gwts.length) addCell(gwts, slice.x + (slice.width - GWT_WIDTH) / 2, "slice", slice.path);
+    addRow(queries, mainX, key);
+    addRow(commands, mainX + queryWidth + gap, key);
+    addRow(events, slice.x + (slice.width - rowWidth(events.length, NODE_WIDTH)) / 2, key);
+    if (gwts.length) addCell(gwts, slice.x + (slice.width - GWT_WIDTH) / 2, "slice", key);
   }
   for (const event of layoutProject.nodes.filter((node) => node.type === "event" && !placed.has(node.id))) {
     const producerEdge = layoutProject.edges.find((edge) => edge.kind === "command-event" && edge.target === event.id);
@@ -391,8 +403,8 @@ export function toFlow(
       addCell([event], STORY_X - NODE_WIDTH - SLICE_GAP_X, "boundary");
       continue;
     }
-    const slice = sliceByPath.get(sliceKey(producer));
-    addCell([event], (slice?.x ?? STORY_X) + ((slice?.width ?? MIN_SLICE_WIDTH) - NODE_WIDTH) / 2, slice ? "slice" : "unplaced", slice?.path);
+    const slice = sliceByKey.get(sliceKey(producer));
+    addCell([event], (slice?.x ?? STORY_X) + ((slice?.width ?? MIN_SLICE_WIDTH) - NODE_WIDTH) / 2, slice ? "slice" : "unplaced", slice?.key);
   }
 
   const externalMarkers: ExternalMarker[] = [];
@@ -426,8 +438,8 @@ export function toFlow(
       positions.set(node.id, { x: (storyLayouts.get(id)?.x ?? STORY_X) - 20, y: rows.stories.get(id)?.y ?? STORY_Y });
     }
     if (node.type === "slice") {
-      const path = sliceKey(node);
-      positions.set(node.id, { x: sliceByPath.get(path)?.x ?? STORY_X, y: rows.slices.get(path)?.y ?? STORY_Y });
+      const key = sliceKey(node);
+      positions.set(node.id, { x: sliceByKey.get(key)?.x ?? STORY_X, y: rows.slices.get(key)?.y ?? STORY_Y });
     }
   }
 
@@ -467,7 +479,7 @@ export function toFlow(
         scenarios,
         scenarioStatus: options.diffNodeStatus,
         selectedScenarioId: selectedId,
-        selected: node.id === selectedId || Boolean(scenarios?.some((scenario) => scenario.id === selectedId)),
+        selected: node.id === selectedViewId || Boolean(scenarios?.some((scenario) => scenario.id === selectedViewId)),
         connected: connectedIds.has(node.id),
         actorRelated: actorView.relatedNodeIds.has(node.id),
         diffStatus: options.diffNodeStatus?.[node.id]
@@ -496,7 +508,7 @@ export function toFlow(
     const storyId = membership.stableStoryByNode.get(id);
     return storyId && collapsedStoryIds.has(storyId) ? storyNodeIds.get(storyId) ?? id : id;
   };
-  const selected = selectedId ? nodeById.get(selectedId) : undefined;
+  const selected = selectedViewId ? nodeById.get(selectedViewId) : undefined;
   const visibleEdges = project.edges
     .filter((edge) => visibleEdgeKinds.has(edge.kind))
     .filter((edge) => visibleDomainEdge(edge, options.edgeVisibility ?? "auto", selected, membership))
@@ -555,11 +567,17 @@ export function toFlow(
   });
 
   const counts = { stories: 0, slices: 0, events: 0 };
+  const sliceDefinitions = new Set<string>();
+  let occurrences = 0;
   for (const node of nodes) {
     const type = node.data.projectNode.type;
     if (type === "story" && !node.hidden) counts.stories++;
-    if (type === "slice" && baseVisibleIds.has(node.id)) counts.slices++;
+    if (type === "slice" && baseVisibleIds.has(node.id)) {
+      if (node.data.projectNode.sourcePath) sliceDefinitions.add(node.data.projectNode.sourcePath);
+      if (node.data.projectNode.occurrenceId) occurrences++;
+    }
     if (type === "event" && baseVisibleIds.has(node.id)) counts.events++;
   }
-  return { nodes, edges, bands: rows.bands, externalMarkers: visibleExternalMarkers, counts };
+  counts.slices = sliceDefinitions.size;
+  return { nodes, edges, bands: rows.bands, externalMarkers: visibleExternalMarkers, counts, occurrences };
 }

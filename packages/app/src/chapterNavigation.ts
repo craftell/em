@@ -23,7 +23,9 @@ export function storySummaries(project: EventModelProject, timelineId?: string):
     const id = stableStoryId(story);
     const node = scoped.nodes.find((candidate) => candidate.type === "story" && membership.stableStoryByNode.get(candidate.id) === id);
     if (!node) return [];
-    const step = timeline?.steps.find((candidate) => candidate.storyId === storyKey(story));
+    const step = timeline?.steps.find((candidate) => timeline.steps.some((item) => item.slice !== undefined)
+      ? candidate.occurrenceId === storyKey(story)
+      : candidate.storyId === storyKey(story));
     return [{
       id,
       nodeId: node.id,

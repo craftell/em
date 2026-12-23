@@ -72,6 +72,40 @@ describe("timeline projection and layout", () => {
     expect(diff.edges.map((edge) => edge.id)).toEqual(["emit_profile"]);
   });
 
+  it("projects repeated slice definitions into distinct stable scenes", () => {
+    const project = fixture();
+    const definitionPath = "register.slice.yaml";
+    project.timelines = [{
+      id: JSON.stringify(["member", "repeat"]), name: "Repeat", path: "members.feature.yaml", steps: [
+        { id: "add", storyId: "register", after: [], slice: definitionPath, occurrenceId: JSON.stringify(["member", "repeat", "add"]), screenState: { id: "empty", name: "追加前", values: { items: [] } } },
+        { id: "remove", storyId: "register", after: ["add"], slice: definitionPath, occurrenceId: JSON.stringify(["member", "repeat", "remove"]), screenState: { id: "filled", name: "削除後", values: { items: ["商品A"] } } },
+        { id: "add-again", storyId: "register", after: ["remove"], slice: definitionPath, occurrenceId: JSON.stringify(["member", "repeat", "add-again"]), screenState: { id: "refilled", name: "再追加後", values: { items: ["商品A", "商品B"] } } }
+      ]
+    }];
+    const before = JSON.stringify(project);
+    const selected = projectTimeline(project, project.timelines[0]);
+    expect(selected.stories).toHaveLength(3);
+    expect(selected.slices).toHaveLength(3);
+    expect(new Set(selected.slices.map((slice) => slice.path))).toEqual(new Set([definitionPath]));
+    expect(new Set(selected.slices.map((slice) => slice.occurrenceId)).size).toBe(3);
+    const sliceNodes = selected.nodes.filter((node) => node.type === "slice");
+    expect(sliceNodes).toHaveLength(3);
+    expect(new Set(sliceNodes.map((node) => node.canonicalId))).toEqual(new Set(["slice_register"]));
+    expect(sliceNodes.map((node) => node.screenState?.name)).toEqual(["追加前", "削除後", "再追加後"]);
+    expect(new Set(selected.nodes.map((node) => node.id)).size).toBe(selected.nodes.length);
+    expect(JSON.stringify(project)).toBe(before);
+
+    const flow = toFlow(project, "slice_register", { timelineId: project.timelines[0].id, selectedOccurrenceId: JSON.stringify(["member", "repeat", "remove"]) });
+    const drawnSlices = flow.nodes.filter((node) => node.data.projectNode.type === "slice");
+    expect(drawnSlices).toHaveLength(3);
+    expect(drawnSlices[0].position.x).toBeLessThan(drawnSlices[1].position.x);
+    expect(drawnSlices[1].position.x).toBeLessThan(drawnSlices[2].position.x);
+    expect(drawnSlices.filter((node) => node.data.selected)).toHaveLength(1);
+    expect(drawnSlices.find((node) => node.data.selected)?.data.projectNode.screenState?.name).toBe("削除後");
+    expect(flow.counts).toMatchObject({ slices: 1 });
+    expect(flow.occurrences).toBe(3);
+  });
+
   it("keeps all-stories mode and handles out-of-order declarations and cycles without hanging", () => {
     const project = fixture();
     expect(projectTimeline(project)).toBe(project);

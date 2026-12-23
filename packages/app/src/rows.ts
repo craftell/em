@@ -17,7 +17,7 @@ const GWT_ROW_Y = 408;
 export type LayoutCell = {
   readonly ids: readonly [string, ...string[]];
   readonly node: ProjectNode;
-  readonly slicePath?: string;
+  readonly sliceKey?: string;
   readonly origin: "slice" | "boundary" | "unplaced";
   readonly hidden: boolean;
   readonly x: number;
@@ -37,7 +37,7 @@ export type ExternalMarker = {
   readonly height: number;
   readonly hidden: boolean;
 };
-export type LayoutSlice = { readonly path: string; readonly storyId?: string; readonly x: number; readonly width: number };
+export type LayoutSlice = { readonly key: string; readonly path: string; readonly storyId?: string; readonly x: number; readonly width: number };
 export type LayoutStory = { readonly id: string; readonly x: number; readonly width: number; readonly collapsed: boolean };
 
 export type Columns = {
@@ -71,8 +71,8 @@ export type RowPolicy = (columns: Columns) => Rows;
 function sliceCells(columns: Columns): Map<string, LayoutCell[]> {
   const cells = new Map<string, LayoutCell[]>();
   for (const cell of columns.cells) {
-    if (cell.origin !== "slice" || !cell.slicePath) continue;
-    cells.set(cell.slicePath, [...(cells.get(cell.slicePath) ?? []), cell]);
+    if (cell.origin !== "slice" || !cell.sliceKey) continue;
+    cells.set(cell.sliceKey, [...(cells.get(cell.sliceKey) ?? []), cell]);
   }
   return cells;
 }
@@ -86,16 +86,16 @@ export const storyRows: RowPolicy = (columns) => {
   const screenOffset = new Map<string, number>();
   const sliceHeight = new Map<string, number>();
   for (const slice of columns.slices) {
-    const members = bySlice.get(slice.path) ?? [];
+    const members = bySlice.get(slice.key) ?? [];
     const offset = Math.max(0, ...members.filter((cell) => cell.node.type === "screen").map((cell) => cell.height - NODE_HEIGHT));
-    screenOffset.set(slice.path, offset);
-    sliceHeight.set(slice.path, (members.some((cell) => cell.node.type === "gwt") ? GWT_ROW_Y + GWT_HEIGHT + 36 : MIN_SLICE_HEIGHT) + offset);
+    screenOffset.set(slice.key, offset);
+    sliceHeight.set(slice.key, (members.some((cell) => cell.node.type === "gwt") ? GWT_ROW_Y + GWT_HEIGHT + 36 : MIN_SLICE_HEIGHT) + offset);
   }
 
   const stories = new Map<string, Extent>();
   const nextY = new Map<number, number>();
   for (const story of columns.stories) {
-    const inner = Math.max(MIN_SLICE_HEIGHT, ...columns.slices.filter((slice) => slice.storyId === story.id).map((slice) => sliceHeight.get(slice.path)!));
+    const inner = Math.max(MIN_SLICE_HEIGHT, ...columns.slices.filter((slice) => slice.storyId === story.id).map((slice) => sliceHeight.get(slice.key)!));
     const y = nextY.get(story.x) ?? STORY_Y;
     const height = story.collapsed ? STORY_HEADER_HEIGHT : STORY_HEADER_HEIGHT + inner + STORY_PADDING_BOTTOM;
     stories.set(story.id, { y, height });
@@ -104,14 +104,14 @@ export const storyRows: RowPolicy = (columns) => {
 
   const slices = new Map<string, Extent>();
   for (const slice of columns.slices) {
-    slices.set(slice.path, { y: (stories.get(slice.storyId ?? "")?.y ?? STORY_Y) + STORY_HEADER_HEIGHT, height: sliceHeight.get(slice.path)! });
+    slices.set(slice.key, { y: (stories.get(slice.storyId ?? "")?.y ?? STORY_Y) + STORY_HEADER_HEIGHT, height: sliceHeight.get(slice.key)! });
   }
 
   let boundary = 0;
   const cells = new Map(columns.cells.map((cell) => {
     if (cell.origin === "boundary") return [cell, STORY_Y + boundary++ * (NODE_HEIGHT + ROW_GAP)] as const;
-    const top = slices.get(cell.slicePath ?? "")?.y ?? STORY_Y;
-    const below = cell.node.type === "screen" || cell.node.type === "processor" ? 0 : screenOffset.get(cell.slicePath ?? "") ?? 0;
+    const top = slices.get(cell.sliceKey ?? "")?.y ?? STORY_Y;
+    const below = cell.node.type === "screen" || cell.node.type === "processor" ? 0 : screenOffset.get(cell.sliceKey ?? "") ?? 0;
     return [cell, top + storyRowY[cell.node.type] + below] as const;
   }));
   return { cells, stories, slices, bands: [] };

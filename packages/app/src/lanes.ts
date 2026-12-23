@@ -71,17 +71,17 @@ export function laneRows(laneOf: (node: ProjectNode) => Lane, mode: LaneMode): R
     const markers = new Map<ExternalMarker, number>();
 
     const orphanSlices = columns.slices.filter((slice) => !columns.stories.some((story) => story.id === slice.storyId));
-    const trackByBlock = packRows<Span & { id?: string; path?: string }>([...columns.stories, ...orphanSlices]);
+    const trackByBlock = packRows<Span & { id?: string; key?: string }>([...columns.stories, ...orphanSlices]);
     const trackOfStory = new Map<string, number>();
     const trackOfSlice = new Map<string, number>();
     for (const [block, track] of trackByBlock) {
       if (block.id !== undefined) trackOfStory.set(block.id, track);
-      else trackOfSlice.set(block.path!, track);
+      else trackOfSlice.set(block.key!, track);
     }
     for (const slice of columns.slices) {
-      if (!trackOfSlice.has(slice.path)) trackOfSlice.set(slice.path, trackOfStory.get(slice.storyId!)!);
+      if (!trackOfSlice.has(slice.key)) trackOfSlice.set(slice.key, trackOfStory.get(slice.storyId!)!);
     }
-    const trackOf = (cell: LayoutCell) => trackOfSlice.get(cell.slicePath ?? "") ?? 0;
+    const trackOf = (cell: LayoutCell) => trackOfSlice.get(cell.sliceKey ?? "") ?? 0;
 
     let trackY = STORY_Y;
     for (let track = 0; track < Math.max(1, ...[...trackByBlock.values()].map((value) => value + 1)); track++) {
@@ -126,7 +126,7 @@ export function laneRows(laneOf: (node: ProjectNode) => Lane, mode: LaneMode): R
         if (trackOfStory.get(story.id) === track) stories.set(story.id, { y: trackY, height: story.collapsed ? STORY_HEADER_HEIGHT : Math.max(height, STORY_HEADER_HEIGHT) });
       }
       for (const slice of columns.slices) {
-        if (trackOfSlice.get(slice.path) === track) slices.set(slice.path, { y: sliceY, height: Math.max(y - sliceY, SLICE_TITLE_HEIGHT) });
+        if (trackOfSlice.get(slice.key) === track) slices.set(slice.key, { y: sliceY, height: Math.max(y - sliceY, SLICE_TITLE_HEIGHT) });
       }
       for (const cell of members) if (!cells.has(cell)) cells.set(cell, sliceY);
       trackY += height + STORY_GAP_Y;

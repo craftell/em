@@ -22,7 +22,7 @@ export function canvasMembership(project: EventModelProject, boundaryEvents = fa
   const storyByNode = new Map<string, string>();
   const stableStoryByNode = new Map<string, string>();
   const stableStoryBySlice = new Map<string, string>();
-  const byPath = new Map(project.slices.map((slice) => [slice.path, slice]));
+  const byKey = new Map(project.slices.map((slice) => [slice.occurrenceId ?? slice.path, slice]));
   const storiesByStableId = new Map(project.stories.map((story) => [stableStoryId(story), story]));
   const resolveStory = (node: ProjectNode): ProjectStory | undefined => {
     const key = node.storyId ?? (node.type === "story" ? node.label : nodeStoryKey(node));
@@ -33,16 +33,21 @@ export function canvasMembership(project: EventModelProject, boundaryEvents = fa
     return sourceMatches.length === 1 ? sourceMatches[0] : matches.length === 1 ? matches[0] : undefined;
   };
   for (const slice of project.slices) {
-    const key = slice.storyId ?? slice.storyName;
-    const matches = project.stories.filter((story) => storyKey(story) === key);
+    const key = slice.occurrenceId ?? slice.path;
+    const ownerKey = slice.storyId ?? slice.storyName;
+    const matches = project.stories.filter((story) => storyKey(story) === ownerKey);
     // Preserve a canonical owner for shared slices, using membership to disambiguate legacy names.
     const owner = matches.find((story) => story.slices.includes(slice.path)) ??
       (matches.length === 1 ? matches[0] : undefined) ??
       project.stories.find((story) => story.slices.includes(slice.path));
-    if (owner) stableStoryBySlice.set(slice.path, stableStoryId(owner));
+    if (owner) stableStoryBySlice.set(key, stableStoryId(owner));
   }
   const resolveSlice = (node: ProjectNode): string | undefined => {
-    if (node.sourcePath && byPath.has(node.sourcePath)) return node.sourcePath;
+    if (node.occurrenceId && node.sourcePath) {
+      const matches = project.slices.filter((slice) => slice.occurrenceId === node.occurrenceId && slice.path === node.sourcePath);
+      return matches.length === 1 ? node.occurrenceId : undefined;
+    }
+    if (node.sourcePath && byKey.has(node.sourcePath)) return node.sourcePath;
     const title = node.sliceTitle ?? (node.type === "slice" ? node.label : undefined);
     if (!title) return undefined;
     const owner = nodeStoryKey(node);
@@ -64,7 +69,7 @@ export function canvasMembership(project: EventModelProject, boundaryEvents = fa
     if (path) sliceByNode.set(node.id, path);
     const stableId = path ? stableStoryBySlice.get(path) : undefined;
     const story = stableId ? storiesByStableId.get(stableId) : resolveStory(node);
-    const owner = story ? storyKey(story) : path ? byPath.get(path)?.storyId ?? byPath.get(path)?.storyName : nodeStoryKey(node);
+    const owner = story ? storyKey(story) : path ? byKey.get(path)?.storyId ?? byKey.get(path)?.storyName : nodeStoryKey(node);
     if (owner) storyByNode.set(node.id, owner);
     if (story) stableStoryByNode.set(node.id, stableStoryId(story));
   }
@@ -73,7 +78,7 @@ export function canvasMembership(project: EventModelProject, boundaryEvents = fa
     const producer = project.edges.find((edge) => edge.kind === "command-event" && edge.target === node.id);
     const path = producer ? sliceByNode.get(producer.source) : boundaryEvents ? undefined : resolveSlice(node);
     if (path) sliceByNode.set(node.id, path);
-    const owner = producer ? storyByNode.get(producer.source) : path ? byPath.get(path)?.storyId ?? byPath.get(path)?.storyName : undefined;
+    const owner = producer ? storyByNode.get(producer.source) : path ? byKey.get(path)?.storyId ?? byKey.get(path)?.storyName : undefined;
     const stableId = producer ? stableStoryByNode.get(producer.source) : path ? stableStoryBySlice.get(path) : undefined;
     if (owner) storyByNode.set(node.id, owner);
     if (stableId) stableStoryByNode.set(node.id, stableId);
