@@ -513,7 +513,7 @@ export function toFlow(
     .filter((edge) => baseVisibleIds.has(edge.source) && baseVisibleIds.has(edge.target))
     .filter((edge) => visibleNodeIds.has(endpoint(edge.source)) && visibleNodeIds.has(endpoint(edge.target)))
     .filter((edge) => endpoint(edge.source) !== endpoint(edge.target) || (endpoint(edge.source) === edge.source && endpoint(edge.target) === edge.target));
-  const edges = visibleEdges.map((edge) => {
+  const edges: Edge[] = visibleEdges.map((edge) => {
     const source = endpoint(edge.source);
     const target = endpoint(edge.target);
     const proxy = source !== edge.source || target !== edge.target;
@@ -563,6 +563,28 @@ export function toFlow(
       animated: active
     };
   });
+
+  if (timeline && options.edgeVisibility !== "intra-slice") {
+    const storyByOccurrence = new Map(project.nodes.filter((node) => node.type === "story" && visibleNodeIds.has(node.id)).map((node) => [node.occurrenceId, node.id]));
+    const visibleOccurrence = new Set(project.nodes.filter((node) => node.type === "slice" && baseVisibleIds.has(node.id)).map((node) => node.occurrenceId));
+    const viewNode = (place: { occurrenceId: string; canonicalNodeId: string }) => project.nodes.find((node) => node.occurrenceId === place.occurrenceId && node.canonicalId === place.canonicalNodeId)?.id;
+    for (const [occurrenceId, links] of Object.entries(project.sceneLinks ?? {})) {
+      links.outcomes.forEach(({ condition, to }, index) => {
+        const source = storyByOccurrence.get(occurrenceId);
+        const target = to.status === "resolved" ? storyByOccurrence.get(to.occurrenceId) : undefined;
+        if (!source || !target || source === target || !visibleOccurrence.has(occurrenceId) || to.status !== "resolved" || !visibleOccurrence.has(to.occurrenceId)) return;
+        edges.push({ id: JSON.stringify(["branch", occurrenceId, index]), source, target, type: "sceneBranchEdge", sourceHandle: "right-source", targetHandle: "left-target", data: { kind: "scene-branch", condition }, markerEnd: { type: MarkerType.ArrowClosed, color: "#7c3aed" }, className: "edge scene-branch", hidden: false, animated: false });
+      });
+      links.values.forEach(({ receiver, from }, index) => from.forEach((source, position) => {
+        if (receiver.status === "broken" || source.status === "broken") return;
+        const a = viewNode(source), b = viewNode(receiver);
+        if (!a || !b || !baseVisibleIds.has(a) || !baseVisibleIds.has(b) || (options.edgeVisibility !== "all" && selectedViewId !== a && selectedViewId !== b)) return;
+        const [start, end] = [endpoint(a), endpoint(b)];
+        if (start === end || !visibleNodeIds.has(start) || !visibleNodeIds.has(end)) return;
+        edges.push({ id: JSON.stringify(["value", occurrenceId, index, position]), source: start, target: end, type: "sceneBranchEdge", sourceHandle: "bottom-source", targetHandle: "bottom-target", data: { kind: "value-source", route: "event-read", condition: source.field, dashed: true }, markerEnd: { type: MarkerType.ArrowClosed, color: "#7c3aed" }, className: "edge value-source", hidden: false, animated: false });
+      }));
+    }
+  }
 
   const counts = { stories: 0, slices: 0, events: 0 };
   const sliceDefinitions = new Set<string>();

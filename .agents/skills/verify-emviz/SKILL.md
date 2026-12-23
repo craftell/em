@@ -281,3 +281,8 @@ After a successful real run, update the tested revision and evidence location ab
 ## Wrapped screen labels
 
 On 2026-11-16, a disposable one-slice model with a four-line screen label and a command reproduced overlap in the built viewer. After the fix, the same viewer kept a gap between them. The Chrome captures are at `/home/kfukuyama/fm-homes/personal/data/emviz-long-screen-label-overlap/before.png` and `after.png`. The navigation browser test `wrapped screen labels leave room above the next row` covers the regression. This does not verify long labels on other node types.
+
+## Verify scene value sources and branches
+
+Follow the [scene value sources journey](features/scene-value-sources.md). Its
+live CLI journey is a draft until an actual run is recorded.

@@ -99,3 +99,7 @@ An Event Registry entry may carry an explicit optional `domain` identifier. Pres
 Preserve explicit `screen.external_io` declarations on system Processors.
 Use only confirmed exchanges; do not infer external systems or signals from
 names, GWT, or missing Events. See `references/yaml-format.md`.
+
+## Scene value sources and branches
+
+Use explicit scene references for value sources and branch bases; never infer them from `after`. Preserve confirmed declarations and example values. F2 reports malformed or broken references without removing the Timeline. `event_values` are examples, not records of actual events. See the shared YAML and checks references.

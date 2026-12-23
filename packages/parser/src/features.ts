@@ -1,6 +1,7 @@
 import YAML from "yaml";
 import { parseScreenLink } from "./screen-link.js";
 import { parseExternalIO } from "./external-io.js";
+import { parseSceneDeclarations } from "./sceneLinks.js";
 import type { ModelIssue, ScreenState, ScreenStateValue, StoryModel, TimelineModel } from "./types.js";
 
 type SourceFile = { path: string; content: string };
@@ -224,7 +225,8 @@ export function parseFeatureFiles(files: SourceFile[]): { stories: StoryModel[];
             }
           }
         }
-        steps.push({ id: step.id, storyId: story.id!, after, occurrenceId, ...(slicePath === undefined ? {} : { slice: slicePath }), ...(screenState === undefined ? {} : { screenState }) });
+        const links = parseSceneDeclarations(step, { featureId: raw.id, timelineId: entry.id, stepId: step.id }, slicePath !== undefined, (value): value is ScreenStateValue => jsonCompatible(value));
+        steps.push({ ...(links ? { links } : {}), id: step.id, storyId: story.id!, after, occurrenceId, ...(slicePath === undefined ? {} : { slice: slicePath }), ...(screenState === undefined ? {} : { screenState }) });
       }
       for (const step of steps) {
         for (const predecessor of step.after) {

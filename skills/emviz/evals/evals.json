@@ -197,6 +197,12 @@
       "prompt": "A Query scene reads an Event produced in earlier scenes in a Timeline with a branch and join. What does the Canvas connect?",
       "expected_output": "Explains that the Canvas connects the Query to each nearest preceding producer scene at a join, without treating a later or unrelated scene as its producer. Explains that after orders scenes without adding domain edges and notes that older viewers reject a timeline that repeats a story.",
       "files": []
+    },
+    {
+      "id": 34,
+      "prompt": "Explain how to trace an explicitly linked cart line from a selected removal occurrence.",
+      "expected_output": "Describes the Details source and exact scene navigation; distinguishes missing, broken and malformed references and calls event_values examples, not records.",
+      "files": []
     }
   ]
 }

@@ -41,6 +41,12 @@
       "id": 7,
       "prompt": "Lint a feature timeline with three explicit slice steps sharing one cart definition and distinct screen states. Include invalid cases with screen_state but no slice, duplicate state IDs are valid, missing state names, non-JSON values, and a slice reused by a story-only step. Do not edit.",
       "expected_output": "Accepts the valid repeated slice occurrences and their distinct states. Reports F1 for screen_state without slice, missing state id or name, invalid values, and mixed story-only/explicit slice use. Does not reject repeated state IDs across different occurrences or repeated explicit slice paths. Distinguishes after-based producer-scene projection from a new domain dependency."
+    },
+    {
+      "id": 8,
+      "prompt": "Check a feature with a broken scene Event field reference and a separate unspecified source.",
+      "expected_output": "Reports F2 for the broken reference, keeps the timeline, and does not report an unspecified source.",
+      "files": []
     }
   ]
 }

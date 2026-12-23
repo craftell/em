@@ -459,3 +459,14 @@ story errors prevent the feature's timelines from loading. Inspect diagnostics
 even when remaining canonical slices still render.
 
 Do not treat `after` as a domain dependency. It affects layout and, in occurrence timelines, selects the nearest preceding producer scenes for existing Event-to-Query connections when the Query scene has no producer. At a join, all nearest producers remain connected; no domain edge is added.
+
+### F2 — scene links are well formed and resolve (E)
+
+Check explicit `value_sources`, `branches`, and `event_values` on a slice
+occurrence. Resolve the exact feature, timeline, step, Event, and field; do not
+infer a producer from layout order. Check Command and Query targets only in the
+same slice, reporting duplicate or ambiguous targets. An Event must be produced
+by that occurrence's slice. Report malformed and broken references with their
+location while keeping the Timeline available. A missing declaration is not a
+finding. Conditions are prose and are not evaluated; event values are examples,
+not actual records.

@@ -121,7 +121,10 @@ export type TimelineModel = {
   steps: TimelineStep[];
 };
 
+export type SceneLinks = import("@emviz/parser/browser").SceneLinks;
+
 export type EventModelProject = {
+  sceneLinks?: Record<string, SceneLinks>;
   timelines?: TimelineModel[];
   modelIssues?: { check: string; message: string; path: string }[];
   root: string;
