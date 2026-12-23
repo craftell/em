@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import { fork } from "node:child_process";
+import { once } from "node:events";
+import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { test } from "node:test";
+import { chromium } from "playwright";
+
+const repo = resolve(import.meta.dirname, "../../..");
+
+function overlap(a, b) {
+  const width = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+  const height = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  return Math.max(width, 0) * Math.max(height, 0);
+}
+
+test("Validation findings leave the canvas navigation guide readable", async (t) => {
+  const project = await mkdtemp(join(tmpdir(), "emviz-validation-"));
+  let cli;
+  let browser;
+  t.after(async () => {
+    try {
+      await browser?.close();
+    } finally {
+      if (cli && cli.exitCode === null && cli.signalCode === null) {
+        const exit = once(cli, "exit");
+        cli.kill("SIGTERM");
+        await exit;
+      }
+      await rm(project, { recursive: true, force: true });
+    }
+  });
+  await mkdir(join(project, ".event-modeling"));
+  await cp(join(repo, ".event-modeling/config.yaml"), join(project, ".event-modeling/config.yaml"));
+  await cp(join(repo, "event-model"), join(project, "event-model"), { recursive: true });
+  cli = fork(join(repo, "packages/cli/dist/index.js"), ["serve", project], {
+    stdio: ["ignore", "ignore", "inherit", "ipc"]
+  });
+  const [{ url }] = await Promise.race([
+    once(cli, "message", { signal: AbortSignal.timeout(5000) }),
+    once(cli, "exit").then(([code]) => assert.fail(`emviz serve exited before loading the model (${code})`))
+  ]);
+  browser = await chromium.launch();
+  t.diagnostic(`Chromium ${browser.version()}`);
+
+  for (const width of [1440, 1024]) {
+    await t.test(`${width}px Canvas`, async (sub) => {
+      const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: "light" });
+      sub.after(() => page.close());
+      await page.goto(url);
+      const button = page.getByTitle("Open validation");
+      const badge = button.getByLabel(/\d+ validation findings/);
+      const guide = page.getByText(/^Space \+ drag to pan/);
+      await badge.waitFor({ timeout: 5000 });
+      const guideBounds = await guide.boundingBox();
+      const buttonBounds = await button.boundingBox();
+      const badgeBounds = await badge.boundingBox();
+      assert.ok(guideBounds && buttonBounds && badgeBounds, "the guide, button, and count must be visible");
+      assert.equal(overlap(guideBounds, buttonBounds), 0, "button covers the navigation guide (px²)");
+      assert.equal(overlap(guideBounds, badgeBounds), 0, "count covers the navigation guide (px²)");
+
+      await button.click({ timeout: 5000 });
+      const warning = page.getByText(/events per command slice/);
+      await warning.waitFor({ timeout: 5000 });
+      await page.getByRole("button", { name: "Close validation" }).click({ timeout: 5000 });
+      await warning.waitFor({ state: "hidden", timeout: 5000 });
+      assert.equal(await guide.isVisible(), true);
+    });
+  }
+});

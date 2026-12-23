@@ -137,6 +137,9 @@ at 1440, 1280, 1024, and 680px, plus open-Actors sidebar access and unchanged
 toolbar height at 1440, 1024, and 680px without camera-transform changes.
 Never force-click an obscured control to turn a failed journey into a pass.
 
+For the lower-left controls, run the real-CLI
+[Canvas validation journey](features/canvas-validation.md).
+
 On 2026-11-07 an isolated real-server timeline run checked the header after
 selecting Onboarding overview and the Customer actor. The counts were 3 stories,
 3 slices, and 6 events for the timeline, then 2 stories, 2 slices, and 6 events

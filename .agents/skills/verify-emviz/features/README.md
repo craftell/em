@@ -38,6 +38,9 @@ Never share a fixture, agent ID, port, or browser profile between verification r
   `EMVIZ_EVIDENCE_DIR` set to retain fresh captures. Physical-device and native
   Safari paths remain unexecuted; see the journey's coverage and gap lists.
 
+- [Open validation without covering the navigation guide](canvas-validation.md)
+  uses the real CLI and the repository model in Chromium.
+
 - [Open screen design links](screen-links.md) covers node and sidebar links,
   new tabs, keyboard access, stable canvas state, validation, diff, and standalone
   URL preservation. The real-server journey (`scripts/screen-links-journey.mjs`)
