@@ -46,6 +46,12 @@ test("lane views preserve selection and camera and fit the repository model", as
   const { page, context } = await openPage();
   try {
     assert.equal(await page.getByRole("button", { name: "現行配置", exact: true }).getAttribute("aria-pressed"), "true");
+    const toolbarRow = await page.evaluate(() => {
+      const search = document.querySelector(".search-box").getBoundingClientRect();
+      const menu = document.querySelector(".toolbar-menu").getBoundingClientRect();
+      return Math.abs(search.top - menu.top);
+    });
+    assert.ok(toolbarRow < 12, "the lane controls should not strand the toolbar menu on a separate row at desktop width");
     await page.getByRole("button", { name: "集約", exact: true }).click();
     await page.locator(".lane-band").first().waitFor();
     await settleCamera(page);

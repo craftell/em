@@ -215,6 +215,10 @@ button[aria-pressed="true"] {
   background: #fff;
 }
 
+.app-shell:has(.lane-controls) .search-box input {
+  width: 260px;
+}
+
 .search-results {
   position: absolute;
   anchor-name: --toolbar-search-results;
