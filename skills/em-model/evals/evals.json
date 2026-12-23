@@ -36,6 +36,11 @@
       "prompt": "Update the welcome email Processor in an existing model without removing its external_io output to mail-provider.",
       "expected_output": "Preserves every explicit external_io direction, system and signal when making the requested edit; does not infer missing exchanges.",
       "files": []
+    },
+    {
+      "id": 7,
+      "prompt": "Model a cart lifecycle where the same cart slice is added, removed, and added again. Keep one slice definition and give each timeline step its own screen_state.",
+      "expected_output": "Writes one cart slice and three explicit step.slice occurrences with unique step IDs and screen_state id, name, and JSON-compatible values. Uses after only for layout, preserves the shared definition path, and creates no duplicate slice or domain edge."
     }
   ]
 }

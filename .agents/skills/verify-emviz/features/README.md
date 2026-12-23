@@ -27,6 +27,11 @@ Never share a fixture, agent ID, port, or browser profile between verification r
   and offline export. It was executed on 2026-10-19 on top of `ec87e4a` and passed, and passed
   again at `0c746e7` for the emviz 0.6.0 release candidate; run it with `pnpm --filter @emviz/app test:browser:timelines`.
 
+- [Compare slice occurrences](slice-occurrences.md) covers repeated definitions,
+  inline screen states, sibling navigation, camera preservation, narrow widths,
+  and story-only compatibility. Run it with
+  `pnpm --filter @emviz/app test:browser:occurrences`.
+
 - [Inspect connections and navigate the canvas](canvas-navigation.md) covers
   Auto/Intra-slice only/All edge visibility, canonical sidebar connections, story
   accordions and project/timeline-scoped persistence, domain-only proxy edges,

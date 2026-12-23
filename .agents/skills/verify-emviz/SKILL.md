@@ -178,6 +178,12 @@ Follow the [lane journey](features/actor-domain-lanes.md) for the CLI Current vi
 Follow the [external I/O lane journey](features/external-io-lanes.md).
 The journey has been run against an isolated model with the real CLI and Chromium.
 
+## Verify slice occurrences and screen states
+
+Follow the [slice occurrence journey](features/slice-occurrences.md) for repeated
+Feature v1 definitions, inline screen states, comparison navigation, camera
+preservation, narrow widths, and story-only compatibility.
+
 ## Verify Story and Event producer navigation
 
 Follow the [Story navigation journey](features/chapter-navigation.md) for CLI

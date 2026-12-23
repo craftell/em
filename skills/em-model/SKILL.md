@@ -62,6 +62,11 @@ model.
   user screens only. Do not invent URLs or add links to system processors.
   Preserve omitted fields on existing screens.
 - `screen.reads` and `screen.executes` reference names in the same slice only.
+- Timeline `step.slice` repeats an existing slice definition as an occurrence.
+  Keep one definition file and put `screen_state` on the occurrence when its
+  `id`, `name`, and optional JSON-compatible `values` are known. Story-only steps
+  remain whole-story presentations and cannot share their slices with explicit
+  occurrences.
 - Events are produced by `commands[].produces`; never add top-level `events:`.
 - `fields` must be a block scalar string, not a YAML map.
 - No `external:` flags. Model internal processing as a system/translator slice; record a confirmed external counterpart in `screen.external_io`.

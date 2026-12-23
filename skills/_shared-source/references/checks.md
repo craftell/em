@@ -441,8 +441,11 @@ Read `**/*.feature.yaml` under the configured features directory.
 Require `kind: feature`, numeric `schema_version: 1`, a project-unique root
 `id`, a display `name`, and story and timeline arrays.
 Validate local story IDs, local timeline IDs, step IDs, story references, and
-predecessor references. Reject repeated stories or repeated slice paths within
-one timeline. Reject cycles in timeline `after` constraints.
+predecessor references. A step without `slice` may appear only once per story;
+its slices cannot also appear in explicit steps. A step with `slice` is one
+occurrence and may reuse the same slice as another explicit step. Require
+`screen_state` to have `slice`, a nonempty string `id` and `name`, and optional
+JSON-compatible mapping `values`. Reject cycles in timeline `after` constraints.
 
 For existing slice, story, events, and actors documents, accept no headers or
 both matching `kind` and `schema_version: 1`. Report incomplete pairs,

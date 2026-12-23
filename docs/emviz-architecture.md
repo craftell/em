@@ -249,6 +249,8 @@ Cross-slice and cross-story dependencies happen through canonical event nodes.
 
 As of 0.14.0, CLI Current retains the existing canvas and offers optional compact and expanded background lanes. Expanded lanes group screens by explicit actors, shared membership, or no actor, and Events by the Event Registry `domain` or no domain. The application does not infer domains from features. Explicit Processor external input and output appears in its own display-only lanes; it does not add graph nodes or edges. Missing external declarations are not inferred. Diff, offline export, and manual import retain the existing layout. The v1 design below records the original layout.
 
+As of 0.15.0, a timeline step with `slice` projects that slice as an occurrence. Occurrence nodes keep the canonical node ID and source path but receive a view ID derived from feature, timeline, and step IDs. Inline `screen_state` belongs to that occurrence. Story-only steps keep the original projection. Repeated occurrences share domain definitions but not display identity; selection resolves back to the canonical definition for feedback. The header counts unique definitions separately from occurrences.
+
 The app should use an infinite canvas with pan and zoom, similar in feel to common whiteboard and diagramming tools.
 
 All stories should be visible on the canvas.
