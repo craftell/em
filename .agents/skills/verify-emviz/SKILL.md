@@ -178,10 +178,11 @@ Follow the [lane journey](features/actor-domain-lanes.md) for the CLI Current vi
 Follow the [narrow lane names journey](features/narrow-lane-labels.md) for lane
 names right after switching views on a narrow window.
 
-## Verify the idle Details row on a narrow view
+## Verify the one-row Details panel on a narrow view
 
-Follow the [idle Details row journey](features/compact-idle-details.md) for the
-CLI Current lower panel with nothing selected on a narrow window.
+Follow the [one-row Details journey](features/compact-idle-details.md) for the
+CLI Current lower panel on a narrow window, with nothing selected and folded over
+a selected node.
 
 ## Verify Processor external input and output lanes
 

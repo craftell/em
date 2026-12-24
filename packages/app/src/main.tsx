@@ -615,8 +615,9 @@ function ImportPanel({
 
 type InspectorTab = "details" | "agent";
 
-function InspectorTabs({ tab, onTab }: { tab: InspectorTab; onTab: (tab: InspectorTab) => void }) {
-  return <div className="inspector-tabs" role="tablist" aria-label="Inspector">
+function InspectorTabs({ tab, onTab, toggle }: { tab: InspectorTab; onTab: (tab: InspectorTab) => void; toggle?: React.ReactNode }) {
+  // The wrapper stays without a toggle too, so React keeps the focused tab when the panel content changes.
+  return <div className="inspector-bar"><div className="inspector-tabs" role="tablist" aria-label="Inspector">
     {(["details", "agent"] as const).map((name) => <button type="button" key={name}
       id={"inspector-tab-" + name} role="tab" aria-selected={tab === name}
       aria-controls={"inspector-" + name} tabIndex={tab === name ? 0 : -1}
@@ -628,7 +629,7 @@ function InspectorTabs({ tab, onTab }: { tab: InspectorTab; onTab: (tab: Inspect
         onTab(next);
         requestAnimationFrame(() => document.getElementById("inspector-tab-" + next)?.focus());
       }}>{name === "details" ? "Details" : "Agent"}</button>)}
-  </div>;
+  </div>{toggle}</div>;
 }
 
 type ScenePlace = import("@emviz/parser/browser").SceneLinks["incoming"][number]["from"];
@@ -703,6 +704,7 @@ function SceneLinkDetails({ project, node, occurrenceId, onScene }: { project: E
 function SourcePanel({
   project,
   showExternal,
+  collapsible,
   selectedNode: currentNode,
   occurrenceNode,
   occurrenceNodes,
@@ -729,6 +731,7 @@ function SourcePanel({
 }: {
   project: EventModelProject;
   showExternal: boolean;
+  collapsible: boolean;
   selectedNode?: ProjectNode;
   occurrenceNode?: ProjectNode;
   occurrenceNodes: ProjectNode[];
@@ -755,6 +758,11 @@ function SourcePanel({
 }) {
   const previousNode = previousNodeFor(diff, currentNode);
   const selectedNode = currentNode && previousNode && oldVersionId === currentNode?.id ? { ...previousNode, id: currentNode.id } : currentNode;
+  const selectionKey = JSON.stringify([currentNode?.id, occurrenceNode?.occurrenceId]);
+  const [collapsedKey, setCollapsedKey] = useState<string>();
+  // A fold belongs to one selection. Leaving it forgets the fold, so coming back opens Details.
+  if (collapsedKey !== undefined && collapsedKey !== selectionKey) setCollapsedKey(undefined);
+  const collapsed = collapsible && collapsedKey === selectionKey;
   const [copied, setCopied] = useState<string>();
   const [nameFilter, setNameFilter] = useState("");
   const listPanel = useRef<HTMLElement>(null);
@@ -814,7 +822,7 @@ function SourcePanel({
 
   if (!selectedNode) {
     return (
-      <aside id="inspector-details" className="panel panel-right panel-idle" aria-label="Node details">
+      <aside id="inspector-details" className="panel panel-right panel-row" aria-label="Node details">
         {tabs}
         <h2>Selection</h2>
         <p className="muted">Select a node to inspect source and connections.</p>
@@ -853,8 +861,8 @@ function SourcePanel({
   const prompt = `Please update this event model node.\n\nReference:\n${reference}\n\nSource path:\n${selectedNode.sourcePath ?? "unknown"}\n\nCurrent context:\n${yaml}\n\nGoal:\n`;
 
   return (
-    <aside id="inspector-details" className={`panel panel-right ${selectedNode.type === "gwt" ? "gwt-panel" : ""}`} aria-label="Node details" onKeyDown={stopPanelKeys} onKeyUp={stopPanelKeys}>
-      {tabs}
+    <aside id="inspector-details" className={`panel panel-right ${selectedNode.type === "gwt" ? "gwt-panel" : ""} ${collapsed ? "panel-row" : ""}`} aria-label="Node details" onKeyDown={stopPanelKeys} onKeyUp={stopPanelKeys}>
+      <InspectorTabs tab={tab} onTab={onTab} toggle={collapsible && selectedNode.type !== "gwt" ? <button type="button" className="icon-button inspector-toggle" aria-expanded={!collapsed} aria-label="Node details" title={collapsed ? "Show details" : "Hide details"} onClick={() => setCollapsedKey(collapsed ? undefined : selectionKey)}><span className="chevron-icon" aria-hidden="true" /></button> : undefined} />
       {selectedNode.type === "gwt" ? <div className="gwt-panel-actions"><button type="button" onClick={() => onGwtList(selectedNode.id)}>All scenarios</button><button type="button" onClick={onClose}>Close</button></div> : null}
       <div className="panel-heading">
         <h2>{selectedNode.label}</h2>
@@ -1849,6 +1857,7 @@ function FlowWorkspace() {
         onOpenProducer={lanesAvailable ? (eventId, producer) => travelTo({ kind: "event", eventId, producer }) : undefined}
         project={project}
         showExternal={lanesAvailable}
+        collapsible={lanesAvailable}
         selectedNode={selectedNode}
         occurrenceNode={selectedOccurrenceNode}
         occurrenceNodes={occurrenceNodes}

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Real-CLI journey for the idle Details row on a narrow CLI Current view.
+// Real-CLI journey for the one-row Details panel on a narrow CLI Current view: idle, and folded over a
+// selected node.
 // EMVIZ_CLI runs another checkout's built CLI. EMVIZ_RECORD_ONLY=1 records that build without the
-// idle-row and lane-name checks; EMVIZ_BASELINE=<its geometry.json> then holds unchanged views to it.
+// idle-row, fold and lane-name checks; EMVIZ_BASELINE=<its geometry.json> then holds unchanged views to it.
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -80,6 +81,7 @@ const measure = (page) => page.evaluate(() => {
     canvas: box(".canvas"),
     panel: box(".panel-right"),
     tabs: box(".inspector-tabs"),
+    toggle: box(".inspector-toggle"),
     controls: box(".react-flow__controls"),
     validation: box(".validation-fab"),
     heading: document.querySelector(".panel-right h2")?.textContent ?? null,
@@ -196,6 +198,200 @@ async function search(page, text, type) {
   await page.locator(".search-results button").filter({ has: page.locator("small", { hasText: type }) }).first().click();
 }
 
+const toggle = (page) => page.locator(".inspector-toggle");
+const expanded = (page) => toggle(page).getAttribute("aria-expanded");
+
+/** The lowest PlaceOrder card, the reject step's, which the opened panel covers. */
+const commandCards = (page) => page.evaluate(() => [...document.querySelectorAll(".react-flow__node")]
+  .filter((node) => node.querySelector(".em-node-command")?.textContent.includes("PlaceOrder"))
+  .sort((a, b) => b.getBoundingClientRect().top - a.getBoundingClientRect().top)
+  .map((node) => node.dataset.id));
+
+const visibleHeight = (page, id) => page.evaluate((nodeId) => {
+  const pane = document.querySelector(".react-flow__pane").getBoundingClientRect();
+  const node = document.querySelector(`.react-flow__node[data-id="${CSS.escape(nodeId)}"]`).getBoundingClientRect();
+  return Math.max(0, Math.min(node.bottom, pane.bottom) - Math.max(node.top, pane.top));
+}, id);
+
+/** A real pointer click on whatever part of the card the canvas shows. */
+async function clickCard(page, id) {
+  const point = await page.evaluate((nodeId) => {
+    const pane = document.querySelector(".react-flow__pane").getBoundingClientRect();
+    const node = document.querySelector(`.react-flow__node[data-id="${CSS.escape(nodeId)}"]`).getBoundingClientRect();
+    const left = Math.max(node.left, pane.left), right = Math.min(node.right, pane.right);
+    const top = Math.max(node.top, pane.top), bottom = Math.min(node.bottom, pane.bottom);
+    return right > left && bottom > top ? { x: (left + right) / 2, y: (top + bottom) / 2 } : null;
+  }, id);
+  assert.ok(point, `card ${id} is not on the canvas`);
+  await page.mouse.click(point.x, point.y);
+  await settle(page);
+}
+
+const panelBody = (page) => page.evaluate(() => {
+  const panel = document.querySelector("#inspector-details");
+  return {
+    heading: panel.querySelector(".panel-heading h2")?.textContent ?? null,
+    occurrence: panel.querySelector(".occurrence-panel .meta-row code")?.textContent ?? null,
+    shown: [...panel.querySelectorAll("h2, h3, button, summary, a, input")]
+      .filter((element) => !element.closest(".inspector-bar") && element.getClientRects().length > 0).length,
+    focusInBody: panel.contains(document.activeElement) && !document.activeElement.closest(".inspector-bar")
+  };
+});
+
+const storage = (page) => page.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
+const toggleFocused = (page) => page.evaluate(() => document.activeElement === window.foldButton);
+const toggleReachable = (page) => page.evaluate(() => {
+  const button = document.querySelector(".inspector-toggle");
+  const { left, top, width, height } = button.getBoundingClientRect();
+  return button.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+});
+
+/** Folded is the idle row again: same panel and canvas height as with nothing selected. */
+function assertFolded(state, idle, at) {
+  assert.ok(Math.abs(state.panel.height - idle.panel.height) <= 1, `${at}: folded panel is ${state.panel.height}, idle row is ${idle.panel.height}`);
+  assert.ok(Math.abs(state.canvas.height - idle.canvas.height) <= 1, `${at}: folded canvas is ${state.canvas.height}, idle canvas is ${idle.canvas.height}`);
+  assert.ok(Math.abs(state.canvas.bottom - state.panel.top) <= 0.5, `${at}: the canvas does not end at the row`);
+  assert.ok(state.tabsReachable, `${at}: a tab is covered or clipped`);
+}
+
+async function fold(viewport, url) {
+  const at = String(viewport.width);
+  const { context, page } = await load(url, viewport);
+  await selectOrdering(page);
+  const idle = await measure(page);
+  const [reject, place] = await commandCards(page);
+  const before = await visibleHeight(page, reject);
+  assert.ok(before > 0, `${at}: the reject PlaceOrder is not on the idle canvas`);
+  await clickCard(page, reject);
+  const open = await observe(page, `${at}-reject-open`);
+  const after = await visibleHeight(page, reject);
+  record[`${at}-reject`] = { visibleIdle: before, visibleSelected: after };
+  assert.equal(after, 0, `${at}: the open panel no longer covers the card, so this checks nothing`);
+  assert.equal(open.camera, idle.camera);
+  if (recordOnly) { await context.close(); return; }
+
+  const body = await panelBody(page);
+  assert.equal(body.heading, "PlaceOrder");
+  assert.equal(await expanded(page), "true", `${at}: Details does not start open`);
+  assert.ok(open.toggle.left >= open.tabs.left + open.tabs.width && open.toggle.left + open.toggle.width <= open.panel.left + open.panel.width
+    && Math.abs(open.toggle.top - open.tabs.top) <= 0.5 && Math.abs(open.toggle.height - open.tabs.height) <= 0.5,
+  `${at}: the button is not beside the tabs: ${JSON.stringify(open)}`);
+  assert.equal(await page.locator('[role="tablist"] .inspector-toggle').count(), 0, "the button is inside the tablist");
+  const stored = await storage(page);
+  await page.getByRole("tab", { name: "Details" }).focus();
+  await page.keyboard.press("Tab");
+  await toggle(page).evaluate((button) => { window.foldButton = button; });
+  assert.ok(await toggleFocused(page), `${at}: Tab from the tab does not reach the button`);
+  await page.keyboard.press("Enter");
+  await settle(page);
+  const folded = await observe(page, `${at}-reject-folded`);
+  record[`${at}-reject`].visibleFolded = await visibleHeight(page, reject);
+  assert.equal(await expanded(page), "false");
+  assert.ok(await toggleFocused(page), `${at}: Enter moved focus off the button`);
+  assertFolded(folded, idle, `${at} folded`);
+  assert.equal(folded.camera, idle.camera, `${at}: folding moved the camera`);
+  assert.equal(record[`${at}-reject`].visibleFolded, before, `${at}: folding does not show the card as before`);
+  assert.equal((await panelBody(page)).shown, 0, `${at}: the folded body is shown`);
+  await page.keyboard.press("Tab");
+  assert.equal((await panelBody(page)).focusInBody, false, `${at}: Tab reaches the folded body`);
+  await page.keyboard.press("Shift+Tab");
+  assert.ok(await toggleFocused(page));
+
+  await page.keyboard.press("Space");
+  await settle(page);
+  const reopened = await observe(page, `${at}-reject-reopened`);
+  assert.equal(await expanded(page), "true");
+  assert.ok(await toggleFocused(page), `${at}: Space moved focus off the button`);
+  assert.equal(reopened.camera, idle.camera, `${at}: opening moved the camera`);
+  assert.deepEqual(await panelBody(page).then(({ heading, occurrence }) => ({ heading, occurrence })),
+    { heading: body.heading, occurrence: body.occurrence }, `${at}: a different body came back`);
+  assertFullPanel(reopened, `${at} reopened`);
+  await page.keyboard.press("Space");
+  await settle(page);
+  assert.equal(await expanded(page), "false");
+  assert.equal(await storage(page), stored, `${at}: folding wrote to browser storage`);
+
+  await page.locator(".validation-fab").click();
+  await page.locator(".validation-drawer").waitFor();
+  await page.locator(".validation-drawer .panel-close").click();
+  await page.locator(".validation-drawer").waitFor({ state: "detached" });
+  assert.equal(await expanded(page), "false", `${at}: Validation opened Details`);
+  await page.getByRole("tab", { name: "Details" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await page.locator("#inspector-agent").waitFor();
+  await page.waitForFunction(() => document.activeElement.id === "inspector-tab-agent");
+  assert.equal(await toggle(page).count(), 0, "the Agent tab has the button");
+  assertFullPanel(await measure(page), `${at} Agent with a selection`);
+  await page.keyboard.press("ArrowLeft");
+  await page.locator("#inspector-details").waitFor();
+  await page.waitForFunction(() => document.activeElement.id === "inspector-tab-details");
+  assert.equal(await expanded(page), "false", `${at}: the same selection lost its fold on the Agent tab`);
+
+  const large = await page.addStyleTag({ content: ".inspector-tabs button, .inspector-toggle { font-size: 32px; }" });
+  await settle(page);
+  const grown = await observe(page, `${at}-reject-folded-large`);
+  assert.ok(grown.tabs.height > 45, `${at}: the larger font did not grow the tabs`);
+  assert.ok(Math.abs(grown.canvas.bottom - grown.panel.top) <= 0.5, `${at}: the canvas does not end at the grown row`);
+  assert.ok(grown.tabsReachable && await toggleReachable(page), `${at}: the grown row clips a control`);
+  for (const control of [grown.controls, grown.validation]) assert.ok(control.bottom <= grown.panel.top);
+  await large.evaluate((style) => style.remove());
+  await settle(page);
+
+  await clickCard(page, place);
+  assert.equal(await expanded(page), "true", `${at}: another occurrence did not open Details`);
+  const other = await panelBody(page);
+  assert.equal(other.heading, "PlaceOrder");
+  assert.notEqual(other.occurrence, body.occurrence, `${at}: the second click did not select another occurrence`);
+  await toggle(page).click();
+  await settle(page);
+  await clickCard(page, reject);
+  assert.equal(await expanded(page), "true", `${at}: the next selection did not open Details`);
+  await clickCard(page, place);
+  assert.equal(await expanded(page), "true", `${at}: returning to an earlier selection kept its fold`);
+
+  await toggle(page).click();
+  await settle(page);
+  await page.keyboard.press("Escape");
+  await settle(page);
+  assertRow(await measure(page), `${at} Escape from folded`);
+  assert.equal(await toggle(page).count(), 0, "the idle row has the button");
+  await clickCard(page, place);
+  assert.equal(await expanded(page), "true", `${at}: reselecting after Escape stayed folded`);
+  await context.close();
+  pass(`${at}px: fold shows the reject PlaceOrder at the same camera; keyboard, selection, Escape, Agent, large text and Validation`);
+}
+
+/** The button exists up to 700 pixels, and a fold made there has no effect on a wider window. */
+async function foldBoundary(url) {
+  const { context, page } = await load(url, { width: 700, height: 900 });
+  await selectOrdering(page);
+  await search(page, "PlaceOrder", "command");
+  await settle(page);
+  assert.ok(await toggle(page).isVisible(), "700: no button");
+  await toggle(page).click();
+  await settle(page);
+  assert.equal((await panelBody(page)).shown, 0);
+  await observe(page, "700-folded");
+  await page.setViewportSize({ width: 701, height: 900 });
+  await settle(page);
+  const wide = await observe(page, "701-after-fold");
+  assert.equal(await toggle(page).isVisible(), false, "701: the button is shown");
+  assert.ok((await panelBody(page)).shown > 0 && wide.panel.width === 330 && wide.panel.height > 600, JSON.stringify(wide));
+  await page.setViewportSize({ width: 700, height: 900 });
+  await settle(page);
+  assert.equal(await expanded(page), "false", "back at 700 the same selection is still folded");
+  await context.close();
+  pass("700px has the button, 701px shows the whole right panel, also after folding");
+}
+
+async function assertNoFold(page, name) {
+  await search(page, "RegisterCustomer", "command");
+  await settle(page);
+  assert.equal((await observe(page, name)).heading, "RegisterCustomer");
+  assert.equal(await toggle(page).count(), 0, `${name}: has the button`);
+  assertSameBoxes(name);
+}
+
 await mkdir(evidence, { recursive: true });
 try {
   for (const file of orderingFiles) {
@@ -284,11 +480,20 @@ try {
     await context.close();
   }
 
+  for (const viewport of [{ width: 390, height: 844 }, { width: 680, height: 900 }]) await fold(viewport, ordering.url);
+  if (!recordOnly) await foldBoundary(ordering.url);
+
   {
     const { context, page } = await load(ordering.url, { width: 1200, height: 850 });
     const idle = await observe(page, "1200-idle");
     assert.ok(idle.guidanceShown && idle.panel.width === 330 && idle.panel.height > 600, JSON.stringify(idle));
     assertSameBoxes("1200-idle");
+    await selectOrdering(page);
+    await search(page, "PlaceOrder", "command");
+    await settle(page);
+    await observe(page, "1200-selected");
+    assertSameBoxes("1200-selected");
+    assert.equal(await toggle(page).isVisible(), false, "1200: the button is shown");
     await context.close();
     pass("1200px keeps the right panel and its guidance");
   }
@@ -324,9 +529,11 @@ try {
     const details = await observe(page, "model-details");
     assert.equal(details.heading, "RegisterCustomer");
     assertFullPanel(details, "searched command");
+    if (!recordOnly) assert.ok(await toggle(page).isVisible(), "a searched command has no button");
     await search(page, "gwt", "gwt");
     await settle(page);
     assertFullPanel(await observe(page, "model-scenario"), "scenario details");
+    assert.equal(await toggle(page).count(), 0, "scenario details have the button");
     await page.getByRole("tab", { name: "Agent" }).click();
     await page.locator(".scenario-consultation").waitFor();
     const consultation = await observe(page, "model-consultation");
@@ -338,6 +545,7 @@ try {
     await page.getByRole("button", { name: "All scenarios" }).click();
     await page.locator(".gwt-all-list").waitFor();
     assertFullPanel(await observe(page, "model-scenario-list"), "scenario list");
+    assert.equal(await toggle(page).count(), 0, "the scenario list has the button");
     await page.locator(".panel-right").getByRole("button", { name: "Close", exact: true }).click();
     await settle(page);
     assertRow(await measure(page), "after closing the scenario list");
@@ -353,6 +561,7 @@ try {
     const state = await observe(offline.page, "export-idle");
     assert.ok(state.guidanceShown, "the export keeps the guidance");
     assertSameBoxes("export-idle");
+    await assertNoFold(offline.page, "export-selected");
     await offline.context.close();
     pass("offline export keeps its panel");
   }
@@ -382,6 +591,7 @@ try {
     const state = await observe(page, "import-idle");
     assert.ok(state.guidanceShown, "manual import keeps the guidance");
     assertSameBoxes("import-idle");
+    await assertNoFold(page, "import-selected");
     await context.close();
     pass("manual import keeps its panel");
   }
@@ -404,6 +614,7 @@ try {
     const state = await observe(page, "diff-idle");
     assert.ok(state.guidanceShown, "diff keeps the guidance");
     assertSameBoxes("diff-idle");
+    await assertNoFold(page, "diff-selected");
     await context.close();
     pass("diff view keeps its panel");
   }
