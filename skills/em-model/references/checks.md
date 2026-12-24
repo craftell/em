@@ -463,7 +463,7 @@ Do not treat `after` as a domain dependency. It affects layout and, in occurrenc
 
 ### F2 — scene links are well formed and resolve (E)
 
-Check explicit `value_sources`, `branches`, and `event_values` on a slice
+Check explicit `value_sources`, `branches`, `event_values`, and `examples` on a slice
 occurrence. Resolve the exact feature, timeline, step, Event, and field; do not
 infer a producer from layout order. Check Command and Query targets only in the
 same slice, reporting duplicate or ambiguous targets. An Event must be produced
@@ -471,3 +471,8 @@ by that occurrence's slice. Report malformed and broken references with their
 location while keeping the Timeline available. A missing declaration is not a
 finding. Conditions are prose and are not evaluated; event values are examples,
 not actual records.
+
+For `examples`, resolve each name within the same scene's slice. Report
+`unknown-scenario` or `ambiguous-scenario` as F2 without substituting an example
+from another scene or slice. A non-array declaration is malformed. An omitted
+key is not an error; an empty list intentionally selects no scenarios.

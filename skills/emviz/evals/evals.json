@@ -203,6 +203,12 @@
       "prompt": "Explain how to trace an explicitly linked cart line from a selected removal occurrence.",
       "expected_output": "Describes the Details source and exact scene navigation; distinguishes missing, broken and malformed references and calls event_values examples, not records.",
       "files": []
+    },
+    {
+      "id": 35,
+      "prompt": "Show the confirmation examples for two occurrences of the same slice.",
+      "expected_output": "Explains the scene-specific cards and Details, including omitted and empty assignments, and does not claim GWT is executed.",
+      "files": []
     }
   ]
 }

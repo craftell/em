@@ -79,3 +79,5 @@ Record each entry point you exercised. The real-server script covers search sele
 A pass through one entry point does not verify all entry points. Report missing preconditions and skipped paths. Keep screenshots, video, trace, CLI output, and file contents outside the disposable project.
 
 - [Scene value sources and branches](scene-value-sources.md) — draft journey for exact occurrence links, F2 and business branches.
+
+- [Scene examples](scene-examples.md) covers scene-specific GWT cards, Details, and selection recovery. A real CLI run is recorded in the journey.

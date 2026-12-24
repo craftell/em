@@ -47,6 +47,12 @@
       "prompt": "Model a cart where removal uses the first ItemAdded lineId, not a later addition.",
       "expected_output": "Writes an explicit value_sources reference to the first scene and preserves after as layout order. Does not infer sources or claim event_values are records.",
       "files": []
+    },
+    {
+      "id": 9,
+      "prompt": "Assign Card declined to one payment scene without changing the retry scene.",
+      "expected_output": "Writes examples with the existing scenario name for the specified scene, preserves other scenes, and does not invent expected outcomes.",
+      "files": []
     }
   ]
 }

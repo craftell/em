@@ -286,3 +286,8 @@ On 2026-11-16, a disposable one-slice model with a four-line screen label and a 
 
 Follow the [scene value sources journey](features/scene-value-sources.md). Its
 live CLI journey is a draft until an actual run is recorded.
+
+## Verify scene examples
+
+Follow the [scene examples journey](features/scene-examples.md). A real CLI
+run is recorded there.

@@ -1,10 +1,10 @@
 import { resolveSelection, type NodeSelection } from "./feedbackState";
 import type { EventModelProject } from "./types";
 
-export function visiblePlaceSelection(project: EventModelProject, visibleIds: ReadonlySet<string>, selection?: NodeSelection, occurrenceIds?: ReadonlySet<string>) {
+export function visiblePlaceSelection(project: EventModelProject, visibleIds: ReadonlySet<string>, selection?: NodeSelection, occurrenceNodes?: readonly { canonicalId?: string; occurrenceId?: string }[], visibleOccurrences?: ReadonlySet<string>) {
   const node = resolveSelection(project, selection);
   if (!node) return undefined;
-  if (selection?.occurrenceId) return occurrenceIds?.has(selection.occurrenceId) ? node : undefined;
+  if (selection?.occurrenceId) return visibleOccurrences?.has(selection.occurrenceId) && occurrenceNodes?.some((candidate) => candidate.occurrenceId === selection.occurrenceId && candidate.canonicalId === node.id) ? node : undefined;
   return visibleIds.has(node.id) ? node : undefined;
 }
 

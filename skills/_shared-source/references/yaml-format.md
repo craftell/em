@@ -630,3 +630,12 @@ layout order; it does not establish a business branch or explicit source.
 Malformed declarations and broken references produce F2 without dropping the
 Timeline. Missing declarations are not findings. See `docs/feature-timelines.md`
 for a complete example and compatibility notes.
+
+### Scene examples
+
+A feature Timeline step with `slice` may specify `examples: [Card declined]`
+to select named GWT scenarios from that slice only. Omit the key to show every
+scenario; `[]` shows none. Unnamed scenarios and display labels such as `Case 1`
+are not reference names. Unknown or duplicate names and malformed declarations
+produce F2 while retaining the Timeline. Preserve Given, When, and Then as
+written; these examples are not executed.

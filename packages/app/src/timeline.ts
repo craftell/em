@@ -62,6 +62,8 @@ function projectOccurrenceTimeline(project: EventModelProject, timeline: Timelin
     const occurrenceId = step.occurrenceId ?? JSON.stringify([timeline.id, step.id]);
     const slicePaths = step.slice === undefined ? story.slices : [step.slice];
     const slicePathSet = new Set(slicePaths);
+    const examples = project.sceneLinks?.[occurrenceId]?.examples;
+    const includedExamples = examples === undefined ? undefined : new Set(examples.flatMap((example) => example.status === "resolved" ? [example.canonicalNodeId] : []));
     const storyNode = project.nodes.find((node) => node.type === "story" && (
       node.storyId === storyKey(story) ||
       (node.storyId === undefined && node.sourcePath === story.path && node.label === story.name)
@@ -70,6 +72,7 @@ function projectOccurrenceTimeline(project: EventModelProject, timeline: Timelin
     if (storyNode) included.add(storyNode.id);
     for (const node of project.nodes) {
       if (node.type === "story" || node.type === "event") continue;
+      if (node.type === "gwt" && includedExamples && !includedExamples.has(node.id)) continue;
       const path = node.sourcePath ?? project.slices.find((slice) => slice.title === (node.sliceTitle ?? node.label))?.path;
       if (path && slicePathSet.has(path)) included.add(node.id);
     }

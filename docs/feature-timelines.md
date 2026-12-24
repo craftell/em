@@ -278,3 +278,18 @@ It links resolved references to their exact occurrences. Same-Timeline branches
 are solid and labeled; source links are dashed. Cross-Timeline references use
 Details rather than canvas lines. Diff, HTML export, and manual import retain
 their existing presentation. Version 0.15.0 silently ignores the new keys.
+
+## Scene examples
+
+A slice step may list existing scenario names with `examples: [Card declined]`.
+Names resolve only within that step's slice; unnamed scenarios cannot be referenced.
+Omitting `examples` shows every scenario in the slice. An empty list shows none.
+Unknown or duplicated names produce F2 and are not displayed. A malformed list
+produces F2 and no scenario cards. The Timeline remains available. Details show
+the allocation, omitted count, and broken or malformed references. Given, When,
+and Then remain unchanged and are not executed.
+
+Compact and expanded lane views use the same first three scenario cards and
+`+N more` as the current layout. Switching views preserves selection and camera.
+Older CLI versions do not interpret `examples`; keep this in mind when sharing
+a feature file with someone using an earlier release.

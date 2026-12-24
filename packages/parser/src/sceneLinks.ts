@@ -11,13 +11,15 @@ export type SceneDeclarations = {
   valueSources: { at: string; to: ValueTarget; from: LocatedEventFieldRef[] }[];
   branches: { at: string; condition: string; to: SceneRef; basis: LocatedEventFieldRef[]; basisMalformed: Malformed[] }[];
   eventValues: { event: string; field: string; value: ScreenStateValue }[];
+  examples?: { name: string; at: string }[];
   malformed: Malformed[];
 };
 
 export type BrokenReason =
   | "unknown-feature" | "unknown-timeline" | "unknown-step" | "scene-without-slice"
   | "event-not-produced" | "unknown-field"
-  | "unknown-target" | "ambiguous-target" | "unknown-target-field" | "duplicate-target";
+  | "unknown-target" | "ambiguous-target" | "unknown-target-field" | "duplicate-target"
+  | "unknown-scenario" | "ambiguous-scenario";
 export type Resolved<T> = ({ status: "resolved" } & T) | { status: "broken"; reason: BrokenReason; written: string };
 
 export type ScenePlace = { timelineId: string; occurrenceId: string; canonicalNodeId: string };
@@ -27,6 +29,7 @@ export type SceneLinks = {
   outcomes: { condition: string; to: Resolved<ScenePlace>; basis: Resolved<EventFieldPlace>[]; basisMalformed: Malformed[] }[];
   incoming: { condition: string; from: ScenePlace; basis: Resolved<EventFieldPlace>[]; basisMalformed: Malformed[] }[];
   eventValues: Resolved<EventFieldPlace>[];
+  examples?: Resolved<{ canonicalNodeId: string }>[];
   malformed: Malformed[];
 };
 
@@ -34,7 +37,7 @@ type Raw = Record<string, unknown>;
 const record = (value: unknown): value is Raw => value !== null && typeof value === "object" && !Array.isArray(value);
 const text = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.trim() === value;
 
-const KEYS = ["value_sources", "branches", "event_values"] as const;
+const KEYS = ["value_sources", "branches", "event_values", "examples"] as const;
 
 export function parseSceneDeclarations(step: Raw, own: SceneRef, hasSlice: boolean, json: (value: unknown) => value is ScreenStateValue): SceneDeclarations | undefined {
   const written = KEYS.filter((key) => step[key] !== undefined);
@@ -44,6 +47,14 @@ export function parseSceneDeclarations(step: Raw, own: SceneRef, hasSlice: boole
   if (!hasSlice) {
     for (const key of written) bad(key, "requires slice on the same step.");
     return result;
+  }
+  if (step.examples !== undefined) {
+    result.examples = [];
+    if (!Array.isArray(step.examples)) bad("examples", "must be an array of scenario names.");
+    else step.examples.forEach((name, index) => {
+      if (text(name)) result.examples!.push({ name, at: `examples[${index}]` });
+      else bad(`examples[${index}]`, "must be a scenario name.");
+    });
   }
   const scene = (value: Raw, at: string): SceneRef | undefined => {
     if (!text(value.step)) return bad(`${at}.step`, "must be a step id.");
@@ -152,6 +163,15 @@ export function resolveSceneLinks(project: Omit<EventModelProject, "sceneLinks">
     if (typeof scene === "string") {
       if (step.slice !== undefined) report("slice", `scene-without-slice (${step.slice}).`);
       continue;
+    }
+    if (declared.examples !== undefined) {
+      links.examples = declared.examples.map(({ name, at }) => {
+        const matches = nodesIn(scene.slice, "gwt", name);
+        const result: Resolved<{ canonicalNodeId: string }> = matches.length === 0 ? broken("unknown-scenario", name)
+          : matches.length > 1 ? broken("ambiguous-scenario", name)
+          : { status: "resolved", canonicalNodeId: matches[0].id };
+        return check(at, result);
+      });
     }
     const seen = new Set<string>();
     links.values = declared.valueSources.map(({ at, to, from }) => {
