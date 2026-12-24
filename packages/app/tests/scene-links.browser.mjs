@@ -3,6 +3,7 @@ import { after, before, test } from "node:test";
 import { createServer } from "vite";
 import { chromium } from "playwright";
 import { loadEventModelProjectFromFiles } from "@emviz/parser";
+import { orderingFiles } from "./fixtures/ordering.mjs";
 
 const slicePath = "event-model/features/cart/cart.slice.yaml";
 const modelFiles = [
@@ -152,66 +153,7 @@ test("approved request: trace removal to L1 and return to its scene", async () =
 });
 
 test("approved request: navigate both outcomes; possible arrow clipping was not reproduced and this bounds check passes on the old implementation", async () => {
-  const stock = "event-model/features/stock/count.slice.yaml";
-  const order = "event-model/features/order/order.slice.yaml";
-  const inventory = loadEventModelProjectFromFiles([
-    { path: ".event-modeling/config.yaml", content: "paths:\n  features_dir: event-model/features\n" },
-    { path: "event-model/events.yaml", content: "events:\n  StockCounted:\n    fields: 'available: number'\n" },
-    { path: stock, content: "slice: Count stock\nscreen:\n  name: Stock\n  executes: [CountStock]\ncommands:\n  - name: CountStock\n    produces: [StockCounted]\n" },
-    { path: order, content: "slice: Place order\nscreen:\n  name: Order\n  executes: [PlaceOrder]\ncommands:\n  - name: PlaceOrder\n    produces: []\n" },
-    { path: "event-model/features/stock/stock.feature.yaml", content: `kind: feature
-schema_version: 1
-id: stock
-name: Stock
-stories:
-  - id: count
-    name: Count
-    slices: [${stock}]
-timelines:
-  - id: counting
-    name: Counting
-    steps:
-      - id: count-two
-        story: count
-        slice: ${stock}
-        event_values: { StockCounted: { available: 2 } }
-      - id: count-zero
-        story: count
-        slice: ${stock}
-        event_values: { StockCounted: { available: 0 } }
-` },
-    { path: "event-model/features/order/order.feature.yaml", content: `kind: feature
-schema_version: 1
-id: order
-name: Order
-stories:
-  - id: order
-    name: Order
-    slices: [${order}]
-timelines:
-  - id: ordering
-    name: Ordering
-    steps:
-      - id: check
-        story: order
-        slice: ${order}
-        branches:
-          - condition: Inspect counted stock
-            to: { feature: stock, timeline: counting, step: count-two }
-          - condition: Available stock is at least one
-            to: { step: place }
-            basis: [{ feature: stock, timeline: counting, step: count-two, event: StockCounted, field: available }]
-          - condition: Available stock is zero
-            to: { step: reject }
-            basis: [{ feature: stock, timeline: counting, step: count-zero, event: StockCounted, field: available }]
-      - id: place
-        story: order
-        slice: ${order}
-      - id: reject
-        story: order
-        slice: ${order}
-` }
-  ]);
+  const inventory = loadEventModelProjectFromFiles(orderingFiles);
   assert.deepEqual(inventory.modelIssues, []);
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
@@ -283,6 +225,17 @@ timelines:
       await page.getByRole("button", { name: lane, exact: true }).click();
       await waitForViewport(page);
       assert.equal(await page.locator(".react-flow__viewport").getAttribute("style"), camera, `switching to ${lane} must keep the camera`);
+      if (lane === "集約") {
+        // The approved request: the names read at once beside the narrow bands, over no card or button.
+        const names = await page.locator(".lane-label").allInnerTexts();
+        assert.ok(names.includes("Screens") && names.includes("Commands / Queries"), `lane names right after switching: ${names}`);
+        const covered = await page.evaluate(() => {
+          const boxes = (selector) => [...document.querySelectorAll(selector)].map((element) => element.getBoundingClientRect()).filter((rect) => rect.width && rect.height);
+          const obstacles = boxes(".react-flow__node .em-node, .story-toggle, .scene-branch-label, .react-flow__panel, .validation-fab");
+          return boxes(".lane-label").filter((a) => obstacles.some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length;
+        });
+        assert.equal(covered, 0, "no lane name covers a card or control");
+      }
       await page.getByRole("button", { name: "Fit View", exact: true }).click();
       await waitForViewport(page);
       await conditionsInsideCanvas(page, 2);

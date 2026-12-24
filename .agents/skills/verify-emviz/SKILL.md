@@ -175,6 +175,9 @@ agent-evaluation result only after an actual evaluation run.
 
 Follow the [lane journey](features/actor-domain-lanes.md) for the CLI Current view.
 
+Follow the [narrow lane names journey](features/narrow-lane-labels.md) for lane
+names right after switching views on a narrow window.
+
 ## Verify Processor external input and output lanes
 
 Follow the [external I/O lane journey](features/external-io-lanes.md).

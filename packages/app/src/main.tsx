@@ -1904,7 +1904,7 @@ function FlowWorkspace() {
           colorMode="light"
         >
           <Background gap={18} size={1} />
-          <LaneBands bands={flow.bands} markers={flow.externalMarkers} />
+          <LaneBands bands={flow.bands} markers={flow.externalMarkers} compact={laneView === "compact"} />
           <ExternalMarkers markers={flow.externalMarkers} />
           {flow.edges.some((edge) => edge.type === "sceneBranchEdge" && !edge.hidden && !edge.data?.dashed) ? <Controls showFitView={false}>
             <ControlButton aria-label="Fit View" title="Fit View" onClick={() => void fitCanvas(fitOptions(laneView))}>
