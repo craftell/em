@@ -23,6 +23,10 @@ export function scenarioAgentInput(question: string, example: unknown, previous?
   return examplePrompt + "\n\n" + JSON.stringify({ question, example, ...(previous ? { previous } : {}) });
 }
 
+class RequestRejected extends Error {
+  constructor(readonly status: number) { super("The consultation server rejected the Agent request (" + status + ")."); }
+}
+
 function inside(parent: string, child: string): boolean {
   const relative = path.relative(parent, child);
   return relative === "" || (!relative.startsWith(".." + path.sep) && relative !== ".." && !path.isAbsolute(relative));
@@ -113,7 +117,7 @@ export async function runConsultationAgent(values: string[]): Promise<void> {
         headers: { "X-Emviz-Token": token, ...(body ? { "Content-Type": "application/json" } : {}) },
         ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.any([stopping.signal, AbortSignal.timeout(30000)]), redirect: "error"
       });
-      if (!response.ok) throw new Error("The consultation server rejected the Agent request (" + response.status + ").");
+      if (!response.ok) throw new RequestRejected(response.status);
       return await response.json() as Record<string, unknown>;
     };
     while (!stopping.signal.aborted) {
@@ -123,6 +127,13 @@ export async function runConsultationAgent(values: string[]): Promise<void> {
       const job = envelope.request as { job: string; generation: number; question: string; query: string; field: string; example: unknown; events: string[]; kind?: "example"; previous?: { question: string; clarification: string } };
       const scenario = job?.kind === "example";
       if (!job || typeof job.job !== "string") throw new Error("The consultation server returned an invalid request.");
+      const reportFailure = async (reason: AgentFailure) => {
+        try { await request("/api/consultation/agent/fail", { ...(scenario ? { kind: job.kind } : {}), job: job.job, generation: job.generation, reason }); }
+        catch (error) {
+          // The user can move on between the refused answer and this report.
+          if (!(error instanceof RequestRejected) || error.status !== 409) throw error;
+        }
+      };
       const home = fs.mkdtempSync(path.join(scratch, "job-"));
       try {
         await prepareCodex(agent, helper, home, auth, stopping.signal);
@@ -130,13 +141,18 @@ export async function runConsultationAgent(values: string[]): Promise<void> {
         fs.mkdirSync(isolatedHome);
         const result = await runAgent("python3", ["-I", "-S", helper, agent, isolatedHome, auth], isolatedHome, { PATH: process.env.PATH ?? "" }, scenario ? scenarioAgentInput(job.question, job.example, job.previous) : prompt + "\n\n" + JSON.stringify({ question: job.question, query: job.query, field: job.field, example: job.example, events: job.events }), stopping.signal);
         let proposal: unknown;
-        try { proposal = scenario ? parseScenarioAnswer(result) : JSON.parse(result); } catch { throw new Error("The isolated Agent returned invalid JSON."); }
+        try { proposal = scenario ? parseScenarioAnswer(result) : JSON.parse(result); } catch { proposal = null; }
         const reply = { ...(scenario ? { kind: job.kind } : {}), job: job.job, generation: job.generation, result: proposal };
         if (scenario && Buffer.byteLength(JSON.stringify(reply), "utf8") > 32768) reply.result = null;
-        await request("/api/consultation/agent/reply", reply);
+        try { await request("/api/consultation/agent/reply", reply); }
+        catch (error) {
+          // 409: the user asked again or discarded. 400: the server refused this answer. Neither stops the Agent.
+          if (!(error instanceof RequestRejected) || (error.status !== 400 && error.status !== 409)) throw error;
+          if (error.status === 400) await reportFailure("other");
+        }
       } catch (error) {
         if (!stopping.signal.aborted) {
-          try { await request("/api/consultation/agent/fail", { ...(scenario ? { kind: job.kind } : {}), job: job.job, generation: job.generation, reason: error instanceof AgentRunError ? error.reason : "other" }); }
+          try { await reportFailure(error instanceof AgentRunError ? error.reason : "other"); }
           catch (notificationError) { throw new AggregateError([error, notificationError], "The Agent failed and could not report the failure."); }
         }
         throw error;
