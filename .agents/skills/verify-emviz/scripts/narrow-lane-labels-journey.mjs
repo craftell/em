@@ -144,6 +144,8 @@ try {
     await page.screenshot({ path: join(evidence, name + ".png") });
     return record[name];
   };
+  // By position, so that a baseline build with the button's earlier name can be recorded.
+  const noLanes = async () => { await page.getByRole("group", { name: "Lanes" }).getByRole("button").first().click(); await settle(page); };
   const names = (state) => state.labels.map((label) => label.text);
   const transform = (camera) => camera.match(/translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\(([\d.]+)\)/).slice(1).map(Number);
   /**
@@ -176,9 +178,10 @@ try {
     return state;
   };
 
-  await fit();
   await page.locator(".react-flow__node .em-node-command").first().click();
   await settle(page);
+  // Fit with the command selected, so the drawing fits the canvas above the open panel.
+  await fit();
   await align("1-current-fit");
   const current = await observe("1-current-fit");
   assert.equal(current.selected.length, 1, "a command is selected before switching");
@@ -194,7 +197,7 @@ try {
   await align("3-compact-fit");
   await unchanged("3-compact-fit");
 
-  await layout("レーンなし");
+  await noLanes();
   await fit();
   await align("1-current-fit");
   await switchTo("展開", "4-expanded-switch");
@@ -204,7 +207,7 @@ try {
   await unchanged("5-expanded-fit");
 
   if (!recordOnly) {
-    await layout("レーンなし");
+    await noLanes();
     await fit();
     await layout("集約");
     let index = 0;

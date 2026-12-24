@@ -1,13 +1,13 @@
 # Lane names on a narrow view
 
 The real-CLI journey passed on Linux with Chromium for emviz 0.18.3, compared
-with a build of 0.18.2. It does not cover physical phones, touch panning, or
+with a build of 0.18.2, and for 0.18.4 compared with a build of 0.18.3. It does not cover physical phones, touch panning, or
 other browsers.
 
 ## How to get to it (user POV)
 
-In a window up to 850 pixels wide, open the Ordering timeline, press **Fit View**
-in **レーンなし**, then select **集約**. At 390 × 844 pixels, Screens and Commands /
+In a window up to 850 pixels wide, open the Ordering timeline, select a command,
+press **Fit View** in **レーンなし**, then select **集約**. At 390 × 844 pixels, Screens and Commands /
 Queries are readable without another action. **展開** and wider windows place
 names as before.
 
