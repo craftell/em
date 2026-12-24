@@ -221,6 +221,12 @@
       "prompt": "The scenario Agent asked which cart line to remove. If I answer L2, what context does it receive?",
       "expected_output": "Explains that the next request contains L2, the immediately preceding user message, the Agent's clarification question, and the selected scenario context. The exchange is kept only for the active session and is not written to the scenario draft.",
       "files": []
+    },
+    {
+      "id": 38,
+      "prompt": "I discarded a subscription consultation while the isolated Agent was still answering, then started a new one. Do I need to restart consult-agent?",
+      "expected_output": "Explains that the running Agent drops the superseded answer and serves the next question, so no restart is needed. The same applies to a second question asked during an answer and to an answer that is not JSON. Says to check the Agent process and sign-in if the run itself failed.",
+      "files": []
     }
   ]
 }

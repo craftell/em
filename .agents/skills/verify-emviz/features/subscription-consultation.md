@@ -32,6 +32,19 @@ The test retains screenshots, accessibility snapshots, and `verification.json`
 in `EMVIZ_EVIDENCE_DIR`. Keep that directory outside the checkout. The test
 stops its server and Agent and deletes its disposable project.
 
+## A shared Agent after a superseded or unusable answer
+
+```sh
+pnpm --filter emviz exec vitest run src/consultationAgentRun.test.ts
+```
+
+On Linux with a static C toolchain and Landlock ABI 3+, this runs the real
+`consult-agent` loop and sandbox against the consultation server. A static mock
+model answers. The test asks again or discards while an answer is outstanding,
+sends prose and a refused JSON shape, and checks that the next question is
+answered. It passed ten consecutive runs on 2026-12-24 on Linux (WSL2). It does
+not cover a failed Agent run, which still stops the Agent.
+
 ## Apply the saved draft
 
 On Linux with local ext4, after building the CLI, run:
