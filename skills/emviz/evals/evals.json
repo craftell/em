@@ -209,6 +209,12 @@
       "prompt": "Show the confirmation examples for two occurrences of the same slice.",
       "expected_output": "Explains the scene-specific cards and Details, including omitted and empty assignments, and does not claim GWT is executed.",
       "files": []
+    },
+    {
+      "id": 36,
+      "prompt": "I started consulting on the second named cart scenario in one scene, selected a different scene, and saved a suggested line value. Can you apply the draft to YAML and assume the other scene is the target now?",
+      "expected_output": "Explains that the original scenario and scene stay pinned, Return to scenario restores them, and other scenes sharing the definition are listed. The scenario draft is read-only and cannot be applied to YAML. Distinguishes an older saved draft from a new proposal and does not use the normal feedback queue to apply it.",
+      "files": []
     }
   ]
 }

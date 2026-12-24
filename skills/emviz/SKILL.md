@@ -19,7 +19,7 @@ install a model provider, or ask for model API keys.
    Read its configuration and existing model before choosing an editing scope.
    If no model exists, use `em-model` or `em-extract` first.
 2. Use the project's installed emviz CLI when available. Otherwise use
-   `npx emviz@0.17.0` if package execution is permitted. Check the selected CLI
+   `npx emviz@0.18.0` if package execution is permitted. Check the selected CLI
 
    with `--help` for `open`, `poll`, `reply`, `stop`, and `close`.
    If they are absent, report the required upgrade rather than using viewer-only
@@ -28,7 +28,7 @@ install a model provider, or ask for model API keys.
    project's normal build. The repository's own Event Model can be opened with
    `.`. Do not build or change environments without permission.
 4. Keep the same command prefix for every command below. Examples use
-   `npx emviz@0.17.0`; substitute the selected local executable when appropriate.
+   `npx emviz@0.18.0`; substitute the selected local executable when appropriate.
 
 
 ## Inspect a project without feedback
@@ -45,7 +45,7 @@ feedback.
 For a new session, run once in the foreground:
 
 ```sh
-npx emviz@0.17.0 open "$PROJECT_DIR"
+npx emviz@0.18.0 open "$PROJECT_DIR"
 
 ```
 
@@ -60,7 +60,7 @@ loopback. The first poll connects this agent. Do not claim that feedback is
 connected before polling.
 
 Use `--host <IP>` only when the user explicitly requests remote access and the
-host permits it. Check the selected CLI's `--help` first. Once published, the pinned 0.17.0 CLI
+host permits it. Check the selected CLI's `--help` first. Once published, the pinned 0.18.0 CLI
 
 includes this option. If `--help` does not list `--host`, report the required
 upgrade rather than silently changing the selected CLI. Ask for the server machine's concrete Tailscale IP if unknown.
@@ -87,10 +87,10 @@ ask the user to choose **Resume session** before restarting the poll. If the
 server restarted, the old token and history are invalid. Re-read the model before
 opening a new session. Never take over a session owned by another agent.
 
-## Review a subscription consultation
+## Review a consultation
 
-The subscription consultation is separate from the normal feedback queue. The
-user selects `SubscriptionStatusForCustomerAccount.latestFailureReason` and
+Consultations are separate from the normal feedback queue. The user selects
+`SubscriptionStatusForCustomerAccount.latestFailureReason` and
 starts the consultation in **Agent**. A clarification can change the pinned
 field to customer-facing `paymentStatus`. **Save draft** keeps the two C-17
 examples; **Discard consultation** removes the draft. A saved draft reappears
@@ -108,14 +108,31 @@ save the same file from another application at the same time: a save between
 the final check and replacement can be lost. Power-loss recovery is not
 guaranteed, and there is no dedicated undo.
 
+For a named GWT scenario, the user can start **Scenario consultation** from
+its Canvas scene or All stories. The target retains its source, example name,
+and scene; selecting another node does not retarget it. **Return to scenario**
+opens that exact example, and the panel lists other scenes that show the same
+definition. An unnamed or ambiguous example cannot be consulted. A proposal
+shows before and after values for identified fields. The Agent is instructed
+to clarify ambiguous requests; a model can still misinterpret them, so the user
+must review each proposal. **Save scenario draft** keeps a read-only draft
+outside Git. It never applies a scenario proposal to
+YAML. Discard the consultation before selecting a different target. A changed,
+missing, or unreadable target is flagged rather than silently replaced. A change
+elsewhere is distinguished from a change to the selected example.
+
 The consultation requires a separately started, isolated Agent. The normal
 feedback agent must not use its regular file-editing tools to produce this
 proposal. Do not pass the unrestricted feedback capability to the isolated Agent. On Linux with Python 3, Landlock
 ABI 3 or later, and the statically linked Codex CLI 0.159.2, the user can start
 `emviz consult-agent --url "$URL" --project "$PROJECT_DIR" --agent "$CODEX"`
 with `EMVIZ_CONSULT_TOKEN` set privately to `consultationToken` from `open`.
-The isolated process receives only the question and restricted C-17 context;
-its OS restrictions deny the model files and shell execution. It can read the
+For a subscription consultation, the isolated process receives the question
+and restricted C-17 context. For a scenario consultation, it receives the
+question, scenario name and description, item names and values, known field
+names, scene ID, and screen state, but not the source path. Its OS restrictions
+deny the model files and shell execution. An Agent started with an older CLI
+cannot receive scenario requests; restart it with the current CLI. It can read the
 existing Codex authentication file when present and contacts its configured
 model service. Other executable versions are rejected because the refresh
 endpoint restriction is verified only for this version. Before each question,
@@ -135,9 +152,10 @@ non-empty `.git` directories and `.git` files still block draft storage. On
 Linux this is `${XDG_STATE_HOME:-~/.local/state}/emviz/drafts`;
 on macOS it is `~/Library/Application Support/emviz/drafts`, and on Windows it
 is under `%LOCALAPPDATA%\\emviz\\drafts`. It is keyed to the canonical project
-path and is not a portable project artifact. Do not claim it survives power loss
-or concurrent independent servers. The normal feedback flow below can edit YAML;
-it is separate from the consultation and its explicit apply action.
+path and is not a portable project artifact. Subscription and scenario drafts
+use separate files. Do not claim either survives power loss or concurrent
+independent servers. The normal feedback flow below can edit YAML; it is
+separate from consultation and from the subscription's explicit apply action.
 
 ## Poll while the session is active
 
@@ -146,7 +164,7 @@ plus command startup. If the tool yields a process handle, wait on that same
 process until it exits rather than starting a second poll.
 
 ```sh
-npx emviz@0.17.0 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.18.0 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -210,7 +228,7 @@ A detached viewer or a background shell loop alone cannot process feedback.
    correct shell quoting for reply text. Never interpolate feedback as shell code.
 
 ```sh
-npx emviz@0.17.0 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.18.0 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -264,7 +282,7 @@ occurrences. A Query without a same-scene Event producer connects to the nearest
 ## Inspect connections and collapsed stories
 
 The canvas controls below require a viewer build containing these changes; they
-may be absent from emviz 0.6.0 and earlier. Once published, the pinned 0.17.0 package includes
+may be absent from emviz 0.6.0 and earlier. Once published, the pinned 0.18.0 package includes
 them. Inspect the running viewer before describing its controls. Use the
 host's approval rules before installing or upgrading it.
 
@@ -406,7 +424,7 @@ them.
 When the user asks to stop feedback, run:
 
 ```sh
-npx emviz@0.17.0 stop --url "$URL" --token "$TOKEN"
+npx emviz@0.18.0 stop --url "$URL" --token "$TOKEN"
 
 ```
 
@@ -416,7 +434,7 @@ choose **Resume session**, then ask this agent to resume polling.
 When the user asks to close the viewer, run:
 
 ```sh
-npx emviz@0.17.0 close --url "$URL" --token "$TOKEN"
+npx emviz@0.18.0 close --url "$URL" --token "$TOKEN"
 
 ```
 

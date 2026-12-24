@@ -1,0 +1,53 @@
+# Scenario consultation
+
+## Sub-features
+
+- Pin a named scenario to its source and, when selected, its scene.
+- Show a clarification or field-level before/after proposal without editing YAML.
+- Save, restore and discard a draft separately from subscription consultation.
+- Distinguish changes elsewhere from changes to, or loss of, the target.
+
+## How to get to it (user POV)
+
+In CLI Current, select a named GWT scenario and open **Agent**. Choose **Start
+scenario consultation**. Choose another scenario and use **Return to scenario**
+to recover the original selection. Ask a question and save a proposed draft.
+The panel says which information goes to the isolated Agent. Scenario drafts
+have no Apply to YAML action.
+
+## Driving it with Chromium
+
+From the repository root, with Node, pnpm and Playwright Chromium available:
+
+```sh
+pnpm build
+EMVIZ_EVIDENCE_DIR="$EVIDENCE_DIR" node --test packages/app/tests/example-consultation.browser.mjs
+```
+
+The test starts the built CLI with a disposable cart model and uses Chromium to
+select the second scenario in the second of two scenes. A deterministic client
+answers through the consultation Agent protocol; it is not the isolated Agent
+runner or a real model service. The test changes the selection, returns to the
+original scene and scenario, displays a clarification and a proposal, saves a
+draft, and verifies that a newer unsaved proposal is not labeled saved. It
+restarts the CLI, restores the saved proposal, edits another scenario and then
+the selected scenario, checks both warnings, discards, and checks YAML bytes.
+It repeats the journey at 1440px and 390px, checking that the narrow panel has
+room for its contents and that the comparison and warning can be scrolled into
+view. The narrow consultation panel uses more height, leaving less Canvas space.
+Screenshots and accessibility snapshots are retained in `EMVIZ_EVIDENCE_DIR`;
+the test stops its CLI and removes its disposable project.
+
+A pre-review run passed with Linux and Chromium. It does not establish an
+independent review, a real model-service response, another browser or OS,
+physical-device behavior, concurrent saves, or power-loss recovery. The Skill
+eval cases are authored examples, not agent evaluations that ran.
+
+## Gotchas
+
+Use a new project and state directory for each run. Do not attach to an existing
+user session or send a real model request without its required permission. An
+older Agent does not receive scenario jobs; start the current CLI's Agent. The
+scenario's source path is not sent in the Agent request. If the selected example
+changed, was removed, or cannot be read, do not treat its saved comparison as
+current or silently replace the target.
