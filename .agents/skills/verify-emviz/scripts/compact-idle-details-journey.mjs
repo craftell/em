@@ -201,7 +201,7 @@ async function search(page, text, type) {
 const toggle = (page) => page.locator(".inspector-toggle");
 const expanded = (page) => toggle(page).getAttribute("aria-expanded");
 
-/** The lowest PlaceOrder card, the reject step's, which the opened panel covers. */
+/** Every PlaceOrder card, lowest first. The first is the reject step's, which the opened panel covers. */
 const commandCards = (page) => page.evaluate(() => [...document.querySelectorAll(".react-flow__node")]
   .filter((node) => node.querySelector(".em-node-command")?.textContent.includes("PlaceOrder"))
   .sort((a, b) => b.getBoundingClientRect().top - a.getBoundingClientRect().top)
