@@ -23,6 +23,11 @@ int main(int argc, char **argv) {
   input[size] = 0;
   if (!getenv("CODEX_REFRESH_TOKEN_URL_OVERRIDE")) puts("OK");
   else if (strstr(input, "ANSWER-PROSE")) puts("Sure, here is the answer.");
+  else if (strstr(input, "ANSWER-OVERSIZED")) {
+    fputs("{\\"kind\\":\\"", stdout);
+    for (int i = 0; i < 40000; i++) putchar('a');
+    puts("\\"}");
+  }
   else if (strstr(input, "ANSWER-OTHER-SHAPE")) puts("{\\"kind\\":\\"proposal\\",\\"cases\\":[]}");
   else puts("{\\"kind\\":\\"clarification\\",\\"audience\\":\\"customer-or-support\\"}");
   return 0;
@@ -30,14 +35,14 @@ int main(int argc, char **argv) {
 `;
 
 type Act = "nothing" | "ask again" | "discard";
-type Case = { answer: "usable" | "ANSWER-PROSE" | "ANSWER-OTHER-SHAPE"; act: Act; before: "reply" | "fail" };
+type Case = { answer: "usable" | "ANSWER-PROSE" | "ANSWER-OTHER-SHAPE" | "ANSWER-OVERSIZED"; act: Act; before: "reply" | "fail" };
 
 const acts: Act[] = ["ask again", "discard"];
 // Every point at which the user can act while the Agent still owes the server a request for one question.
 const cases: Case[] = [
   { answer: "usable", act: "nothing", before: "reply" },
   ...acts.map((act): Case => ({ answer: "usable", act, before: "reply" })),
-  ...(["ANSWER-PROSE", "ANSWER-OTHER-SHAPE"] as const).flatMap((answer): Case[] => [
+  ...(["ANSWER-PROSE", "ANSWER-OTHER-SHAPE", "ANSWER-OVERSIZED"] as const).flatMap((answer): Case[] => [
     { answer, act: "nothing", before: "reply" },
     ...acts.flatMap((act): Case[] => [{ answer, act, before: "reply" }, { answer, act, before: "fail" }])
   ])
@@ -59,7 +64,9 @@ it.skipIf(process.platform !== "linux")("keeps the consultation Agent answering 
 
   const handler = consultationHandler(project, "test-token", path.join(root, "state"));
   let interrupt: { route: string; act: () => Promise<void> } | undefined;
+  const replyStatuses: number[] = [];
   const server = http.createServer((req, res) => {
+    if (req.url === "/api/consultation/agent/reply") res.once("finish", () => replyStatuses.push(res.statusCode));
     const due = interrupt && req.url === interrupt.route ? interrupt : undefined;
     if (due) interrupt = undefined;
     void (async () => { await due?.act(); await handler(req, res); })();
@@ -102,6 +109,7 @@ it.skipIf(process.platform !== "linux")("keeps the consultation Agent answering 
   await start();
   for (const item of cases) {
     const name = `${item.answer}, ${item.act} before the ${item.before}`;
+    replyStatuses.length = 0;
     let acted: Promise<void> | undefined;
     if (item.act !== "nothing") {
       let done = () => {};
@@ -122,5 +130,6 @@ it.skipIf(process.platform !== "linux")("keeps the consultation Agent answering 
       await ask("The next question.");
     }
     expect(await replyKind(), name).toBe("clarification");
+    if (item.answer === "ANSWER-OVERSIZED") expect(replyStatuses, name).toEqual([413, 200]);
   }
 });
