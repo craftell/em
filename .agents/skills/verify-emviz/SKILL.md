@@ -247,7 +247,7 @@ Each successful run must retain:
 - Screenshots before feedback submission, while working, after replies, in diff views, after stop, and in the standalone export.
 - Matching ARIA snapshots and a Chromium video under `video/`.
 - `trace.zip` with user actions and resulting browser state.
-- `terminal.json` with commands, standard output, standard error, and exit codes. Token strings are redacted.
+- `terminal.json` with commands, standard output, standard error, and exit codes. Redact both session and consultation tokens, including in the output from `open`.
 - Canonical slice YAML before edits, after each reply, and after the later manual edit.
 - `doctor.json`, `diffs.json`, the exported HTML, and `verification.json`.
 
@@ -276,7 +276,13 @@ node packages/cli/dist/index.js close --url "$URL" --token "$TOKEN"
 
 Confirm that the owned URL no longer answers. Remove only the fixture directory you created. Do not kill processes by name, reset the repository, or delete the evidence directory.
 
-If the test reports a cleanup error, retain the project path and owned PID from `doctor.json`. Resolve that exact instance before rerunning. A failed cleanup remains a failed verification.
+Wrap CLI close calls with `closeVerificationSession` from
+[`scripts/verify-emviz-session.mjs`](../../../scripts/verify-emviz-session.mjs).
+The error reports the owned PID and an exit code, signal, or missing exit status.
+Do not print the original subprocess error or command line.
+
+If the test reports a cleanup error, retain the fixture path and the owned PID.
+Resolve that exact instance before rerunning. A failed cleanup remains a failed verification.
 
 ## Helpers
 

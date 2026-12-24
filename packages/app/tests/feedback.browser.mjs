@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { promisify } from "node:util";
 import { chromium } from "playwright";
+import { closeVerificationSession, rememberSessionSecrets } from "../../../scripts/verify-emviz-session.mjs";
 
 const execute = promisify(execFile);
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -86,10 +87,7 @@ test("a user sends feedback to an external agent and reviews persistent file edi
       const result = await execute(command, args, { cwd: projectRoot, timeout, maxBuffer: 2 * 1024 * 1024 });
       stdout = result.stdout;
       stderr = result.stderr;
-      try {
-        const parsed = JSON.parse(stdout);
-        if (typeof parsed.token === "string") secrets.add(parsed.token);
-      } catch {}
+      rememberSessionSecrets(stdout, secrets);
       return stdout;
     } catch (error) {
       stdout = error.stdout ?? "";
@@ -230,7 +228,7 @@ test("a user sends feedback to an external agent and reviews persistent file edi
 
   async function closeServer() {
     if (!session || serverClosed) return;
-    await cli("close", ...credentials());
+    await closeVerificationSession(session.pid, () => cli("close", ...credentials()));
     await waitFor(async () => {
       try {
         await fetch(apiUrl("/api/session"), { signal: AbortSignal.timeout(500) });

@@ -13,6 +13,7 @@ import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { chromium } from "playwright";
+import { closeVerificationSession } from "../../../../scripts/verify-emviz-session.mjs";
 import { orderingFiles } from "../../../../packages/app/tests/fixtures/ordering.mjs";
 
 const execute = promisify(execFile);
@@ -422,10 +423,9 @@ try {
   await browser?.close().catch((error) => { console.error(error); process.exitCode = 1; });
   let closed = true;
   for (const session of sessions) {
-    await cli("close", "--url", session.url, "--token", session.token).catch((error) => {
+    await closeVerificationSession(session.pid, () => cli("close", "--url", session.url, "--token", session.token)).catch((error) => {
       closed = false;
-      // The message quotes the command line, which holds the session token.
-      console.error(`close failed for pid ${session.pid}: exit ${error.code ?? error.signal}`);
+      console.error(error.message);
       process.exitCode = 1;
     });
   }

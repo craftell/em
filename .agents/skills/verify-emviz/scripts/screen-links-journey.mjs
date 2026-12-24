@@ -9,6 +9,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { chromium } from "playwright";
+import { closeVerificationSession, rememberSessionSecrets } from "../../../../scripts/verify-emviz-session.mjs";
 
 const execute = promisify(execFile);
 const here = dirname(fileURLToPath(import.meta.url));
@@ -34,6 +35,7 @@ async function run(command, args, cwd) {
   let code = 0;
   try {
     ({ stdout, stderr } = await execute(command, args, { cwd, timeout: 60_000, maxBuffer: 4 * 1024 * 1024 }));
+    rememberSessionSecrets(stdout, secrets);
     return stdout;
   } catch (error) {
     ({ stdout = "", stderr = "", code = 1 } = error);
@@ -153,9 +155,9 @@ async function search(page, label, type) {
 
 async function closeSession() {
   if (!session) return;
-  const { url, token } = session;
+  const { url, token, pid } = session;
+  await closeVerificationSession(pid, () => run(process.execPath, [cli, "close", "--url", url, "--token", token], projectRoot));
   session = undefined;
-  await run(process.execPath, [cli, "close", "--url", url, "--token", token], projectRoot);
   await waitFor(async () => fetch(url, { signal: AbortSignal.timeout(500) }).then(() => false, () => true), "the owned server must stop");
 }
 
@@ -191,7 +193,6 @@ try {
   for (const name of ["Register", "Profile", "Retired", "Javascript", "System"]) await copyFile(join(projectRoot, slicePath(name)), join(evidence, "fixture", name + ".slice.yaml"));
 
   session = JSON.parse(await run(process.execPath, [cli, "open", projectRoot], projectRoot));
-  secrets.add(session.token);
   const doctor = await execute(process.execPath, [join(here, "doctor.mjs"), session.url, projectRoot, String(session.pid)],
     { env: { ...process.env, EMVIZ_TOKEN: session.token } });
   await writeFile(join(evidence, "doctor.json"), redact(doctor.stdout));
@@ -401,7 +402,7 @@ try {
   if (!cleanupErrors.length) await rm(projectRoot, { recursive: true, force: true });
   await writeFile(join(evidence, "terminal.json"), JSON.stringify(transcript, null, 2));
   await writeFile(join(evidence, "verification.json"), JSON.stringify({
-    runId, revision: (await execute("git", ["rev-parse", "HEAD"], { cwd: repo })).stdout.trim(), passed, checks, pageErrors,
+    runId, revision: (await execute("git", ["rev-parse", "HEAD"], { cwd: repo })).stdout.trim(), passed: passed && !cleanupErrors.length, checks, pageErrors,
     destinationRequests: destinationRequests.length, cleanupErrors, projectRoot: cleanupErrors.length ? projectRoot : "removed", failure: failure && String(failure.stack ?? failure)
   }, null, 2));
   console.log("evidence: " + evidence);

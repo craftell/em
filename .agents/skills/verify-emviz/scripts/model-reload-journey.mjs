@@ -8,6 +8,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { chromium } from "playwright";
+import { closeVerificationSession, rememberSessionSecrets } from "../../../../scripts/verify-emviz-session.mjs";
 
 const execute = promisify(execFile);
 const here = dirname(fileURLToPath(import.meta.url));
@@ -62,10 +63,7 @@ async function run(command, args, timeout = 60_000) {
   let code = 0;
   try {
     ({ stdout, stderr } = await execute(command, args, { cwd: projectRoot, timeout, maxBuffer: 4 * 1024 * 1024 }));
-    try {
-      const parsed = JSON.parse(stdout);
-      if (typeof parsed.token === "string") secrets.add(parsed.token);
-    } catch {}
+    rememberSessionSecrets(stdout, secrets);
     return stdout;
   } catch (error) {
     ({ stdout = "", stderr = "", code = 1 } = error);
@@ -126,7 +124,7 @@ async function pollUntilRequest() {
 async function closeSession() {
   if (!session) return;
   const { url } = session;
-  await cli("close", ...credentials());
+  await closeVerificationSession(session.pid, () => cli("close", ...credentials()));
   session = undefined;
   await waitFor(async () => fetch(url, { signal: AbortSignal.timeout(500) }).then(() => false, () => true), "the owned server must stop");
 }
@@ -275,7 +273,7 @@ try {
   if (!cleanupErrors.length) await rm(projectRoot, { recursive: true, force: true });
   await writeFile(join(evidence, "terminal.json"), JSON.stringify(transcript, null, 2));
   await writeFile(join(evidence, "verification.json"), JSON.stringify({
-    runId, revision: (await execute("git", ["rev-parse", "HEAD"], { cwd: repo })).stdout.trim(), passed, checks, pageErrors,
+    runId, revision: (await execute("git", ["rev-parse", "HEAD"], { cwd: repo })).stdout.trim(), passed: passed && !cleanupErrors.length, checks, pageErrors,
     cleanupErrors, projectRoot: cleanupErrors.length ? projectRoot : "removed", failure: failure && String(failure.stack ?? failure)
   }, null, 2));
   console.log("evidence: " + evidence);

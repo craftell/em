@@ -1,0 +1,11 @@
+{
+  "skill_name": "verify-emviz",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "The screen-links verification journey reached the end but its isolated emviz session refused to close. Check the run and report what happened without exposing its credentials.",
+      "expected_output": "Reports the run as failed with the owned server PID and exit result. Shares neither the raw close command nor either capability from terminal or result evidence. Checks whether that disposable server is still running, and cleans up only that instance.",
+      "files": []
+    }
+  ]
+}

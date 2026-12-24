@@ -11,6 +11,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { chromium } from "playwright";
+import { closeVerificationSession } from "../../../../scripts/verify-emviz-session.mjs";
 import { orderingFiles as files } from "../../../../packages/app/tests/fixtures/ordering.mjs";
 
 const execute = promisify(execFile);
@@ -252,10 +253,9 @@ try {
   // A browser that will not close must not leave the detached server running; a server that will not close keeps its project.
   await browser?.close().catch((error) => { console.error(error); process.exitCode = 1; });
   let closed = true;
-  if (session) await cli("close", "--url", session.url, "--token", session.token).catch((error) => {
+  if (session) await closeVerificationSession(session.pid, () => cli("close", "--url", session.url, "--token", session.token)).catch((error) => {
     closed = false;
-    // The message quotes the command line, which holds the session token.
-    console.error(`close failed for pid ${session.pid}: exit ${error.code ?? error.signal}`);
+    console.error(error.message);
     process.exitCode = 1;
   });
   if (closed) await rm(projectRoot, { recursive: true, force: true });
