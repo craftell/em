@@ -40,7 +40,9 @@ export function consultationHandler(project: string, token: string, directory?: 
         return true;
       }
       if (url.pathname.startsWith("/api/consultation/example/")) {
-        switch (url.pathname.slice("/api/consultation/example/".length)) {
+        const operation = url.pathname.slice("/api/consultation/example/".length);
+        if (operation === "message" || operation === "save" || operation === "discard") example().assertVersion(body.version);
+        switch (operation) {
           case "start":
             if ((body.occurrenceId !== null && typeof body.occurrenceId !== "string") || typeof body.sourcePath !== "string" || typeof body.name !== "string" || typeof body.revision !== "string") throw new FeedbackError(400, "Select a current scenario.");
             example().start({ occurrenceId: body.occurrenceId, sourcePath: body.sourcePath, name: body.name }, body.revision);

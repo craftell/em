@@ -35,7 +35,7 @@ export class ExampleConsultation {
     if (snapshot.revision !== revision) throw new FeedbackError(409, "The model changed before consultation started.");
     const target = resolveExample(snapshot.project, ref);
     if (target.status === "broken") throw new FeedbackError(409, `The scenario could not be located uniquely (${target.reason}).`);
-    this.active = { id: randomUUID(), ref, context: target.context, basedOn: { model: canonicalYamlRevision(snapshot.files), target: contextDigest(target.context) }, generation: 0, question: "" };
+    this.active = { id: randomUUID(), ref, context: target.context, basedOn: { model: canonicalYamlRevision(snapshot.files), target: contextDigest(target.context), definitions: contextDigest(target.definitions) }, generation: 0, question: "" };
   }
 
   ask(message: string): void {
@@ -77,6 +77,16 @@ export class ExampleConsultation {
 
   discard(): void { this.store.discard(); this.active = undefined; }
 
+  assertVersion(version: unknown): void {
+    if (typeof version !== "string" || version !== this.version()) throw new FeedbackError(409, "The consultation changed. Review the current scenario before continuing.");
+  }
+
+  private version(): string {
+    const active = this.active;
+    const saved = this.store.load();
+    return JSON.stringify({ active: active && { id: active.id, generation: active.generation, result: active.result }, saved: saved?.id });
+  }
+
   view() {
     const active = this.active;
     const draft = this.store.load();
@@ -84,6 +94,7 @@ export class ExampleConsultation {
     const now = current ? this.now() : undefined;
     const located = now && current ? resolveExample(now.project, current.ref) : undefined;
     return {
+      version: this.version(),
       active: active ? { ref: active.ref, context: active.context, generation: active.generation, pending: Boolean(active.question && !active.result), result: active.result, freshness: freshness(active.basedOn, active.ref, now) } : undefined,
       saved: draft ? { ref: draft.ref, context: draft.context, text: draft.text, changes: draft.changes, freshness: freshness(draft.basedOn, draft.ref, now) } : undefined,
       alsoShownIn: located?.status === "resolved" ? located.alsoShownIn : []

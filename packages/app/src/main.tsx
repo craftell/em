@@ -1551,7 +1551,7 @@ function FlowWorkspace() {
     // Only the first scenario of a slice owns the visible card. Travel to that card while selecting the exact scenario.
     const card = destination.kind === "scene" && target?.hidden && target.data.projectNode.type === "gwt" ? nodes.find((node) => !node.hidden && node.data.projectNode.type === "gwt" && node.data.projectNode.occurrenceId === destination.occurrenceId && node.data.projectNode.sourcePath === target.data.projectNode.sourcePath) : target;
     const producerNode = destination.kind === "event" ? nodes.find((node) => node.id === destination.producer.commandId) : undefined;
-    const sceneSlice = destination.kind === "scene" ? nodes.find((node) => node.data.projectNode.type === "slice" && node.data.projectNode.occurrenceId === destination.occurrenceId) : undefined;
+    const sceneSlice = destination.kind === "scene" ? nodes.find((node) => node.data.projectNode.type === "slice" && node.data.projectNode.occurrenceId === destination.occurrenceId && (target?.data.projectNode.type !== "gwt" || node.data.projectNode.sourcePath === target.data.projectNode.sourcePath)) : undefined;
     if (destination.kind !== "overview" && (!card || card.hidden || (destination.kind === "event" && (!producerNode || producerNode.hidden)) || (destination.kind === "scene" && (!sceneSlice || sceneSlice.hidden)))) {
       setTravelNotice("The destination is unavailable or hidden by the Actor filter. Clear the filter to open it.");
       return;
@@ -1572,10 +1572,25 @@ function FlowWorkspace() {
     }
   };
 
+  const pendingScenarioReturn = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (timelineId || !pendingScenarioReturn.current) return;
+    const id = pendingScenarioReturn.current;
+    pendingScenarioReturn.current = undefined;
+    focusNode(id, true, true);
+  }, [timelineId, flow.nodes, focusNode]);
+
   const returnToScenario = (ref: { occurrenceId: string | null; sourcePath: string; name: string }) => {
     const matches = project?.nodes.filter((node) => node.type === "gwt" && node.sourcePath === ref.sourcePath && node.sourceName === ref.name) ?? [];
     if (matches.length !== 1) { setTravelNotice("The scenario could not be located uniquely."); return; }
-    if (ref.occurrenceId === null) { focusNode(matches[0].id, true, true); return; }
+    if (ref.occurrenceId === null) {
+      if (timelineId) {
+        pendingScenarioReturn.current = matches[0].id;
+        setTimelineId(undefined);
+        setTravelNotice(undefined);
+      } else focusNode(matches[0].id, true, true);
+      return;
+    }
     const timeline = project?.timelines?.find((item) => item.steps.some((step) => step.occurrenceId === ref.occurrenceId));
     if (!timeline) { setTravelNotice("The original scene no longer exists."); return; }
     travelTo({ kind: "scene", timelineId: timeline.id, occurrenceId: ref.occurrenceId, canonicalNodeId: matches[0].id });

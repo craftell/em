@@ -123,8 +123,9 @@ for (const width of [1440, 390]) test(`approved Canvas consultation keeps a spec
     await summaries.nth(1).getByRole("button", { name: scenario, exact: true }).click();
     await page.getByRole("tab", { name: "Agent", exact: true }).click();
     const panel = page.getByRole("region", { name: "Scenario consultation" });
-    await panel.getByRole("button", { name: "Start scenario consultation" }).click();
+    await panel.getByRole("button", { name: "Start scenario consultation" }).evaluate((button) => { button.click(); button.click(); });
     await panel.getByText("Consulting", { exact: false }).waitFor();
+    assert.equal(await panel.getByRole("alert").count(), 0);
     await panel.getByRole("heading", { name: "Scenario at consultation start" }).waitFor({ timeout: 5000 });
     assert.equal(await panel.getByText("Your message, the scenario name and description, item names, types, positions and values, known field names, scene ID and screen state are sent to the model service through the isolated Agent. After a clarification, your next message also includes the previous message and the Agent's question. The scenario's source file path is not included automatically.", { exact: true }).count(), 1);
     const selectedLine = "      - { name: ItemAdded, type: event, fields: 'lineId: L1' }\n      - { name: ItemAdded, type: event, fields: 'lineId: L2' }";
@@ -156,10 +157,11 @@ for (const width of [1440, 390]) test(`approved Canvas consultation keeps a spec
     const sent = page.waitForResponse((response) => response.url().endsWith("/api/consultation/example/message") && response.request().method() === "POST");
     await panel.getByRole("button", { name: "Ask about scenario" }).focus();
     await page.keyboard.press("Enter");
-    assert.equal((await sent).status(), 200);
+    assert.equal((await sent).status(), 409);
     await releasePoll();
+    await panel.getByText("Which line should be removed?", { exact: true }).waitFor();
+    await panel.getByRole("button", { name: "Ask about scenario" }).click();
     await panel.getByText("Waiting for the isolated Agent.", { exact: false }).waitFor();
-    assert.equal(await panel.getByText("Which line should be removed?", { exact: true }).count(), 0);
     await answer({ kind: "reply", text: "Line L1 remains." }, { question: "Which line should be removed?", clarification: "Which line should be removed?" });
     await panel.getByText("Line L1 remains.", { exact: true }).waitFor();
     await panel.getByLabel("Message about this scenario").fill("Remove one of the cart lines.");
@@ -214,6 +216,16 @@ for (const width of [1440, 390]) test(`approved Canvas consultation keeps a spec
     await page.getByRole("button", { name: "Discard scenario consultation" }).click();
     await page.getByRole("heading", { name: "Last saved draft" }).waitFor({ state: "hidden" });
     assert.equal(await readFile(join(project, slice), "utf8"), changed);
+    await timeline.selectOption("");
+    await page.locator(".em-node-gwt").first().getByRole("button", { name: scenario, exact: true }).click();
+    await panel.getByRole("button", { name: "Start scenario consultation" }).click();
+    await panel.getByText("Consulting", { exact: false }).waitFor();
+    await timeline.selectOption(timelineId);
+    await panel.getByRole("button", { name: "Return to scenario" }).click();
+    await page.waitForFunction(() => document.querySelector('select[aria-label="Timeline"]')?.value === "");
+    assert.equal(await timeline.inputValue(), "");
+    await page.locator(".em-node-gwt").first().getByRole("button", { name: scenario, exact: true }).waitFor();
+    assert.equal(await page.locator(".em-node-gwt").first().getByRole("button", { name: scenario, exact: true }).getAttribute("aria-current"), "true");
   } catch (error) {
     if (page) await capture("failure").catch(() => {});
     throw error;

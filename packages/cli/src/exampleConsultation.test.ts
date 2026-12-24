@@ -92,7 +92,7 @@ describe("target", () => {
 });
 
 describe("freshness", () => {
-  const basedOn = { model: now.revision, target: contextDigest(context(removeRef).context) };
+  const basedOn = { model: now.revision, target: contextDigest(context(removeRef).context), definitions: contextDigest(context(removeRef).definitions) };
   const edit = (name: string, from: string, to: string) => { const next = { ...base, [name]: base[name].replace(from, to) }; if (next[name] === base[name]) throw new Error("edit did not match"); return load(next); };
   it.each([
     ["no edit", (): Loaded => now, { state: "current" }],
@@ -264,8 +264,9 @@ it("HTTP: both consultations coexist and an old Agent never receives a scenario 
     const query = snapshot.project.nodes.find((node) => node.label === "SubscriptionStatusForCustomerAccount")!;
     expect((await call("/start", { nodeId: query.id, revision: snapshot.revision, field: "latestFailureReason" })).status).toBe(409);
     const sourcePath = "event-model/features/subscription-checkout/collect-payment/collect-payment.slice.yaml";
-    expect((await call("/example/start", { occurrenceId: null, sourcePath, name: "Card declined", revision: snapshot.revision })).status).toBe(200);
-    expect((await call("/example/message", { message: "Show why it failed" })).status).toBe(200);
+    const started = await call("/example/start", { occurrenceId: null, sourcePath, name: "Card declined", revision: snapshot.revision });
+    expect(started.status).toBe(200);
+    expect((await call("/example/message", { message: "Show why it failed", version: started.body.version })).status).toBe(200);
     expect((await call("/agent/poll", undefined, true)).body.status).toBe("timeout");
     const job = (await call("/agent/poll?accepts=example", undefined, true)).body.request;
     expect(JSON.stringify(job)).not.toContain(sourcePath); expect(JSON.stringify(job)).not.toContain(realProject);
@@ -274,10 +275,22 @@ it("HTTP: both consultations coexist and an old Agent never receives a scenario 
     expect((await call("/agent/fail", { kind: "example", job: job.job, generation: job.generation, reason: "unexpected" }, true)).status).toBe(400);
     expect(await reply(null)).toEqual({ status: 200, body: { status: "rejected" } });
     expect(await reply(null)).toEqual({ status: 200, body: { status: "expired" } });
-    await call("/example/message", { message: "again" });
+    expect((await call("/example/message", { message: "unseen answer", version: started.body.version })).status).toBe(409);
+    const reviewed = (await call("/example")).body;
+    await call("/example/message", { message: "again", version: reviewed.version });
     const next = (await call("/agent/poll?accepts=example", undefined, true)).body.request;
     expect((await reply(proposal(change("then", 0, "event", "PaymentFailed", "reason", undefined, "card_declined")), next)).body).toEqual({ status: "accepted" });
-    expect((await call("/example/save", {})).status).toBe(200);
+    const proposed = (await call("/example")).body;
+    expect((await call("/example/save", { version: proposed.version })).status).toBe(200);
+    expect((await call("/example/discard", { version: started.body.version })).status).toBe(409);
+    const savedVersion = (await call("/example")).body.version;
+    expect((await call("/example/discard", { version: savedVersion })).status).toBe(200);
+    const replacement = await call("/example/start", { occurrenceId: null, sourcePath, name: "Card declined", revision: snapshot.revision });
+    expect(replacement.status).toBe(200);
+    for (const route of ["message", "save", "discard"]) {
+      expect((await call(`/example/${route}`, { version: savedVersion, message: "Change this example" })).status).toBe(409);
+    }
+    expect((await call("/agent/poll?accepts=example", undefined, true)).body.status).toBe("timeout");
     expect((await call("")).body).toEqual(subscriptionBefore);
     expect(store.load()).toEqual(draft);
     expect(fs.readdirSync(state).map((name) => name.replace(/^[0-9a-f]{64}/, "")).sort()).toEqual([".example.json", ".json"]);

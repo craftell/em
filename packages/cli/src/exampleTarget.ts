@@ -8,13 +8,13 @@ export type ItemRef = { section: "given" | "when" | "then"; index: number; type:
 export type ExampleItem = ItemRef & { knownFields: string[]; values: Record<string, Scalar> | "unreadable" };
 export type ExampleContext = { scene: { occurrenceId: string; state?: ScreenState } | null; name: string; description?: string; items: ExampleItem[] };
 export type TargetProblem = "scene-not-found" | "not-shown-in-scene" | "unknown-scenario" | "ambiguous-scenario";
-export type Resolution = { status: "resolved"; context: ExampleContext; alsoShownIn: string[] } | { status: "broken"; reason: TargetProblem };
+export type Resolution = { status: "resolved"; context: ExampleContext; definitions: unknown[]; alsoShownIn: string[] } | { status: "broken"; reason: TargetProblem };
 export type Change = ItemRef & { field: string; before?: Scalar; after: Scalar };
 export type Outcome = { kind: "reply" | "clarification"; text: string } | { kind: "unsupported" } | { kind: "proposal"; text: string; changes: Change[] } | { kind: "rejected"; reason: string };
 
 const sections = ["given", "when", "then"] as const;
 const text = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
-const scalar = (value: unknown): value is Scalar => value === null || ["string", "number", "boolean"].includes(typeof value);
+const scalar = (value: unknown): value is Scalar => value === null || typeof value === "string" || typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value));
 const record = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const keys = (value: Record<string, unknown>, required: string[], optional: string[] = []) => required.every((key) => Object.hasOwn(value, key)) && Object.keys(value).every((key) => required.includes(key) || optional.includes(key));
 
@@ -44,9 +44,12 @@ export function resolveExample(project: EventModelProject, ref: ExampleRef): Res
     const definitions = (item.type === "command" ? slice.commands : item.type === "query" ? slice.queries : []).filter((entry) => entry.name === item.name);
     return definitions.length === 1 ? parseFieldNames(definitions[0].fields) : [];
   };
-  const items = sections.flatMap((section) => matches[0][section].map((item, index): ExampleItem => ({ section, index, type: item.type ?? "", name: item.name ?? "", knownFields: known(item), values: values(item.fields) })));
+  const entries = sections.flatMap((section) => matches[0][section]);
+  const definitions = entries.map((item) => item.type === "event" ? project.events.find((event) => event.name === item.name)?.fields : (item.type === "command" ? slice.commands : item.type === "query" ? slice.queries : []).filter((entry) => entry.name === item.name).map((entry) => entry.fields));
+  const items = sections.flatMap((section) => matches[0][section].map((item, index): ExampleItem => ({ section, index, type: item.type ?? "", name: item.name ?? "", knownFields: known(item), values: values(item.fields) })) );
   return {
     status: "resolved",
+    definitions,
     context: {
       scene: step ? { occurrenceId: step.occurrenceId, ...(step.screenState ? { state: step.screenState } : {}) } : null,
       name: ref.name, ...(matches[0].description ? { description: matches[0].description } : {}), items
@@ -57,16 +60,16 @@ export function resolveExample(project: EventModelProject, ref: ExampleRef): Res
 
 const canonical = (value: unknown): unknown => Array.isArray(value) ? value.map(canonical)
   : record(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : 1).map(([key, item]) => [key, canonical(item)])) : value;
-export const contextDigest = (context: ExampleContext): string => createHash("sha256").update(JSON.stringify(canonical(context))).digest("hex");
+export const contextDigest = (context: unknown): string => createHash("sha256").update(JSON.stringify(canonical(context))).digest("hex");
 
-export type BasedOn = { model: string; target: string };
+export type BasedOn = { model: string; target: string; definitions?: string };
 export type Freshness = { state: "current" | "changed-elsewhere" | "target-changed" | "unreadable" } | { state: "target-missing"; reason: TargetProblem };
 export function freshness(basedOn: BasedOn, ref: ExampleRef, now: { project: EventModelProject; revision: string } | undefined): Freshness {
   if (!now) return { state: "unreadable" };
   if (now.revision === basedOn.model) return { state: "current" };
   const target = resolveExample(now.project, ref);
   if (target.status === "broken") return { state: "target-missing", reason: target.reason };
-  return { state: contextDigest(target.context) === basedOn.target ? "changed-elsewhere" : "target-changed" };
+  return { state: contextDigest(target.context) === basedOn.target && basedOn.definitions === contextDigest(target.definitions) ? "changed-elsewhere" : "target-changed" };
 }
 
 export function readOutcome(context: ExampleContext, value: unknown): Outcome {

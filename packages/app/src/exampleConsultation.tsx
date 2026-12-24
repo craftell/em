@@ -11,6 +11,7 @@ type Freshness = { state: "current" | "changed-elsewhere" | "target-changed" | "
 type Context = { items: Item[]; scene: { occurrenceId: string; state?: { name: string } } | null };
 type Result = { kind: "reply" | "clarification"; text: string } | { kind: "unsupported" } | { kind: "rejected" | "error"; reason: string } | { kind: "proposal"; text: string; changes: Change[] };
 type View = {
+  version: string;
   active?: { ref: Ref; context: Context; pending: boolean; freshness: Freshness; result?: Result };
   saved?: { ref: Ref; context: Context; text: string; changes: Change[]; freshness: Freshness };
   alsoShownIn: string[];
@@ -103,18 +104,23 @@ function useExampleConsultation(enabled: boolean, token?: string, revision?: str
   const sequence = useRef(0);
   const readSequence = useRef(0);
   const actionsInFlight = useRef(0);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const [pending, setPending] = useState(false);
   const request = useCallback(async (route: string, body?: object) => {
     if (!enabled || !token) return;
     const action = body !== undefined;
-    if (!action && actionsInFlight.current) return;
+    if (actionsInFlight.current) return;
     const version = action ? ++sequence.current : sequence.current;
     const readVersion = action ? 0 : ++readSequence.current;
-    if (action) { actionsInFlight.current++; setError(undefined); }
+    if (action) { actionsInFlight.current++; setPending(true); setError(undefined); }
     const current = () => version === sequence.current && (action || (readVersion === readSequence.current && !actionsInFlight.current));
+    let refresh = false;
     try {
-      const response = await apiFetch("/api/consultation/example" + route, { method: action ? "POST" : "GET", headers: { "X-Emviz-Token": token, "Content-Type": "application/json" }, cache: "no-store", ...(action ? { body: JSON.stringify(body) } : {}) });
+      const payload = action && route !== "/start" ? { ...body, version: viewRef.current?.version } : body;
+      const response = await apiFetch("/api/consultation/example" + route, { method: action ? "POST" : "GET", headers: { "X-Emviz-Token": token, "Content-Type": "application/json" }, cache: "no-store", ...(action ? { body: JSON.stringify(payload) } : {}) });
       const result = await response.json();
-      if (!response.ok) throw new Error(typeof result.error === "string" ? result.error : "The consultation request failed.");
+      if (!response.ok) { refresh = action && response.status === 409; throw new Error(typeof result.error === "string" ? result.error : "The consultation request failed."); }
       if (current()) {
         setView(result as View);
         setError((previous) => action || previous?.source === "read" ? undefined : previous);
@@ -126,7 +132,11 @@ function useExampleConsultation(enabled: boolean, token?: string, revision?: str
         setError((previous) => !action && previous?.source === "action" ? previous : { source: action ? "action" : "read", message });
       }
     } finally {
-      if (action) actionsInFlight.current--;
+      if (action) {
+        actionsInFlight.current--;
+        setPending(false);
+        if (refresh) void request("");
+      }
     }
   }, [enabled, token]);
   useEffect(() => { void request(""); }, [request, revision, modelStale]);
@@ -138,11 +148,11 @@ function useExampleConsultation(enabled: boolean, token?: string, revision?: str
     poll();
     return () => { stopped = true; window.clearTimeout(timer); };
   }, [request, view?.active?.pending]);
-  return { view, message, setMessage, error, request };
+  return { view, message, setMessage, error, request, pending };
 }
 
 export function ExampleConsultationPanel({ enabled, token, revision, modelStale, node, occurrenceId, onReturn }: { enabled: boolean; token?: string; revision?: string; modelStale: boolean; node?: ProjectNode; occurrenceId?: string; onReturn: (ref: Ref) => void }) {
-  const { view, message, setMessage, error, request } = useExampleConsultation(enabled, token, revision, modelStale);
+  const { view, message, setMessage, error, request, pending } = useExampleConsultation(enabled, token, revision, modelStale);
   const { active, saved } = view ?? {};
   const target = active ?? saved;
   const selected = node?.type === "gwt" ? node : undefined;
@@ -150,7 +160,7 @@ export function ExampleConsultationPanel({ enabled, token, revision, modelStale,
   return <section className="consultation-panel scenario-consultation" aria-label="Scenario consultation">
     <h3>Scenario consultation</h3>
     <p>Read-only. Review a proposed change to one scenario. This never changes the YAML.</p>
-    {!target && selected ? <ScenarioSelection selected={selected} occurrenceId={occurrenceId} revision={revision} modelStale={modelStale} request={request} /> : null}
+    {!target && selected ? <ScenarioSelection selected={selected} occurrenceId={occurrenceId} revision={revision} modelStale={modelStale || pending} request={request} /> : null}
     {target ? <ScenarioTarget target={target} active={active} saved={saved} alsoShownIn={view?.alsoShownIn ?? []} onReturn={onReturn} message={message} onMessage={setMessage} request={request} /> : null}
     {error ? <p role="alert">{error.message}</p> : null}
   </section>;

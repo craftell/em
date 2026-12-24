@@ -117,7 +117,9 @@ shows before and after values for identified fields. The Agent is instructed
 to clarify ambiguous requests; a model can still misinterpret them, so the user
 must review each proposal. After the Agent asks for clarification, the next
 request includes only the preceding user message and the Agent's question as
-context. This exchange is held only for the active session. **Save scenario
+context. Only a clarification displayed before the message is included. Actions
+are rejected if the displayed consultation or proposal has changed; review the
+refreshed state before continuing. This exchange is held only for the active session. **Save scenario
 draft** keeps a read-only draft outside Git. The last saved comparison remains visible while a later question
 is pending or its response is not a proposal. It never applies a scenario proposal
 to YAML. Discard the consultation before selecting a different target. A changed,
