@@ -1,7 +1,7 @@
 # One-row Details panel on a narrow view
 
 The real-CLI journey passed on Linux with Chromium for emviz 0.19.0, compared
-with a build of 0.18.4. It does not cover physical phones, touch input, or other
+with a build of 0.18.5. It does not cover physical phones, touch input, or other
 browsers.
 
 ## How to get to it (user POV)
