@@ -251,6 +251,12 @@ try {
 } finally {
   // A browser that will not close must not leave the detached server running; a server that will not close keeps its project.
   await browser?.close().catch((error) => { console.error(error); process.exitCode = 1; });
-  if (session) await cli("close", "--url", session.url, "--token", session.token);
-  await rm(projectRoot, { recursive: true, force: true });
+  let closed = true;
+  if (session) await cli("close", "--url", session.url, "--token", session.token).catch((error) => {
+    closed = false;
+    // The message quotes the command line, which holds the session token.
+    console.error(`close failed for pid ${session.pid}: exit ${error.code ?? error.signal}`);
+    process.exitCode = 1;
+  });
+  if (closed) await rm(projectRoot, { recursive: true, force: true });
 }

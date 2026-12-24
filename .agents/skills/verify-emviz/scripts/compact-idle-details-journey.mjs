@@ -424,7 +424,8 @@ try {
   for (const session of sessions) {
     await cli("close", "--url", session.url, "--token", session.token).catch((error) => {
       closed = false;
-      console.error(`close failed for pid ${session.pid}: ${error.message}`);
+      // The message quotes the command line, which holds the session token.
+      console.error(`close failed for pid ${session.pid}: exit ${error.code ?? error.signal}`);
       process.exitCode = 1;
     });
   }
