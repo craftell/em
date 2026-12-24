@@ -144,7 +144,7 @@ test("approved request: trace removal to L1 and return to its scene", async () =
       assert.equal(await page.locator(".react-flow__edge.value-source").count(), 1, `source remains connected after collapsing ${step}`);
       assert.equal(await page.locator(".react-flow__edge.scene-branch").count(), 1);
     }
-    for (const lane of ["集約", "展開", "現行配置"]) {
+    for (const lane of ["集約", "展開", "レーンなし"]) {
       await page.getByRole("button", { name: lane, exact: true }).click();
       assert.equal(await page.locator(".react-flow__edge.value-source").count(), 1, `source remains connected in ${lane}`);
       assert.equal(await page.locator(".react-flow__edge.scene-branch").count(), 1);
@@ -220,7 +220,7 @@ test("approved request: navigate both outcomes; possible arrow clipping was not 
     await page.getByRole("button", { name: "Fit View", exact: true }).click();
     await waitForViewport(page);
     await conditionsInsideCanvas(page, 2);
-    for (const lane of ["集約", "展開", "現行配置"]) {
+    for (const lane of ["集約", "展開", "レーンなし"]) {
       const camera = await page.locator(".react-flow__viewport").getAttribute("style");
       await page.getByRole("button", { name: lane, exact: true }).click();
       await waitForViewport(page);
@@ -245,7 +245,7 @@ test("approved request: navigate both outcomes; possible arrow clipping was not 
         const paths = [...document.querySelectorAll('.react-flow__edge.scene-branch .react-flow__edge-path')].map((path) => path.getBoundingClientRect());
         return { canvas: { left: canvas.left, right: canvas.right, top: canvas.top, bottom: canvas.bottom }, nodeLeft: Math.min(...nodes.map((node) => node.left)), paths: paths.map(({ left, right, top, bottom }) => ({ left, right, top, bottom })) };
       });
-      if (lane !== "現行配置") assert.ok(bounds.nodeLeft >= bounds.canvas.left + 175, `lane gutter must remain visible: ${JSON.stringify(bounds)}`);
+      if (lane !== "レーンなし") assert.ok(bounds.nodeLeft >= bounds.canvas.left + 175, `lane gutter must remain visible: ${JSON.stringify(bounds)}`);
       assert.ok(bounds.paths.every((path) => path.left >= bounds.canvas.left - 1 && path.right <= bounds.canvas.right + 1 && path.top >= bounds.canvas.top - 1 && path.bottom <= bounds.canvas.bottom + 1), `branch arrows must fit: ${JSON.stringify(bounds)}`);
     }
     await page.setViewportSize({ width: 1440, height: 900 });

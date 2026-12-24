@@ -7,7 +7,7 @@ other browsers.
 ## How to get to it (user POV)
 
 In a window up to 850 pixels wide, open the Ordering timeline, press **Fit View**
-in **現行配置**, then select **集約**. At 390 × 844 pixels, Screens and Commands /
+in **レーンなし**, then select **集約**. At 390 × 844 pixels, Screens and Commands /
 Queries are readable without another action. **展開** and wider windows place
 names as before.
 

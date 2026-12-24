@@ -166,7 +166,7 @@ try {
     }
     return state;
   };
-  /** Switches from a fitted current layout and checks that neither camera nor selection moved. */
+  /** Switches from a fitted no-lane layout and checks that neither camera nor selection moved. */
   const switchTo = async (view, key) => {
     const before = await geometry(page);
     await layout(view);
@@ -194,7 +194,7 @@ try {
   await align("3-compact-fit");
   await unchanged("3-compact-fit");
 
-  await layout("現行配置");
+  await layout("レーンなし");
   await fit();
   await align("1-current-fit");
   await switchTo("展開", "4-expanded-switch");
@@ -204,7 +204,7 @@ try {
   await unchanged("5-expanded-fit");
 
   if (!recordOnly) {
-    await layout("現行配置");
+    await layout("レーンなし");
     await fit();
     await layout("集約");
     let index = 0;

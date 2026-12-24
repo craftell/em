@@ -103,7 +103,7 @@ test("approved scene examples retain their slice, selection, and camera", async 
     assert.equal(await viewport.getAttribute("style"), before);
     await summaries.nth(1).getByRole("button", { name: "Card declined" }).click();
     await panel.getByRole("heading", { name: "Card declined" }).waitFor();
-    for (const mode of ["集約", "展開", "現行配置"]) {
+    for (const mode of ["集約", "展開", "レーンなし"]) {
       await page.getByRole("button", { name: mode, exact: true }).click();
       assert.equal(await viewport.getAttribute("style"), before);
       assert.deepEqual(await positions(), beforePositions);
