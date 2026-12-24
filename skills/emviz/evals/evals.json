@@ -227,6 +227,12 @@
       "prompt": "I discarded a subscription consultation while the isolated Agent was still answering, then started a new one. Do I need to restart consult-agent?",
       "expected_output": "Explains that the running Agent drops the superseded answer and serves the next question, so no restart is needed. The same applies to a second question asked during an answer and to an answer that is not JSON. Says to check the Agent process and sign-in if the run itself failed.",
       "files": []
+    },
+    {
+      "id": 39,
+      "prompt": "The Agent gave a 40 KB JSON reply in a subscription consultation. The panel says it couldn't answer. Do I need to restart consult-agent before my next question?",
+      "expected_output": "Explains that the current CLI treats the server's 32 KiB request-body rejection as a failure of that question only. The user can ask again without restarting consult-agent. Does not claim the oversized reply was accepted or that the request-body limit changed.",
+      "files": []
     }
   ]
 }
