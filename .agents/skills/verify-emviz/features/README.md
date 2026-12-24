@@ -67,8 +67,9 @@ Never share a fixture, agent ID, port, or browser profile between verification r
 
 - [Actor and Event domain lanes](actor-domain-lanes.md) covers the CLI Current lane views, scoped settings, camera preservation, fit at narrow widths, and placement of collapsed stories retained by Actor filters.
 
-- [Idle Details row on a narrow view](compact-idle-details.md) covers the lower
-  panel with nothing selected, and the views that keep their panels.
+- [One-row Details panel on a narrow view](compact-idle-details.md) covers the
+  lower panel with nothing selected, folding it over a selected node, and the
+  views that keep their panels.
 
 - [Lane names on a narrow view](narrow-lane-labels.md) covers names beside
   narrow lanes after switching views, with the real CLI.

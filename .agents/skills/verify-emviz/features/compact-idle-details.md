@@ -1,7 +1,7 @@
-# Idle Details row on a narrow view
+# One-row Details panel on a narrow view
 
-The real-CLI journey passed on Linux with Chromium for emviz 0.18.4, compared
-with a build of 0.18.3. It does not cover physical phones, touch input, or other
+The real-CLI journey passed on Linux with Chromium for emviz 0.19.0, compared
+with a build of 0.18.5. It does not cover physical phones, touch input, or other
 browsers.
 
 ## How to get to it (user POV)
@@ -9,7 +9,8 @@ browsers.
 In CLI Current on a window up to 700 pixels wide, keep **Details** selected with
 no node and no scenario list open. Only the **Details** and **Agent** tabs remain
 at the bottom. Select a node to open Details, and press Escape to return to the
-row.
+row. While a node other than a GWT scenario is selected, the button next to the
+tabs folds Details to the row and opens it again.
 
 ## Drive it
 
@@ -32,10 +33,19 @@ panel is one tab row, also with a much larger tab font, that the canvas and its
 controls end above it, and that selecting and clearing keep the camera. It pans
 the drawing away and checks that Fit View brings the cards and both branch arrows
 inside the canvas, then uses Validation and both tabs by keyboard and pointer.
+It also folds Details over the `reject` step's PlaceOrder, which the open panel
+covers completely, and checks that the card shows again at the same camera, still
+highlighted as selected. There it drives the button with Enter and Space, selects
+the `place` step's occurrence, clears
+with Escape, opens Validation and the Agent tab, and enlarges the tab font. It
+checks the button at 700 pixels and the unchanged right panel at 701 and 1200.
+
 With the repository model it opens a node, a scenario, scenario consultation, and
 the scenario list. It checks the 1200-pixel right panel, the offline export,
-manual import, and the diff view, and with a baseline holds their panel and
-canvas boxes to it.
+manual import, and the diff view, with and without a selected node, and with a
+baseline holds their panel and canvas boxes to it.
 
+`390-reject` and `680-reject` in `geometry.json` give the visible height of the
+card before selecting, after selecting, and folded.
 `selectedCardInsideCanvas` in `geometry.json` says whether the lowest command
 card was still visible after selecting it. The panel does not move the camera.

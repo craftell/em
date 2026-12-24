@@ -243,7 +243,13 @@
     {
       "id": 41,
       "prompt": "On my phone CLI Current shows only the Details and Agent tabs at the bottom, and after I tapped a card near the bottom the panel covered it. Where did the Details text go, and how do I see the card?",
-      "expected_output": "Explains that on a window up to 700 pixels wide the panel is only the tab row until a node or a scenario list is selected, and that selecting a node opens Details without moving the camera. Focus selected node in Details centers a covered card. Clearing the selection returns to the row. Does not claim the camera refits automatically.",
+      "expected_output": "Explains that on a window up to 700 pixels wide the panel is only the tab row until a node or a scenario list is selected, and that selecting a node opens Details without moving the camera. Checks the running version. In emviz 0.19.0 and later the button next to the tabs folds the Details body so the covered card shows at the same camera, and Focus selected node still centers it; in earlier versions Focus selected node in Details centers a covered card. Clearing the selection returns to the row. Does not claim the camera refits automatically.",
+      "files": []
+    },
+    {
+      "id": 42,
+      "prompt": "On my phone CLI Current, Details covers the PlaceOrder card I just selected. I want to see the card without losing the selection or moving the diagram.",
+      "expected_output": "Checks the running version. Explains that in emviz 0.19.0 and later, on a window up to 700 pixels wide, the button next to the Details and Agent tabs folds the Details body to the tab row and opens it again, keeping the selected node, the Timeline occurrence and the camera. Selecting something else opens Details, and Escape clears the selection. Does not claim the camera refits, that the choice is saved, or that GWT scenarios or wider windows have the button.",
       "files": []
     }
   ]
