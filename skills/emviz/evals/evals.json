@@ -237,7 +237,7 @@
     {
       "id": 40,
       "prompt": "On a phone-width window I switched CLI Current to the compact lanes and one band has no name. Do I have to press Fit View to see the lane names?",
-      "expected_output": "Explains that a name with no room in its usual position moves to free space left of its lane without moving the camera, so most names read right after switching. A lane with no free space there shows no name rather than covering cards or controls; panning or Fit View can make room.",
+      "expected_output": "Explains that in the compact view on a narrow window a name with no room in its usual position moves to free space left of its lane without moving the camera, so most names read right after switching. A lane with no free space there shows no name rather than covering cards, controls, or branch arrows; the expanded view places names as before; panning or Fit View can make room.",
       "files": []
     }
   ]

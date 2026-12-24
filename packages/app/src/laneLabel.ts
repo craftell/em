@@ -8,10 +8,12 @@ const PANE_MARGIN = 8;
 
 type LaneLabel = {
   band: Rect;
-  /** Other lane bands. A name never jumps across one, or it would read as that lane's name. */
-  others: readonly Rect[];
   /** Cards and controls no name may cover. */
   covered: readonly Rect[];
+  /** Drawn edges. Only a name moved beside its band has to clear them, so usual positions stay as they were. */
+  lines: readonly Rect[];
+  /** Whether a name with no room in its usual position may move beside its band. */
+  movable: boolean;
   top: number;
   width: number;
   paneWidth: number;
@@ -19,15 +21,13 @@ type LaneLabel = {
   gutter: number;
 };
 
-/** The left edge for a lane's name, or null when neither its usual position nor the space beside the band has room. */
-export function placeLaneLabel({ band, others, covered, top, width, paneWidth, gutter }: LaneLabel): number | null {
+/** The left edge for a lane's name, or null when no position it may take has room. */
+export function placeLaneLabel({ band, covered, lines, movable, top, width, paneWidth, gutter }: LaneLabel): number | null {
   const inRow = (rect: Rect) => rect.top < top + HEIGHT && rect.bottom > top;
   const usualFrom = band.left >= gutter ? Math.max(PANE_MARGIN, band.left - gutter) : Math.max(PANE_MARGIN, band.left);
   const usual = firstFree(usualFrom, Math.min(paneWidth - PANE_MARGIN, band.right), width, covered.filter(inRow));
-  if (usual !== null || band.left >= paneWidth) return usual;
-  const neighbours = others.filter((other) => inRow(other) && other.left < band.left);
-  const from = Math.max(PANE_MARGIN, band.left - gutter, ...neighbours.map((other) => other.right + GAP));
-  return firstFree(from, Math.min(paneWidth - PANE_MARGIN, band.left - GAP), width, covered.filter(inRow));
+  if (usual !== null || !movable || band.left >= paneWidth) return usual;
+  return firstFree(Math.max(PANE_MARGIN, band.left - gutter), Math.min(paneWidth - PANE_MARGIN, band.left - GAP), width, [...covered, ...lines].filter(inRow));
 }
 
 function firstFree(from: number, to: number, width: number, obstacles: Rect[]): number | null {

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Real-CLI journey for lane names on a narrow view. It opens the Ordering fixture that
-// packages/app/tests/scene-links.browser.mjs defines, so the two cannot drift apart.
+// Real-CLI journey for lane names on a narrow view, on the Ordering fixture of the scene links test.
+// EMVIZ_CLI runs another checkout's built CLI. EMVIZ_RECORD_ONLY=1 records that build's views without
+// the narrow-view checks; EMVIZ_BASELINE=<its geometry.json> then holds the unchanged views to it.
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -10,19 +11,16 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { chromium } from "playwright";
+import { orderingFiles as files } from "../../../../packages/app/tests/fixtures/ordering.mjs";
 
 const execute = promisify(execFile);
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../../../..");
-const cliPath = join(repo, "packages/cli/dist/index.js");
+const cliPath = resolve(process.env.EMVIZ_CLI ?? join(repo, "packages/cli/dist/index.js"));
+const recordOnly = process.env.EMVIZ_RECORD_ONLY === "1";
+const baseline = process.env.EMVIZ_BASELINE ? JSON.parse(await readFile(process.env.EMVIZ_BASELINE, "utf8")) : undefined;
 const evidence = join(resolve(process.env.EMVIZ_EVIDENCE_DIR ?? join(repo, "artifacts/narrow-lane-labels")),
   new Date().toISOString().replace(/[:.]/g, "-") + "-" + randomUUID().slice(0, 8));
-
-const testSource = await readFile(join(repo, "packages/app/tests/scene-links.browser.mjs"), "utf8");
-const from = testSource.indexOf('  const stock = "event-model/features/stock/count.slice.yaml";');
-const to = testSource.indexOf("  assert.deepEqual(inventory.modelIssues, []);");
-assert.ok(from >= 0 && to > from, "the Ordering fixture must still be in scene-links.browser.mjs");
-const files = new Function("loadEventModelProjectFromFiles", testSource.slice(from, to) + "return inventory;")((input) => input);
 
 const projectRoot = await mkdtemp(join(tmpdir(), "emviz-lane-labels-"));
 const run = (command, args) => execute(command, args, { cwd: projectRoot, timeout: 60_000 });
@@ -45,7 +43,14 @@ const geometry = (page) => page.evaluate(() => {
     labels: all(".lane-label"),
     bands: all(".lane-band"),
     obstacles: all(".react-flow__node .em-node, .story-toggle, .scene-branch-label, .external-marker, .react-flow__panel, .validation-fab, .validation-fab strong, .canvas-navigation-help"),
-    arrows: [...document.querySelectorAll(".react-flow__edge.scene-branch .react-flow__edge-path")].map((path) => path.getAttribute("d"))
+    arrows: [...document.querySelectorAll(".react-flow__edge.scene-branch .react-flow__edge-path")].map((path) => path.getAttribute("d")),
+    linePoints: [...document.querySelectorAll(".react-flow__edge-path")].flatMap((path) => {
+      const length = path.getTotalLength(), matrix = path.getScreenCTM();
+      return Array.from({ length: Math.ceil(length / 2) + 1 }, (_, index) => {
+        const { x, y } = path.getPointAtLength(Math.min(length, index * 2)).matrixTransform(matrix);
+        return { x, y };
+      });
+    })
   };
 });
 
@@ -57,6 +62,27 @@ function assertClear(state, at) {
     assert.ok(label.left >= state.canvas.left && label.right <= state.canvas.right && label.top >= state.canvas.top && label.bottom <= state.canvas.bottom,
       `${at}: ${label.text} is outside the canvas`);
   }
+}
+
+/** Only the narrow compact view moves names, and a moved name sits beside its band, over no drawn line. */
+function assertMovedClearOfLines(state, at) {
+  const bandLeft = Math.min(...state.bands.map((band) => band.left));
+  for (const label of state.labels.filter((label) => label.left < bandLeft)) {
+    const hit = state.linePoints.find((point) => point.x > label.left && point.x < label.right && point.y > label.top && point.y < label.bottom);
+    assert.equal(hit, undefined, `${at}: ${label.text} covers a drawn line at ${JSON.stringify(hit)}`);
+  }
+}
+
+/** The same numbers within what Fit View and edge measurement already vary by from run to run. */
+function assertSameDrawing(actual, expected, at) {
+  const near = (a, b, what) => {
+    assert.equal(a.length, b.length, `${at}: ${what} count`);
+    a.forEach((value, index) => assert.ok(Math.abs(value - b[index]) <= 2, `${at}: ${what} ${a} differs from ${b}`));
+  };
+  assert.deepEqual(actual.labels.map((label) => label.text), expected.labels.map((label) => label.text), `${at}: names`);
+  actual.labels.forEach((label, index) => near([label.left, label.top], [expected.labels[index].left, expected.labels[index].top], label.text));
+  assert.equal(actual.arrows.length, 2, `${at}: both branch arrows`);
+  actual.arrows.forEach((path, index) => near(path.match(/-?[\d.]+/g).map(Number), expected.arrows[index].match(/-?[\d.]+/g).map(Number), "arrow " + index));
 }
 
 async function settle(page) {
@@ -113,61 +139,87 @@ try {
     return record[name];
   };
   const names = (state) => state.labels.map((label) => label.text);
+  const offset = (camera) => camera.match(/translate\((-?[\d.]+)px, (-?[\d.]+)px\)/).slice(1).map(Number);
+  // Fit View lands within a few pixels of its last result, so the camera is moved onto the baseline's.
+  const align = async (key) => {
+    if (!baseline) return;
+    const [x, y] = offset((await geometry(page)).camera), [toX, toY] = offset(baseline[key].camera);
+    if (Math.round(toX - x) || Math.round(toY - y)) await pan(page, Math.round(toX - x), Math.round(toY - y));
+  };
+  const unchanged = async (key) => {
+    const state = await observe(key);
+    assertClear(state, key);
+    if (baseline) {
+      assert.equal(state.camera, baseline[key].camera, key + ": same camera as the baseline");
+      assertSameDrawing(state, baseline[key], key);
+    }
+    return state;
+  };
+  /** Switches from a fitted current layout and checks that neither camera nor selection moved. */
+  const switchTo = async (view, key) => {
+    const before = await geometry(page);
+    await layout(view);
+    const state = await observe(key);
+    assert.equal(state.camera, before.camera, view + " keeps the camera");
+    assert.deepEqual(state.selected, before.selected, view + " keeps the selection");
+    return state;
+  };
 
   await fit();
   await page.locator(".react-flow__node .em-node-command").first().click();
   await settle(page);
+  await align("1-current-fit");
   const current = await observe("1-current-fit");
   assert.equal(current.selected.length, 1, "a command is selected before switching");
 
-  for (const [view, key, first] of [["集約", "2-compact-switch", "Screens"], ["展開", "4-expanded-switch", "Unassigned actor"]]) {
-    // Fit View lands within a pixel of its last result, so the camera is read right before each switch.
-    const before = await geometry(page);
-    await layout(view);
-    const switched = await observe(key);
-    assert.equal(switched.camera, before.camera, view + " keeps the camera");
-    assert.deepEqual(switched.selected, current.selected, view + " keeps the selection");
-    assert.ok(names(switched).includes(first) && names(switched).includes("Commands / Queries"), `${view} shows names at once: ${names(switched)}`);
-    assertClear(switched, key);
-    pass(`${view}: ${switched.labels.length} names right after switching, camera and selection unchanged, nothing covered`);
-    if (view === "集約") {
-      await fit();
-      const fitted = await observe("3-compact-fit");
-      assert.ok(names(fitted).includes("Screens") && names(fitted).includes("Commands / Queries"));
-      assertClear(fitted, "compact fit");
-      pass("manual Fit View in the compact view still shows the names, nothing covered");
-      await layout("現行配置");
-      await fit();
-    }
+  const switched = await switchTo("集約", "2-compact-switch");
+  if (!recordOnly) {
+    assert.ok(names(switched).includes("Screens") && names(switched).includes("Commands / Queries"), `names at once: ${names(switched)}`);
+    assertClear(switched, "compact switch");
+    assertMovedClearOfLines(switched, "compact switch");
+    pass(`集約: ${switched.labels.length} names right after switching, camera and selection unchanged, nothing covered`);
   }
-
-  await layout("集約");
   await fit();
+  await align("3-compact-fit");
+  await unchanged("3-compact-fit");
+
   await layout("現行配置");
   await fit();
-  await layout("集約");
-  let index = 0;
-  for (const [dx, dy] of [[60, 0], [60, 0], [-40, -30], [-60, 40], [-100, 0]]) {
-    await pan(page, dx, dy);
-    assertClear(await observe("5-pan-" + ++index), "pan " + index);
-  }
-  pass("after five pans no name covers a card, control, condition or other name");
+  await align("1-current-fit");
+  await switchTo("展開", "4-expanded-switch");
+  await unchanged("4-expanded-switch");
+  await fit();
+  await align("5-expanded-fit");
+  await unchanged("5-expanded-fit");
 
-  // Push the bands against the left edge, where no name fits beside them and cards fill them.
-  const bands = (await geometry(page)).bands;
-  await pan(page, 8 - Math.min(...bands.map((band) => band.left)), 0);
-  const crowded = await observe("6-no-room");
-  assert.deepEqual(names(crowded), [], "a band with no free space gets no name");
-  pass("with no free space beside or inside a band, no name is forced onto it");
+  if (!recordOnly) {
+    await layout("現行配置");
+    await fit();
+    await layout("集約");
+    let index = 0;
+    for (const [dx, dy] of [[60, 0], [60, 0], [-40, -30], [-60, 40], [-100, 0]]) {
+      await pan(page, dx, dy);
+      const state = await observe("6-pan-" + ++index);
+      assertClear(state, "pan " + index);
+      assertMovedClearOfLines(state, "pan " + index);
+    }
+    pass("after five pans no name covers a card, control, condition or other name, and no moved name covers a line");
+
+    // Push the bands against the left edge, where no name fits beside them and cards fill them.
+    const bands = (await geometry(page)).bands;
+    await pan(page, 8 - Math.min(...bands.map((band) => band.left)), 0);
+    assert.deepEqual(names(await observe("7-no-room")), [], "a band with no free space gets no name");
+    pass("with no free space beside or inside a band, no name is forced onto it");
+  }
 
   await page.setViewportSize({ width: 1440, height: 900 });
+  await layout("集約");
   await fit();
-  const wideCompact = await observe("7-wide-compact");
-  assertClear(wideCompact, "wide compact");
+  await align("8-wide-compact");
+  await unchanged("8-wide-compact");
   await layout("展開");
-  assertClear(await observe("8-wide-expanded"), "wide expanded");
-  assert.equal(wideCompact.arrows.length, 2);
-  pass("wide compact and expanded views show names with nothing covered; both branch arrows are drawn");
+  await unchanged("9-wide-expanded");
+  if (baseline) pass("manual Fit View, narrow expanded and wide views match the baseline names, positions and both branch arrows");
 
   assert.deepEqual(pageErrors, []);
   await writeFile(join(evidence, "geometry.json"), JSON.stringify(record, null, 2));
@@ -176,7 +228,8 @@ try {
   }, null, 2));
   console.log("evidence: " + evidence);
 } finally {
-  await browser?.close();
+  // A browser that will not close must not leave the detached server running; a server that will not close keeps its project.
+  await browser?.close().catch((error) => { console.error(error); process.exitCode = 1; });
   if (session) await cli("close", "--url", session.url, "--token", session.token);
   await rm(projectRoot, { recursive: true, force: true });
 }
