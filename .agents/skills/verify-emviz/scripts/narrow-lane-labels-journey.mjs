@@ -144,8 +144,13 @@ try {
     await page.screenshot({ path: join(evidence, name + ".png") });
     return record[name];
   };
-  // By position, so that a baseline build with the button's earlier name can be recorded.
-  const noLanes = async () => { await page.getByRole("group", { name: "Lanes" }).getByRole("button").first().click(); await settle(page); };
+  // A baseline build, recorded only, has the button under its earlier name.
+  const noLanes = async () => {
+    const button = recordOnly ? page.getByRole("group", { name: "Lanes" }).getByRole("button").first() : page.getByRole("button", { name: "レーンなし", exact: true });
+    await button.click();
+    await settle(page);
+    assert.equal(await page.locator(".lane-band").count(), 0, "the no-lane view draws no bands");
+  };
   const names = (state) => state.labels.map((label) => label.text);
   const transform = (camera) => camera.match(/translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\(([\d.]+)\)/).slice(1).map(Number);
   /**

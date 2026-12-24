@@ -28,6 +28,7 @@ const scratch = await mkdtemp(join(tmpdir(), "emviz-idle-details-"));
 const orderingRoot = join(scratch, "ordering");
 const modelRoot = join(scratch, "model");
 const checks = [];
+const pageErrors = [];
 const record = {};
 const sessions = [];
 const pass = (name) => { checks.push(name); console.log("ok - " + name); };
@@ -138,12 +139,39 @@ async function load(url, viewport) {
   const context = await browser.newContext({ viewport, acceptDownloads: true });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
-  page.on("pageerror", (error) => assert.fail(error.message));
+  page.on("pageerror", (error) => pageErrors.push(error.message));
   await page.goto(url);
   await page.locator(".react-flow__node").first().waitFor();
   await settle(page);
   return { context, page };
 }
+
+async function selectOrdering(page) {
+  const timeline = page.getByLabel("Timeline", { exact: true });
+  await timeline.selectOption(await timeline.locator("option").filter({ hasText: "Ordering" }).getAttribute("value"));
+  await settle(page);
+}
+
+/** Drags empty canvas, which pans without selecting anything. */
+async function panAway(page) {
+  const pane = await page.locator(".react-flow__pane").boundingBox();
+  await page.mouse.move(pane.x + pane.width - 20, pane.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(pane.x + 20, pane.y + pane.height - 20, { steps: 8 });
+  await page.mouse.up();
+  await settle(page);
+}
+
+/** What is drawn outside the canvas: cards and branch arrows, counted so that an empty drawing cannot pass. */
+const drawing = (page) => page.evaluate(() => {
+  const pane = document.querySelector(".react-flow__pane").getBoundingClientRect();
+  const boxes = (selector) => [...document.querySelectorAll(selector)].map((element) => element.getBoundingClientRect());
+  const cards = boxes(".react-flow__node .em-node");
+  const branches = boxes(".react-flow__edge.scene-branch .react-flow__edge-path");
+  const outside = [...cards, ...branches].filter((box) =>
+    box.left < pane.left - 1 || box.right > pane.right + 1 || box.top < pane.top - 1 || box.bottom > pane.bottom + 1).length;
+  return { cards: cards.length, branches: branches.length, outside };
+});
 
 /** The command card nearest the bottom of the canvas, the one a reopened panel is most likely to cover. */
 async function lowestCommand(page) {
@@ -184,6 +212,7 @@ try {
   for (const viewport of [{ width: 390, height: 844 }, { width: 680, height: 900 }]) {
     const at = String(viewport.width);
     const { context, page } = await load(ordering.url, viewport);
+    await selectOrdering(page);
     const idle = await observe(page, `${at}-idle`);
     assertRow(idle, `${at} idle`);
     if (!recordOnly) assertReturnedHeight(`${at}-idle`);
@@ -224,14 +253,33 @@ try {
     assert.equal(await page.locator(".react-flow__viewport").getAttribute("style"), cleared.camera, `${at}: tabs keep the camera`);
     pass(`${at}px: idle, select, Focus selected node, clear and the Agent tab by keyboard`);
 
+    await panAway(page);
+    const away = await drawing(page);
+    assert.ok(away.outside > 0, `${at}: the drag moved nothing out of view`);
     await page.getByRole("button", { name: "Fit View", exact: true }).click();
     await settle(page);
     await observe(page, `${at}-fit`);
+    const fitted = await drawing(page);
+    record[`${at}-fit`].drawing = fitted;
+    assert.ok(fitted.cards > 0 && fitted.branches === 2 && fitted.outside === 0, `${at}: Fit View leaves ${JSON.stringify(fitted)}`);
     await page.locator(".validation-fab").click();
     await page.locator(".validation-drawer").waitFor();
     await page.locator(".validation-drawer .panel-close").click();
     await page.locator(".validation-drawer").waitFor({ state: "detached" });
-    pass(`${at}px: Fit View and Validation take normal clicks`);
+    await page.getByRole("tab", { name: "Agent" }).click();
+    await page.locator("#inspector-agent").waitFor();
+    assertFullPanel(await measure(page), `${at} Agent by pointer`);
+    await page.getByRole("tab", { name: "Details" }).click();
+    await page.locator("#inspector-details").waitFor();
+    assertRow(await measure(page), `${at} back to Details by pointer`);
+
+    if (!recordOnly) {
+      await page.addStyleTag({ content: ".inspector-tabs button { font-size: 32px; }" });
+      const large = await measure(page);
+      assert.ok(large.tabs.height > idle.tabs.height + 20, `${at}: the larger font did not grow the tabs`);
+      assertRow(large, `${at} with larger tabs`);
+    }
+    pass(`${at}px: Fit View shows the whole Ordering drawing, Validation and both tabs take normal clicks`);
     await context.close();
   }
 
@@ -257,7 +305,9 @@ try {
     await settle(page);
     assert.equal(await lanes.nth(1).getAttribute("aria-pressed"), "true", "the stored choice survives a reload");
     assertRow(await observe(page, "390-compact-idle"), "390 compact lanes");
-    await lanes.first().click();
+    // A baseline build has the button under its earlier name.
+    await (recordOnly ? lanes.first() : page.getByRole("button", { name: "レーンなし", exact: true })).click();
+    assert.equal(await page.locator(".lane-band").count(), 0, "the no-lane view draws no bands");
     assert.deepEqual(await stored(), ["off"]);
     record.lanes = { names, stored: await stored() };
     await context.close();
@@ -276,6 +326,14 @@ try {
     await search(page, "gwt", "gwt");
     await settle(page);
     assertFullPanel(await observe(page, "model-scenario"), "scenario details");
+    await page.getByRole("tab", { name: "Agent" }).click();
+    await page.locator(".scenario-consultation").waitFor();
+    const consultation = await observe(page, "model-consultation");
+    assert.ok(Math.abs(consultation.panel.height - consultation.workspace.height * 0.6) <= 2.5, `consultation height: ${JSON.stringify(consultation)}`);
+    assert.ok(consultation.tabsReachable, "consultation: a tab is covered or clipped");
+    assertSameBoxes("model-consultation");
+    await page.getByRole("tab", { name: "Details" }).click();
+    assertFullPanel(await measure(page), "scenario details after consultation");
     await page.getByRole("button", { name: "All scenarios" }).click();
     await page.locator(".gwt-all-list").waitFor();
     assertFullPanel(await observe(page, "model-scenario-list"), "scenario list");
@@ -349,6 +407,7 @@ try {
     pass("diff view keeps its panel");
   }
 
+  assert.deepEqual(pageErrors, []);
   await writeFile(join(evidence, "geometry.json"), JSON.stringify(record, null, 2));
   await writeFile(join(evidence, "verification.json"), JSON.stringify({
     script: await checkout(repo),
@@ -360,8 +419,15 @@ try {
   diffServer?.kill();
   importServer?.closeAllConnections();
   importServer?.close();
-  // A server that will not close keeps its project.
   await browser?.close().catch((error) => { console.error(error); process.exitCode = 1; });
-  for (const session of sessions) await cli("close", "--url", session.url, "--token", session.token);
-  await rm(scratch, { recursive: true, force: true });
+  let closed = true;
+  for (const session of sessions) {
+    await cli("close", "--url", session.url, "--token", session.token).catch((error) => {
+      closed = false;
+      console.error(`close failed for pid ${session.pid}: ${error.message}`);
+      process.exitCode = 1;
+    });
+  }
+  // A server that will not close keeps its project.
+  if (closed) await rm(scratch, { recursive: true, force: true });
 }

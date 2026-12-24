@@ -1147,23 +1147,32 @@ pre {
     bottom: calc(60% + 34px);
   }
 
-  /* The canvas is positioned apart from the panel, so both take the idle row's height
-     from this one value: the tabs plus the panel's borders. */
-  .workspace {
-    --idle-inspector: 53px;
+  /* A grid row sized by the tabs, so a larger browser font grows the row instead of
+     clipping it, and the canvas and its controls end where the row starts. */
+  .app-shell:has(.story-navigation):has(.panel-idle) .workspace {
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
   }
 
   .app-shell:has(.story-navigation):has(.panel-idle) .canvas {
-    bottom: calc(var(--idle-inspector) + 18px);
-  }
-
-  .app-shell:has(.story-navigation) .panel-right.panel-idle {
-    height: var(--idle-inspector);
-    padding: 0;
+    /* Both lines are named: an absolute grid child takes an omitted end as the grid's edge. */
+    grid-row: 1 / 2;
+    bottom: 0;
   }
 
   .app-shell:has(.story-navigation):has(.panel-idle) .canvas-corner {
-    bottom: calc(var(--idle-inspector) + 34px);
+    grid-row: 1 / 2;
+    bottom: 16px;
+  }
+
+  .app-shell:has(.story-navigation) .panel-right.panel-idle {
+    position: relative;
+    grid-row: 2;
+    justify-self: end;
+    inset: auto;
+    height: auto;
+    margin: 0 16px 18px 0;
+    padding: 0;
   }
 
   .app-shell:has(.story-navigation) .panel-idle .inspector-tabs {

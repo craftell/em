@@ -27,12 +27,15 @@ The script uses the Ordering fixture and a copy of the repository model, and
 cleans up its projects, servers, and browser. `geometry.json` records the panel,
 tab row, canvas, and camera of each state.
 
-At 390 × 844 and 680 × 900 it checks that the idle panel is one tab row, that the
-canvas and its controls end above it, that selecting and clearing keep the
-camera, and that the Agent tab, Fit View, and Validation work. With the
-repository model it opens a node, a scenario, and the scenario list. It checks
-the 1200-pixel right panel, the offline export, manual import, and the diff view,
-and with a baseline holds their panel and canvas boxes to it.
+At 390 × 844 and 680 × 900, on the Ordering timeline, it checks that the idle
+panel is one tab row, also with a much larger tab font, that the canvas and its
+controls end above it, and that selecting and clearing keep the camera. It pans
+the drawing away and checks that Fit View brings the cards and both branch arrows
+inside the canvas, then uses Validation and both tabs by keyboard and pointer.
+With the repository model it opens a node, a scenario, scenario consultation, and
+the scenario list. It checks the 1200-pixel right panel, the offline export,
+manual import, and the diff view, and with a baseline holds their panel and
+canvas boxes to it.
 
 `selectedCardInsideCanvas` in `geometry.json` says whether the lowest command
 card was still visible after selecting it. The panel does not move the camera.
