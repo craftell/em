@@ -18,6 +18,10 @@ The saved HTML (4/100 cases) and both live/saved diff inputs also run the same k
 
 Diff checks also compare the merged order with explicit input-derived IDs, assert remaining counts for every filter, and verify structured When content and reference/source identity while switching versions. Each selection checks that the summary and diagram geometry remain unchanged.
 
+## Isolated consultation browser journey
+
+The consultation browser journey runs `node --test packages/app/tests/consultation.browser.mjs` after `pnpm build`. In addition to the browser dependencies above, it requires Linux with Landlock ABI 3 or later, Python 3 for the sandbox, and a C compiler whose `-static` link option works. These prerequisites apply to this isolated-Agent journey, not to the fixture-driven app browser suite above. The test compiles its mock Agent as a static executable because the sandbox permits no other executable to run.
+
 ## Folder import journey
 
 After `pnpm build`, run `pnpm --filter @emviz/app test:browser:import`. The test
