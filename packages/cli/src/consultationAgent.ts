@@ -146,9 +146,10 @@ export async function runConsultationAgent(values: string[]): Promise<void> {
         if (scenario && Buffer.byteLength(JSON.stringify(reply), "utf8") > 32768) reply.result = null;
         try { await request("/api/consultation/agent/reply", reply); }
         catch (error) {
-          // 409: the user asked again or discarded. 400: the server refused this answer. Neither stops the Agent.
-          if (!(error instanceof RequestRejected) || (error.status !== 400 && error.status !== 409)) throw error;
-          if (error.status === 400) await reportFailure("other");
+          if (!(error instanceof RequestRejected)) throw error;
+          // The body limit rejects only this answer. A superseded question no longer needs a report.
+          if (error.status === 400 || error.status === 413) await reportFailure("other");
+          else if (error.status !== 409) throw error;
         }
       } catch (error) {
         if (!stopping.signal.aborted) {

@@ -81,6 +81,10 @@ emviz consult-agent --url "$URL" --project "$PROJECT_DIR" --agent "$CODEX_EXECUT
 
 The project must match the open server. An Agent started with an older CLI cannot receive scenario consultations; restart it with the current CLI. The Agent runner stops on SIGINT or SIGTERM. The regular feedback Agent uses a different capability and can edit YAML; do not use it to apply a consultation proposal.
 
+If a subscription reply exceeds the server's 32 KiB request-body limit, the
+viewer reports that the Agent could not answer. Ask again without restarting
+`consult-agent`.
+
 Subscription and scenario drafts use separate versioned JSON files outside Git. An empty `.git` directory in an ancestor does not block storage; non-empty `.git` directories and `.git` files do. Linux uses `${XDG_STATE_HOME:-~/.local/state}/emviz/drafts`; macOS uses `~/Library/Application Support/emviz/drafts`; Windows uses `%LOCALAPPDATA%\\emviz\\drafts`. The filename is keyed to the canonical project path, so moving the project does not move its draft. The store is replaceable, but the current format has no migration or multi-server coordination. Process termination recovery was checked; power loss and simultaneous independent servers were not.
 
 ## External-agent commands

@@ -43,8 +43,10 @@ The [subscription consultation journey](features/subscription-consultation.md)
 passed with a deterministic OS-isolated mock Agent and the built CLI on Linux
 on 2026-12-22. The apply journey also exercised explicit C-17 application,
 rejection after a separate edit, duplicate requests, and forced termination
-before and after replacement with disposable ext4 files. Neither journey
-verifies a real model service or sign-in.
+before and after replacement with disposable ext4 files. The journey also
+records how to check that the same Agent answers the next question after a
+reply exceeds the 32 KiB limit. These checks do not verify a real model service
+or sign-in.
 
 Read the [feature map](features/README.md) before choosing a journey. Use a checkout containing the feedback implementation.
 

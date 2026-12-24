@@ -32,7 +32,7 @@ The test retains screenshots, accessibility snapshots, and `verification.json`
 in `EMVIZ_EVIDENCE_DIR`. Keep that directory outside the checkout. The test
 stops its server and Agent and deletes its disposable project.
 
-## A shared Agent after a superseded or unusable answer
+## A shared Agent after a superseded, unusable, or oversized answer
 
 ```sh
 pnpm --filter emviz exec vitest run src/consultationAgentRun.test.ts
@@ -41,9 +41,20 @@ pnpm --filter emviz exec vitest run src/consultationAgentRun.test.ts
 On Linux with a static C toolchain and Landlock ABI 3+, this runs the real
 `consult-agent` loop and sandbox against the consultation server. A static mock
 model answers. The test asks again or discards while an answer is outstanding,
-sends prose and a refused JSON shape, and checks that the next question is
-answered. It passed ten consecutive runs on 2026-12-24 on Linux (WSL2). It does
-not cover a failed Agent run, which still stops the Agent.
+sends prose, a refused JSON shape, or a JSON reply of about 40 KB, and checks
+that the next question is answered. For the oversized reply it checks that the
+server still returns HTTP 413 and that the next reply returns HTTP 200. The
+five oversized cases cover no user action, a second question, and a discard,
+with the latter two tried before sending the reply and before reporting failure.
+The full 18-case test passed on Linux for emviz 0.18.2. The test does not cover
+a failed Agent run, which still stops the Agent.
+
+A built-CLI Chromium replay with the same mock answer also passed. Ask about
+`SubscriptionStatusForCustomerAccount.latestFailureReason` and wait for the
+panel to report that the Agent could not answer. Ask again without restarting
+`consult-agent`. Before the fix, the process exited with code 1 and the panel
+kept waiting. After the fix, the same process answered the next question and
+the canonical YAML bytes did not change. No real model service was contacted.
 
 ## Apply the saved draft
 
