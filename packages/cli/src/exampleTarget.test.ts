@@ -48,6 +48,9 @@ describe("confirmation example consultation from the approved Canvas plan", () =
     const result = resolveExample(project, ref);
     if (result.status !== "resolved") throw new Error("The payment example was not resolved.");
     expect(result.context.items[0].values).toBe("unreadable");
+    const basedOn = { model: "old", target: contextDigest(result.context), definitions: contextDigest(result.definitions) };
+    item.fields = "paymentStatus: .nan";
+    expect(freshness(basedOn, ref, { project, revision: "new" }).state).toBe("target-changed");
     const ordinary = resolveExample(readSnapshot(root).project, ref);
     if (ordinary.status !== "resolved") throw new Error("The payment example was not resolved.");
     expect(readOutcome(ordinary.context, { kind: "proposal", text: "Update the status.", changes: [{ section: "given", index: 0, type: "query", name: "PendingPaymentCollectionsForBillingProcessor", field: "paymentStatus", after: Infinity }] })).toEqual({ kind: "rejected", reason: "invalid-shape" });

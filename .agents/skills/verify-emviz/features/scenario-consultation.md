@@ -32,7 +32,8 @@ original scene and scenario, asks for a change, answers the clarification with
 `L2`, and checks that the next Agent request includes the preceding user message
 and question. A message sent before a newly arrived clarification is displayed is
 rejected, then succeeds after the user reviews the refreshed result. It also checks
-return from a Timeline to an All stories consultation. It displays the proposal,
+return from a Timeline to an All stories consultation, and reports when an Actor
+filter hides the pinned slice before returning after that filter is cleared. It displays the proposal,
 saves a draft, and checks that the saved comparison remains visible during a later
 question and its non-proposal answer. It verifies that a newer unsaved proposal
 is not labeled saved and that a slow poll cannot replace a later user action. It

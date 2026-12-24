@@ -9,6 +9,11 @@ it("sends only the immediately preceding clarification exchange with a short ans
   expect(payload(scenarioAgentInput("Explain why", example))).toEqual({ question: "Explain why", example });
 });
 
+it("rejects non-finite numbers before serializing the Agent answer", () => {
+  expect(parseScenarioAnswer('{"kind":"proposal","changes":[{"after":1e400}]}')).toBeNull();
+  expect(parseScenarioAnswer('{"kind":"proposal","changes":[{"after":null}]}')).toEqual({ kind: "proposal", changes: [{ after: null }] });
+});
+
 describe("scenario Agent answer size", () => {
   it("rejects a Japanese answer whose UTF-8 size exceeds the Agent response limit", () => {
     const answer = JSON.stringify({ kind: "reply", text: "確認".repeat(5500) });

@@ -53,7 +53,7 @@ type Active = NonNullable<View["active"]>;
 type Saved = NonNullable<View["saved"]>;
 type Request = (route: string, body?: object) => Promise<void>;
 
-function ScenarioComposer({ active, saved, message, onMessage, request }: { active?: Active; saved?: Saved; message: string; onMessage: (message: string) => void; request: Request }) {
+function ScenarioComposer({ active, saved, message, onMessage, request, version }: { active?: Active; saved?: Saved; message: string; onMessage: (message: string) => void; request: Request; version: string }) {
   const result = active?.result;
   const canAsk = active && ["current", "changed-elsewhere"].includes(active.freshness.state);
   const savedCurrentProposal = saved && result?.kind === "proposal" && saved.text === result.text && JSON.stringify(saved.changes) === JSON.stringify(result.changes);
@@ -62,16 +62,16 @@ function ScenarioComposer({ active, saved, message, onMessage, request }: { acti
       <label htmlFor="example-message">Message about this scenario</label>
       <textarea id="example-message" value={message} maxLength={4000} onChange={(event) => onMessage(event.target.value)} />
       <p>Your message, the scenario name and description, item names, types, positions and values, known field names, scene ID and screen state are sent to the model service through the isolated Agent. After a clarification, your next message also includes the previous message and the Agent's question. The scenario's source file path is not included automatically.</p>
-      <button type="button" disabled={!message.trim()} onClick={() => void request("/message", { message })}>Ask about scenario</button>
+      <button type="button" disabled={!message.trim()} onClick={() => void request("/message", { message, version })}>Ask about scenario</button>
       {active.pending ? <p role="status">Waiting for the isolated Agent. If the Agent started before emviz was updated, restart it with the current CLI.</p> : null}
     </> : null}
-    {result?.kind === "proposal" ? <button type="button" onClick={() => void request("/save", {})}>Save scenario draft</button> : null}
+    {result?.kind === "proposal" ? <button type="button" onClick={() => void request("/save", { version })}>Save scenario draft</button> : null}
     {saved ? <p role="status">{!active || savedCurrentProposal ? "Draft saved." : "A previous draft is saved."}</p> : null}
-    <button type="button" onClick={() => void request("/discard", {})}>Discard scenario consultation</button>
+    <button type="button" onClick={() => void request("/discard", { version })}>Discard scenario consultation</button>
   </>;
 }
 
-function ScenarioTarget({ target, active, saved, alsoShownIn, onReturn, message, onMessage, request }: { target: Active | Saved; active?: Active; saved?: Saved; alsoShownIn: string[]; onReturn: (ref: Ref) => void; message: string; onMessage: (message: string) => void; request: Request }) {
+function ScenarioTarget({ target, active, saved, alsoShownIn, onReturn, message, onMessage, request, version }: { target: Active | Saved; active?: Active; saved?: Saved; alsoShownIn: string[]; onReturn: (ref: Ref) => void; message: string; onMessage: (message: string) => void; request: Request; version: string }) {
   const result = active?.result;
   const showSaved = result?.kind !== "proposal" && Boolean(saved);
   const proposal = result?.kind === "proposal" ? result : saved;
@@ -85,7 +85,7 @@ function ScenarioTarget({ target, active, saved, alsoShownIn, onReturn, message,
     {proposal ? <p>{proposal.text}</p> : null}
     <ExampleItems context={target.context} changes={proposal?.changes} />
     <ExampleResult result={result} />
-    <ScenarioComposer active={active} saved={saved} message={message} onMessage={onMessage} request={request} />
+    <ScenarioComposer active={active} saved={saved} message={message} onMessage={onMessage} request={request} version={version} />
   </>;
 }
 
@@ -104,8 +104,6 @@ function useExampleConsultation(enabled: boolean, token?: string, revision?: str
   const sequence = useRef(0);
   const readSequence = useRef(0);
   const actionsInFlight = useRef(0);
-  const viewRef = useRef(view);
-  viewRef.current = view;
   const [pending, setPending] = useState(false);
   const request = useCallback(async (route: string, body?: object) => {
     if (!enabled || !token) return;
@@ -117,8 +115,7 @@ function useExampleConsultation(enabled: boolean, token?: string, revision?: str
     const current = () => version === sequence.current && (action || (readVersion === readSequence.current && !actionsInFlight.current));
     let refresh = false;
     try {
-      const payload = action && route !== "/start" ? { ...body, version: viewRef.current?.version } : body;
-      const response = await apiFetch("/api/consultation/example" + route, { method: action ? "POST" : "GET", headers: { "X-Emviz-Token": token, "Content-Type": "application/json" }, cache: "no-store", ...(action ? { body: JSON.stringify(payload) } : {}) });
+      const response = await apiFetch("/api/consultation/example" + route, { method: action ? "POST" : "GET", headers: { "X-Emviz-Token": token, "Content-Type": "application/json" }, cache: "no-store", ...(action ? { body: JSON.stringify(body) } : {}) });
       const result = await response.json();
       if (!response.ok) { refresh = action && response.status === 409; throw new Error(typeof result.error === "string" ? result.error : "The consultation request failed."); }
       if (current()) {
@@ -161,7 +158,7 @@ export function ExampleConsultationPanel({ enabled, token, revision, modelStale,
     <h3>Scenario consultation</h3>
     <p>Read-only. Review a proposed change to one scenario. This never changes the YAML.</p>
     {!target && selected ? <ScenarioSelection selected={selected} occurrenceId={occurrenceId} revision={revision} modelStale={modelStale || pending} request={request} /> : null}
-    {target ? <ScenarioTarget target={target} active={active} saved={saved} alsoShownIn={view?.alsoShownIn ?? []} onReturn={onReturn} message={message} onMessage={setMessage} request={request} /> : null}
+    {target && view ? <ScenarioTarget target={target} active={active} saved={saved} alsoShownIn={view.alsoShownIn} onReturn={onReturn} message={message} onMessage={setMessage} request={request} version={view.version} /> : null}
     {error ? <p role="alert">{error.message}</p> : null}
   </section>;
 }

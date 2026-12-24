@@ -1584,6 +1584,12 @@ function FlowWorkspace() {
     const matches = project?.nodes.filter((node) => node.type === "gwt" && node.sourcePath === ref.sourcePath && node.sourceName === ref.name) ?? [];
     if (matches.length !== 1) { setTravelNotice("The scenario could not be located uniquely."); return; }
     if (ref.occurrenceId === null) {
+      const nodes = toFlow(project!, undefined, { laneView: laneViewFor(undefined), screenHeights, collapsedStoryIds: new Set(), actorFilter }).nodes;
+      const slice = nodes.find((node) => node.data.projectNode.type === "slice" && node.data.projectNode.sourcePath === ref.sourcePath);
+      if (!slice || slice.hidden) {
+        setTravelNotice("The destination is unavailable or hidden by the Actor filter. Clear the filter to open it.");
+        return;
+      }
       if (timelineId) {
         pendingScenarioReturn.current = matches[0].id;
         setTimelineId(undefined);

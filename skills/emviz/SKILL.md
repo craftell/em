@@ -112,7 +112,9 @@ For a named GWT scenario, the user can start **Scenario consultation** from
 its Canvas scene or All stories. The target retains its source, example name,
 and scene; selecting another node does not retarget it. **Return to scenario**
 opens that exact example, and the panel lists other scenes that show the same
-definition. An unnamed or ambiguous example cannot be consulted. A proposal
+definition. If an Actor filter hides the target, the viewer explains that the
+filter must be cleared before returning; it does not change the filter itself.
+An unnamed or ambiguous example cannot be consulted. A proposal
 shows before and after values for identified fields. The Agent is instructed
 to clarify ambiguous requests; a model can still misinterpret them, so the user
 must review each proposal. After the Agent asks for clarification, the next

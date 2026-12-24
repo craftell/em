@@ -30,7 +30,12 @@ function inside(parent: string, child: string): boolean {
 
 export function parseScenarioAnswer(result: string): unknown {
   if (Buffer.byteLength(result, "utf8") > 16384) return null;
-  try { return JSON.parse(result) as unknown; } catch { return null; }
+  try {
+    return JSON.parse(result, (_key, value: unknown) => {
+      if (typeof value === "number" && !Number.isFinite(value)) throw new Error("Non-finite number");
+      return value;
+    }) as unknown;
+  } catch { return null; }
 }
 
 class AgentRunError extends Error {

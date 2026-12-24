@@ -229,6 +229,27 @@ describe("session", () => {
     } finally { fs.writeFileSync(file, base[cart]); }
   });
 
+  it("keeps the reviewed version short after a proposal with a long escaped prior value", () => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "emviz-long-scenario-"));
+    try {
+      const large = "\\".repeat(7800);
+      const modified = base[cart].replace('fields: "lineId: L1"', `fields: ${JSON.stringify(`lineId: ${JSON.stringify(large)}`)}`);
+      for (const [name, content] of Object.entries({ ...base, [cart]: modified })) {
+        fs.mkdirSync(path.dirname(path.join(folder, name)), { recursive: true });
+        fs.writeFileSync(path.join(folder, name), content);
+      }
+      const session = new ExampleConsultation(folder, path.join(state, "long"));
+      session.start(removeRef, readSnapshot(folder).revision);
+      session.ask("Change the line identifier.");
+      const job = session.poll()!;
+      const candidate = proposal(change("given", 0, "event", "ItemAdded", "lineId", large, "L2"));
+      expect(Buffer.byteLength(JSON.stringify(candidate))).toBeLessThan(16384);
+      expect(session.settle(job.job, job.generation, candidate)).toBe("accepted");
+      expect(session.view().version).toMatch(/^[0-9a-f]{64}$/);
+      expect(Buffer.byteLength(JSON.stringify({ version: session.view().version, message: "a".repeat(2000) }))).toBeLessThan(32768);
+    } finally { fs.rmSync(folder, { recursive: true, force: true }); }
+  });
+
   it("a scenario draft cannot reach the subscription apply path", () => {
     const directory = path.join(state, "isolation");
     const example = new ExampleConsultation(project, directory);
@@ -266,6 +287,7 @@ it("HTTP: both consultations coexist and an old Agent never receives a scenario 
     const sourcePath = "event-model/features/subscription-checkout/collect-payment/collect-payment.slice.yaml";
     const started = await call("/example/start", { occurrenceId: null, sourcePath, name: "Card declined", revision: snapshot.revision });
     expect(started.status).toBe(200);
+    expect(started.body.version).toMatch(/^[0-9a-f]{64}$/);
     expect((await call("/example/message", { message: "Show why it failed", version: started.body.version })).status).toBe(200);
     expect((await call("/agent/poll", undefined, true)).body.status).toBe("timeout");
     const job = (await call("/agent/poll?accepts=example", undefined, true)).body.request;
@@ -285,12 +307,20 @@ it("HTTP: both consultations coexist and an old Agent never receives a scenario 
     expect((await call("/example/discard", { version: started.body.version })).status).toBe(409);
     const savedVersion = (await call("/example")).body.version;
     expect((await call("/example/discard", { version: savedVersion })).status).toBe(200);
-    const replacement = await call("/example/start", { occurrenceId: null, sourcePath, name: "Card declined", revision: snapshot.revision });
+    const replacement = await call("/example/start", { occurrenceId: null, sourcePath: "event-model/features/subscription-checkout/start-subscription/start-subscription.slice.yaml", name: "Already subscribed", revision: snapshot.revision });
     expect(replacement.status).toBe(200);
     for (const route of ["message", "save", "discard"]) {
       expect((await call(`/example/${route}`, { version: savedVersion, message: "Change this example" })).status).toBe(409);
     }
     expect((await call("/agent/poll?accepts=example", undefined, true)).body.status).toBe("timeout");
+    expect((await call("/example/message", { version: replacement.body.version, message: "Use the active plan." })).status).toBe(200);
+    const otherJob = (await call("/agent/poll?accepts=example", undefined, true)).body.request;
+    const otherProposal = proposal(change("given", 0, "query", "CustomerAccountForSubscriptionCheckout", "activePlanId", undefined, "plan-annual"));
+    expect((await reply(otherProposal, otherJob)).body).toEqual({ status: "accepted" });
+    const otherVersion = (await call("/example")).body.version;
+    expect((await call("/example/save", { version: savedVersion })).status).toBe(409);
+    expect((await call("/example")).body.saved).toBeUndefined();
+    expect((await call("/example/save", { version: otherVersion })).status).toBe(200);
     expect((await call("")).body).toEqual(subscriptionBefore);
     expect(store.load()).toEqual(draft);
     expect(fs.readdirSync(state).map((name) => name.replace(/^[0-9a-f]{64}/, "")).sort()).toEqual([".example.json", ".json"]);

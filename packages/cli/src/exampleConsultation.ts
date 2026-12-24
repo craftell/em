@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { FeedbackError, readSnapshot } from "./feedback.js";
 import { canonicalYamlRevision, DraftFile, stateDirectory } from "./consultationDraft.js";
 import { contextDigest, freshness, readOutcome, resolveExample, type BasedOn, type Change, type ExampleContext, type ExampleRef, type Outcome } from "./exampleTarget.js";
@@ -84,7 +84,7 @@ export class ExampleConsultation {
   private version(): string {
     const active = this.active;
     const saved = this.store.load();
-    return JSON.stringify({ active: active && { id: active.id, generation: active.generation, result: active.result }, saved: saved?.id });
+    return createHash("sha256").update(JSON.stringify({ active: active && { id: active.id, generation: active.generation, result: active.result }, saved: saved?.id })).digest("hex");
   }
 
   view() {

@@ -18,7 +18,7 @@ const files = {
   ".event-modeling/config.yaml": "paths:\n  features_dir: event-model/features\n",
   "event-model/events.yaml": "events:\n  ItemAdded:\n    fields: 'lineId: string'\n  ItemRemoved:\n    fields: 'lineId: string'\n",
   [slice]: `slice: Remove item
-screen: { type: user, name: Cart, executes: [RemoveItem] }
+screen: { type: user, name: Cart, actors: [customer], executes: [RemoveItem] }
 commands:
   - { name: RemoveItem, fields: 'lineId: string', produces: [ItemRemoved] }
 gwt:
@@ -34,12 +34,15 @@ gwt:
     when: [{ name: RemoveItem, type: command, fields: 'lineId: L1' }]
     then: [{ name: ItemRemoved, type: event, fields: 'lineId: L1' }]
 `,
+  "event-model/features/cart/warehouse.slice.yaml": `slice: Manage warehouse
+screen: { type: user, name: Warehouse, actors: [warehouse] }
+`,
   [feature]: `kind: feature
 id: cart
 schema_version: 1
 name: Cart
 stories:
-  - { id: manage, name: Manage cart, slices: [${slice}] }
+  - { id: manage, name: Manage cart, slices: [${slice}, event-model/features/cart/warehouse.slice.yaml] }
 timelines:
   - id: shopping
     name: Shopping
@@ -224,6 +227,17 @@ for (const width of [1440, 390]) test(`approved Canvas consultation keeps a spec
     await panel.getByRole("button", { name: "Return to scenario" }).click();
     await page.waitForFunction(() => document.querySelector('select[aria-label="Timeline"]')?.value === "");
     assert.equal(await timeline.inputValue(), "");
+    await page.locator(".em-node-gwt").first().getByRole("button", { name: scenario, exact: true }).waitFor();
+    assert.equal(await page.locator(".em-node-gwt").first().getByRole("button", { name: scenario, exact: true }).getAttribute("aria-current"), "true");
+    await page.locator(".actor-filter summary").click();
+    await page.getByLabel("warehouse", { exact: true }).check();
+    await page.locator(".actor-filter summary").click();
+    await panel.getByRole("button", { name: "Return to scenario" }).click();
+    await page.getByText("The destination is unavailable or hidden by the Actor filter. Clear the filter to open it.").waitFor();
+    await page.locator(".actor-filter summary").click();
+    await page.getByLabel("warehouse", { exact: true }).uncheck();
+    await page.locator(".actor-filter summary").click();
+    await panel.getByRole("button", { name: "Return to scenario" }).click();
     await page.locator(".em-node-gwt").first().getByRole("button", { name: scenario, exact: true }).waitFor();
     assert.equal(await page.locator(".em-node-gwt").first().getByRole("button", { name: scenario, exact: true }).getAttribute("aria-current"), "true");
   } catch (error) {

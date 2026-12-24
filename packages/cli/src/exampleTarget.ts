@@ -45,7 +45,10 @@ export function resolveExample(project: EventModelProject, ref: ExampleRef): Res
     return definitions.length === 1 ? parseFieldNames(definitions[0].fields) : [];
   };
   const entries = sections.flatMap((section) => matches[0][section]);
-  const definitions = entries.map((item) => item.type === "event" ? project.events.find((event) => event.name === item.name)?.fields : (item.type === "command" ? slice.commands : item.type === "query" ? slice.queries : []).filter((entry) => entry.name === item.name).map((entry) => entry.fields));
+  const definitions = entries.map((item) => ({
+    fields: item.type === "event" ? project.events.find((event) => event.name === item.name)?.fields : (item.type === "command" ? slice.commands : item.type === "query" ? slice.queries : []).filter((entry) => entry.name === item.name).map((entry) => entry.fields),
+    ...(values(item.fields) === "unreadable" ? { unreadableValues: item.fields } : {})
+  }));
   const items = sections.flatMap((section) => matches[0][section].map((item, index): ExampleItem => ({ section, index, type: item.type ?? "", name: item.name ?? "", knownFields: known(item), values: values(item.fields) })) );
   return {
     status: "resolved",
