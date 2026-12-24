@@ -227,6 +227,11 @@ async function clickCard(page, id) {
   await settle(page);
 }
 
+const selectedCards = (page) => page.evaluate(() => [...document.querySelectorAll(".react-flow__node")]
+  .filter((node) => node.querySelector(".em-node.selected")).map((node) => node.dataset.id));
+
+const orderingOccurrence = (step) => JSON.stringify(["order", "ordering", step]);
+
 const panelBody = (page) => page.evaluate(() => {
   const panel = document.querySelector("#inspector-details");
   return {
@@ -272,6 +277,7 @@ async function fold(viewport, url) {
 
   const body = await panelBody(page);
   assert.equal(body.heading, "PlaceOrder");
+  assert.equal(body.occurrence, orderingOccurrence("reject"), `${at}: the click did not select the reject step's occurrence`);
   assert.equal(await expanded(page), "true", `${at}: Details does not start open`);
   assert.ok(open.toggle.left >= open.tabs.left + open.tabs.width && open.toggle.left + open.toggle.width <= open.panel.left + open.panel.width
     && Math.abs(open.toggle.top - open.tabs.top) <= 0.5 && Math.abs(open.toggle.height - open.tabs.height) <= 0.5,
@@ -292,6 +298,7 @@ async function fold(viewport, url) {
   assert.equal(folded.camera, idle.camera, `${at}: folding moved the camera`);
   assert.equal(record[`${at}-reject`].visibleFolded, before, `${at}: folding does not show the card as before`);
   assert.equal((await panelBody(page)).shown, 0, `${at}: the folded body is shown`);
+  assert.deepEqual(await selectedCards(page), [reject], `${at}: the folded card lost its selected highlight`);
   await page.keyboard.press("Tab");
   assert.equal((await panelBody(page)).focusInBody, false, `${at}: Tab reaches the folded body`);
   await page.keyboard.press("Shift+Tab");
@@ -341,7 +348,8 @@ async function fold(viewport, url) {
   assert.equal(await expanded(page), "true", `${at}: another occurrence did not open Details`);
   const other = await panelBody(page);
   assert.equal(other.heading, "PlaceOrder");
-  assert.notEqual(other.occurrence, body.occurrence, `${at}: the second click did not select another occurrence`);
+  assert.equal(other.occurrence, orderingOccurrence("place"), `${at}: the second click did not select the place step's occurrence`);
+  assert.deepEqual(await selectedCards(page), [place], `${at}: the highlight did not move to the second card`);
   await toggle(page).click();
   await settle(page);
   await clickCard(page, reject);

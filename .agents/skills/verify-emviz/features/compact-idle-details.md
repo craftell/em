@@ -34,8 +34,9 @@ controls end above it, and that selecting and clearing keep the camera. It pans
 the drawing away and checks that Fit View brings the cards and both branch arrows
 inside the canvas, then uses Validation and both tabs by keyboard and pointer.
 It also folds Details over the `reject` step's PlaceOrder, which the open panel
-covers completely, and checks that the card shows again at the same camera. There
-it drives the button with Enter and Space, selects another occurrence, clears
+covers completely, and checks that the card shows again at the same camera, still
+highlighted as selected. There it drives the button with Enter and Space, selects
+the `place` step's occurrence, clears
 with Escape, opens Validation and the Agent tab, and enlarges the tab font. It
 checks the button at 700 pixels and the unchanged right panel at 701 and 1200.
 
