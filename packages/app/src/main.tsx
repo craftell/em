@@ -642,6 +642,29 @@ function keyedValues<T>(values: readonly T[]): { key: string; value: T }[] {
   });
 }
 
+function sceneExamplesSummary(total: number, examples: import("@emviz/parser/browser").SceneLinks["examples"], malformed: boolean): string | undefined {
+  const label = (count: number) => count === 1 ? "scenario" : "scenarios";
+  if (examples === undefined) return `No examples assigned to this scene; all ${total} slice ${label(total)} ${total === 1 ? "is" : "are"} shown.`;
+  if (malformed) return undefined;
+  if (examples.length === 0) return `No examples in this scene. The slice has ${total} ${label(total)}.`;
+  const shown = new Set(examples.flatMap((item) => item.status === "resolved" ? [item.canonicalNodeId] : [])).size;
+  const hidden = Math.max(0, total - shown);
+  return `${hidden} slice ${label(hidden)} ${hidden === 1 ? "is" : "are"} not shown in this scene.`;
+}
+
+function SceneExamplesDetails({ project, occurrenceId }: { project: EventModelProject; occurrenceId: string }) {
+  const links = project.sceneLinks?.[occurrenceId];
+  const slicePath = project.timelines?.flatMap((timeline) => timeline.steps).find((step) => step.occurrenceId === occurrenceId)?.slice;
+  const total = project.nodes.filter((item) => item.type === "gwt" && item.sourcePath === slicePath).length;
+  const summary = sceneExamplesSummary(total, links?.examples, links?.malformed.some((item) => item.at === "examples") ?? false);
+  const broken = links?.examples?.filter((item) => item.status === "broken") ?? [];
+  return <>
+    <h3>Examples</h3>
+    {summary && <p>{summary}</p>}
+    {keyedValues(broken).map(({ value: item, key }) => <p key={key}>Broken reference: {item.reason} · {item.written}</p>)}
+  </>;
+}
+
 function SceneLinkDetails({ project, node, occurrenceId, onScene }: { project: EventModelProject; node: ProjectNode; occurrenceId: string; onScene: (place: ScenePlace) => void }) {
   const links = project.sceneLinks?.[occurrenceId];
   const sceneName = (place: ScenePlace) => {
@@ -660,6 +683,7 @@ function SceneLinkDetails({ project, node, occurrenceId, onScene }: { project: E
   const values = links?.values.filter((item) => item.target.kind === node.type && item.target.name === node.label) ?? [];
   const eventValues = links?.eventValues.filter((item) => item.status === "resolved" && item.event === node.label) ?? [];
   return <section className="scene-links" aria-label="Scene links">
+    {hasSlice ? <SceneExamplesDetails project={project} occurrenceId={occurrenceId} /> : null}
     {fields.length ? <><h3>Value sources</h3>{fields.map((field) => {
       const sources = values.filter((item) => item.target.field === field);
       const malformed = links?.malformed.filter((item) => item.target?.kind === node.type && item.target.name === node.label && item.target.field === field) ?? [];
@@ -1340,10 +1364,10 @@ function FlowWorkspace() {
   }, [project, timelineId]);
   useEffect(() => {
     if (!timelineId || diff) return;
-    const present = new Set(flow.nodes.map((node) => node.data.projectNode.canonicalId ?? node.id));
-    if (selectedId && !present.has(selectedId)) setSelection(undefined);
-    if (gwtListId && !present.has(gwtListId)) setGwtListSelection(undefined);
-  }, [flow.nodes, timelineId, selectedId, gwtListId, diff]);
+    const present = (id: string, occurrenceId?: string) => flow.nodes.some(({ data: { projectNode } }) => occurrenceId ? projectNode.canonicalId === id && projectNode.occurrenceId === occurrenceId : (projectNode.canonicalId ?? projectNode.id) === id);
+    if (selectedId && !present(selectedId, selection?.occurrenceId)) setSelection(undefined);
+    if (gwtListId && !present(gwtListId, gwtListSelection?.occurrenceId)) setGwtListSelection(undefined);
+  }, [flow.nodes, timelineId, selectedId, gwtListId, selection?.occurrenceId, gwtListSelection?.occurrenceId, diff]);
   const searchResults = useMemo(() => {
     if (!project || search.trim().length < 2) return [];
     const needle = search.trim().toLowerCase();
@@ -1478,7 +1502,8 @@ function FlowWorkspace() {
     const collapsed = new Set([...place.collapsed].filter((id) => validStories.has(id)));
     const visibleIds = new Set(nodes.filter((node) => !node.hidden).map((node) => node.id));
     const occurrenceIds = new Set(nodes.filter((node) => !node.hidden).map((node) => node.data.projectNode.occurrenceId).filter((id): id is string => Boolean(id)));
-    const selectionNode = visiblePlaceSelection(project, visibleIds, place.selection, occurrenceIds);
+    const projectedNodes = projectTimeline(project, project.timelines?.find((item) => item.id === nextTimeline)).nodes;
+    const selectionNode = visiblePlaceSelection(project, visibleIds, place.selection, projectedNodes, occurrenceIds);
     const shown = Boolean(selectionNode);
     const anchorNode = place.selection?.occurrenceId
       ? nodes.find((node) => !node.hidden && node.data.projectNode.canonicalId === selectionNode?.id && node.data.projectNode.occurrenceId === place.selection?.occurrenceId)
@@ -1607,7 +1632,6 @@ function FlowWorkspace() {
     const key = canvasStorageKey(project, timelineId, "lane-view");
     setLaneViewByScope((current) => new Map(current).set(key, next));
     writeLaneView(key, next);
-    if (laneView === "off" || next === "off") window.setTimeout(() => void fitCanvas(fitOptions(next)), 50);
   };
 
   if (loadState === "import") {
@@ -1761,7 +1785,7 @@ function FlowWorkspace() {
         />
       ) : null}
       <SourcePanel
-        key={(gwtListNode ?? selectedNode)?.type === "gwt" ? `gwt:${(gwtListNode ?? selectedNode)?.sourcePath ?? (gwtListNode ?? selectedNode)?.sliceTitle}` : "selection"}
+        key={(gwtListNode ?? selectedNode)?.type === "gwt" ? `gwt:${(gwtListNode ?? selectedNode)?.sourcePath ?? (gwtListNode ?? selectedNode)?.sliceTitle}:${gwtListSelection?.occurrenceId ?? selectedOccurrenceId ?? ""}` : "selection"}
         diff={diff}
         tab={inspectorTab}
         onTab={setInspectorTab}

@@ -47,6 +47,12 @@
       "prompt": "Check a feature with a broken scene Event field reference and a separate unspecified source.",
       "expected_output": "Reports F2 for the broken reference, keeps the timeline, and does not report an unspecified source.",
       "files": []
+    },
+    {
+      "id": 9,
+      "prompt": "Check a scene naming a missing GWT and another containing two identically named GWTs.",
+      "expected_output": "Reports unknown-scenario and ambiguous-scenario as F2 without substituting another slice or discarding the Timeline.",
+      "files": []
     }
   ]
 }

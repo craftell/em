@@ -53,6 +53,12 @@
       "prompt": "Reconcile a feature containing explicit value_sources, branches, and event_values without evidence of changes.",
       "expected_output": "Preserves the declarations without guessing new sources or treating example values as recorded events.",
       "files": []
+    },
+    {
+      "id": 10,
+      "prompt": "Reconcile a feature with explicit scene examples but no new evidence.",
+      "expected_output": "Preserves scene example assignments and GWT contents without inventing scenarios.",
+      "files": []
     }
   ]
 }
