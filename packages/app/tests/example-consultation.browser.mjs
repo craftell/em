@@ -1,0 +1,187 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { test } from "node:test";
+import { chromium } from "playwright";
+
+const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+const cli = join(repo, "packages/cli/dist/index.js");
+const slice = "event-model/features/cart/remove.slice.yaml";
+const feature = "event-model/features/cart/cart.feature.yaml";
+const scenario = "Remove one of two lines";
+const files = {
+  ".event-modeling/config.yaml": "paths:\n  features_dir: event-model/features\n",
+  "event-model/events.yaml": "events:\n  ItemAdded:\n    fields: 'lineId: string'\n  ItemRemoved:\n    fields: 'lineId: string'\n",
+  [slice]: `slice: Remove item
+screen: { type: user, name: Cart, executes: [RemoveItem] }
+commands:
+  - { name: RemoveItem, fields: 'lineId: string', produces: [ItemRemoved] }
+gwt:
+  - name: View cart
+    given: [{ name: ItemAdded, type: event, fields: 'lineId: L1' }]
+    when: [{ name: RemoveItem, type: command, fields: 'lineId: L1' }]
+    then: [{ name: ItemRemoved, type: event, fields: 'lineId: L1' }]
+  - name: Remove one of two lines
+    given:
+      - { name: ItemAdded, type: event, fields: 'lineId: L1' }
+      - { name: ItemAdded, type: event, fields: 'lineId: L2' }
+    when: [{ name: RemoveItem, type: command, fields: 'lineId: L1' }]
+    then: [{ name: ItemRemoved, type: event, fields: 'lineId: L1' }]
+`,
+  [feature]: `kind: feature
+id: cart
+schema_version: 1
+name: Cart
+stories:
+  - { id: manage, name: Manage cart, slices: [${slice}] }
+timelines:
+  - id: shopping
+    name: Shopping
+    steps:
+      - { id: first, story: manage, slice: ${slice}, examples: [View cart, Remove one of two lines] }
+      - { id: second, story: manage, slice: ${slice}, after: [first], examples: [View cart, Remove one of two lines], screen_state: { id: two, name: Two lines, values: { items: 2 } } }
+`
+};
+
+for (const width of [1440, 390]) test(`approved Canvas consultation keeps a specific scenario and shows read-only drafts at ${width}px`, { timeout: 120_000 }, async () => {
+  const root = await mkdtemp(join(tmpdir(), "emviz-example-browser-"));
+  const project = join(root, "project");
+  const state = join(root, "state");
+  const evidence = resolve(process.env.EMVIZ_EVIDENCE_DIR ?? join(root, "evidence"));
+  for (const [name, content] of Object.entries(files)) {
+    await mkdir(dirname(join(project, name)), { recursive: true });
+    await writeFile(join(project, name), content);
+  }
+  await mkdir(evidence, { recursive: true });
+  let server;
+  let connection;
+  let browser;
+  let page;
+  const start = async () => {
+    server = spawn(process.execPath, [cli, "serve", project, "--host", "127.0.0.1"], { env: { ...process.env, XDG_STATE_HOME: state }, stdio: ["ignore", "pipe", "pipe"] });
+    let output = "";
+    connection = await new Promise((resolveReady, reject) => {
+      server.once("error", reject);
+      server.once("exit", (code) => reject(new Error("CLI exited before readiness: " + code)));
+      server.stdout.on("data", (chunk) => {
+        output += chunk.toString();
+        for (const line of output.split("\n")) {
+          try { const value = JSON.parse(line); if (value.url && value.token) resolveReady(value); } catch {}
+        }
+      });
+    });
+  };
+  const close = async () => {
+    if (!server || server.exitCode !== null || server.signalCode !== null) return;
+    const exited = once(server, "exit");
+    const response = await fetch(new URL("/api/feedback/close", connection.url), { method: "POST", headers: { "X-Emviz-Token": connection.token, "Content-Type": "application/json" }, body: "{}" });
+    assert.equal(response.status, 200);
+    await exited;
+  };
+  const answer = async (result) => {
+    const headers = { "X-Emviz-Token": connection.consultationToken, "Content-Type": "application/json" };
+    const poll = await fetch(new URL("/api/consultation/agent/poll?accepts=example", connection.url), { headers });
+    const envelope = await poll.json();
+    assert.equal(envelope.status, "request");
+    assert.equal(envelope.request.example.name, scenario);
+    assert.equal(envelope.request.example.scene.state.name, "Two lines");
+    assert.equal(JSON.stringify(envelope.request).includes(project), false);
+    const response = await fetch(new URL("/api/consultation/agent/reply", connection.url), { method: "POST", headers, body: JSON.stringify({ kind: "example", job: envelope.request.job, generation: envelope.request.generation, result }) });
+    assert.deepEqual(await response.json(), { status: "accepted" });
+  };
+  const proposal = (value) => ({ kind: "proposal", text: "Use the selected line.", changes: [{ section: "when", index: 0, type: "command", name: "RemoveItem", field: "lineId", before: "L1", after: value }] });
+  const capture = async (name) => {
+    await page.screenshot({ path: join(evidence, `${name}-${width}.png`), fullPage: true });
+    await writeFile(join(evidence, `${name}-${width}.aria.txt`), await page.locator("body").ariaSnapshot());
+  };
+  const showInPanel = async (locator) => {
+    await locator.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    const item = await locator.boundingBox();
+    const content = await page.locator(".agent-content").boundingBox();
+    assert.ok(item && content && item.y >= content.y && item.y + item.height <= content.y + content.height);
+  };
+  try {
+    await start();
+    browser = await chromium.launch({ headless: true });
+    page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 1000 } });
+    await page.goto(connection.url);
+    const timeline = page.getByLabel("Timeline", { exact: true });
+    const timelineId = await timeline.locator("option").filter({ hasText: "Shopping" }).getAttribute("value");
+    assert.ok(timelineId);
+    await timeline.selectOption(timelineId);
+    const summaries = page.locator(".em-node-gwt");
+    await summaries.nth(1).waitFor();
+    await summaries.nth(1).getByRole("button", { name: scenario, exact: true }).click();
+    await page.getByRole("tab", { name: "Agent", exact: true }).click();
+    const panel = page.getByRole("region", { name: "Scenario consultation" });
+    await panel.getByRole("button", { name: "Start scenario consultation" }).click();
+    await panel.getByText("Consulting", { exact: false }).waitFor();
+    if (width === 390) {
+      const area = await page.locator(".agent-content").boundingBox();
+      assert.ok(area && area.height >= 140, "The scenario needs room to show the target and comparison at narrow widths.");
+    }
+    assert.match(await panel.innerText(), /second/);
+    await summaries.nth(0).getByRole("button", { name: "View cart", exact: true }).click();
+    await panel.getByRole("button", { name: "Return to scenario" }).click();
+    assert.equal(await summaries.nth(1).getByRole("button", { name: scenario, exact: true }).getAttribute("aria-current"), "true");
+    await panel.getByLabel("Message about this scenario").fill("Which line should be removed?");
+    await panel.getByRole("button", { name: "Ask about scenario" }).click();
+    const waiting = panel.getByText("Waiting for the isolated Agent.", { exact: false });
+    await waiting.waitFor();
+    assert.match(await waiting.innerText(), /If the Agent started before emviz was updated, restart it with the current CLI\./);
+    await answer({ kind: "reply", text: "Which line should be removed?" });
+    await panel.getByText("Which line should be removed?", { exact: true }).waitFor();
+    await panel.getByLabel("Message about this scenario").fill("Remove line L2.");
+    await panel.getByRole("button", { name: "Ask about scenario" }).click();
+    await panel.getByText("Waiting for the isolated Agent.", { exact: false }).waitFor();
+    await answer(proposal("L2"));
+    await panel.getByRole("heading", { name: "Proposed changes" }).waitFor();
+    assert.match(await panel.locator("[data-change]").innerText(), /lineId: "L1" → "L2"/);
+    await panel.getByRole("button", { name: "Save scenario draft" }).click();
+    await panel.getByText("Draft saved.", { exact: true }).waitFor();
+    assert.equal(await readFile(join(project, slice), "utf8"), files[slice]);
+    await showInPanel(panel.getByText("Consulting", { exact: false }));
+    await capture("01-target");
+    await showInPanel(panel.locator("[data-change]"));
+    await capture("01-saved-proposal");
+    await panel.getByLabel("Message about this scenario").fill("Remove line L3 instead.");
+    await panel.getByRole("button", { name: "Ask about scenario" }).click();
+    await panel.getByText("Waiting for the isolated Agent.", { exact: false }).waitFor();
+    await answer(proposal("L3"));
+    await panel.getByText("A previous draft is saved.", { exact: true }).waitFor();
+    await panel.getByRole("button", { name: "Save scenario draft" }).click();
+    await panel.getByText("Draft saved.", { exact: true }).waitFor();
+    await close();
+    await start();
+    await page.goto(connection.url);
+    await page.getByRole("tab", { name: "Agent", exact: true }).click();
+    await page.getByRole("heading", { name: "Last saved draft" }).waitFor();
+    assert.match(await page.locator("[data-change]").innerText(), /lineId: "L1" → "L3"/);
+    const elsewhere = files[slice].replace("lineId: L1", "lineId: L9");
+    assert.notEqual(elsewhere, files[slice]);
+    await writeFile(join(project, slice), elsewhere);
+    await page.getByText("The model changed elsewhere. This scenario is unchanged.", { exact: true }).waitFor({ timeout: 12000 });
+    const selectedLine = "      - { name: ItemAdded, type: event, fields: 'lineId: L1' }\n      - { name: ItemAdded, type: event, fields: 'lineId: L2' }";
+    const changed = files[slice].replace(selectedLine, selectedLine.replace("lineId: L1", "lineId: L9"));
+    assert.notEqual(changed, files[slice]);
+    await writeFile(join(project, slice), changed);
+    const warning = page.getByText("This scenario changed.", { exact: false });
+    await warning.waitFor({ timeout: 12000 });
+    await showInPanel(warning);
+    await capture("02-target-changed");
+    await page.getByRole("button", { name: "Discard scenario consultation" }).click();
+    await page.getByRole("heading", { name: "Last saved draft" }).waitFor({ state: "hidden" });
+    assert.equal(await readFile(join(project, slice), "utf8"), changed);
+  } catch (error) {
+    if (page) await capture("failure").catch(() => {});
+    throw error;
+  } finally {
+    if (browser) await browser.close();
+    await close();
+    await rm(root, { recursive: true, force: true });
+  }
+});

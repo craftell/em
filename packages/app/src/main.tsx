@@ -35,6 +35,7 @@ import { traverseHistory, visiblePlaceSelection, type CanvasPlace, type HistoryE
 import { actorOptions, pruneActorFilter, screenActors, type ActorFilter } from "./actors";
 import { AgentPanel, useFeedbackSession, type SessionController } from "./feedback";
 import { ConsultationPanel } from "./consultation";
+import { ExampleConsultationPanel } from "./exampleConsultation";
 import { changedAfterReply, diskUpdate, diskUpdateSummary, loadFailure, type DiskUpdate, type DisplayedModel } from "./modelUpdates";
 import { emptyFeedbackWorkspace, reconcileFeedbackQueue, restoreFeedbackWorkspace, serializeFeedbackWorkspace, type FeedbackQueue, type FeedbackWorkspace } from "./feedbackQueue";
 import { connectionsAfter, connectionsBefore, feedbackDraftKey, previousNodeFor, resolveSelection, selectionForNode, selectionForOccurrence, updateFeedbackDraft, type FeedbackView, type NodeSelection } from "./feedbackState";
@@ -1547,9 +1548,11 @@ function FlowWorkspace() {
     }
     const nodes = toFlow(project, undefined, { timelineId: nextTimeline, laneView: laneViewFor(nextTimeline), screenHeights, collapsedStoryIds: collapsed, actorFilter }).nodes;
     const target = destination.kind === "scene" ? nodes.find((node) => node.data.projectNode.occurrenceId === destination.occurrenceId && node.data.projectNode.canonicalId === destination.canonicalNodeId) : destination.kind === "story" ? nodes.find((node) => node.data.projectNode.type === "story" && node.data.storyId === destination.storyId) : destination.kind === "event" ? nodes.find((node) => node.id === destination.eventId) : undefined;
+    // Only the first scenario of a slice owns the visible card. Travel to that card while selecting the exact scenario.
+    const card = destination.kind === "scene" && target?.hidden && target.data.projectNode.type === "gwt" ? nodes.find((node) => !node.hidden && node.data.projectNode.type === "gwt" && node.data.projectNode.occurrenceId === destination.occurrenceId && node.data.projectNode.sourcePath === target.data.projectNode.sourcePath) : target;
     const producerNode = destination.kind === "event" ? nodes.find((node) => node.id === destination.producer.commandId) : undefined;
     const sceneSlice = destination.kind === "scene" ? nodes.find((node) => node.data.projectNode.type === "slice" && node.data.projectNode.occurrenceId === destination.occurrenceId) : undefined;
-    if (destination.kind !== "overview" && (!target || target.hidden || (destination.kind === "event" && (!producerNode || producerNode.hidden)) || (destination.kind === "scene" && (!sceneSlice || sceneSlice.hidden)))) {
+    if (destination.kind !== "overview" && (!card || card.hidden || (destination.kind === "event" && (!producerNode || producerNode.hidden)) || (destination.kind === "scene" && (!sceneSlice || sceneSlice.hidden)))) {
       setTravelNotice("The destination is unavailable or hidden by the Actor filter. Clear the filter to open it.");
       return;
     }
@@ -1562,11 +1565,20 @@ function FlowWorkspace() {
     writeCollapsedStories(key, collapsed);
     if (destination.kind === "event") setSelection(selectionForNode(project, destination.eventId));
     if (destination.kind === "scene" && target) setSelection(selectionForOccurrence(project, target.data.projectNode));
-    if (target) {
+    if (card) {
       const zoom = Math.max(getViewport().zoom, 0.7);
       const pane = document.querySelector(".react-flow")?.getBoundingClientRect();
-      if (pane) void setViewport({ x: pane.width / 2 - (target.position.x + 89) * zoom, y: pane.height / 2 - (target.position.y + 46) * zoom, zoom });
+      if (pane) void setViewport({ x: pane.width / 2 - (card.position.x + 89) * zoom, y: pane.height / 2 - (card.position.y + 46) * zoom, zoom });
     }
+  };
+
+  const returnToScenario = (ref: { occurrenceId: string | null; sourcePath: string; name: string }) => {
+    const matches = project?.nodes.filter((node) => node.type === "gwt" && node.sourcePath === ref.sourcePath && node.sourceName === ref.name) ?? [];
+    if (matches.length !== 1) { setTravelNotice("The scenario could not be located uniquely."); return; }
+    if (ref.occurrenceId === null) { focusNode(matches[0].id, true, true); return; }
+    const timeline = project?.timelines?.find((item) => item.steps.some((step) => step.occurrenceId === ref.occurrenceId));
+    if (!timeline) { setTravelNotice("The original scene no longer exists."); return; }
+    travelTo({ kind: "scene", timelineId: timeline.id, occurrenceId: ref.occurrenceId, canonicalNodeId: matches[0].id });
   };
 
   const moveHistory = (direction: "back" | "forward") => {
@@ -1803,9 +1815,11 @@ function FlowWorkspace() {
             onMessageChange={changeDraft}
             onAdded={(message) => changeDraft("", message)}
             queue={queue} onQueueChange={setQueue} storageNeedsReview={Boolean(feedbackWorkspace.recoveryWarning)}
-            consultation={<ConsultationPanel enabled={!window.__EMVIZ_EXPORT__ && sourceMode === "remote" && view === "current"}
+            consultation={<><ConsultationPanel enabled={!window.__EMVIZ_EXPORT__ && sourceMode === "remote" && view === "current"}
               token={session.snapshot?.token} revision={session.snapshot?.revision} modelStale={Boolean(session.snapshot?.stale)} node={selectedNode} field={selectedFieldName}
-              nodes={project?.nodes ?? []} onFocus={(id) => focusNode(id, true, true)} />} />
+              nodes={project?.nodes ?? []} onFocus={(id) => focusNode(id, true, true)} />
+              <ExampleConsultationPanel enabled={!window.__EMVIZ_EXPORT__ && sourceMode === "remote" && view === "current"} token={session.snapshot?.token} revision={session.snapshot?.revision} modelStale={Boolean(session.snapshot?.stale)}
+                node={selectedNode} occurrenceId={selection?.occurrenceId} onReturn={returnToScenario} /></>} />
         </>}
         gwtList={gwtList}
         onGwtList={showGwtList}

@@ -1133,6 +1133,19 @@ pre {
   .app-shell:has(.story-navigation) .canvas-corner {
     bottom: calc(30% + 34px);
   }
+
+  .app-shell:has(.scenario-consultation) .canvas {
+    bottom: calc(60% + 18px);
+  }
+
+  .app-shell:has(.scenario-consultation) .panel-right {
+    top: auto;
+    height: 60%;
+  }
+
+  .app-shell:has(.scenario-consultation) .canvas-corner {
+    bottom: calc(60% + 34px);
+  }
 }
 
 .node-type {
