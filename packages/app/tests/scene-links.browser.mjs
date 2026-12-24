@@ -283,6 +283,17 @@ timelines:
       await page.getByRole("button", { name: lane, exact: true }).click();
       await waitForViewport(page);
       assert.equal(await page.locator(".react-flow__viewport").getAttribute("style"), camera, `switching to ${lane} must keep the camera`);
+      if (lane === "集約") {
+        // The approved request: the names read at once beside the narrow bands, over no card or button.
+        const names = await page.locator(".lane-label").allInnerTexts();
+        assert.ok(names.includes("Screens") && names.includes("Commands / Queries"), `lane names right after switching: ${names}`);
+        const covered = await page.evaluate(() => {
+          const boxes = (selector) => [...document.querySelectorAll(selector)].map((element) => element.getBoundingClientRect()).filter((rect) => rect.width && rect.height);
+          const obstacles = boxes(".react-flow__node .em-node, .story-toggle, .scene-branch-label, .react-flow__panel, .validation-fab");
+          return boxes(".lane-label").filter((a) => obstacles.some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length;
+        });
+        assert.equal(covered, 0, "no lane name covers a card or control");
+      }
       await page.getByRole("button", { name: "Fit View", exact: true }).click();
       await waitForViewport(page);
       await conditionsInsideCanvas(page, 2);

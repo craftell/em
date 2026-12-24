@@ -67,6 +67,9 @@ Never share a fixture, agent ID, port, or browser profile between verification r
 
 - [Actor and Event domain lanes](actor-domain-lanes.md) covers the CLI Current lane views, scoped settings, camera preservation, fit at narrow widths, and placement of collapsed stories retained by Actor filters.
 
+- [Lane names on a narrow view](narrow-lane-labels.md) covers names beside
+  narrow lanes after switching views, with the real CLI.
+
 - [Processor external I/O lanes](external-io-lanes.md) covers explicit input and output, Processor Details, and non-interference. It has been run with the real CLI and an isolated model.
 
 - [Navigate Stories and Event producers](chapter-navigation.md) covers overview,

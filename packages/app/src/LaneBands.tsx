@@ -2,11 +2,11 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { ViewportPortal, useNodes, useStore, useViewport } from "@xyflow/react";
 import type { LaneBand } from "./rows";
 import type { DrawnExternalMarker } from "./layout";
+import { placeLaneLabel, type Rect } from "./laneLabel";
 
 /** Screen pixels kept free left of the bands when the camera is fitted, so names do not cover cards. */
 export const LANE_LABEL_GUTTER = 168;
 
-type Rect = { left: number; right: number; top: number; bottom: number };
 type Measurements = { widths: Record<string, number>; overlays: Rect[] };
 
 export function LaneBands({ bands, markers }: { bands: readonly LaneBand[]; markers: readonly DrawnExternalMarker[] }) {
@@ -41,34 +41,26 @@ export function LaneBands({ bands, markers }: { bands: readonly LaneBand[]; mark
     return () => { mutations.disconnect(); observer.disconnect(); };
   }, [bands, paneWidth, paneHeight]);
   if (!bands.length) return null;
+  const toPane = (rect: Rect) => ({ left: x + rect.left * zoom, right: x + rect.right * zoom, top: y + rect.top * zoom, bottom: y + rect.bottom * zoom });
+  const bandRects = bands.map((band) => toPane({ left: band.x, right: band.x + band.width, top: band.y, bottom: band.y + band.height }));
+  const covered = [...measurements.overlays, ...markers.map((marker) => toPane({ left: marker.x, right: marker.x + marker.width, top: marker.y, bottom: marker.y + marker.height })), ...nodes.filter((node) => !node.hidden && !["story", "slice"].includes((node.data.projectNode as { type?: string } | undefined)?.type ?? ""))
+    .map((node) => toPane({ left: node.position.x, right: node.position.x + (node.measured?.width ?? node.initialWidth ?? 0), top: node.position.y, bottom: node.position.y + (node.measured?.height ?? node.initialHeight ?? 0) }))];
   return <>
     <ViewportPortal>
       {bands.map((band) => <div key={band.key} className={`lane-band lane-${band.tone}`} data-lane={band.laneId} style={{ transform: `translate(${band.x}px, ${band.y}px)`, width: band.width, height: band.height, borderLeftColor: band.color }} />)}
     </ViewportPortal>
     <div className="lane-labels" ref={layerRef}>
       {bands.map((band) => <span key={`measure:${band.key}`} className="lane-label-measure" data-lane-measure={band.key} aria-hidden="true">{band.label}</span>)}
-      {bands.map((band) => {
-        const top = y + band.y * zoom;
-        const height = band.height * zoom;
-        const visibleTop = Math.max(0, top);
-        if (Math.min(paneHeight, top + height) - visibleTop < 24) return null;
-        const start = x + band.x * zoom;
-        const end = start + band.width * zoom;
-        const labelWidth = measurements.widths[band.key];
-        if (!labelWidth) return null;
-        let left = start >= LANE_LABEL_GUTTER ? Math.max(8, start - LANE_LABEL_GUTTER) : Math.max(8, start);
-        const right = Math.min(paneWidth - 8, end);
-        const labelTop = visibleTop + 3;
-        const occupied = [...measurements.overlays, ...markers.map((marker) => ({ left: x + marker.x * zoom, right: x + (marker.x + marker.width) * zoom, top: y + marker.y * zoom, bottom: y + (marker.y + marker.height) * zoom })), ...nodes.filter((node) => !node.hidden && !["story", "slice"].includes((node.data.projectNode as { type?: string } | undefined)?.type ?? ""))
-          .map((node) => ({ left: x + node.position.x * zoom, right: x + (node.position.x + (node.measured?.width ?? node.initialWidth ?? 0)) * zoom, top: y + node.position.y * zoom, bottom: y + (node.position.y + (node.measured?.height ?? node.initialHeight ?? 0)) * zoom }))]
-          .filter((rect) => rect.top < labelTop + 20 && rect.bottom > labelTop)
-          .sort((a, b) => a.left - b.left);
-        for (const rect of occupied) {
-          if (left + labelWidth <= rect.left - 4) break;
-          if (left < rect.right + 4) left = rect.right + 4;
-        }
-        if (left + labelWidth > right) return null;
-        return <span key={band.key} className="lane-label" style={{ top: labelTop, left, borderColor: band.color }}>{band.label}</span>;
+      {bands.map((band, index) => {
+        const rect = bandRects[index];
+        const visibleTop = Math.max(0, rect.top);
+        if (Math.min(paneHeight, rect.bottom) - visibleTop < 24) return null;
+        const width = measurements.widths[band.key];
+        if (!width) return null;
+        const top = visibleTop + 3;
+        const left = placeLaneLabel({ band: rect, others: bandRects.filter((_, other) => other !== index), covered, top, width, paneWidth, gutter: LANE_LABEL_GUTTER });
+        if (left === null) return null;
+        return <span key={band.key} className="lane-label" style={{ top, left, borderColor: band.color }}>{band.label}</span>;
       })}
     </div>
   </>;
