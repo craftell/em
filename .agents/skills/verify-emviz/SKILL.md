@@ -291,3 +291,9 @@ live CLI journey is a draft until an actual run is recorded.
 
 Follow the [scene examples journey](features/scene-examples.md). A real CLI
 run is recorded there.
+
+## Verify scenario consultation
+
+Follow the [scenario consultation journey](features/scenario-consultation.md).
+The recorded pre-review run used a built CLI, Chromium, and a deterministic
+Agent-protocol client, not a real model service.

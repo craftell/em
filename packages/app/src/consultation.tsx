@@ -37,25 +37,32 @@ type Props = {
 export function ConsultationPanel({ enabled, token, revision, modelStale, node, field, nodes, onFocus }: Props) {
   const [view, setView] = useState<ConsultationView>();
   const [message, setMessage] = useState("");
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<{ source: "action" | "read"; message: string }>();
   const [pending, setPending] = useState(false);
   const [editing, setEditing] = useState(false);
   const [applied, setApplied] = useState(false);
   const [applyNeedsReview, setApplyNeedsReview] = useState(false);
   const sequence = useRef(0);
+  const readSequence = useRef(0);
+  const actionsInFlight = useRef(0);
   const pendingVersion = useRef(0);
 
-  const read = useCallback(async () => {
-    if (!enabled || !token) return false;
-    const version = ++sequence.current;
+  const read = useCallback(async (clearActionError = false) => {
+    if (!enabled || !token || actionsInFlight.current) return false;
+    const version = sequence.current;
+    const readVersion = ++readSequence.current;
+    const current = () => version === sequence.current && readVersion === readSequence.current && !actionsInFlight.current;
     try {
       const response = await apiFetch("/api/consultation", { headers: { "X-Emviz-Token": token }, cache: "no-store" });
       const body = await response.json();
       if (!response.ok) throw new Error(typeof body.error === "string" ? body.error : "Could not read the consultation.");
-      if (version === sequence.current) { setView(body as ConsultationView); setError(undefined); return true; }
+      if (current()) { setView(body as ConsultationView); setError((previous) => clearActionError || previous?.source === "read" ? undefined : previous); return true; }
       return false;
     } catch (caught) {
-      if (version === sequence.current) setError(caught instanceof Error ? caught.message : "Could not read the consultation.");
+      if (current()) {
+        const message = caught instanceof Error ? caught.message : "Could not read the consultation.";
+        setError((previous) => previous?.source === "action" ? previous : { source: "read", message });
+      }
       return false;
     }
   }, [enabled, token]);
@@ -63,13 +70,17 @@ export function ConsultationPanel({ enabled, token, revision, modelStale, node, 
   useEffect(() => { void read(); }, [read, revision, modelStale]);
   useEffect(() => {
     if (!view?.active?.pending) return;
-    const timer = window.setInterval(() => void read(), 250);
-    return () => window.clearInterval(timer);
+    let stopped = false;
+    let timer: number;
+    const poll = () => { timer = window.setTimeout(async () => { await read(); if (!stopped) poll(); }, 250); };
+    poll();
+    return () => { stopped = true; window.clearTimeout(timer); };
   }, [read, view?.active?.pending]);
 
   const command = async (action: string, body: object = {}) => {
     if (!token) return;
     const version = ++sequence.current;
+    actionsInFlight.current++;
     setError(undefined);
     setApplied(false);
     if (action !== "apply") setApplyNeedsReview(false);
@@ -92,10 +103,11 @@ export function ConsultationPanel({ enabled, token, revision, modelStale, node, 
       }
     } catch (caught) {
       if (version === sequence.current) {
-        setError(caught instanceof Error ? caught.message : "The consultation request failed.");
+        setError({ source: "action", message: caught instanceof Error ? caught.message : "The consultation request failed." });
         if (action === "apply") setApplyNeedsReview(true);
       }
     } finally {
+      actionsInFlight.current--;
       if (pendingVersion.current === version) { pendingVersion.current = 0; setPending(false); }
     }
   };
@@ -145,7 +157,7 @@ export function ConsultationPanel({ enabled, token, revision, modelStale, node, 
       </article>)}
       {active?.proposed ? <button type="button" disabled={pending} onClick={() => void command("save")}>Save draft</button> : null}
       {applied ? <p role="status">Applied the two examples to YAML.</p> : null}
-      {applyNeedsReview ? <button type="button" disabled={pending} onClick={() => { void read().then((ok) => { if (ok) setApplyNeedsReview(false); }); }}>Review saved draft again</button> : null}
+      {applyNeedsReview ? <button type="button" disabled={pending} onClick={() => { void read(true).then((ok) => { if (ok) setApplyNeedsReview(false); }); }}>Review saved draft again</button> : null}
       {saved && saved.applyAvailable && (showSaved || justSaved) && !modelStale && !applyNeedsReview ? <>
         <p>Do not save this file in another application at the same time. Simultaneous saves and power loss are not protected.</p>
         <button type="button" disabled={pending} onClick={() => void command("apply", { draftId: saved.draft.id, draftDigest: saved.draftDigest })}>Apply to YAML</button>
@@ -153,6 +165,6 @@ export function ConsultationPanel({ enabled, token, revision, modelStale, node, 
     </> : null}
     {active || saved ? <button type="button" onClick={() => void command("discard")}>Discard consultation</button> : null}
     {pending ? <p role="status">Waiting for the consultation request.</p> : null}
-    {error ? <p role="alert">{error}</p> : null}
+    {error ? <p role="alert">{error.message}</p> : null}
   </section>;
 }

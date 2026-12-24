@@ -16,7 +16,7 @@ export type ConsultationDraft = Readonly<{
   ];
 }>;
 
-function stateDirectory(): string {
+export function stateDirectory(): string {
   if (process.platform === "win32") return path.join(process.env.LOCALAPPDATA ?? path.join(os.homedir(), "AppData", "Local"), "emviz", "drafts");
   if (process.platform === "darwin") return path.join(os.homedir(), "Library", "Application Support", "emviz", "drafts");
   return path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), ".local", "state"), "emviz", "drafts");
@@ -64,22 +64,22 @@ export function canonicalYamlRevision(files: ReadonlyMap<string, string>): strin
   return hash.digest("hex");
 }
 
-type StoredDraft = { version: 1; discarded: string[]; draft?: ConsultationDraft };
+type StoredDraft<T> = { version: 1; discarded: string[]; draft?: T };
 
-export class ConsultationDraftStore {
+export class DraftFile<T extends { id: string }> {
   private readonly directory: string;
   private readonly filename: string;
   private readonly project: string;
 
-  constructor(project: string, directory = stateDirectory()) {
+  constructor(project: string, directory: string, suffix: string, private readonly valid: (value: unknown, project: string) => value is T) {
     this.project = fs.realpathSync(project);
     this.directory = path.resolve(directory);
     const resolvedDirectory = fs.existsSync(this.directory) ? fs.realpathSync(this.directory) : this.directory;
     assertOutsideGit(resolvedDirectory);
-    this.filename = path.join(this.directory, createHash("sha256").update(this.project).digest("hex") + ".json");
+    this.filename = path.join(this.directory, createHash("sha256").update(this.project).digest("hex") + suffix);
   }
 
-  private read(): StoredDraft {
+  private read(): StoredDraft<T> {
     let text: string;
     try { text = fs.readFileSync(this.filename, "utf8"); }
     catch (error) {
@@ -90,22 +90,17 @@ export class ConsultationDraftStore {
     if (!value || typeof value !== "object") throw new Error("The saved consultation draft is invalid.");
     const record = value as Record<string, unknown>;
     if (record.version !== 1 || !Array.isArray(record.discarded) || !record.discarded.every((id: unknown) => typeof id === "string") ||
-        (record.draft !== undefined && (!isDraft(record.draft, this.project) || record.discarded.includes(record.draft.id)))) {
+        (record.draft !== undefined && (!this.valid(record.draft, this.project) || record.discarded.includes(record.draft.id)))) {
       throw new Error("The saved consultation draft is invalid or belongs to another project.");
     }
-    return record as StoredDraft;
+    return record as StoredDraft<T>;
   }
 
-  load(): ConsultationDraft | undefined {
+  load(): T | undefined {
     return this.read().draft;
   }
 
-  review(currentRevision: string): { draft: ConsultationDraft; basedOnOlderRevision: boolean } | undefined {
-    const draft = this.load();
-    return draft ? { draft, basedOnOlderRevision: draft.basedOn !== currentRevision } : undefined;
-  }
-
-  private write(record: StoredDraft): void {
+  private write(record: StoredDraft<T>): void {
     fs.mkdirSync(this.directory, { recursive: true, mode: 0o700 });
     assertOutsideGit(fs.realpathSync(this.directory));
     const temporary = path.join(this.directory, "." + randomUUID() + ".tmp");
@@ -123,8 +118,8 @@ export class ConsultationDraftStore {
     }
   }
 
-  save(draft: ConsultationDraft): void {
-    if (!isDraft(draft, this.project)) throw new Error("Invalid consultation draft.");
+  save(draft: T): void {
+    if (!this.valid(draft, this.project)) throw new Error("Invalid consultation draft.");
     const record = this.read();
     if (record.discarded.includes(draft.id)) throw new Error("This consultation draft was discarded.");
     this.write({ ...record, draft });
@@ -134,5 +129,14 @@ export class ConsultationDraftStore {
     const record = this.read();
     if (!record.draft) return;
     this.write({ version: 1, discarded: [...record.discarded, record.draft.id] });
+  }
+}
+
+export class ConsultationDraftStore extends DraftFile<ConsultationDraft> {
+  constructor(project: string, directory = stateDirectory()) { super(project, directory, ".json", isDraft); }
+
+  review(currentRevision: string): { draft: ConsultationDraft; basedOnOlderRevision: boolean } | undefined {
+    const draft = this.load();
+    return draft ? { draft, basedOnOlderRevision: draft.basedOn !== currentRevision } : undefined;
   }
 }

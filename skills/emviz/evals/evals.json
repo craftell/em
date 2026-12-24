@@ -209,6 +209,18 @@
       "prompt": "Show the confirmation examples for two occurrences of the same slice.",
       "expected_output": "Explains the scene-specific cards and Details, including omitted and empty assignments, and does not claim GWT is executed.",
       "files": []
+    },
+    {
+      "id": 36,
+      "prompt": "I started consulting on the second named cart scenario in one scene, selected a different scene, and saved a suggested line value. Can you apply the draft to YAML and assume the other scene is the target now?",
+      "expected_output": "Explains that the original scenario and scene stay pinned, Return to scenario restores them, and other scenes sharing the definition are listed. If an Actor filter hides the target, the viewer explains that it must be cleared rather than changing it. The scenario draft is read-only and cannot be applied to YAML. Distinguishes an older saved draft from a new proposal, notes that the saved comparison remains visible while a later question is pending or answered without a proposal, and does not use the normal feedback queue to apply it.",
+      "files": []
+    },
+    {
+      "id": 37,
+      "prompt": "The scenario Agent asked which cart line to remove. If I answer L2, what context does it receive?",
+      "expected_output": "Explains that the next request contains L2, the immediately preceding user message, the Agent's clarification question, and the selected scenario context. The exchange is kept only for the active session and is not written to the scenario draft.",
+      "files": []
     }
   ]
 }

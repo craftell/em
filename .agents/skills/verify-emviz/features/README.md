@@ -81,3 +81,7 @@ A pass through one entry point does not verify all entry points. Report missing 
 - [Scene value sources and branches](scene-value-sources.md) — draft journey for exact occurrence links, F2 and business branches.
 
 - [Scene examples](scene-examples.md) covers scene-specific GWT cards, Details, and selection recovery. A real CLI run is recorded in the journey.
+
+- [Scenario consultation](scenario-consultation.md) covers a pinned scene and
+  example, read-only comparisons, draft recovery, and freshness warnings with
+  a real CLI and a deterministic Agent-protocol client.
