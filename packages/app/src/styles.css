@@ -1146,6 +1146,44 @@ pre {
   .app-shell:has(.scenario-consultation) .canvas-corner {
     bottom: calc(60% + 34px);
   }
+
+  /* A grid row sized by the tabs, so a larger browser font grows the row instead of
+     clipping it, and the canvas and its controls end where the row starts. */
+  .app-shell:has(.story-navigation):has(.panel-idle) .workspace {
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  }
+
+  .app-shell:has(.story-navigation):has(.panel-idle) .canvas {
+    /* Both lines are named: an absolute grid child takes an omitted end as the grid's edge. */
+    grid-row: 1 / 2;
+    bottom: 0;
+  }
+
+  .app-shell:has(.story-navigation):has(.panel-idle) .canvas-corner {
+    grid-row: 1 / 2;
+    bottom: 16px;
+  }
+
+  .app-shell:has(.story-navigation) .panel-right.panel-idle {
+    position: relative;
+    grid-row: 2;
+    justify-self: end;
+    inset: auto;
+    height: auto;
+    margin: 0 16px 18px 0;
+    padding: 0;
+  }
+
+  .app-shell:has(.story-navigation) .panel-idle .inspector-tabs {
+    position: static;
+    margin: 0;
+    border-bottom: 0;
+  }
+
+  .app-shell:has(.story-navigation) .panel-idle > :not(.inspector-tabs) {
+    display: none;
+  }
 }
 
 .node-type {
@@ -2094,6 +2132,9 @@ pre {
 .lane-band.lane-domain, .lane-band.lane-events { background: rgba(251, 146, 60, .12); }
 .lane-band.lane-main { background: rgba(59, 130, 246, .08); }
 .lane-band.lane-unassigned { background: repeating-linear-gradient(135deg, rgba(148, 163, 184, .16) 0 10px, rgba(148, 163, 184, .06) 10px 20px); }
+/* The toolbar wraps a whole row at 390px when this group is wider than 148px. */
+.lane-controls button { padding-inline: 6px; }
+
 .lane-labels { position: absolute; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; }
 .lane-label, .lane-label-measure { position: absolute; max-width: 160px; overflow: hidden; text-overflow: ellipsis; padding: 1px 6px; border: 1px solid #94a3b8; border-radius: 4px; background: rgba(255, 255, 255, .92); color: #334155; font-size: 11px; line-height: 16px; white-space: nowrap; }
 

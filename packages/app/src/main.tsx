@@ -814,7 +814,7 @@ function SourcePanel({
 
   if (!selectedNode) {
     return (
-      <aside id="inspector-details" className="panel panel-right" aria-label="Node details">
+      <aside id="inspector-details" className="panel panel-right panel-idle" aria-label="Node details">
         {tabs}
         <h2>Selection</h2>
         <p className="muted">Select a node to inspect source and connections.</p>
@@ -1710,7 +1710,7 @@ function FlowWorkspace() {
           </select>
         </label>
         {lanesAvailable ? <div className="segmented lane-controls" role="group" aria-label="Lanes">
-          {([["off", "現行配置"], ["compact", "集約"], ["expanded", "展開"]] as const).map(([value, label]) =>
+          {([["off", "レーンなし"], ["compact", "集約"], ["expanded", "展開"]] as const).map(([value, label]) =>
             <button key={value} type="button" aria-pressed={laneView === value} className={laneView === value ? "active" : ""} onClick={() => changeLaneView(value)}>{label}</button>)}
         </div> : null}
         <div className="segmented story-controls" aria-label="Story visibility">

@@ -45,7 +45,7 @@ async function openPage(model = project) {
 test("lane views preserve selection and camera and fit the repository model", async () => {
   const { page, context } = await openPage();
   try {
-    assert.equal(await page.getByRole("button", { name: "現行配置", exact: true }).getAttribute("aria-pressed"), "true");
+    assert.equal(await page.getByRole("button", { name: "レーンなし", exact: true }).getAttribute("aria-pressed"), "true");
     assert.equal(await page.locator(".react-flow__controls-fitview").count(), 1, "a model without branches retains the standard Fit View control");
     const toolbarRow = await page.evaluate(() => {
       const search = document.querySelector(".search-box").getBoundingClientRect();
@@ -148,7 +148,7 @@ test("lane labels remain readable beside Canvas controls and between Branch/Join
   try {
     for (const [testPage, width] of [[page, 1440], [standard.page, 1024]]) {
       await testPage.setViewportSize({ width, height: 900 });
-      for (const mode of ["現行配置", "集約", "展開"]) {
+      for (const mode of ["レーンなし", "集約", "展開"]) {
         await testPage.getByRole("button", { name: mode, exact: true }).click();
         const search = testPage.getByLabel("Search event model");
         await search.fill("PaymentCollected");

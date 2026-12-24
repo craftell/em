@@ -144,6 +144,13 @@ try {
     await page.screenshot({ path: join(evidence, name + ".png") });
     return record[name];
   };
+  // A baseline build, recorded only, has the button under its earlier name.
+  const noLanes = async () => {
+    const button = recordOnly ? page.getByRole("group", { name: "Lanes" }).getByRole("button").first() : page.getByRole("button", { name: "レーンなし", exact: true });
+    await button.click();
+    await settle(page);
+    assert.equal(await page.locator(".lane-band").count(), 0, "the no-lane view draws no bands");
+  };
   const names = (state) => state.labels.map((label) => label.text);
   const transform = (camera) => camera.match(/translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\(([\d.]+)\)/).slice(1).map(Number);
   /**
@@ -166,7 +173,7 @@ try {
     }
     return state;
   };
-  /** Switches from a fitted current layout and checks that neither camera nor selection moved. */
+  /** Switches from a fitted no-lane layout and checks that neither camera nor selection moved. */
   const switchTo = async (view, key) => {
     const before = await geometry(page);
     await layout(view);
@@ -176,9 +183,10 @@ try {
     return state;
   };
 
-  await fit();
   await page.locator(".react-flow__node .em-node-command").first().click();
   await settle(page);
+  // Fit with the command selected, so the drawing fits the canvas above the open panel.
+  await fit();
   await align("1-current-fit");
   const current = await observe("1-current-fit");
   assert.equal(current.selected.length, 1, "a command is selected before switching");
@@ -194,7 +202,7 @@ try {
   await align("3-compact-fit");
   await unchanged("3-compact-fit");
 
-  await layout("現行配置");
+  await noLanes();
   await fit();
   await align("1-current-fit");
   await switchTo("展開", "4-expanded-switch");
@@ -204,7 +212,7 @@ try {
   await unchanged("5-expanded-fit");
 
   if (!recordOnly) {
-    await layout("現行配置");
+    await noLanes();
     await fit();
     await layout("集約");
     let index = 0;
@@ -243,6 +251,12 @@ try {
 } finally {
   // A browser that will not close must not leave the detached server running; a server that will not close keeps its project.
   await browser?.close().catch((error) => { console.error(error); process.exitCode = 1; });
-  if (session) await cli("close", "--url", session.url, "--token", session.token);
-  await rm(projectRoot, { recursive: true, force: true });
+  let closed = true;
+  if (session) await cli("close", "--url", session.url, "--token", session.token).catch((error) => {
+    closed = false;
+    // The message quotes the command line, which holds the session token.
+    console.error(`close failed for pid ${session.pid}: exit ${error.code ?? error.signal}`);
+    process.exitCode = 1;
+  });
+  if (closed) await rm(projectRoot, { recursive: true, force: true });
 }

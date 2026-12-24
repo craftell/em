@@ -290,6 +290,6 @@ the allocation, omitted count, and broken or malformed references. Given, When,
 and Then remain unchanged and are not executed.
 
 Compact and expanded lane views use the same first three scenario cards and
-`+N more` as the current layout. Switching views preserves selection and camera.
+`+N more` as the layout without lanes. Switching views preserves selection and camera.
 Older CLI versions do not interpret `examples`; keep this in mind when sharing
 a feature file with someone using an earlier release.

@@ -239,6 +239,12 @@
       "prompt": "On a phone-width window I switched CLI Current to the compact lanes and one band has no name. Do I have to press Fit View to see the lane names?",
       "expected_output": "Explains that in the compact view on a narrow window a name with no room in its usual position moves to free space left of its lane without moving the camera, so most names read right after switching. A lane with no free space there shows no name rather than covering cards, controls, or branch arrows; the expanded view places names as before; panning or Fit View can make room.",
       "files": []
+    },
+    {
+      "id": 41,
+      "prompt": "On my phone CLI Current shows only the Details and Agent tabs at the bottom, and after I tapped a card near the bottom the panel covered it. Where did the Details text go, and how do I see the card?",
+      "expected_output": "Explains that on a window up to 700 pixels wide the panel is only the tab row until a node or a scenario list is selected, and that selecting a node opens Details without moving the camera. Focus selected node in Details centers a covered card. Clearing the selection returns to the row. Does not claim the camera refits automatically.",
+      "files": []
     }
   ]
 }
