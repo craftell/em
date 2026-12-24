@@ -115,8 +115,10 @@ opens that exact example, and the panel lists other scenes that show the same
 definition. An unnamed or ambiguous example cannot be consulted. A proposal
 shows before and after values for identified fields. The Agent is instructed
 to clarify ambiguous requests; a model can still misinterpret them, so the user
-must review each proposal. **Save scenario draft** keeps a read-only draft
-outside Git. The last saved comparison remains visible while a later question
+must review each proposal. After the Agent asks for clarification, the next
+request includes only the preceding user message and the Agent's question as
+context. This exchange is held only for the active session. **Save scenario
+draft** keeps a read-only draft outside Git. The last saved comparison remains visible while a later question
 is pending or its response is not a proposal. It never applies a scenario proposal
 to YAML. Discard the consultation before selecting a different target. A changed,
 missing, or unreadable target is flagged rather than silently replaced. A change
@@ -131,7 +133,8 @@ with `EMVIZ_CONSULT_TOKEN` set privately to `consultationToken` from `open`.
 For a subscription consultation, the isolated process receives the question
 and restricted C-17 context. For a scenario consultation, it receives the
 question, scenario name and description, item names and values, known field
-names, scene ID, and screen state, but not the source path. Its OS restrictions
+names, scene ID, and screen state, but not the source path. A short answer to a
+clarification also sends the preceding user message and Agent question. Its OS restrictions
 deny the model files and shell execution. An Agent started with an older CLI
 cannot receive scenario requests; restart it with the current CLI. It can read the
 existing Codex authentication file when present and contacts its configured

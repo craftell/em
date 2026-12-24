@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { parseScenarioAnswer } from "./consultationAgent.js";
+import { parseScenarioAnswer, scenarioAgentInput } from "./consultationAgent.js";
+
+it("sends only the immediately preceding clarification exchange with a short answer", () => {
+  const example = { name: "Remove one of two lines", scene: { occurrenceId: '["cart","shopping","second"]' }, items: [] };
+  const previous = { question: "Remove one of the cart lines.", clarification: "Which line should be removed?" };
+  const payload = (input: string) => JSON.parse(input.slice(input.lastIndexOf("\n\n") + 2)) as Record<string, unknown>;
+  expect(payload(scenarioAgentInput("L2", example, previous))).toEqual({ question: "L2", example, previous });
+  expect(payload(scenarioAgentInput("Explain why", example))).toEqual({ question: "Explain why", example });
+});
 
 describe("scenario Agent answer size", () => {
   it("rejects a Japanese answer whose UTF-8 size exceeds the Agent response limit", () => {
@@ -10,7 +18,7 @@ describe("scenario Agent answer size", () => {
   });
 
   it("bounds Japanese and ASCII replies around the 16384-byte limit", () => {
-    for (const count of [0, 1, 200, 5450, 5451, 5452, 5453, 5454]) {
+    for (let count = 0; count <= 5454; count++) {
       for (const suffix of ["", "a", "ab", "abc"]) {
         const text = "あ".repeat(count) + suffix;
         const expected = 26 + count * 3 + suffix.length <= 16384 ? { kind: "reply", text } : null;

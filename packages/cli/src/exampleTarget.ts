@@ -10,7 +10,7 @@ export type ExampleContext = { scene: { occurrenceId: string; state?: ScreenStat
 export type TargetProblem = "scene-not-found" | "not-shown-in-scene" | "unknown-scenario" | "ambiguous-scenario";
 export type Resolution = { status: "resolved"; context: ExampleContext; alsoShownIn: string[] } | { status: "broken"; reason: TargetProblem };
 export type Change = ItemRef & { field: string; before?: Scalar; after: Scalar };
-export type Outcome = { kind: "reply"; text: string } | { kind: "unsupported" } | { kind: "proposal"; text: string; changes: Change[] } | { kind: "rejected"; reason: string };
+export type Outcome = { kind: "reply" | "clarification"; text: string } | { kind: "unsupported" } | { kind: "proposal"; text: string; changes: Change[] } | { kind: "rejected"; reason: string };
 
 const sections = ["given", "when", "then"] as const;
 const text = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
@@ -73,7 +73,7 @@ export function readOutcome(context: ExampleContext, value: unknown): Outcome {
   const rejected = (reason: string): Outcome => ({ kind: "rejected", reason });
   if (!record(value)) return rejected("invalid-shape");
   if (keys(value, ["kind"]) && value.kind === "unsupported") return { kind: "unsupported" };
-  if (keys(value, ["kind", "text"]) && value.kind === "reply" && text(value.text)) return value.text.length <= 1000 ? { kind: "reply", text: value.text } : rejected("too-large");
+  if (keys(value, ["kind", "text"]) && (value.kind === "reply" || value.kind === "clarification") && text(value.text)) return value.text.length <= 1000 ? { kind: value.kind, text: value.text } : rejected("too-large");
   if (!keys(value, ["kind", "text", "changes"]) || value.kind !== "proposal" || !text(value.text) || !Array.isArray(value.changes) || !value.changes.length) return rejected("invalid-shape");
   if (value.text.length > 1000 || value.changes.length > 20) return rejected("too-large");
   const changes: Change[] = [];

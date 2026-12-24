@@ -172,6 +172,50 @@ describe("session", () => {
     expect(proposals).toBeGreaterThan(0); expect(expired).toBeGreaterThan(0);
   }, 40000);
 
+  it("carries only the preceding clarification exchange when the user gives a short answer", () => {
+    const session = new ExampleConsultation(project, path.join(state, "clarification"));
+    const before = yaml();
+    session.start(removeRef, readSnapshot(project).revision);
+    session.ask("Remove one of the cart lines.");
+    const first = session.poll()!;
+    expect(first.previous).toBeUndefined();
+    expect(session.settle(first.job, first.generation, { kind: "clarification", text: "Which line should be removed?" })).toBe("accepted");
+    session.ask("L2");
+    const second = session.poll()!;
+    expect(second.question).toBe("L2");
+    expect(second.previous).toEqual({ question: "Remove one of the cart lines.", clarification: "Which line should be removed?" });
+    expect(session.settle(second.job, second.generation, { kind: "clarification", text: "Remove it entirely?" })).toBe("accepted");
+    session.ask("Yes");
+    const third = session.poll()!;
+    expect(third.previous).toEqual({ question: "L2", clarification: "Remove it entirely?" });
+    expect(session.settle(third.job, third.generation, l2)).toBe("accepted");
+    session.ask("Why?");
+    const fourth = session.poll()!;
+    expect(fourth.previous).toBeUndefined();
+    expect(session.settle(fourth.job, fourth.generation, { kind: "reply", text: "The other line remains." })).toBe("accepted");
+    session.ask("Explain again.");
+    expect(session.poll()!.previous).toBeUndefined();
+    expect(yaml()).toBe(before);
+  });
+
+  it.each([
+    ["clarification", { kind: "clarification", text: "Which line?" }, { question: "Remove a cart line.", clarification: "Which line?" }],
+    ["reply", { kind: "reply", text: "Two lines are present." }, undefined],
+    ["unsupported", { kind: "unsupported" }, undefined],
+    ["invalid", null, undefined],
+    ["failure", undefined, undefined],
+    ["pending", undefined, undefined]
+  ])("only includes a previous exchange after %s", (label, answer, expected) => {
+    const session = new ExampleConsultation(project, path.join(state, `previous-${label}`));
+    session.start(removeRef, readSnapshot(project).revision);
+    session.ask("Remove a cart line.");
+    const job = session.poll()!;
+    if (label === "failure") expect(session.fail(job.job, job.generation, "other")).toBe("accepted");
+    else if (label !== "pending") expect(session.settle(job.job, job.generation, answer)).toBe(label === "invalid" ? "rejected" : "accepted");
+    session.ask("L2");
+    expect(session.poll()!.previous).toEqual(expected);
+  });
+
   it("restores the draft after a restart and still shows it when the target is gone", () => {
     const directory = path.join(state, "restart"), revision = readSnapshot(project).revision;
     const first = new ExampleConsultation(project, directory);

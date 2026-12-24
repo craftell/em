@@ -9,7 +9,7 @@ type Item = { section: string; index: number; type: string; name: string; values
 type Change = Pick<Item, "section" | "index" | "type" | "name"> & { field: string; before?: Scalar; after: Scalar };
 type Freshness = { state: "current" | "changed-elsewhere" | "target-changed" | "target-missing" | "unreadable"; reason?: string };
 type Context = { items: Item[]; scene: { occurrenceId: string; state?: { name: string } } | null };
-type Result = { kind: "reply"; text: string } | { kind: "unsupported" } | { kind: "rejected" | "error"; reason: string } | { kind: "proposal"; text: string; changes: Change[] };
+type Result = { kind: "reply" | "clarification"; text: string } | { kind: "unsupported" } | { kind: "rejected" | "error"; reason: string } | { kind: "proposal"; text: string; changes: Change[] };
 type View = {
   active?: { ref: Ref; context: Context; pending: boolean; freshness: Freshness; result?: Result };
   saved?: { ref: Ref; context: Context; text: string; changes: Change[]; freshness: Freshness };
@@ -39,7 +39,8 @@ function ExampleItems({ context, changes }: { context: Context; changes?: Change
 
 function ExampleResult({ result }: { result?: Result }) {
   switch (result?.kind) {
-    case "reply": return <p role="status">{result.text}</p>;
+    case "reply":
+    case "clarification": return <p role="status">{result.text}</p>;
     case "unsupported": return <p role="status">The Agent can only answer about this scenario.</p>;
     case "rejected": return <p role="alert">The answer did not match this scenario ({result.reason}). Nothing was proposed. Ask again.</p>;
     case "error": return <p role="alert">The isolated Agent could not answer ({result.reason}). Check the Agent process and ask again.</p>;
@@ -59,7 +60,7 @@ function ScenarioComposer({ active, saved, message, onMessage, request }: { acti
     {canAsk ? <>
       <label htmlFor="example-message">Message about this scenario</label>
       <textarea id="example-message" value={message} maxLength={4000} onChange={(event) => onMessage(event.target.value)} />
-      <p>Your message, the scenario name and description, item names, types, positions and values, known field names, scene ID and screen state are sent to the model service through the isolated Agent. The file path is not sent.</p>
+      <p>Your message, the scenario name and description, item names, types, positions and values, known field names, scene ID and screen state are sent to the model service through the isolated Agent. After a clarification, your next message also includes the previous message and the Agent's question. The scenario's source file path is not included automatically.</p>
       <button type="button" disabled={!message.trim()} onClick={() => void request("/message", { message })}>Ask about scenario</button>
       {active.pending ? <p role="status">Waiting for the isolated Agent. If the Agent started before emviz was updated, restart it with the current CLI.</p> : null}
     </> : null}

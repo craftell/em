@@ -8,8 +8,9 @@ import type { AgentFailure } from "./consultationAgentError.js";
 type Target = { ref: ExampleRef; context: ExampleContext; basedOn: BasedOn };
 export type ExampleDraft = Target & { version: 1; id: string; project: string; text: string; changes: Change[] };
 type Result = Outcome | { kind: "error"; reason: AgentFailure };
-type Active = Target & { id: string; generation: number; question: string; claimed?: string; result?: Result };
-export type ExampleJob = { kind: "example"; job: string; generation: number; question: string; example: ExampleContext };
+type PreviousExchange = { question: string; clarification: string };
+type Active = Target & { id: string; generation: number; question: string; previous?: PreviousExchange; claimed?: string; result?: Result };
+export type ExampleJob = { kind: "example"; job: string; generation: number; question: string; example: ExampleContext; previous?: PreviousExchange };
 
 const record = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 function isExampleDraft(value: unknown, project: string): value is ExampleDraft {
@@ -42,14 +43,15 @@ export class ExampleConsultation {
     if (!message.trim() || message.length > 4000) throw new FeedbackError(400, "A consultation message of at most 4000 characters is required.");
     const state = this.freshness(active).state;
     if (state !== "current" && state !== "changed-elsewhere") throw new FeedbackError(409, "The scenario changed. Discard this consultation and start again.");
-    this.active = { ...active, generation: active.generation + 1, question: message, claimed: undefined, result: undefined };
+    const previous = active.result?.kind === "clarification" ? { question: active.question, clarification: active.result.text } : undefined;
+    this.active = { ...active, generation: active.generation + 1, question: message, previous, claimed: undefined, result: undefined };
   }
 
   poll(): ExampleJob | undefined {
     const active = this.active;
     if (!active?.question || active.result) return undefined;
     active.claimed ??= randomUUID();
-    return { kind: "example", job: active.claimed, generation: active.generation, question: active.question, example: active.context };
+    return { kind: "example", job: active.claimed, generation: active.generation, question: active.question, example: active.context, ...(active.previous ? { previous: active.previous } : {}) };
   }
 
   settle(job: string, generation: number, value: unknown): "accepted" | "rejected" | "expired" {

@@ -175,7 +175,7 @@ function gate() { fs.writeSync(1, 'APPLY_GATE\\n'); fs.readSync(0, Buffer.alloc(
     await page.screenshot({ path: join(evidence, "apply-stale.png"), fullPage: true });
     await panel.getByRole("button", { name: "Review saved draft again" }).click();
     await panel.getByRole("button", { name: "Review saved draft again" }).waitFor({ state: "hidden" });
-    await panel.getByRole("alert").getByText(/YAML changed/).waitFor({ state: "hidden" });
+    await panel.getByRole("alert").getByText(/YAML changed/).waitFor({ state: "hidden", timeout: 5000 });
     await panel.getByText("This draft is based on an earlier version of the YAML.").waitFor();
     await page.close();
     await close(fixture);

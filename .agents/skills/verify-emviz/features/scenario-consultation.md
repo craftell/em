@@ -28,8 +28,10 @@ The test starts the built CLI with a disposable cart model and uses Chromium to
 select the second scenario in the second of two scenes. A deterministic client
 answers through the consultation Agent protocol; it is not the isolated Agent
 runner or a real model service. The test changes the selection, returns to the
-original scene and scenario, displays a clarification and a proposal, saves a
-draft, and checks that the saved comparison remains visible during a later
+original scene and scenario, asks for a change, answers the clarification with
+`L2`, and checks that the next Agent request includes the preceding user message
+and question. It displays the proposal, saves a draft, and checks that the saved
+comparison remains visible during a later
 question and its non-proposal answer. It verifies that a newer unsaved proposal
 is not labeled saved and that a slow poll cannot replace a later user action. It
 restarts the CLI, restores the saved proposal, edits another scenario and then
