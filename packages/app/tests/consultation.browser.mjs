@@ -9,6 +9,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { chromium } from "playwright";
+import { holdFirstConsultationPoll } from "./consultation-polling.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const cli = join(repo, "packages/cli/dist/index.js");
@@ -86,6 +87,7 @@ test("a user saves, restores, reviews and discards the C-17 proposal without wri
     await start();
     browser = await chromium.launch({ headless: true });
     page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    await page.clock.install();
     await page.goto(connection.url);
     await page.getByLabel("Search event model", { exact: true }).fill("SubscriptionStatusForCustomerAccount");
     await page.locator(".search-results").getByRole("button", { name: "SubscriptionStatusForCustomerAccount query", exact: true }).click();
@@ -98,8 +100,22 @@ test("a user saves, restores, reviews and discards the C-17 proposal without wri
     await page.locator(".search-results").getByRole("button", { name: "PaymentFailed event", exact: true }).click();
     await panel.getByText("Consulting", { exact: false }).waitFor();
     await panel.getByRole("button", { name: "Return to source" }).click();
-    await panel.getByLabel("Consultation message").fill("I want to show the reason for failure.");
-    await panel.getByRole("button", { name: "Ask Agent" }).click();
+    assert.equal(agent.kill("SIGSTOP"), true);
+    try {
+      await panel.getByLabel("Consultation message").fill("I want to show the reason for failure.");
+      await panel.getByRole("button", { name: "Ask Agent" }).click();
+      await panel.getByText("Waiting for the isolated Agent.").waitFor();
+      const releasePoll = await holdFirstConsultationPoll(page, "/api/consultation");
+      await panel.getByLabel("Consultation message").fill("I want customers to see the payment status.");
+      const sent = page.waitForResponse((response) => response.url().endsWith("/api/consultation/message") && response.request().method() === "POST");
+      await panel.getByRole("button", { name: "Ask Agent" }).focus();
+      await page.keyboard.press("Enter");
+      assert.equal((await sent).status(), 200);
+      await releasePoll();
+      await panel.getByText("Waiting for the isolated Agent.").waitFor();
+    } finally {
+      agent.kill("SIGCONT");
+    }
     await Promise.race([
       panel.getByText("Is this for customers, and should they see only whether payment succeeded?").waitFor(),
       panel.getByText("The isolated Agent could not answer. Check the Agent process and ask again.").waitFor().then(() => { throw new Error("The isolated Agent rejected the request."); })

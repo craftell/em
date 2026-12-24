@@ -22,6 +22,11 @@ function inside(parent: string, child: string): boolean {
   return relative === "" || (!relative.startsWith(".." + path.sep) && relative !== ".." && !path.isAbsolute(relative));
 }
 
+export function parseScenarioAnswer(result: string): unknown {
+  if (Buffer.byteLength(result, "utf8") > 16384) return null;
+  try { return JSON.parse(result) as unknown; } catch { return null; }
+}
+
 class AgentRunError extends Error {
   constructor(readonly reason: AgentFailure) {
     super("The isolated Agent did not complete. Check its executable, sign-in, and Linux sandbox support.");
@@ -114,7 +119,7 @@ export async function runConsultationAgent(values: string[]): Promise<void> {
         fs.mkdirSync(isolatedHome);
         const result = await runAgent("python3", ["-I", "-S", helper, agent, isolatedHome, auth], isolatedHome, { PATH: process.env.PATH ?? "" }, scenario ? examplePrompt + "\n\n" + JSON.stringify({ question: job.question, example: job.example }) : prompt + "\n\n" + JSON.stringify({ question: job.question, query: job.query, field: job.field, example: job.example, events: job.events }), stopping.signal);
         let proposal: unknown;
-        try { proposal = scenario && result.length > 16384 ? null : JSON.parse(result); } catch { if (!scenario) throw new Error("The isolated Agent returned invalid JSON."); proposal = null; }
+        try { proposal = scenario ? parseScenarioAnswer(result) : JSON.parse(result); } catch { throw new Error("The isolated Agent returned invalid JSON."); }
         await request("/api/consultation/agent/reply", { ...(scenario ? { kind: job.kind } : {}), job: job.job, generation: job.generation, result: proposal });
       } catch (error) {
         if (!stopping.signal.aborted) {

@@ -116,8 +116,9 @@ definition. An unnamed or ambiguous example cannot be consulted. A proposal
 shows before and after values for identified fields. The Agent is instructed
 to clarify ambiguous requests; a model can still misinterpret them, so the user
 must review each proposal. **Save scenario draft** keeps a read-only draft
-outside Git. It never applies a scenario proposal to
-YAML. Discard the consultation before selecting a different target. A changed,
+outside Git. The last saved comparison remains visible while a later question
+is pending or its response is not a proposal. It never applies a scenario proposal
+to YAML. Discard the consultation before selecting a different target. A changed,
 missing, or unreadable target is flagged rather than silently replaced. A change
 elsewhere is distinguished from a change to the selected example.
 

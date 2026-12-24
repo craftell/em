@@ -7,6 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { chromium } from "playwright";
+import { holdFirstConsultationPoll } from "./consultation-polling.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const cli = join(repo, "packages/cli/dist/index.js");
@@ -26,6 +27,7 @@ gwt:
     when: [{ name: RemoveItem, type: command, fields: 'lineId: L1' }]
     then: [{ name: ItemRemoved, type: event, fields: 'lineId: L1' }]
   - name: Remove one of two lines
+    description: Choose which cart line to remove.
     given:
       - { name: ItemAdded, type: event, fields: 'lineId: L1' }
       - { name: ItemAdded, type: event, fields: 'lineId: L2' }
@@ -88,6 +90,7 @@ for (const width of [1440, 390]) test(`approved Canvas consultation keeps a spec
     const envelope = await poll.json();
     assert.equal(envelope.status, "request");
     assert.equal(envelope.request.example.name, scenario);
+    assert.equal(envelope.request.example.description, "Choose which cart line to remove.");
     assert.equal(envelope.request.example.scene.state.name, "Two lines");
     assert.equal(JSON.stringify(envelope.request).includes(project), false);
     const response = await fetch(new URL("/api/consultation/agent/reply", connection.url), { method: "POST", headers, body: JSON.stringify({ kind: "example", job: envelope.request.job, generation: envelope.request.generation, result }) });
@@ -108,6 +111,7 @@ for (const width of [1440, 390]) test(`approved Canvas consultation keeps a spec
     await start();
     browser = await chromium.launch({ headless: true });
     page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 1000 } });
+    await page.clock.install();
     await page.goto(connection.url);
     const timeline = page.getByLabel("Timeline", { exact: true });
     const timelineId = await timeline.locator("option").filter({ hasText: "Shopping" }).getAttribute("value");
@@ -120,6 +124,18 @@ for (const width of [1440, 390]) test(`approved Canvas consultation keeps a spec
     const panel = page.getByRole("region", { name: "Scenario consultation" });
     await panel.getByRole("button", { name: "Start scenario consultation" }).click();
     await panel.getByText("Consulting", { exact: false }).waitFor();
+    await panel.getByRole("heading", { name: "Scenario at consultation start" }).waitFor();
+    assert.equal(await panel.getByText("Your message, the scenario name and description, item names, types, positions and values, known field names, scene ID and screen state are sent to the model service through the isolated Agent. The file path is not sent.", { exact: true }).count(), 1);
+    const selectedLine = "      - { name: ItemAdded, type: event, fields: 'lineId: L1' }\n      - { name: ItemAdded, type: event, fields: 'lineId: L2' }";
+    const changed = files[slice].replace(selectedLine, selectedLine.replace("lineId: L1", "lineId: L9"));
+    assert.notEqual(changed, files[slice]);
+    await writeFile(join(project, slice), changed);
+    const earlyWarning = panel.getByText("This scenario changed.", { exact: false });
+    await earlyWarning.waitFor({ timeout: 12000 });
+    assert.doesNotMatch(await earlyWarning.innerText(), /comparison/);
+    await panel.getByRole("heading", { name: "Scenario at consultation start" }).waitFor();
+    await writeFile(join(project, slice), files[slice]);
+    await earlyWarning.waitFor({ state: "hidden", timeout: 12000 });
     if (width === 390) {
       const area = await page.locator(".agent-content").boundingBox();
       assert.ok(area && area.height >= 140, "The scenario needs room to show the target and comparison at narrow widths.");
@@ -134,7 +150,17 @@ for (const width of [1440, 390]) test(`approved Canvas consultation keeps a spec
     await waiting.waitFor();
     assert.match(await waiting.innerText(), /If the Agent started before emviz was updated, restart it with the current CLI\./);
     await answer({ kind: "reply", text: "Which line should be removed?" });
-    await panel.getByText("Which line should be removed?", { exact: true }).waitFor();
+    const releasePoll = await holdFirstConsultationPoll(page, "/api/consultation/example");
+    await panel.getByLabel("Message about this scenario").fill("Which line remains if L2 is removed?");
+    const sent = page.waitForResponse((response) => response.url().endsWith("/api/consultation/example/message") && response.request().method() === "POST");
+    await panel.getByRole("button", { name: "Ask about scenario" }).focus();
+    await page.keyboard.press("Enter");
+    assert.equal((await sent).status(), 200);
+    await releasePoll();
+    await panel.getByText("Waiting for the isolated Agent.", { exact: false }).waitFor();
+    assert.equal(await panel.getByText("Which line should be removed?", { exact: true }).count(), 0);
+    await answer({ kind: "reply", text: "Line L1 remains." });
+    await panel.getByText("Line L1 remains.", { exact: true }).waitFor();
     await panel.getByLabel("Message about this scenario").fill("Remove line L2.");
     await panel.getByRole("button", { name: "Ask about scenario" }).click();
     await panel.getByText("Waiting for the isolated Agent.", { exact: false }).waitFor();
@@ -143,6 +169,15 @@ for (const width of [1440, 390]) test(`approved Canvas consultation keeps a spec
     assert.match(await panel.locator("[data-change]").innerText(), /lineId: "L1" → "L2"/);
     await panel.getByRole("button", { name: "Save scenario draft" }).click();
     await panel.getByText("Draft saved.", { exact: true }).waitFor();
+    await panel.getByLabel("Message about this scenario").fill("Which cart line would remain?");
+    await panel.getByRole("button", { name: "Ask about scenario" }).click();
+    await panel.getByText("Waiting for the isolated Agent.", { exact: false }).waitFor();
+    await panel.getByRole("heading", { name: "Last saved draft" }).waitFor();
+    assert.match(await panel.locator("[data-change]").innerText(), /lineId: "L1" → "L2"/);
+    await answer({ kind: "reply", text: "The other line would remain." });
+    await panel.getByText("The other line would remain.", { exact: true }).waitFor();
+    await panel.getByRole("heading", { name: "Last saved draft" }).waitFor();
+    assert.match(await panel.locator("[data-change]").innerText(), /lineId: "L1" → "L2"/);
     assert.equal(await readFile(join(project, slice), "utf8"), files[slice]);
     await showInPanel(panel.getByText("Consulting", { exact: false }));
     await capture("01-target");
@@ -165,9 +200,6 @@ for (const width of [1440, 390]) test(`approved Canvas consultation keeps a spec
     assert.notEqual(elsewhere, files[slice]);
     await writeFile(join(project, slice), elsewhere);
     await page.getByText("The model changed elsewhere. This scenario is unchanged.", { exact: true }).waitFor({ timeout: 12000 });
-    const selectedLine = "      - { name: ItemAdded, type: event, fields: 'lineId: L1' }\n      - { name: ItemAdded, type: event, fields: 'lineId: L2' }";
-    const changed = files[slice].replace(selectedLine, selectedLine.replace("lineId: L1", "lineId: L9"));
-    assert.notEqual(changed, files[slice]);
     await writeFile(join(project, slice), changed);
     const warning = page.getByText("This scenario changed.", { exact: false });
     await warning.waitFor({ timeout: 12000 });

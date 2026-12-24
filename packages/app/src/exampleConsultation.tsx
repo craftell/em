@@ -8,7 +8,7 @@ type Ref = { occurrenceId: string | null; sourcePath: string; name: string };
 type Item = { section: string; index: number; type: string; name: string; values: Record<string, Scalar> | "unreadable" };
 type Change = Pick<Item, "section" | "index" | "type" | "name"> & { field: string; before?: Scalar; after: Scalar };
 type Freshness = { state: "current" | "changed-elsewhere" | "target-changed" | "target-missing" | "unreadable"; reason?: string };
-type Context = { description?: string; items: Item[]; scene: { occurrenceId: string; state?: { name: string } } | null };
+type Context = { items: Item[]; scene: { occurrenceId: string; state?: { name: string } } | null };
 type Result = { kind: "reply"; text: string } | { kind: "unsupported" } | { kind: "rejected" | "error"; reason: string } | { kind: "proposal"; text: string; changes: Change[] };
 type View = {
   active?: { ref: Ref; context: Context; pending: boolean; freshness: Freshness; result?: Result };
@@ -16,13 +16,15 @@ type View = {
   alsoShownIn: string[];
 };
 const shown = (value: Scalar | undefined) => value === undefined ? "not specified" : JSON.stringify(value);
-const freshnessText: Record<Freshness["state"], string | undefined> = {
-  current: undefined,
-  "changed-elsewhere": "The model changed elsewhere. This scenario is unchanged.",
-  "target-changed": "This scenario changed. The comparison is based on an earlier version. Discard it and start again to ask more.",
-  "target-missing": "This scenario can no longer be located uniquely. The comparison is based on an earlier version.",
-  unreadable: "The current YAML could not be read. The comparison cannot be checked against it."
-};
+function freshnessText(state: Freshness["state"], hasProposal: boolean): string | undefined {
+  switch (state) {
+    case "current": return undefined;
+    case "changed-elsewhere": return "The model changed elsewhere. This scenario is unchanged.";
+    case "target-changed": return `This scenario changed. ${hasProposal ? "The comparison is based on an earlier version. " : ""}Discard it and start again to ask more.`;
+    case "target-missing": return `This scenario can no longer be located uniquely.${hasProposal ? " The comparison is based on an earlier version." : ""}`;
+    case "unreadable": return `The current YAML could not be read.${hasProposal ? " The comparison cannot be checked against it." : ""}`;
+  }
+}
 
 function ExampleItems({ context, changes }: { context: Context; changes?: Change[] }) {
   return <>{context.items.map((item) => {
@@ -57,7 +59,7 @@ function ScenarioComposer({ active, saved, message, onMessage, request }: { acti
     {canAsk ? <>
       <label htmlFor="example-message">Message about this scenario</label>
       <textarea id="example-message" value={message} maxLength={4000} onChange={(event) => onMessage(event.target.value)} />
-      <p>Your message, everything shown above except the file path, the known field names and the scene's screen state are sent to the model service through the isolated Agent.</p>
+      <p>Your message, the scenario name and description, item names, types, positions and values, known field names, scene ID and screen state are sent to the model service through the isolated Agent. The file path is not sent.</p>
       <button type="button" disabled={!message.trim()} onClick={() => void request("/message", { message })}>Ask about scenario</button>
       {active.pending ? <p role="status">Waiting for the isolated Agent. If the Agent started before emviz was updated, restart it with the current CLI.</p> : null}
     </> : null}
@@ -69,13 +71,15 @@ function ScenarioComposer({ active, saved, message, onMessage, request }: { acti
 
 function ScenarioTarget({ target, active, saved, alsoShownIn, onReturn, message, onMessage, request }: { target: Active | Saved; active?: Active; saved?: Saved; alsoShownIn: string[]; onReturn: (ref: Ref) => void; message: string; onMessage: (message: string) => void; request: Request }) {
   const result = active?.result;
-  const proposal = result?.kind === "proposal" ? result : !active ? saved : undefined;
+  const showSaved = result?.kind !== "proposal" && Boolean(saved);
+  const proposal = result?.kind === "proposal" ? result : saved;
+  const notice = freshnessText(target.freshness.state, Boolean(proposal));
   return <>
     <p>Consulting <strong>{target.ref.name}</strong> · {formatSceneReference(target.ref.occurrenceId)}<br /><code>{target.ref.sourcePath}</code></p>
     {alsoShownIn.length ? <p>The same definition is also shown in: {alsoShownIn.map(formatSceneReference).join(", ")}.</p> : null}
     <button type="button" onClick={() => onReturn(target.ref)}>Return to scenario</button>
-    {freshnessText[target.freshness.state] ? <p role={target.freshness.state === "changed-elsewhere" ? "status" : "alert"}>{freshnessText[target.freshness.state]}</p> : null}
-    {proposal ? <h4>{active ? "Proposed changes" : "Last saved draft"}</h4> : <h4>Current scenario</h4>}
+    {notice ? <p role={target.freshness.state === "changed-elsewhere" ? "status" : "alert"}>{notice}</p> : null}
+    {proposal ? <h4>{showSaved ? "Last saved draft" : "Proposed changes"}</h4> : <h4>Scenario at consultation start</h4>}
     {proposal ? <p>{proposal.text}</p> : null}
     <ExampleItems context={target.context} changes={proposal?.changes} />
     <ExampleResult result={result} />
@@ -94,23 +98,44 @@ function ScenarioSelection({ selected, occurrenceId, revision, modelStale, reque
 function useExampleConsultation(enabled: boolean, token?: string, revision?: string, modelStale?: boolean) {
   const [view, setView] = useState<View>();
   const [message, setMessage] = useState("");
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<{ source: "action" | "read"; message: string }>();
   const sequence = useRef(0);
+  const readSequence = useRef(0);
+  const actionsInFlight = useRef(0);
   const request = useCallback(async (route: string, body?: object) => {
     if (!enabled || !token) return;
-    const version = ++sequence.current;
+    const action = body !== undefined;
+    if (!action && actionsInFlight.current) return;
+    const version = action ? ++sequence.current : sequence.current;
+    const readVersion = action ? 0 : ++readSequence.current;
+    if (action) { actionsInFlight.current++; setError(undefined); }
+    const current = () => version === sequence.current && (action || (readVersion === readSequence.current && !actionsInFlight.current));
     try {
-      const response = await apiFetch("/api/consultation/example" + route, { method: body ? "POST" : "GET", headers: { "X-Emviz-Token": token, "Content-Type": "application/json" }, cache: "no-store", ...(body ? { body: JSON.stringify(body) } : {}) });
+      const response = await apiFetch("/api/consultation/example" + route, { method: action ? "POST" : "GET", headers: { "X-Emviz-Token": token, "Content-Type": "application/json" }, cache: "no-store", ...(action ? { body: JSON.stringify(body) } : {}) });
       const result = await response.json();
       if (!response.ok) throw new Error(typeof result.error === "string" ? result.error : "The consultation request failed.");
-      if (version === sequence.current) { setView(result as View); setError(undefined); if (route === "/message" || route === "/discard") setMessage(""); }
-    } catch (caught) { if (version === sequence.current) setError(caught instanceof Error ? caught.message : "The consultation request failed."); }
+      if (current()) {
+        setView(result as View);
+        setError((previous) => action || previous?.source === "read" ? undefined : previous);
+        if (route === "/message" || route === "/discard") setMessage("");
+      }
+    } catch (caught) {
+      if (current()) {
+        const message = caught instanceof Error ? caught.message : "The consultation request failed.";
+        setError((previous) => !action && previous?.source === "action" ? previous : { source: action ? "action" : "read", message });
+      }
+    } finally {
+      if (action) actionsInFlight.current--;
+    }
   }, [enabled, token]);
   useEffect(() => { void request(""); }, [request, revision, modelStale]);
   useEffect(() => {
     if (!view?.active?.pending) return;
-    const timer = window.setInterval(() => void request(""), 250);
-    return () => window.clearInterval(timer);
+    let stopped = false;
+    let timer: number;
+    const poll = () => { timer = window.setTimeout(async () => { await request(""); if (!stopped) poll(); }, 250); };
+    poll();
+    return () => { stopped = true; window.clearTimeout(timer); };
   }, [request, view?.active?.pending]);
   return { view, message, setMessage, error, request };
 }
@@ -126,6 +151,6 @@ export function ExampleConsultationPanel({ enabled, token, revision, modelStale,
     <p>Read-only. Review a proposed change to one scenario. This never changes the YAML.</p>
     {!target && selected ? <ScenarioSelection selected={selected} occurrenceId={occurrenceId} revision={revision} modelStale={modelStale} request={request} /> : null}
     {target ? <ScenarioTarget target={target} active={active} saved={saved} alsoShownIn={view?.alsoShownIn ?? []} onReturn={onReturn} message={message} onMessage={setMessage} request={request} /> : null}
-    {error ? <p role="alert">{error}</p> : null}
+    {error ? <p role="alert">{error.message}</p> : null}
   </section>;
 }

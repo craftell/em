@@ -213,7 +213,7 @@
     {
       "id": 36,
       "prompt": "I started consulting on the second named cart scenario in one scene, selected a different scene, and saved a suggested line value. Can you apply the draft to YAML and assume the other scene is the target now?",
-      "expected_output": "Explains that the original scenario and scene stay pinned, Return to scenario restores them, and other scenes sharing the definition are listed. The scenario draft is read-only and cannot be applied to YAML. Distinguishes an older saved draft from a new proposal and does not use the normal feedback queue to apply it.",
+      "expected_output": "Explains that the original scenario and scene stay pinned, Return to scenario restores them, and other scenes sharing the definition are listed. The scenario draft is read-only and cannot be applied to YAML. Distinguishes an older saved draft from a new proposal, notes that the saved comparison remains visible while a later question is pending or answered without a proposal, and does not use the normal feedback queue to apply it.",
       "files": []
     }
   ]

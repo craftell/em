@@ -29,7 +29,9 @@ select the second scenario in the second of two scenes. A deterministic client
 answers through the consultation Agent protocol; it is not the isolated Agent
 runner or a real model service. The test changes the selection, returns to the
 original scene and scenario, displays a clarification and a proposal, saves a
-draft, and verifies that a newer unsaved proposal is not labeled saved. It
+draft, and checks that the saved comparison remains visible during a later
+question and its non-proposal answer. It verifies that a newer unsaved proposal
+is not labeled saved and that a slow poll cannot replace a later user action. It
 restarts the CLI, restores the saved proposal, edits another scenario and then
 the selected scenario, checks both warnings, discards, and checks YAML bytes.
 It repeats the journey at 1440px and 390px, checking that the narrow panel has
