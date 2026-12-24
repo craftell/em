@@ -253,13 +253,14 @@ timelines:
     assert.ok(associations.every((distance) => distance !== undefined && distance < 12), `each condition must be beside its own arrow: ${JSON.stringify(associations)}`);
     for (const [condition, destination] of [["Available stock is at least one", "place"], ["Available stock is zero", "reject"]]) {
       const edgeId = await page.locator(".scene-branch-label").filter({ hasText: condition }).getAttribute("data-edge-id");
-      const endpoint = await page.locator(".react-flow__edge.scene-branch").evaluateAll((edges, id) => {
-        const path = edges.find((edge) => edge.getAttribute("data-id") === id)?.querySelector(".react-flow__edge-path");
-        const point = path.getPointAtLength(path.getTotalLength()).matrixTransform(path.getScreenCTM());
-        return { x: point.x, y: point.y };
-      }, edgeId);
       const occurrence = encodeURIComponent(JSON.stringify(["order", "ordering", destination]));
-      const target = await page.locator(`.react-flow__node[data-id$="${occurrence}"]:has(.group-story)`).boundingBox();
+      // One evaluate, because the camera can still be animating and would move the node between two reads.
+      const { endpoint, target } = await page.evaluate(({ edgeId, occurrence }) => {
+        const path = [...document.querySelectorAll(".react-flow__edge.scene-branch")].find((edge) => edge.getAttribute("data-id") === edgeId)?.querySelector(".react-flow__edge-path");
+        const point = path.getPointAtLength(path.getTotalLength()).matrixTransform(path.getScreenCTM());
+        const rect = document.querySelector(`.react-flow__node[data-id$="${occurrence}"]:has(.group-story)`)?.getBoundingClientRect();
+        return { endpoint: { x: point.x, y: point.y }, target: rect && { x: rect.x, y: rect.y, width: rect.width, height: rect.height } };
+      }, { edgeId, occurrence });
       assert.ok(target && endpoint.x >= target.x - 5 && endpoint.x <= target.x + target.width + 5 && endpoint.y >= target.y - 5 && endpoint.y <= target.y + target.height + 5, `${condition} must end at ${destination}: ${JSON.stringify({ endpoint, target })}`);
     }
     const shared = await page.locator(".scene-branch-label").evaluateAll((labels) => {
@@ -278,7 +279,11 @@ timelines:
     await waitForViewport(page);
     await conditionsInsideCanvas(page, 2);
     for (const lane of ["集約", "展開", "現行配置"]) {
+      const camera = await page.locator(".react-flow__viewport").getAttribute("style");
       await page.getByRole("button", { name: lane, exact: true }).click();
+      await waitForViewport(page);
+      assert.equal(await page.locator(".react-flow__viewport").getAttribute("style"), camera, `switching to ${lane} must keep the camera`);
+      await page.getByRole("button", { name: "Fit View", exact: true }).click();
       await waitForViewport(page);
       await conditionsInsideCanvas(page, 2);
       const bounds = await page.evaluate(() => {
