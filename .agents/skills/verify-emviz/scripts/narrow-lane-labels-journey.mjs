@@ -29,6 +29,12 @@ const checks = [];
 const pass = (name) => { checks.push(name); console.log("ok - " + name); };
 let session, browser;
 
+/** The source a build or this script came from; `modified` means the SHA alone does not identify it. */
+async function checkout(directory) {
+  const git = async (...args) => (await execute("git", ["-C", directory, ...args])).stdout.trim();
+  return { sourceSha: await git("rev-parse", "HEAD"), modified: await git("status", "--porcelain") !== "" };
+}
+
 /** Everything a lane name must not cover, plus the names themselves, as drawn. */
 const geometry = (page) => page.evaluate(() => {
   const box = (element) => {
@@ -139,11 +145,16 @@ try {
     return record[name];
   };
   const names = (state) => state.labels.map((label) => label.text);
-  const offset = (camera) => camera.match(/translate\((-?[\d.]+)px, (-?[\d.]+)px\)/).slice(1).map(Number);
-  // Fit View lands within a few pixels of its last result, so the camera is moved onto the baseline's.
+  const transform = (camera) => camera.match(/translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\(([\d.]+)\)/).slice(1).map(Number);
+  /**
+   * Holds where Fit View itself landed to the baseline, then removes its jitter so the drawings can be compared.
+   * Twelve runs of one 0.18.2 build kept x and zoom and spread y over 2px.
+   */
   const align = async (key) => {
     if (!baseline) return;
-    const [x, y] = offset((await geometry(page)).camera), [toX, toY] = offset(baseline[key].camera);
+    const [x, y, zoom] = transform((await geometry(page)).camera), [toX, toY, toZoom] = transform(baseline[key].camera);
+    assert.ok(zoom === toZoom && Math.abs(toX - x) <= 2 && Math.abs(toY - y) <= 2,
+      `${key}: camera ${[x, y, zoom]} before aligning differs from the baseline ${[toX, toY, toZoom]}`);
     if (Math.round(toX - x) || Math.round(toY - y)) await pan(page, Math.round(toX - x), Math.round(toY - y));
   };
   const unchanged = async (key) => {
@@ -224,7 +235,9 @@ try {
   assert.deepEqual(pageErrors, []);
   await writeFile(join(evidence, "geometry.json"), JSON.stringify(record, null, 2));
   await writeFile(join(evidence, "verification.json"), JSON.stringify({
-    revision: (await execute("git", ["rev-parse", "HEAD"], { cwd: repo })).stdout.trim(), checks
+    script: await checkout(repo),
+    cli: { version: JSON.parse(await readFile(join(dirname(cliPath), "../package.json"), "utf8")).version, ...await checkout(dirname(cliPath)) },
+    checks
   }, null, 2));
   console.log("evidence: " + evidence);
 } finally {
