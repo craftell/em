@@ -131,7 +131,9 @@ export async function runConsultationAgent(values: string[]): Promise<void> {
         const result = await runAgent("python3", ["-I", "-S", helper, agent, isolatedHome, auth], isolatedHome, { PATH: process.env.PATH ?? "" }, scenario ? scenarioAgentInput(job.question, job.example, job.previous) : prompt + "\n\n" + JSON.stringify({ question: job.question, query: job.query, field: job.field, example: job.example, events: job.events }), stopping.signal);
         let proposal: unknown;
         try { proposal = scenario ? parseScenarioAnswer(result) : JSON.parse(result); } catch { throw new Error("The isolated Agent returned invalid JSON."); }
-        await request("/api/consultation/agent/reply", { ...(scenario ? { kind: job.kind } : {}), job: job.job, generation: job.generation, result: proposal });
+        const reply = { ...(scenario ? { kind: job.kind } : {}), job: job.job, generation: job.generation, result: proposal };
+        if (scenario && Buffer.byteLength(JSON.stringify(reply), "utf8") > 32768) reply.result = null;
+        await request("/api/consultation/agent/reply", reply);
       } catch (error) {
         if (!stopping.signal.aborted) {
           try { await request("/api/consultation/agent/fail", { ...(scenario ? { kind: job.kind } : {}), job: job.job, generation: job.generation, reason: error instanceof AgentRunError ? error.reason : "other" }); }

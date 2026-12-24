@@ -33,7 +33,8 @@ original scene and scenario, asks for a change, answers the clarification with
 and question. A message sent before a newly arrived clarification is displayed is
 rejected, then succeeds after the user reviews the refreshed result. It also checks
 return from a Timeline to an All stories consultation, and reports when an Actor
-filter hides the pinned slice before returning after that filter is cleared. It displays the proposal,
+filter hides the pinned slice. It returns after the filter is cleared and checks
+that the warning disappears. It displays the proposal,
 saves a draft, and checks that the saved comparison remains visible during a later
 question and its non-proposal answer. It verifies that a newer unsaved proposal
 is not labeled saved and that a slow poll cannot replace a later user action. It
@@ -41,7 +42,9 @@ restarts the CLI, restores the saved proposal, edits another scenario and then
 the selected scenario, checks both warnings, discards, and checks YAML bytes.
 It repeats the journey at 1440px and 390px, checking that the narrow panel has
 room for its contents and that the comparison and warning can be scrolled into
-view. The narrow consultation panel uses more height, leaving less Canvas space.
+view. The same journey uses a disposable stand-in Codex with the isolated Agent
+to check that an oversized re-encoded invalid reply is rejected and a following
+consultation succeeds. The narrow consultation panel uses more height, leaving less Canvas space.
 Screenshots and accessibility snapshots are retained in `EMVIZ_EVIDENCE_DIR`;
 the test stops its CLI and removes its disposable project.
 

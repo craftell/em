@@ -1590,10 +1590,10 @@ function FlowWorkspace() {
         setTravelNotice("The destination is unavailable or hidden by the Actor filter. Clear the filter to open it.");
         return;
       }
+      setTravelNotice(undefined);
       if (timelineId) {
         pendingScenarioReturn.current = matches[0].id;
         setTimelineId(undefined);
-        setTravelNotice(undefined);
       } else focusNode(matches[0].id, true, true);
       return;
     }

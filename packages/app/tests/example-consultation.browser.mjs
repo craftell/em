@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { once } from "node:events";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -66,6 +67,8 @@ for (const width of [1440, 390]) test(`approved Canvas consultation keeps a spec
   let connection;
   let browser;
   let page;
+  let agent;
+  let agentError = "";
   const start = async () => {
     server = spawn(process.execPath, [cli, "serve", project, "--host", "127.0.0.1"], { env: { ...process.env, XDG_STATE_HOME: state }, stdio: ["ignore", "pipe", "pipe"] });
     let output = "";
@@ -240,10 +243,30 @@ for (const width of [1440, 390]) test(`approved Canvas consultation keeps a spec
     await panel.getByRole("button", { name: "Return to scenario" }).click();
     await page.locator(".em-node-gwt").first().getByRole("button", { name: scenario, exact: true }).waitFor();
     assert.equal(await page.locator(".em-node-gwt").first().getByRole("button", { name: scenario, exact: true }).getAttribute("aria-current"), "true");
+    assert.equal(await page.getByText("The destination is unavailable or hidden by the Actor filter. Clear the filter to open it.").count(), 0);
+
+    const agentSource = join(root, "mock-agent.c");
+    const executable = join(root, "mock-agent");
+    const codexHome = join(root, "stand-in-codex");
+    await mkdir(codexHome);
+    await writeFile(join(codexHome, "auth.json"), '{"OPENAI_API_KEY":"fake-only"}');
+    await writeFile(agentSource, `#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\nint main(int argc, char **argv) {\n  if (argc == 2 && !strcmp(argv[1], "--version")) { puts("codex-cli 0.159.2"); return 0; }\n  char input[16384] = {0}; fread(input, 1, sizeof(input)-1, stdin);\n  if (!getenv("CODEX_REFRESH_TOKEN_URL_OVERRIDE")) { puts("OK"); return 0; }\n  if (strstr(input, "oversized example")) { fputs("{\\\"kind\\\":\\\"proposal\\\",\\\"changes\\\":[", stdout); for (int i=0; i<1600; i++) { if (i) putchar(','); fputs("1e20", stdout); } puts("]}"); }\n  else puts("{\\\"kind\\\":\\\"reply\\\",\\\"text\\\":\\\"The next consultation works.\\\"}");\n  return 0;\n}\n`);
+    await promisify(execFile)("cc", ["-static", agentSource, "-o", executable]);
+    agent = spawn(process.execPath, [cli, "consult-agent", "--url", connection.url, "--project", project, "--agent", executable], { env: { ...process.env, CODEX_HOME: codexHome, EMVIZ_CONSULT_TOKEN: connection.consultationToken }, stdio: ["ignore", "ignore", "pipe"] });
+    agent.stderr.on("data", (chunk) => { agentError += chunk.toString(); });
+    await panel.getByLabel("Message about this scenario").fill("oversized example");
+    await panel.getByRole("button", { name: "Ask about scenario" }).click();
+    await panel.getByText("The answer did not match this scenario", { exact: false }).waitFor({ timeout: 12000 });
+    await panel.getByLabel("Message about this scenario").fill("What happens next?");
+    await panel.getByRole("button", { name: "Ask about scenario" }).click();
+    await panel.getByText("The next consultation works.", { exact: true }).waitFor({ timeout: 12000 });
+    assert.equal(agent.exitCode, null);
   } catch (error) {
     if (page) await capture("failure").catch(() => {});
+    if (agentError) console.error(agentError);
     throw error;
   } finally {
+    if (agent && agent.exitCode === null && agent.signalCode === null) { const exited = once(agent, "exit"); agent.kill("SIGTERM"); await exited; }
     if (browser) await browser.close();
     await close();
     await rm(root, { recursive: true, force: true });
