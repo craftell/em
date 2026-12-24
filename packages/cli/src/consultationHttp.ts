@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { randomUUID } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { ConsultationSession } from "./consultation.js";
+import { ExampleConsultation } from "./exampleConsultation.js";
 import { FeedbackError, readJson } from "./feedback.js";
 import { validToken } from "./network.js";
 
@@ -9,6 +10,8 @@ export function consultationHandler(project: string, token: string, directory?: 
   let session: ConsultationSession | undefined;
   const agentToken = randomUUID();
   const current = () => session ??= new ConsultationSession(project, directory);
+  let scenario: ExampleConsultation | undefined;
+  const example = () => scenario ??= new ExampleConsultation(project, directory);
   const handler = async (req: IncomingMessage, res: ServerResponse): Promise<boolean> => {
     const url = new URL(req.url ?? "/", "http://localhost");
     if (!url.pathname.startsWith("/api/consultation")) return false;
@@ -21,12 +24,35 @@ export function consultationHandler(project: string, token: string, directory?: 
         return true;
       }
       if (url.pathname === "/api/consultation/agent/poll" && req.method === "GET") {
-        const job = current().poll();
+        const job = current().poll() ?? (url.searchParams.get("accepts") === "example" ? example().poll() : undefined);
         send(job ? { status: "request", project: realpathSync(project), request: job } : { status: "timeout", project: realpathSync(project) });
         return true;
       }
+      if (url.pathname === "/api/consultation/example" && req.method === "GET") { send(example().view()); return true; }
       if (req.method !== "POST") throw new FeedbackError(405, "Method not allowed.");
       const body = await readJson(req);
+      if (agentRoute && body.kind === "example") {
+        if (url.pathname !== "/api/consultation/agent/reply" && url.pathname !== "/api/consultation/agent/fail") throw new FeedbackError(404, "Unknown consultation endpoint.");
+        if (typeof body.job !== "string" || typeof body.generation !== "number") throw new FeedbackError(400, "A current consultation request is required.");
+        if (url.pathname.endsWith("/fail") && body.reason !== undefined && body.reason !== "authentication" && body.reason !== "unsupported-version" && body.reason !== "other") throw new FeedbackError(400, "Unknown Agent failure reason.");
+        const failure = body.reason === "authentication" || body.reason === "unsupported-version" ? body.reason : "other";
+        send({ status: url.pathname.endsWith("/reply") ? example().settle(body.job, body.generation, body.result) : example().fail(body.job, body.generation, failure) });
+        return true;
+      }
+      if (url.pathname.startsWith("/api/consultation/example/")) {
+        switch (url.pathname.slice("/api/consultation/example/".length)) {
+          case "start":
+            if ((body.occurrenceId !== null && typeof body.occurrenceId !== "string") || typeof body.sourcePath !== "string" || typeof body.name !== "string" || typeof body.revision !== "string") throw new FeedbackError(400, "Select a current scenario.");
+            example().start({ occurrenceId: body.occurrenceId, sourcePath: body.sourcePath, name: body.name }, body.revision);
+            break;
+          case "message": example().ask(typeof body.message === "string" ? body.message : ""); break;
+          case "save": example().save(); break;
+          case "discard": example().discard(); break;
+          default: throw new FeedbackError(404, "Unknown consultation endpoint.");
+        }
+        send(example().view());
+        return true;
+      }
       switch (url.pathname) {
         case "/api/consultation/start":
           if (typeof body.nodeId !== "string" || typeof body.revision !== "string" || typeof body.field !== "string") throw new FeedbackError(400, "Select a current model field.");
