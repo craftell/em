@@ -32,7 +32,9 @@ describe("graph diff", () => {
     const removedConnection = result.project.edges.find((edge) => result.diff.edgeStatus[edge.id] === "removed")!;
     expect(removedConnection.source).toBe(firstCommand.id);
     expect(result.project.nodes.find((node) => node.id === removedConnection.target)?.label).toBe("FirstSaved");
-    expect(result.diff.summary.nodes).toEqual({ added: 0, removed: 0, changed: 0, unchanged: target.nodes.length });
+    // Intent (approved plan): the node whose YAML lists a connection is changed, on its own Slice.
+    expect(result.diff.nodeStatus[firstCommand.id]).toBe("changed");
+    expect(result.diff.summary.nodes).toEqual({ added: 0, removed: 0, changed: 1, unchanged: target.nodes.length - 1 });
     expect(new Set(result.project.edges.map((edge) => edge.id)).size).toBe(result.project.edges.length);
   });
 
