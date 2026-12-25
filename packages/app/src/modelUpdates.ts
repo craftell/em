@@ -1,12 +1,13 @@
 import { diffEventModelProjects } from "@emviz/graph/browser";
 import type { FeedbackSession, FeedbackView } from "./feedbackState";
-import type { EventModelProject } from "./types";
+import type { EventModelProject, GraphDiff } from "./types";
 
 export type DisplayedModel = {
   sessionId: string;
   view: FeedbackView;
   displayedRevision?: string;
   project: EventModelProject;
+  diff?: GraphDiff;
 };
 
 export type DiskUpdate = {
@@ -23,10 +24,19 @@ export type LoadFailure = {
 
 type DiffInput = Parameters<typeof diffEventModelProjects>[0];
 
+// A diff view's project keeps removed items on screen; the files no longer hold them.
+function onDisk({ project, diff }: DisplayedModel): DiffInput {
+  return (diff ? {
+    ...project,
+    nodes: project.nodes.filter((node) => diff.nodeStatus[node.id] !== "removed"),
+    edges: project.edges.filter((edge) => diff.edgeStatus[edge.id] !== "removed")
+  } : project) as unknown as DiffInput;
+}
+
 export function diskUpdate(previous: DisplayedModel | undefined, next: DisplayedModel): DiskUpdate | undefined {
   if (!previous || previous.sessionId !== next.sessionId || previous.view !== next.view) return undefined;
   if (!previous.displayedRevision || !next.displayedRevision || previous.displayedRevision === next.displayedRevision) return undefined;
-  const { diff } = diffEventModelProjects(previous.project as unknown as DiffInput, next.project as unknown as DiffInput);
+  const { diff } = diffEventModelProjects(onDisk(previous), onDisk(next));
   const nodeIds = new Set(Object.entries(diff.nodeStatus).filter(([, status]) => status === "added" || status === "changed").map(([id]) => id));
   const { added, changed, removed } = diff.summary.nodes;
   return { added, changed, removed, nodeIds };

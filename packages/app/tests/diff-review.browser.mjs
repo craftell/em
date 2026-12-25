@@ -4,7 +4,8 @@ import { chromium } from "playwright";
 import { createServer } from "vite";
 
 // Intent: the Diff list names each changed node by name, kind and Slice, and choosing a row
-// opens that node's Details, whose Changes section lists its own added and removed lines.
+// opens that node's Details, whose Changes section lists its own added and removed lines,
+// including the names its YAML stopped or started listing.
 let server;
 let browser;
 let url;
@@ -27,7 +28,8 @@ function project() {
     slices: [slice],
     nodes: [
       { id: "cmd_start", type: "command", label: "StartSubscription", sourceName: "StartSubscription", sliceTitle: "Start Subscription", sourcePath: "start.slice.yaml", storyName: "Billing", fields: "planId: string\namountCents: int\ncouponCode: string" },
-      { id: "gwt_expired", type: "gwt", label: "Expired coupon", sliceTitle: "Start Subscription", sourcePath: "start.slice.yaml", storyName: "Billing", description: "The coupon has expired.", given: [{ type: "event", name: "SubscriptionStarted" }], when: [{ type: "command", name: "StartSubscription" }], then: [{ type: "event", name: "CouponRejected" }] }
+      { id: "gwt_expired", type: "gwt", label: "Expired coupon", sliceTitle: "Start Subscription", sourcePath: "start.slice.yaml", storyName: "Billing", description: "The coupon has expired.", given: [{ type: "event", name: "SubscriptionStarted" }], when: [{ type: "command", name: "StartSubscription" }], then: [{ type: "event", name: "CouponRejected" }] },
+      { id: "evt_requested", type: "event", label: "PaymentCollectionRequested", sourceName: "PaymentCollectionRequested" }
     ],
     edges: []
   };
@@ -37,6 +39,7 @@ function diffFixture(target) {
   const base = structuredClone(target);
   base.nodes.find((node) => node.id === "cmd_start").fields = "planId: string\namountCents: int";
   base.nodes.find((node) => node.id === "gwt_expired").then = [{ type: "event", name: "PaymentRejected" }];
+  base.edges = [{ id: "produces", kind: "command-event", source: "cmd_start", target: "evt_requested", label: "PaymentCollectionRequested" }];
   return base;
 }
 
@@ -73,7 +76,7 @@ test("Diff list shows names, kinds and Slices, and a row opens its Details with 
     const added = await changes.locator(".node-change-added code").allTextContents();
     const removed = await changes.locator(".node-change-removed code").allTextContents();
     assert.deepEqual(added, ["couponCode: string"]);
-    assert.deepEqual(removed, []);
+    assert.deepEqual(removed, ["produces: PaymentCollectionRequested"]);
 
     await rows.filter({ hasText: "Expired coupon" }).click();
     await changes.waitFor();

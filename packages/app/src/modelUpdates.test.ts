@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { diffEventModelProjects } from "@emviz/graph/browser";
 import { loadEventModelProjectFromFiles } from "@emviz/parser/browser";
 import { changedAfterReply, diskUpdate, diskUpdateSummary, loadFailure, type DisplayedModel } from "./modelUpdates";
 import type { FeedbackSession } from "./feedbackState";
@@ -46,6 +47,20 @@ describe("disk updates", () => {
     expect(diskUpdate(displayed(original, "r1"), displayed(edited, "r2", { sessionId: "restarted" }))).toBeUndefined();
     expect(diskUpdate(displayed(original, "r1"), displayed(original, "r1"))).toBeUndefined();
     expect(diskUpdate(displayed(original, "r1", { displayedRevision: undefined }), displayed(edited, "r2"))).toBeUndefined();
+  });
+
+  // Intent (approved plan): the notice counts right in a diff view, where removed items stay in the project.
+  it("counts connections and nodes removed while a diff view is shown", () => {
+    const view = (target: EventModelProject, revision: string) => {
+      type Input = Parameters<typeof diffEventModelProjects>[0];
+      const { project, diff } = diffEventModelProjects(edited as unknown as Input, target as unknown as Input);
+      return displayed(project as unknown as EventModelProject, revision, { view: "session", diff });
+    };
+    const unlinked = model("slice: Register\ncommands:\n  - name: Register\n    fields: 'id: string, email: string'\nqueries:\n  - name: Account\n    from_events: [Registered]\n");
+    const withoutQuery = model("slice: Register\ncommands:\n  - name: Register\n    fields: 'id: string, email: string'\n    produces: [Registered]\n");
+
+    expect(diskUpdateSummary(diskUpdate(view(edited, "r1"), view(unlinked, "r2"))!)).toBe("1 changed");
+    expect(diskUpdateSummary(diskUpdate(view(edited, "r1"), view(withoutQuery, "r2"))!)).toBe("1 removed");
   });
 
   it("still announces a reload that changed no nodes", () => {

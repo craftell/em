@@ -39,7 +39,7 @@ import { ExampleConsultationPanel } from "./exampleConsultation";
 import { changedAfterReply, diskUpdate, diskUpdateSummary, loadFailure, type DiskUpdate, type DisplayedModel } from "./modelUpdates";
 import { emptyFeedbackWorkspace, reconcileFeedbackQueue, restoreFeedbackWorkspace, serializeFeedbackWorkspace, type FeedbackQueue, type FeedbackWorkspace } from "./feedbackQueue";
 import { diffListEntries, nodeChangeSections } from "./diffReview";
-import { connectionsAfter, connectionsBefore, feedbackDraftKey, previousNodeFor, resolveSelection, selectionForNode, selectionForOccurrence, updateFeedbackDraft, type FeedbackView, type NodeSelection } from "./feedbackState";
+import { changedConnections, connectionsAfter, connectionsBefore, feedbackDraftKey, previousNodeFor, resolveSelection, selectionForNode, selectionForOccurrence, updateFeedbackDraft, type FeedbackView, type NodeSelection } from "./feedbackState";
 import type { EventModelProject, FieldFlow, GraphDiff, GraphDiffStatus, ProjectNode, ValidationFinding, ValidationReport } from "./types";
 import { loadEventModelProjectFromFiles, type InMemoryEventModelFile } from "@emviz/parser/browser";
 import { validateEventModelProject as validateImportedProject } from "@emviz/validator/browser";
@@ -91,13 +91,14 @@ function NodeHandles() {
   );
 }
 
-function NodeChanges({ before, after }: { before: ProjectNode; after: ProjectNode }) {
-  const sections = nodeChangeSections(before, after);
+function NodeChanges({ before, after, connections }: { before: ProjectNode; after: ProjectNode; connections: ReturnType<typeof changedConnections> }) {
+  const sections = nodeChangeSections(before, after, connections);
   return <section className="node-changes" aria-label="Changes">
     <h3>Changes</h3>
-    {sections.length === 0 ? <p className="muted">No change in this node's description, fields or steps. Its metadata or connections changed.</p> : sections.map((section) => (
+    {sections.map((section) => (
       <div className="node-changes-section" key={section.title}>
         <h4>{section.title}</h4>
+        {section.note ? <p className="muted">{section.note}</p> : null}
         <ul>
           {section.lines.map((line, index) => (
             <li key={index} className={line.sign === "+" ? "node-change-added" : "node-change-removed"}>
@@ -900,7 +901,7 @@ function SourcePanel({
         </button>
       </div>
       {diff && currentNode ? <p>{diff.nodeStatus[currentNode.id]} · {showingBefore ? "Old version" : "New version"}</p> : null}
-      {diff && currentNode && previousNode && !showingBefore ? <NodeChanges before={previousNode} after={selectedNode} /> : null}
+      {diff && currentNode && previousNode && !showingBefore ? <NodeChanges before={previousNode} after={selectedNode} connections={changedConnections(project, diff, currentNode.id)} /> : null}
       {previousNode ? <div className="gwt-panel-actions" role="group" aria-label="Node version"><button type="button" aria-pressed={oldVersionId !== currentNode?.id} onClick={() => onVersion(undefined)}>New version</button><button type="button" aria-pressed={oldVersionId === currentNode?.id} onClick={() => onVersion(currentNode?.id)}>Old version</button></div> : null}
       {selectedNode.type === "gwt" ? <section aria-label="Scenario details">
         {selectedNode.description ? <p>{selectedNode.description}</p> : null}
@@ -1282,7 +1283,7 @@ function FlowWorkspace() {
       setForwardStack([]);
       setSelectedFieldName(undefined);
     }
-    const displayedModel: DisplayedModel = { sessionId: snapshot.sessionId, view, displayedRevision: snapshot.displayedRevision, project: snapshot.project };
+    const displayedModel: DisplayedModel = { sessionId: snapshot.sessionId, view, displayedRevision: snapshot.displayedRevision, project: snapshot.project, diff: snapshot.diff };
     const update = diskUpdate(appliedSnapshot.current, displayedModel);
     if (update) setDiskNotice(update);
     appliedSnapshot.current = { key, ...displayedModel };

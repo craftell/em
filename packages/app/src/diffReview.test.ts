@@ -69,10 +69,17 @@ describe("nodeChangeSections", () => {
     ]);
   });
 
-  it("returns no sections when only metadata or connections changed", () => {
-    const before = node({ id: "screen", type: "screen", label: "Checkout", fields: "amountCents: int" });
-    const after = node({ id: "screen", type: "screen", label: "Checkout", fields: "amountCents: int" });
+  // Intent (approved plan, "all" scope): Details names Actor and name changes, says when
+  // only the order changed, and shows connections beside field changes.
+  it("names actor, name and connection changes, and says when only the order changed", () => {
+    const before = node({ id: "screen", type: "screen", label: "Plan Checkout", actors: ["Customer"], fields: "planId: string\namountCents: int" });
+    const after = node({ id: "screen", type: "screen", label: "Checkout", actors: ["Customer", "Support Agent"], fields: "amountCents: int\nplanId: string" });
 
-    expect(nodeChangeSections(before, after)).toEqual([]);
+    expect(nodeChangeSections(before, after, { before: ["executes: StartSubscription"], after: [] })).toEqual([
+      { title: "Name", lines: [{ sign: "-", text: "Plan Checkout" }, { sign: "+", text: "Checkout" }] },
+      { title: "Actors", lines: [{ sign: "+", text: "Support Agent" }] },
+      { title: "Fields", lines: [], note: "Only the order changed." },
+      { title: "Connections", lines: [{ sign: "-", text: "executes: StartSubscription" }] }
+    ]);
   });
 });

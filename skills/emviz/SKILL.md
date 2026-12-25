@@ -19,7 +19,7 @@ install a model provider, or ask for model API keys.
    Read its configuration and existing model before choosing an editing scope.
    If no model exists, use `em-model` or `em-extract` first.
 2. Use the project's installed emviz CLI when available. Otherwise use
-   `npx emviz@0.20.0` if package execution is permitted. Check the selected CLI
+   `npx emviz@0.20.1` if package execution is permitted. Check the selected CLI
 
    with `--help` for `open`, `poll`, `reply`, `stop`, and `close`.
    If they are absent, report the required upgrade rather than using viewer-only
@@ -28,7 +28,7 @@ install a model provider, or ask for model API keys.
    project's normal build. The repository's own Event Model can be opened with
    `.`. Do not build or change environments without permission.
 4. Keep the same command prefix for every command below. Examples use
-   `npx emviz@0.20.0`; substitute the selected local executable when appropriate.
+   `npx emviz@0.20.1`; substitute the selected local executable when appropriate.
 
 
 ## Inspect a project without feedback
@@ -45,7 +45,7 @@ feedback.
 For a new session, run once in the foreground:
 
 ```sh
-npx emviz@0.20.0 open "$PROJECT_DIR"
+npx emviz@0.20.1 open "$PROJECT_DIR"
 
 ```
 
@@ -60,7 +60,7 @@ loopback. The first poll connects this agent. Do not claim that feedback is
 connected before polling.
 
 Use `--host <IP>` only when the user explicitly requests remote access and the
-host permits it. Check the selected CLI's `--help` first. Once published, the pinned 0.20.0 CLI
+host permits it. Check the selected CLI's `--help` first. Once published, the pinned 0.20.1 CLI
 
 includes this option. If `--help` does not list `--host`, report the required
 upgrade rather than silently changing the selected CLI. Ask for the server machine's concrete Tailscale IP if unknown.
@@ -176,7 +176,7 @@ plus command startup. If the tool yields a process handle, wait on that same
 process until it exits rather than starting a second poll.
 
 ```sh
-npx emviz@0.20.0 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.20.1 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -240,7 +240,7 @@ A detached viewer or a background shell loop alone cannot process feedback.
    correct shell quoting for reply text. Never interpolate feedback as shell code.
 
 ```sh
-npx emviz@0.20.0 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.20.1 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -296,7 +296,7 @@ occurrences. A Query without a same-scene Event producer connects to the nearest
 ## Inspect connections and collapsed stories
 
 The canvas controls below require a viewer build containing these changes; they
-may be absent from emviz 0.6.0 and earlier. Once published, the pinned 0.20.0 package includes
+may be absent from emviz 0.6.0 and earlier. Once published, the pinned 0.20.1 package includes
 them. Inspect the running viewer before describing its controls. Use the
 host's approval rules before installing or upgrading it.
 
@@ -401,7 +401,7 @@ Confirm the Feedback heading identifies the intended node before using its draft
 
 ## Explain review and actor filters
 
-In **Diff**, each changed row shows the node name, its kind and its Slice, and a row without an internal ID. Choosing a row opens **Details** and keeps the camera as it was. For a changed node, the top of **Details** has a **Changes** section. It lists the description, field and scenario-step lines that were added with `+` or removed with `−`. A change only in metadata or connections is reported as such. The latest Agent reply shows under **Latest request** on the **Agent** tab, outside the closed **Feedback history**.
+In **Diff**, each changed row shows the node name, its kind and its Slice, and a row without an internal ID. Choosing a row opens **Details** and keeps the camera as it was. For a changed node, the top of **Details** has a **Changes** section. In emviz 0.20.1 and later, it lists what changed by name, with `+` and `−` lines: the node name, Actors, screen type, URL, Story, description, fields, scenario steps, and **Connections**. A connection line uses the YAML key and the other node's name, such as `− produces: PaymentCollectionRequested`. Adding or removing a connection marks the node whose YAML lists it as changed: the Command for `produces`, the Query for `from_events`, and the screen or Processor for `reads` and `executes`. The Event stays unchanged. A reorder of fields, Actors, or steps says **Only the order changed.** A reorder of a connection list is not a change. In 0.20.0 and earlier, a connection-only change is missing from the **Diff** list, so compare the YAML or the node's **Old version** and **New version** connections. The latest Agent reply shows under **Latest request** on the **Agent** tab, outside the closed **Feedback history**.
 
 Use **Current** for files on disk. Use **Session diff** against the fixed startup
 Git baseline, or the labeled startup snapshot fallback. Use **Turn diff** for
@@ -440,7 +440,7 @@ them.
 When the user asks to stop feedback, run:
 
 ```sh
-npx emviz@0.20.0 stop --url "$URL" --token "$TOKEN"
+npx emviz@0.20.1 stop --url "$URL" --token "$TOKEN"
 
 ```
 
@@ -450,7 +450,7 @@ choose **Resume session**, then ask this agent to resume polling.
 When the user asks to close the viewer, run:
 
 ```sh
-npx emviz@0.20.0 close --url "$URL" --token "$TOKEN"
+npx emviz@0.20.1 close --url "$URL" --token "$TOKEN"
 
 ```
 

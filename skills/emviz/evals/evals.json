@@ -257,6 +257,12 @@
       "prompt": "In Diff, the rows only show internal ids like cmd_start, and after the agent changed couponCode I could not see which line was added. Where do I read the reply and the changed line now?",
       "expected_output": "Explains that the Diff list shows each changed node's name, kind and Slice, and that choosing a row opens Details. For a changed node, the Changes section at the top of Details lists the added couponCode line with + and removed lines with a minus sign. The latest Agent reply is under Latest request on the Agent tab, outside the closed Feedback history, and older requests stay in Feedback history. Does not claim the change shows a line in the YAML Source or a reply from a real AI agent.",
       "files": []
+    },
+    {
+      "id": 44,
+      "prompt": "The agent removed one produces entry and nothing else. The Diff list in my viewer says No node changes. Did anything change, and where would I see it?",
+      "expected_output": "Checks the running version. Explains that emviz 0.20.0 and earlier leave a connection-only change out of the Diff list, so the YAML or the Command's Old version and New version connections show it. In emviz 0.20.1 and later the Command that lists produces is changed, and Changes in Details shows the removed line under Connections with the YAML key and Event name. The Event stays unchanged. Does not claim that the edit is valid or that a real AI agent made it.",
+      "files": []
     }
   ]
 }

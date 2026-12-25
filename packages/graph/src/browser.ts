@@ -81,7 +81,7 @@ function stableJson(value: unknown): string {
   return JSON.stringify(value);
 }
 
-function comparableNode(node: GraphNode): Record<string, unknown> {
+function comparableNode(node: GraphNode) {
   return {
     type: node.type,
     label: node.label,
@@ -99,6 +99,43 @@ function comparableNode(node: GraphNode): Record<string, unknown> {
     when: node.when,
     then: node.then
   };
+}
+
+export type ComparedNodeKey = keyof ReturnType<typeof comparableNode>;
+
+export function changedNodeKeys(before: GraphNode, after: GraphNode): ComparedNodeKey[] {
+  const previous = comparableNode(before);
+  const next = comparableNode(after);
+  return (Object.keys(next) as ComparedNodeKey[]).filter((key) => stableJson(previous[key]) !== stableJson(next[key]));
+}
+
+// The end of each edge whose YAML entry lists the other end, and the key it is listed under.
+const WRITTEN_CONNECTIONS: Partial<Record<GraphEdge["kind"], { writer: "source" | "target"; key: string }>> = {
+  "command-event": { writer: "source", key: "produces" },
+  "event-query": { writer: "target", key: "from_events" },
+  "query-screen": { writer: "target", key: "reads" },
+  "screen-command": { writer: "source", key: "executes" }
+};
+
+// "key: name" entries by writing node id. Names, not ids, identify the other end: an id
+// changes when an unrelated name collides or a missing event gets registered.
+export function writtenConnections(nodes: readonly GraphNode[], edges: readonly GraphEdge[]): Map<string, Set<string>> {
+  const nodeById = new Map(nodes.map((node) => [node.id, node]));
+  const written = new Map<string, Set<string>>();
+  for (const edge of edges) {
+    const connection = WRITTEN_CONNECTIONS[edge.kind];
+    if (!connection) continue;
+    const other = nodeById.get(connection.writer === "source" ? edge.target : edge.source);
+    // Event edges carry the event name as their label, also when the registry lacks the event.
+    const name = edge.label ?? other?.sourceName ?? other?.label;
+    const writer = edge[connection.writer];
+    written.set(writer, (written.get(writer) ?? new Set()).add(`${connection.key}: ${name}`));
+  }
+  return written;
+}
+
+function sameSet(a: ReadonlySet<string> = new Set(), b: ReadonlySet<string> = new Set()): boolean {
+  return a.size === b.size && [...a].every((entry) => b.has(entry));
 }
 
 function edgeKey(edge: GraphEdge, nodeKeys: Map<string, string>): string {
@@ -244,6 +281,9 @@ export function diffEventModelProjects(base: EventModelProject, target: EventMod
 
   mergeRemovedModelContainers(merged, base);
 
+  const baseConnections = writtenConnections(base.nodes, base.edges);
+  const targetConnections = writtenConnections(target.nodes, target.edges);
+
   for (const targetNode of target.nodes) {
     const key = targetNodeKeysById.get(targetNode.id)!;
     const baseNode = baseNodesByKey.get(key);
@@ -251,7 +291,10 @@ export function diffEventModelProjects(base: EventModelProject, target: EventMod
       nodeStatus[targetNode.id] = "added";
       continue;
     }
-    nodeStatus[targetNode.id] = stableJson(comparableNode(baseNode)) === stableJson(comparableNode(targetNode)) ? "unchanged" : "changed";
+    nodeStatus[targetNode.id] = changedNodeKeys(baseNode, targetNode).length === 0 &&
+      sameSet(baseConnections.get(baseNode.id), targetConnections.get(targetNode.id))
+      ? "unchanged"
+      : "changed";
     if (nodeStatus[targetNode.id] === "changed") {
       previousNodes[targetNode.id] = structuredClone(baseNode);
       if (targetNode.type === "gwt") previousGwtNodes[targetNode.id] = structuredClone(baseNode);
