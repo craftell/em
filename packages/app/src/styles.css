@@ -70,7 +70,16 @@ button[aria-pressed="true"] {
   position: relative;
   /* Panels and notices rank among themselves here, so none covers a list opened from the toolbar. */
   isolation: isolate;
+  /* The first row holds the notices and is empty without them. A panel that shares their space starts at the second row; the Canvas spans both, so a notice never moves it. */
+  --below-notices: 0px;
+  display: grid;
+  grid-template: minmax(0, auto) minmax(var(--below-notices), 1fr) / minmax(0, 1fr);
   min-height: 0;
+}
+
+/* On a short window the notices give up this much height, so the panel below them keeps its Close button and first lines. */
+.workspace:has(.validation-drawer) {
+  --below-notices: 160px;
 }
 
 .toolbar {
@@ -384,6 +393,7 @@ button[aria-pressed="true"] {
 }
 
 .validation-drawer {
+  grid-row: 2;
   left: 16px;
   width: 360px;
   max-width: calc(100vw - 32px);
@@ -418,6 +428,16 @@ button[aria-pressed="true"] {
 .diff-panel {
   left: 16px;
   width: 300px;
+}
+
+@media (max-width: 991px) {
+  .app-shell.diff-mode .workspace {
+    --below-notices: 160px;
+  }
+
+  .diff-panel {
+    grid-row: 2;
+  }
 }
 
 .diff-range {
@@ -1215,7 +1235,7 @@ pre {
 
 /* Below 662px the 300px Diff panel and the 330px Details panel no longer fit side by side. */
 @media (max-width: 661px) {
-  .app-shell.diff-mode .panel-right { top: auto; height: 30%; }
+  .app-shell.diff-mode .panel-right { grid-row: 2; top: auto; height: 30%; }
   .app-shell.diff-mode .diff-panel,
   .app-shell.diff-mode .validation-drawer { bottom: calc(30% + 26px); }
 }
@@ -1260,24 +1280,23 @@ pre {
   /* A grid row sized by the tabs, so a larger browser font grows the row instead of
      clipping it, and the canvas and its controls end where the row starts. */
   .app-shell:has(.story-navigation):has(.panel-row) .workspace {
-    display: grid;
-    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+    grid-template-rows: minmax(0, auto) minmax(var(--below-notices), 1fr) auto;
   }
 
   .app-shell:has(.story-navigation):has(.panel-row) .canvas {
     /* Both lines are named: an absolute grid child takes an omitted end as the grid's edge. */
-    grid-row: 1 / 2;
+    grid-row: 1 / 3;
     bottom: 0;
   }
 
   .app-shell:has(.story-navigation):has(.panel-row) .canvas-corner {
-    grid-row: 1 / 2;
+    grid-row: 1 / 3;
     bottom: 16px;
   }
 
   .app-shell:has(.story-navigation) .panel-right.panel-row {
     position: relative;
-    grid-row: 2;
+    grid-row: 3;
     justify-self: end;
     inset: auto;
     height: auto;
@@ -2271,16 +2290,19 @@ pre {
 .screen-link-compact:hover { background: #eff6ff; }
 .screen-link-details { margin-block: 12px; overflow-wrap: anywhere; font-size: 12px; }
 
-.canvas-notices { position: absolute; top: 14px; right: 16px; left: 16px; z-index: 20; display: flex; flex-direction: column; gap: 8px; max-width: 640px; margin-inline: auto; pointer-events: none; }
-/* Below the open Validation drawer at 16, whose Close button a notice would cover. Later in the page than the other panels at 15, so still above them. */
-.app-shell.diff-mode .canvas-notices { left: calc(332px - var(--canvas-left)); z-index: 15; }
+.canvas-notices { --notice-left: 16px; --notice-right: calc(var(--canvas-right) + 16px); grid-row: 1; justify-self: center; z-index: 15; display: flex; flex-direction: column; gap: 8px; width: min(640px, 100% - var(--notice-left) - var(--notice-right)); margin: 14px var(--notice-right) 8px var(--notice-left); pointer-events: none; }
+/* On a narrower window the gap between the diff panels is too narrow to read in, so the notice also takes the width above the Diff panel. */
+@media (min-width: 992px) { .app-shell.diff-mode .canvas-notices { --notice-left: var(--canvas-left); } }
+/* Here Details sits below the Canvas instead of beside it. */
+@media (max-width: 700px) { .app-shell:not(.diff-mode) .canvas-notices { --notice-right: 16px; } }
+@media (max-width: 661px) { .app-shell.diff-mode .canvas-notices { --notice-right: 16px; } }
 .canvas-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #0f172a; font-size: 13px; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12); pointer-events: auto; }
 .canvas-notice > span { flex: 1; min-width: 0; }
 .canvas-notice button { padding: 4px 10px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: inherit; font: inherit; cursor: pointer; }
 .canvas-notice button:hover { background: #f1f5f9; }
-.canvas-notice-error { flex-direction: column; align-items: stretch; border-color: #fca5a5; background: #fef2f2; color: #7f1d1d; }
+.canvas-notice-error { flex-flow: column nowrap; align-items: stretch; overflow-y: auto; border-color: #fca5a5; background: #fef2f2; color: #7f1d1d; }
 .canvas-notice-location { overflow-wrap: anywhere; font-size: 12px; }
-.canvas-notice-error pre { margin: 0; max-height: 120px; overflow: auto; padding: 6px 8px; border-radius: 4px; background: #fff; color: #991b1b; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.canvas-notice-error pre { flex-shrink: 0; margin: 0; max-height: 120px; overflow: auto; padding: 6px 8px; border-radius: 4px; background: #fff; color: #991b1b; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .canvas-notice-turn { border-color: #fcd34d; background: #fffbeb; color: #78350f; }
 .canvas-notice-update { border-color: #93c5fd; background: #eff6ff; color: #1e3a8a; }
 .canvas-notice-update button { padding: 0 8px; border: 0; background: transparent; font-size: 16px; line-height: 1; }

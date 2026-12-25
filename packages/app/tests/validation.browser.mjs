@@ -95,9 +95,9 @@ test("Canvas validation controls", async (t) => {
   assert.notEqual(edited, valid, "the sample slice must still have an amountCents field to edit after");
 
   // Intent: a reload failure stays until the YAML is fixed, and a reader must be able to close Validation meanwhile.
-  for (const width of [1440, 390]) {
-    await t.test(`${width}px Canvas can close Validation while a reload failure shows`, async (sub) => {
-      const page = await browser.newPage({ viewport: { width, height: 844 }, colorScheme: "light" });
+  for (const viewport of [{ width: 1440, height: 844 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
+    await t.test(`${viewport.width}x${viewport.height} Canvas can close Validation while a reload failure shows`, async (sub) => {
+      const page = await browser.newPage({ viewport, colorScheme: "light" });
       sub.after(async () => { await writeFile(slice, valid); await page.close(); });
       await page.goto(url);
       await page.getByTitle("Open validation").getByLabel(/\d+ validation findings/).waitFor({ timeout: 5000 });
@@ -116,7 +116,7 @@ test("Canvas validation controls", async (t) => {
 
   // Intent: on a narrow window a reader of a diff must be able to read a reload failure, without losing the Diff list.
   for (const width of [768, 390]) {
-    await t.test(`${width}px Session diff shows a whole reload failure beside a usable Diff list`, async (sub) => {
+    await t.test(`${width}px Session diff shows a whole reload failure above a usable Diff list`, async (sub) => {
       const page = await browser.newPage({ viewport: { width, height: 844 }, colorScheme: "light" });
       sub.after(async () => { await writeFile(slice, valid); await page.close(); });
       await page.goto(url);
@@ -125,6 +125,7 @@ test("Canvas validation controls", async (t) => {
       await writeFile(slice, edited);
       const row = page.locator(".diff-list-item").filter({ hasText: "StartSubscription" });
       await row.waitFor({ timeout: 5000 });
+      await page.getByRole("button", { name: "Dismiss update notice" }).click({ timeout: 5000 });
       await writeFile(slice, broken);
       const alert = page.getByRole("alert", { name: "Model reload failed" });
       await alert.waitFor({ timeout: 5000 });
@@ -138,6 +139,7 @@ test("Canvas validation controls", async (t) => {
       });
       assert.ok(lines <= 2, `the failure's heading is squeezed into ${lines} lines`);
 
+      await page.locator(".diff-panel").evaluate((panel) => { panel.scrollTop = panel.scrollHeight; });
       await clickWhereShown(page, row);
       await page.getByRole("complementary", { name: "Node details" }).getByRole("heading", { name: "StartSubscription", exact: true }).waitFor({ timeout: 5000 });
     });
