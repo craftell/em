@@ -5,6 +5,7 @@
 - Read the lower-left navigation guide while the validation button shows a count.
 - Open the warning and close the drawer with normal clicks, without closing **Details**.
 - In a diff, open and close the drawer in reach at every width.
+- Close the drawer while a reload notice shows, and read both.
 
 ## How to get to it (user POV)
 
@@ -47,6 +48,24 @@ widths from 320 to 1440 pixels. It also closed at 390, 680, 1024, and 1440 pixel
 in **Turn diff**, `emviz diff`, and a saved HTML of each session view. While an
 update notice or a reload failure was showing in **Session diff**, **Close**
 stayed on top at seven widths from 390 to 1440 pixels.
+
+## While a reload notice shows
+
+In a disposable model, add a field to a command and wait for **Updated from
+disk**. Then break the YAML and wait for **Model reload failed**. While each
+notice shows, in **Current** and in **Session diff**, click **Open validation**,
+read the notice and the findings, and click **Close** at the position where it
+shows. The notice has its own row, the drawer starts below it, and the diagram
+stays where it was. On a window shorter than about 600 pixels the failure notice
+scrolls, and the drawer keeps its first lines and **Close**.
+
+`test:browser:validation` breaks the YAML in **Current** at 1440 by 844, 390 by
+844, and 844 by 390 pixels, and in **Session diff** at 768 and 390 pixels.
+
+On 2026-12-25, for emviz 0.20.5 with the built CLI and Chromium 149 on Linux,
+both notices passed at 14 widths from 320 to 1440 pixels in both views, at 844
+pixels high. Windows 390 and 600 pixels high passed the **Close** click at two
+widths each.
 
 ## Gotchas
 
