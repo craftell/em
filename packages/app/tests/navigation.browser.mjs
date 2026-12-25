@@ -72,6 +72,18 @@ function model() {
   return { root: "/navigation-fixture", config: { paths: {} }, events: [], stories, slices, nodes, edges };
 }
 
+function changedDiff(project) {
+  return {
+    nodeStatus: Object.fromEntries(project.nodes.map((item) => [item.id, "changed"])),
+    edgeStatus: Object.fromEntries(project.edges.map((item) => [item.id, "changed"])),
+    base: { label: "Before" }, target: { label: "After" }, previousNodes: {},
+    summary: {
+      nodes: { added: 0, removed: 0, changed: project.nodes.length, unchanged: 0 },
+      edges: { added: 0, removed: 0, changed: project.edges.length, unchanged: 0 }
+    }
+  };
+}
+
 async function open({ project = model, init, initArg, diff, address = url } = {}) {
   const id = String(++caseNumber).padStart(2, "0");
   captures.push({ id, test: caseName });
@@ -203,6 +215,27 @@ test("wrapped toolbars leave sidebar tabs and actions reachable at desktop and n
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
+
+// Intent: the report that at 320px a search result cannot be clicked, because the "..." menu button covers it in Current.
+// In a diff the results also started off the left edge. A mouse click at the row's own position, because Playwright's
+// locator click first scrolls clipped containers, which a reader cannot do.
+for (const [view, diff] of [["Current", undefined], ["a diff", changedDiff(model())]]) {
+  test("on a 320px window every search result in " + view + " takes a normal click", async () => {
+    const { page, errors } = await open({ diff });
+    try {
+      await page.setViewportSize({ width: 320, height: 568 });
+      const search = page.getByLabel("Search event model", { exact: true });
+      const details = page.getByRole("complementary", { name: "Node details" });
+      for (const [index, label] of ["Alpha", "Alpha screen", "Alpha command", "Alpha query", "Alpha saved"].entries()) {
+        await search.fill("Alpha");
+        const { x, y } = await center(page.locator(".search-results button").nth(index));
+        await page.mouse.click(x, y);
+        await details.getByRole("heading", { name: label, exact: true }).waitFor({ timeout: 3000 });
+      }
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  });
+}
 
 test("actor filtering closes gaps left by hidden stories and updates counts", async () => {
   const project = () => {
@@ -741,15 +774,7 @@ test("offline export and diff inputs retain navigation, proxies and local input 
   try {
     for (const isDiff of [false, true]) {
       const project = model();
-      const diff = isDiff ? {
-        nodeStatus: Object.fromEntries(project.nodes.map((item) => [item.id, "changed"])),
-        edgeStatus: Object.fromEntries(project.edges.map((item) => [item.id, "changed"])),
-        base: { label: "Before" }, target: { label: "After" }, previousNodes: {},
-        summary: {
-          nodes: { added: 0, removed: 0, changed: project.nodes.length, unchanged: 0 },
-          edges: { added: 0, removed: 0, changed: project.edges.length, unchanged: 0 }
-        }
-      } : undefined;
+      const diff = isDiff ? changedDiff(project) : undefined;
       const { page, errors } = await open({ address, diff });
       let file;
       try {

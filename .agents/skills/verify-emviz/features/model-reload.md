@@ -6,6 +6,10 @@ Evidence is retained outside the checkout at
 `/home/kfukuyama/fm-homes/personal/data/em-emviz-reload-banner/browser/2026-11-29T12-49-30-806Z-fa08c609/`.
 The companion skill eval cases are authored only; no agent evaluation has run.
 
+On 2026-12-25 the journey passed for emviz 0.20.4 with 9 checks, including the
+320 pixel search in step 4. That check fails when the results open under the
+alert.
+
 Read the [verification skill](../SKILL.md). Use an isolated project and a
 dedicated browser profile. Do not attach to an existing user session.
 
@@ -36,7 +40,9 @@ and its own server, then removes the project.
 4. Break the slice YAML. With **Details** still open, confirm that the
    **Model reload failed** alert shows `path:line:column` matching the session
    API's `errorSource`, shows the parser message, and keeps the last valid
-   model on the canvas. No update notice may appear.
+   model on the canvas. No update notice may appear. Set the window to 320 by
+   568 pixels, search `register`, and click each result with the mouse where it
+   shows. Results open over the alert, and each click must select its node.
 5. Restore the last valid content. The alert must clear, and no update notice
    may appear because the shown model did not change.
 6. Queue and send feedback on **Register**. The test agent edits the slice and

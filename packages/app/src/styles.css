@@ -68,6 +68,8 @@ button[aria-pressed="true"] {
   --canvas-left: 0px;
   --canvas-right: 360px;
   position: relative;
+  /* Panels and notices rank among themselves here, so none covers a list opened from the toolbar. */
+  isolation: isolate;
   min-height: 0;
 }
 
@@ -225,22 +227,15 @@ button[aria-pressed="true"] {
   anchor-name: --toolbar-search-results;
   top: calc(100% + 6px);
   right: 0;
+  /* On a narrow window the Actors and menu controls wrap below the search box, where they would cover the results. */
+  z-index: 1;
   display: grid;
-  width: 360px;
+  width: min(360px, 100%);
   border: 1px solid #d8dee8;
   border-radius: 8px;
   background: #fff;
   box-shadow: 0 20px 40px rgba(15, 23, 42, 0.16);
   overflow: hidden;
-}
-
-.app-shell:has(.lane-controls) .search-results {
-  width: min(360px, 100%);
-}
-
-/* Keep results clickable even without CSS anchor positioning. */
-.toolbar:has(.actor-filter[open]) .search-results {
-  z-index: 1;
 }
 
 .search-results button {
@@ -254,13 +249,13 @@ button[aria-pressed="true"] {
   cursor: pointer;
 }
 
-.app-shell:has(.lane-controls) .search-results button span {
+.search-results button span {
   min-width: 0;
   overflow-wrap: anywhere;
   text-align: left;
 }
 
-.app-shell:has(.lane-controls) .search-results button small {
+.search-results button small {
   flex-shrink: 0;
 }
 
@@ -2177,13 +2172,10 @@ pre {
 
   .search-box {
     min-width: 0;
-    flex: 1;
-  }
-
-  .app-shell:has(.lane-controls) .search-box {
     flex: 1 1 200px;
   }
 
+  .search-box input,
   .app-shell:has(.lane-controls) .search-box input {
     width: 100%;
   }

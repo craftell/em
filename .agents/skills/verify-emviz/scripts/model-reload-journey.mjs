@@ -209,6 +209,27 @@ try {
   await writeFile(join(evidence, "stale-session.json"), JSON.stringify({ stale: stale.stale, error: stale.error, errorSource: stale.errorSource }, null, 2));
   pass("broken YAML: banner over the canvas on the Details tab shows " + location + " and the parser message; last valid model kept");
 
+  // Intent: the report that at 320px a search result cannot be clicked. The alert sits where the results open.
+  // A mouse click at the row's own position, because locator.click() first scrolls clipped containers.
+  await page.setViewportSize({ width: 320, height: 568 });
+  const search = page.getByLabel("Search event model", { exact: true });
+  const results = page.locator(".search-results button");
+  await search.fill("register");
+  await capture(page, "04b-stale-banner-search-320");
+  const alertBox = await failureBanner.boundingBox();
+  const middles = await results.evaluateAll((rows) => rows.map((row) => { const box = row.getBoundingClientRect(); return box.y + box.height / 2; }));
+  assert.ok(middles.some((y) => y > alertBox.y && y < alertBox.y + alertBox.height), "a result must open where the alert is, or this step proves nothing");
+  for (const index of middles.keys()) {
+    await search.fill("register");
+    const label = await results.nth(index).locator("span").textContent();
+    const box = await results.nth(index).boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.getByRole("complementary", { name: "Node details" }).getByRole("heading", { name: label, exact: true }).waitFor({ timeout: 3000 });
+  }
+  await page.setViewportSize(viewport);
+  await select(page, "Register", "command");
+  pass("320px window with the alert showing: a mouse click selects each of " + middles.length + " search results");
+
   await writeFile(sliceFile, validEdit);
   await failureBanner.waitFor({ state: "detached", timeout: 8000 });
   await page.waitForTimeout(1500);
