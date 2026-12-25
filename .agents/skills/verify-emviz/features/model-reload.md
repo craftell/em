@@ -61,7 +61,7 @@ The script uses one window size. At 390, 768, and 1440 pixels wide, repeat steps
 screen with no line squeezed to a few letters, and **Show Current** takes a
 normal click. Up to 991 pixels the **Diff** panel starts below the notice.
 
-On 2026-12-25 this passed for emviz 0.20.5 with the built CLI and Chromium 149 on
+On 2026-12-25 this passed for emviz 0.20.6 with the built CLI and Chromium 149 on
 Linux, with a test agent that used real `poll` and `reply`.
 
 ## Evidence

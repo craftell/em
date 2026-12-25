@@ -64,7 +64,7 @@ scrolls, and the drawer keeps its first lines and **Close**. The round
 844, and 844 by 390 pixels, and in **Session diff** at 768 and 390 pixels. It
 checks that the button does not cover a finding at 390 by 844 pixels.
 
-On 2026-12-25, for emviz 0.20.5 with the built CLI and Chromium 149 on Linux,
+On 2026-12-25, for emviz 0.20.6 with the built CLI and Chromium 149 on Linux,
 both notices passed at 14 widths from 320 to 1440 pixels in both views, at 844
 pixels high. Windows 390 and 600 pixels high passed the **Close** click at two
 widths each.
