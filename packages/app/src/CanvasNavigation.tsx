@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useReactFlow } from "@xyflow/react";
 import { panCanvasViewport, wheelCanvasViewport, zoomCanvasViewport } from "./canvasViewport";
 
@@ -28,10 +28,18 @@ function isSpace(event: KeyboardEvent): boolean {
   return event.code === "Space" || event.key === " " || event.key === "Spacebar";
 }
 
-export function CanvasNavigation({ children, minZoom }: { children: ReactNode; minZoom?: number }) {
+export function CanvasNavigation({ children, minZoom, inDiff }: { children: ReactNode; minZoom?: number; inDiff: boolean }) {
   const canvasRef = useRef<HTMLElement>(null);
   const [mode, setMode] = useState<NavigationMode>("idle");
   const { getViewport, setViewport } = useReactFlow();
+
+  // The camera is measured from the Canvas's left edge, which the Diff panel moves. Half of that move keeps the same nodes centered.
+  useLayoutEffect(() => {
+    if (!inDiff || !canvasRef.current) return;
+    const shift = canvasRef.current.offsetLeft / 2;
+    void setViewport(panCanvasViewport(getViewport(), { x: -shift, y: 0 }));
+    return () => { void setViewport(panCanvasViewport(getViewport(), { x: shift, y: 0 })); };
+  }, [inDiff, getViewport, setViewport]);
 
   useEffect(() => {
     const canvas = canvasRef.current;

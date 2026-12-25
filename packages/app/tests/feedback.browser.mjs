@@ -325,6 +325,21 @@ test("a user sends feedback to an external agent and reviews persistent file edi
     assert.equal(batchTurn.diff.nodeStatus[query.id], "changed", "one turn must include every batch target");
     await waitFor(async () => (await snapshot()).project.nodes.find((node) => node.id === command.id)?.fields.includes("customerId: uuid"),
       "Current must show the agent's canonical file edit");
+    // Intent: the user's report that a diff Canvas runs under the Diff panel. The Canvas now starts beside it,
+    // and the nodes in the middle of Current must stay in the middle instead of moving off the right edge.
+    const fromCanvasMiddle = async () => {
+      const canvas = await page.locator("main.canvas").boundingBox();
+      const node = await page.locator('.react-flow__node[data-id="' + command.id + '"]').boundingBox();
+      return node.x + node.width / 2 - (canvas.x + canvas.width / 2);
+    };
+    const inCurrent = await fromCanvasMiddle();
+    await changeView("Session diff");
+    await page.locator(".diff-panel").waitFor();
+    const inDiff = await fromCanvasMiddle();
+    assert.ok(Math.abs(inDiff - inCurrent) <= 1, "PlaceOrder moved from " + inCurrent + "px to " + inDiff + "px from the middle of the Canvas");
+    await changeView("Current");
+    await page.locator(".diff-panel").waitFor({ state: "detached" });
+    assert.ok(Math.abs(await fromCanvasMiddle() - inCurrent) <= 1, "returning to Current must restore the camera");
     await changeView("Session diff");
     await select("PlaceOrder", "command");
     const details = page.getByRole("complementary", { name: "Node details" });
