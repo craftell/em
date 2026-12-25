@@ -510,6 +510,93 @@ button[aria-pressed="true"] {
   background: #f8fafc;
 }
 
+.diff-list-item .diff-list-name,
+.diff-list-item .diff-list-meta {
+  grid-column: 1;
+  overflow-wrap: anywhere;
+}
+
+.diff-list-item .diff-list-meta {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.diff-list-item > strong {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.node-changes {
+  margin: 10px 0 12px;
+  padding: 8px 10px;
+  border: 1px solid #d8dee8;
+  border-radius: 7px;
+  font-size: 12px;
+}
+
+.node-changes h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.node-changes h4 {
+  margin: 8px 0 4px;
+  font-size: 11px;
+  color: #64748b;
+}
+
+.node-changes ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.node-changes li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 4px;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.node-changes li code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+
+.node-change-added {
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.node-change-removed {
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.feedback-latest {
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px solid #e2e8f0;
+  font-size: 12px;
+}
+
+.feedback-latest h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.feedback-latest p,
+.feedback-latest code {
+  overflow-wrap: anywhere;
+}
+
+.feedback-latest code {
+  display: block;
+  font-size: 11px;
+}
+
 .diff-list-item span {
   min-width: 0;
   overflow: hidden;

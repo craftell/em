@@ -219,9 +219,8 @@ test("a user sends feedback to an external agent and reviews persistent file edi
     await cli("reply", request.id, text, ...credentials(), "--agent", agent);
     await waitFor(async () => (await snapshot()).feedback.status === "completed", "the reply must complete the request");
     await agentTab();
-    const history = page.getByRole("complementary", { name: "Agent", exact: true }).locator("details").filter({ has: page.locator("summary").filter({ hasText: "Feedback history (" }) });
-    if (await history.getAttribute("open") === null) await history.locator("summary").click();
-    const reply = history.locator('li[data-request-id="' + request.id + '"] .feedback-reply');
+    // The newest request's reply is outside the closed history, so it reads without opening it.
+    const reply = page.getByRole("complementary", { name: "Agent", exact: true }).locator('section[aria-label="Latest Agent reply"][data-request-id="' + request.id + '"] .feedback-reply');
     await reply.waitFor();
     assert.equal(await reply.textContent(), text);
   }

@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { chromium } from "playwright";
+import { createServer } from "vite";
+
+// Intent: the Diff list names each changed node by name, kind and Slice, and choosing a row
+// opens that node's Details, whose Changes section lists its own added and removed lines.
+let server;
+let browser;
+let url;
+before(async () => {
+  server = await createServer({ server: { host: "127.0.0.1", port: 0 } });
+  await server.listen();
+  url = `http://127.0.0.1:${server.httpServer.address().port}`;
+  browser = await chromium.launch({ headless: true });
+});
+after(async () => { await browser?.close(); await server?.close(); });
+
+// Mirrors the subscription sample: a command renamed in one Slice, and a GWT whose fields gained a line.
+function project() {
+  const slice = { title: "Start Subscription", path: "start.slice.yaml", storyName: "Billing", screen: { actors: [], reads: [], executes: [] }, commands: [], queries: [], gwt: [] };
+  return {
+    root: "",
+    config: { paths: {} },
+    events: [],
+    stories: [{ name: "Billing", description: "", path: "Billing.yaml", slices: ["start.slice.yaml"] }],
+    slices: [slice],
+    nodes: [
+      { id: "cmd_start", type: "command", label: "StartSubscription", sourceName: "StartSubscription", sliceTitle: "Start Subscription", sourcePath: "start.slice.yaml", storyName: "Billing", fields: "planId: string\namountCents: int\ncouponCode: string" },
+      { id: "gwt_expired", type: "gwt", label: "Expired coupon", sliceTitle: "Start Subscription", sourcePath: "start.slice.yaml", storyName: "Billing", description: "The coupon has expired.", given: [{ type: "event", name: "SubscriptionStarted" }], when: [{ type: "command", name: "StartSubscription" }], then: [{ type: "event", name: "CouponRejected" }] }
+    ],
+    edges: []
+  };
+}
+
+function diffFixture(target) {
+  const base = structuredClone(target);
+  base.nodes.find((node) => node.id === "cmd_start").fields = "planId: string\namountCents: int";
+  base.nodes.find((node) => node.id === "gwt_expired").then = [{ type: "event", name: "PaymentRejected" }];
+  return base;
+}
+
+async function openDiff(target) {
+  const { diffEventModelProjects } = await server.ssrLoadModule("../graph/src/index.ts");
+  const base = diffFixture(target);
+  const { project: merged, diff } = diffEventModelProjects(base, target, { base: "before", target: "after" });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.route("**/api/*", (route) => route.fulfill({ json: route.request().url().endsWith("/model") ? merged : { findings: [], errors: 0, warnings: 0 } }));
+  await page.route("**/api/session?**", (route) => route.fulfill({ status: 404, body: "" }));
+  await page.route("**/api/diff", (route) => route.fulfill({ json: diff }));
+  await page.goto(url);
+  await page.locator(".react-flow__node").first().waitFor();
+  await page.waitForTimeout(600);
+  return { page, errors };
+}
+
+test("Diff list shows names, kinds and Slices, and a row opens its Details with the changed lines", async () => {
+  const { page, errors } = await openDiff(project());
+  try {
+    const rows = page.locator(".diff-list-item");
+    const texts = await rows.allTextContents();
+    assert.ok(texts.some((text) => text.includes("StartSubscription") && text.includes("command · Start Subscription")), texts.join("\n"));
+    assert.ok(texts.some((text) => text.includes("Expired coupon") && text.includes("gwt · Start Subscription")), texts.join("\n"));
+    assert.ok(!texts.some((text) => text.includes("cmd_start") || text.includes("gwt_expired")), "internal ids must not show in the list");
+
+    await rows.filter({ hasText: "StartSubscription" }).click();
+    const details = page.getByRole("complementary", { name: "Node details" });
+    await details.waitFor();
+    const changes = details.getByRole("region", { name: "Changes" });
+    await changes.waitFor();
+    const added = await changes.locator(".node-change-added code").allTextContents();
+    const removed = await changes.locator(".node-change-removed code").allTextContents();
+    assert.deepEqual(added, ["couponCode: string"]);
+    assert.deepEqual(removed, []);
+
+    await rows.filter({ hasText: "Expired coupon" }).click();
+    await changes.waitFor();
+    assert.deepEqual(await changes.locator(".node-change-removed code").allTextContents(), ["event · PaymentRejected"]);
+    assert.deepEqual(await changes.locator(".node-change-added code").allTextContents(), ["event · CouponRejected"]);
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+});
