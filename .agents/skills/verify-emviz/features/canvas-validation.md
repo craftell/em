@@ -4,6 +4,7 @@
 
 - Read the lower-left navigation guide while the validation button shows a count.
 - Open the warning and close the drawer with normal clicks, without closing **Details**.
+- In a diff, open and close the drawer in reach at every width.
 
 ## How to get to it (user POV)
 
@@ -29,9 +30,31 @@ In Chromium 149 on Linux, Details intercepted the Close click at 680 and 390
 pixels before the fix. A local emviz 0.11.3 package let a normal click close
 Validation at both widths. Details stayed selected.
 
+## In a diff
+
+Choose **Session diff**, click **Open validation**, and click **Close** at the
+position where it shows. Up to 991 pixels wide the drawer covers the **Diff**
+panel, and up to 661 pixels it ends above **Details**. From 992 pixels it opens
+between the two panels.
+
+```sh
+pnpm --filter @emviz/app exec node --test tests/diff-review.browser.mjs
+```
+
+On 2026-12-25, for emviz 0.20.3 with the built CLI and Chromium on Linux, the
+drawer was fully visible and closed with a mouse click in **Session diff** at 18
+widths from 320 to 1440 pixels. It also closed at 390, 680, 1024, and 1440 pixels
+in **Turn diff**, `emviz diff`, and a saved HTML of each session view. While an
+update notice or a reload failure was showing in **Session diff**, **Close**
+stayed on top at seven widths from 390 to 1440 pixels.
+
 ## Gotchas
 
-At 850 pixels and below, the visual guide is hidden by design. On the narrowest
-current Canvas, Validation covers Details until you close Validation. Narrow
-diff mode, other browser engines, and physical devices were not verified for
-this layout change.
+At 850 pixels and below, the visual guide is hidden by design. In a diff it is
+hidden up to 991 pixels. On the narrowest current Canvas, Validation covers
+Details until you close Validation. Other browser engines and physical devices
+were not verified for these layout changes.
+
+Playwright's `locator.click()` first scrolls clipped containers, which can move a
+control that is off screen for a reader into reach. In a diff, check the
+control's position with `document.elementFromPoint` and use `page.mouse.click`.

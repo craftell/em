@@ -10,6 +10,7 @@ The viewer separates the current model, changes since the fixed session baseline
 - `diff-versions` exposes old and new node content.
 - `diff-connections` marks the node whose YAML lists a changed connection and names it under **Changes**.
 - `diff-narrow` keeps the Diff list above **Details** on a window up to 661 pixels wide.
+- `diff-canvas` keeps the Canvas beside the **Diff** panel on a window 701 pixels or wider.
 - `diff-frozen` keeps a completed turn unchanged by later file edits.
 
 ## How to get to it (user POV)
@@ -35,6 +36,7 @@ Preconditions:
 - **Connections.** In a disposable model, change one list at a time: add and remove a `produces` name, add and remove a `from_events` name, and remove a `reads` and an `executes` name. Each edit puts one row in the **Diff** list, for the Command, the Query or the screen that lists it. **Changes** shows the key and name under **Connections** with `+` or `−`, and **Updated from disk** reads `1 changed` in **Current** and in **Session diff**. Repeat one removal in **Turn diff**, `emviz diff`, and a saved HTML of each.
 - **Rename and Slice edits.** Renaming a Query and the `reads` entry counts the Query as one added and one removed, and the screen as changed. Scenarios that name the Query count as changed too. Adding or deleting a Slice adds or removes its nodes and changes none.
 - **Narrow window.** At 390 by 844 pixels, click a **Diff** list row normally in **Session diff**, **Turn diff**, `emviz diff`, and a saved HTML. The **Details** heading for that node shows below the list. At 662 pixels and wider the two panels sit side by side.
+- **Canvas.** At 1024 by 844 pixels, switch from **Current** to **Session diff**. The nodes in the middle of the Canvas stay in the middle. Click **Fit View** where it shows, right of the **Diff** panel. No node is behind the panel. Return to **Current** and check that the camera is back. Repeat **Fit View** in **Turn diff**, `emviz diff`, and a saved HTML. Up to 700 pixels the Canvas runs behind the panels, and from 701 to about 900 pixels the sample model needs panning.
 - **Evidence.** Save each visible comparison and the read-only session and turn diff responses. Keep the YAML before and after the manual edit.
 
 ## Gotchas
@@ -57,3 +59,8 @@ On 2026-12-25 the **Narrow window** step passed for emviz 0.20.2 with the built
 CLI and Chromium on Linux, against a disposable copy of the repository model and
 a test agent that used real `poll` and `reply`. The other steps above were not
 rerun.
+
+On 2026-12-25 the **Canvas** step passed for emviz 0.20.3 at 1024 and 1440 pixels
+with the built CLI and Chromium on Linux, in **Session diff**, **Turn diff**,
+`emviz diff`, and a saved HTML of each session view. The other steps above were
+not rerun.
