@@ -94,11 +94,18 @@ test("Canvas validation controls", async (t) => {
   const broken = edited + "\n  broken: [";
   assert.notEqual(edited, valid, "the sample slice must still have an amountCents field to edit after");
 
+  // The next case starts from the valid file. Without the wait it can edit the file before the server has read this one, and then no update shows.
+  const restore = async (page) => {
+    await writeFile(slice, valid);
+    await page.getByRole("alert", { name: "Model reload failed" }).waitFor({ state: "detached", timeout: 5000 });
+    await page.close();
+  };
+
   // Intent: a reload failure stays until the YAML is fixed, and a reader must be able to close Validation meanwhile.
   for (const viewport of [{ width: 1440, height: 844 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
     await t.test(`${viewport.width}x${viewport.height} Canvas can close Validation while a reload failure shows`, async (sub) => {
       const page = await browser.newPage({ viewport, colorScheme: "light" });
-      sub.after(async () => { await writeFile(slice, valid); await page.close(); });
+      sub.after(() => restore(page));
       await page.goto(url);
       await page.getByTitle("Open validation").getByLabel(/\d+ validation findings/).waitFor({ timeout: 5000 });
       await writeFile(slice, broken);
@@ -114,11 +121,30 @@ test("Canvas validation controls", async (t) => {
     });
   }
 
+  // Intent: a reload failure leaves Validation less height, and the round "!" button must not keep a finding unreadable there.
+  await t.test("390x844 Canvas can scroll every finding clear of the validation button while a reload failure shows", async (sub) => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, colorScheme: "light" });
+    sub.after(() => restore(page));
+    await page.goto(url);
+    const open = page.getByTitle("Open validation");
+    await open.getByLabel(/\d+ validation findings/).waitFor({ timeout: 5000 });
+    await writeFile(slice, broken);
+    await page.getByRole("alert", { name: "Model reload failed" }).waitFor({ timeout: 5000 });
+    await clickWhereShown(page, open);
+    const findings = page.locator("#validation-panel .finding");
+    await findings.first().waitFor({ timeout: 5000 });
+    await page.locator("#validation-panel").evaluate((panel) => { panel.scrollTop = panel.scrollHeight; });
+
+    const last = await findings.last().boundingBox();
+    const button = await open.boundingBox();
+    assert.ok(last.y + last.height <= button.y, `the last finding ends at ${last.y + last.height}, under the button at ${button.y}`);
+  });
+
   // Intent: on a narrow window a reader of a diff must be able to read a reload failure, without losing the Diff list.
   for (const width of [768, 390]) {
     await t.test(`${width}px Session diff shows a whole reload failure above a usable Diff list`, async (sub) => {
       const page = await browser.newPage({ viewport: { width, height: 844 }, colorScheme: "light" });
-      sub.after(async () => { await writeFile(slice, valid); await page.close(); });
+      sub.after(() => restore(page));
       await page.goto(url);
       await page.getByRole("tab", { name: "Agent", exact: true }).click({ timeout: 5000 });
       await page.getByRole("group", { name: "Model view" }).getByRole("button", { name: "Session diff", exact: true }).click({ timeout: 5000 });
