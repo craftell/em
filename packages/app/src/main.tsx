@@ -1283,7 +1283,7 @@ function FlowWorkspace() {
       setForwardStack([]);
       setSelectedFieldName(undefined);
     }
-    const displayedModel: DisplayedModel = { sessionId: snapshot.sessionId, view, displayedRevision: snapshot.displayedRevision, project: snapshot.project };
+    const displayedModel: DisplayedModel = { sessionId: snapshot.sessionId, view, displayedRevision: snapshot.displayedRevision, project: snapshot.project, diff: snapshot.diff };
     const update = diskUpdate(appliedSnapshot.current, displayedModel);
     if (update) setDiskNotice(update);
     appliedSnapshot.current = { key, ...displayedModel };
