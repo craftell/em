@@ -38,6 +38,7 @@ import { ConsultationPanel } from "./consultation";
 import { ExampleConsultationPanel } from "./exampleConsultation";
 import { changedAfterReply, diskUpdate, diskUpdateSummary, loadFailure, type DiskUpdate, type DisplayedModel } from "./modelUpdates";
 import { emptyFeedbackWorkspace, reconcileFeedbackQueue, restoreFeedbackWorkspace, serializeFeedbackWorkspace, type FeedbackQueue, type FeedbackWorkspace } from "./feedbackQueue";
+import { diffListEntries, nodeChangeSections } from "./diffReview";
 import { connectionsAfter, connectionsBefore, feedbackDraftKey, previousNodeFor, resolveSelection, selectionForNode, selectionForOccurrence, updateFeedbackDraft, type FeedbackView, type NodeSelection } from "./feedbackState";
 import type { EventModelProject, FieldFlow, GraphDiff, GraphDiffStatus, ProjectNode, ValidationFinding, ValidationReport } from "./types";
 import { loadEventModelProjectFromFiles, type InMemoryEventModelFile } from "@emviz/parser/browser";
@@ -88,6 +89,27 @@ function NodeHandles() {
       <Handle id="right-source" type="source" position={Position.Right} style={{ top: "54%" }} />
     </>
   );
+}
+
+function NodeChanges({ before, after }: { before: ProjectNode; after: ProjectNode }) {
+  const sections = nodeChangeSections(before, after);
+  return <section className="node-changes" aria-label="Changes">
+    <h3>Changes</h3>
+    {sections.length === 0 ? <p className="muted">No change in this node's description, fields or steps. Its metadata or connections changed.</p> : sections.map((section) => (
+      <div className="node-changes-section" key={section.title}>
+        <h4>{section.title}</h4>
+        <ul>
+          {section.lines.map((line, index) => (
+            <li key={index} className={line.sign === "+" ? "node-change-added" : "node-change-removed"}>
+              <span aria-hidden="true">{line.sign === "+" ? "+" : "−"}</span>
+              <span className="sr-only">{line.sign === "+" ? "Added:" : "Removed:"}</span>
+              <code>{line.text}</code>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))}
+  </section>;
 }
 
 function GwtStepList({ title, items }: { title: string; items?: ProjectNode["given"] }) {
@@ -443,18 +465,18 @@ type DiffFilter = "all" | "added" | "removed" | "changed";
 
 function DiffPanel({
   diff,
+  nodes,
   filter,
   onFilter,
   onSelect
 }: {
   diff: GraphDiff;
+  nodes: ProjectNode[];
   filter: DiffFilter;
   onFilter: (filter: DiffFilter) => void;
   onSelect: (nodeId: string) => void;
 }) {
-  const changedNodeEntries = Object.entries(diff.nodeStatus)
-    .filter(([, status]) => status !== "unchanged")
-    .slice(0, 80);
+  const changedNodeEntries = diffListEntries(diff, nodes);
 
   return (
     <aside className="panel diff-panel">
@@ -485,10 +507,11 @@ function DiffPanel({
       ) : null}
       <h3>Changed Nodes</h3>
       <div className="diff-list">
-        {changedNodeEntries.length === 0 ? <p className="muted">No node changes.</p> : changedNodeEntries.map(([nodeId, status]) => (
-          <button type="button" className={`diff-list-item ${status}`} key={nodeId} onClick={() => onSelect(nodeId)}>
-            <span>{nodeId}</span>
-            <strong>{status}</strong>
+        {changedNodeEntries.length === 0 ? <p className="muted">No node changes.</p> : changedNodeEntries.map((entry) => (
+          <button type="button" className={`diff-list-item ${entry.status}`} key={entry.nodeId} onClick={() => onSelect(entry.nodeId)}>
+            <span className="diff-list-name">{entry.label}</span>
+            <small className="diff-list-meta">{entry.type}{entry.place ? ` · ${entry.place}` : ""}</small>
+            <strong>{entry.status}</strong>
           </button>
         ))}
       </div>
@@ -877,6 +900,7 @@ function SourcePanel({
         </button>
       </div>
       {diff && currentNode ? <p>{diff.nodeStatus[currentNode.id]} · {showingBefore ? "Old version" : "New version"}</p> : null}
+      {diff && currentNode && previousNode && !showingBefore ? <NodeChanges before={previousNode} after={selectedNode} /> : null}
       {previousNode ? <div className="gwt-panel-actions" role="group" aria-label="Node version"><button type="button" aria-pressed={oldVersionId !== currentNode?.id} onClick={() => onVersion(undefined)}>New version</button><button type="button" aria-pressed={oldVersionId === currentNode?.id} onClick={() => onVersion(currentNode?.id)}>Old version</button></div> : null}
       {selectedNode.type === "gwt" ? <section aria-label="Scenario details">
         {selectedNode.description ? <p>{selectedNode.description}</p> : null}
@@ -1820,9 +1844,14 @@ function FlowWorkspace() {
       {diff ? (
         <DiffPanel
           diff={diff}
+          nodes={project?.nodes ?? []}
           filter={diffFilter}
           onFilter={setDiffFilter}
-          onSelect={focusNode}
+          onSelect={(nodeId) => {
+            // A list row is a way to inspect a node, so it shows that node's Details.
+            setInspectorTab("details");
+            focusNode(nodeId);
+          }}
         />
       ) : null}
       <SourcePanel

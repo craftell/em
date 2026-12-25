@@ -27,7 +27,7 @@ Use the owned fixture after Doctor passes. Keep one agent ID and one foreground 
 5. Select **OrderStatus**, open **Agent**, and queue its message. Choose **Refresh**, then reload the page and reopen **Agent**. The **Feedback Queue** region must retain both items without sending.
 6. Click **Send to Agent**. The real CLI poll must return one request whose ordered `items` preserve both node IDs, messages, references, and revisions.
 7. Verify **Working**. Edit both canonical targets, validate the files, and reply once with the returned request ID.
-8. Open **Feedback history**. Verify the reply text and read both file edits back.
+8. Read the reply under **Latest request** without opening **Feedback history**. Verify the reply text and read both file edits back. Older requests stay under the closed **Feedback history**.
 9. Complete another turn for **Duplicate order**. Confirm the first batch did not silently include any later draft.
 
 The app browser suite verifies Edit, Remove, selection changes, reload recovery, stopped sessions, and an uncertain Send. Its retry case uses intercepted responses and requires identical batch IDs, item IDs, targets, revisions, and messages after reload. It does not replace the real CLI journey. Queue and server unit suites cover stale revisions and whole-batch rejection.

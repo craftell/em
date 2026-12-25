@@ -251,6 +251,12 @@
       "prompt": "On my phone CLI Current, Details covers the PlaceOrder card I just selected. I want to see the card without losing the selection or moving the diagram.",
       "expected_output": "Checks the running version. Explains that in emviz 0.19.0 and later, on a window up to 700 pixels wide, the button next to the Details and Agent tabs folds the Details body to the tab row and opens it again, keeping the selected node, the Timeline occurrence and the camera. Selecting something else opens Details, and Escape clears the selection. Does not claim the camera refits, that the choice is saved, or that GWT scenarios or wider windows have the button.",
       "files": []
+    },
+    {
+      "id": 43,
+      "prompt": "In Diff, the rows only show internal ids like cmd_start, and after the agent changed couponCode I could not see which line was added. Where do I read the reply and the changed line now?",
+      "expected_output": "Explains that the Diff list shows each changed node's name, kind and Slice, and that choosing a row opens Details. For a changed node, the Changes section at the top of Details lists the added couponCode line with + and removed lines with a minus sign. The latest Agent reply is under Latest request on the Agent tab, outside the closed Feedback history, and older requests stay in Feedback history. Does not claim the change shows a line in the YAML Source or a reply from a real AI agent.",
+      "files": []
     }
   ]
 }

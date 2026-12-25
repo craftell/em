@@ -5,6 +5,7 @@ import {
   feedbackTargetUnavailableReason,
   feedbackDraftKey,
   type FeedbackDraft,
+  type FeedbackRequest,
   isFeedbackSession,
   type FeedbackSession,
   type FeedbackView
@@ -228,6 +229,15 @@ export function AgentPanel({
   const currentRequest = feedback?.request;
   const history = feedback?.history.filter((request) => request.id !== currentRequest?.id) ?? [];
   const requests = currentRequest ? [...history, currentRequest] : history;
+  // The newest request's reply is shown outside the closed history, so it can be read without opening it.
+  const latestRequest = requests[requests.length - 1];
+  const earlierRequests = requests.slice(0, -1);
+  const renderRequestBody = (request: FeedbackRequest) => <>
+    {request.items?.length ? <ul className="feedback-request-items">{request.items.map((item) => <li key={item.id}>
+      <code>{item.reference}</code><p>{item.message}</p>
+    </li>)}</ul> : <><code>{request.reference}</code><p>{request.message}</p></>}
+    {request.reply ? <p className="feedback-reply">{request.reply}</p> : <p className="muted">{request.id === currentRequest?.id && feedback ? statusLabels[feedback.status] : "No reply recorded."}</p>}
+  </>;
 
   const changeSession = (action: "stop" | "start") => {
     setCommandError(undefined);
@@ -354,14 +364,15 @@ export function AgentPanel({
       </section>
 
       {snapshot ? <FeedbackDraftRecovery drafts={drafts} snapshot={snapshot} /> : null}
-      {requests.length ? <details className="feedback-history">
-        <summary>Feedback history ({requests.length})</summary>
+      {latestRequest ? <section className="feedback-latest" aria-label="Latest Agent reply" data-request-id={latestRequest.id}>
+        <h3>Latest request</h3>
+        {renderRequestBody(latestRequest)}
+      </section> : null}
+      {earlierRequests.length ? <details className="feedback-history">
+        <summary>Feedback history ({earlierRequests.length})</summary>
         <ol aria-label="Feedback history">
-          {requests.map((request) => <li key={request.id} data-request-id={request.id}>
-            {request.items?.length ? <ul className="feedback-request-items">{request.items.map((item) => <li key={item.id}>
-              <code>{item.reference}</code><p>{item.message}</p>
-            </li>)}</ul> : <><code>{request.reference}</code><p>{request.message}</p></>}
-            {request.reply ? <p className="feedback-reply">{request.reply}</p> : <p className="muted">{request.id === currentRequest?.id && feedback ? statusLabels[feedback.status] : "No reply recorded."}</p>}
+          {earlierRequests.map((request) => <li key={request.id} data-request-id={request.id}>
+            {renderRequestBody(request)}
           </li>)}
         </ol>
       </details> : null}

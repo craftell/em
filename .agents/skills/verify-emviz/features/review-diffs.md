@@ -29,6 +29,7 @@ Preconditions:
 - **Turn.** On **Agent**, click the exact **Turn diff** button. Open **Details** and select **Duplicate order**. Old and New versions show the respective GWT descriptions. The second turn changes the GWT node and leaves the command unchanged.
 - **Freeze.** Add `manualNote: string` to the command after the second reply. **Current** and **Session diff** show it. **Turn diff** stays unchanged and contains no `manualNote`.
 - **Filter.** In `page.locator(".diff-counts")`, click the button whose name includes `changed`. The remaining graph contains changed nodes. Use the exact **Show full graph** button to clear the filter.
+- **Changed lines.** Select the changed command in the **Diff** list. The list row shows its name, kind and Slice, with no internal ID. **Details** opens, and its **Changes** section lists the added field line with `+` and any removed line with `−`. Select the changed GWT and check its **Then** step.
 - **Evidence.** Save each visible comparison and the read-only session and turn diff responses. Keep the YAML before and after the manual edit.
 
 ## Gotchas
