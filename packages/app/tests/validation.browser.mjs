@@ -121,8 +121,8 @@ test("Canvas validation controls", async (t) => {
     });
   }
 
-  // Intent: a reload failure leaves Validation less height, and the round "!" button must not keep a finding unreadable there.
-  await t.test("390x844 Canvas can scroll every finding clear of the validation button while a reload failure shows", async (sub) => {
+  // Intent: a reload failure leaves Validation less height, which puts the findings where the round "!" button is. It must not cover them.
+  await t.test("390x844 Canvas keeps the findings on top of the validation button while a reload failure shows", async (sub) => {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, colorScheme: "light" });
     sub.after(() => restore(page));
     await page.goto(url);
@@ -133,11 +133,13 @@ test("Canvas validation controls", async (t) => {
     await clickWhereShown(page, open);
     const findings = page.locator("#validation-panel .finding");
     await findings.first().waitFor({ timeout: 5000 });
-    await page.locator("#validation-panel").evaluate((panel) => { panel.scrollTop = panel.scrollHeight; });
 
-    const last = await findings.last().boundingBox();
-    const button = await open.boundingBox();
-    assert.ok(last.y + last.height <= button.y, `the last finding ends at ${last.y + last.height}, under the button at ${button.y}`);
+    const { x, y, width, height } = await open.boundingBox();
+    const onTop = await findings.evaluateAll((all, point) => {
+      const top = document.elementFromPoint(point.x, point.y);
+      return all.some((finding) => finding.contains(top));
+    }, { x: x + width / 2, y: y + height / 2 });
+    assert.ok(onTop, "the validation button covers a finding");
   });
 
   // Intent: on a narrow window a reader of a diff must be able to read a reload failure, without losing the Diff list.
@@ -148,6 +150,8 @@ test("Canvas validation controls", async (t) => {
       await page.goto(url);
       await page.getByRole("tab", { name: "Agent", exact: true }).click({ timeout: 5000 });
       await page.getByRole("group", { name: "Model view" }).getByRole("button", { name: "Session diff", exact: true }).click({ timeout: 5000 });
+      // The first load of a view shows no update notice, so an edit made before it would never be announced.
+      await page.locator(".diff-panel").waitFor({ timeout: 5000 });
       await writeFile(slice, edited);
       const row = page.locator(".diff-list-item").filter({ hasText: "StartSubscription" });
       await row.waitFor({ timeout: 5000 });
