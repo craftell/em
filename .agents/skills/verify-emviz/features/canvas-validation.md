@@ -57,10 +57,12 @@ notice shows, in **Current** and in **Session diff**, click **Open validation**,
 read the notice and the findings, and click **Close** at the position where it
 shows. The notice has its own row, the drawer starts below it, and the diagram
 stays where it was. On a window shorter than about 600 pixels the failure notice
-scrolls, and the drawer keeps its first lines and **Close**.
+scrolls, and the drawer keeps its first lines and **Close**. Scroll the drawer to
+the end: the round **!** button must not cover the last finding.
 
 `test:browser:validation` breaks the YAML in **Current** at 1440 by 844, 390 by
-844, and 844 by 390 pixels, and in **Session diff** at 768 and 390 pixels.
+844, and 844 by 390 pixels, and in **Session diff** at 768 and 390 pixels. It
+checks the end of the findings at 390 by 844 pixels.
 
 On 2026-12-25, for emviz 0.20.5 with the built CLI and Chromium 149 on Linux,
 both notices passed at 14 widths from 320 to 1440 pixels in both views, at 844
