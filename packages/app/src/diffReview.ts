@@ -1,3 +1,4 @@
+import { changedNodeKeys, type ComparedNodeKey } from "@emviz/graph/browser";
 import type { GraphDiff, GraphDiffStatus, ProjectNode } from "./types";
 
 export type DiffListEntry = {
@@ -11,7 +12,10 @@ export type DiffListEntry = {
 };
 
 export type ChangeLine = { sign: "+" | "-"; text: string };
-export type ChangeSection = { title: string; lines: ChangeLine[] };
+// A note stands in for lines when a value differs but no line was added or removed.
+export type ChangeSection = { title: string; lines: ChangeLine[]; note?: string };
+
+type GraphNodeInput = Parameters<typeof changedNodeKeys>[0];
 
 const LIST_LIMIT = 80;
 
@@ -37,17 +41,59 @@ export function diffListEntries(diff: GraphDiff, nodes: readonly ProjectNode[]):
   });
 }
 
-// Compares only the node's own text: description, fields and scenario steps. A line that
-// appears in both versions is not reported, so reordering shows up as one "-" and one "+".
-export function nodeChangeSections(before: ProjectNode, after: ProjectNode): ChangeSection[] {
-  const sections: ChangeSection[] = [
-    { title: "Description", lines: lineChanges(textLines(before.description), textLines(after.description)) },
-    { title: "Fields", lines: lineChanges(textLines(before.fields), textLines(after.fields)) },
-    { title: "Given", lines: lineChanges(stepLines(before.given), stepLines(after.given)) },
-    { title: "When", lines: lineChanges(stepLines(before.when), stepLines(after.when)) },
-    { title: "Then", lines: lineChanges(stepLines(before.then), stepLines(after.then)) }
-  ];
-  return sections.filter((section) => section.lines.length > 0);
+// Every value the diff compares has a title here, so a changed node always says why.
+const CHANGE_TITLES = {
+  label: "Name",
+  type: "Kind",
+  screenType: "Screen type",
+  actors: "Actors",
+  actorDefinitions: "Actors",
+  url: "URL",
+  storyName: "Story",
+  storyId: "Story ID",
+  sliceTitle: "Slice",
+  sourceName: "Source name",
+  description: "Description",
+  fields: "Fields",
+  given: "Given",
+  when: "When",
+  then: "Then"
+} satisfies Record<ComparedNodeKey, string>;
+
+function valueLines(node: ProjectNode, key: ComparedNodeKey): string[] {
+  switch (key) {
+    case "actors":
+    case "actorDefinitions":
+      return (node.actors ?? []).map((id) => node.actorDefinitions?.find((actor) => actor.id === id)?.name ?? id);
+    case "description":
+    case "fields":
+      return textLines(node[key]);
+    case "given":
+    case "when":
+    case "then":
+      return stepLines(node[key]);
+    default:
+      return textLines(node[key]);
+  }
+}
+
+// A line that appears in both versions is not reported, so a reorder has no lines.
+export function nodeChangeSections(before: ProjectNode, after: ProjectNode, connections: { before: Iterable<string>; after: Iterable<string> } = { before: [], after: [] }): ChangeSection[] {
+  const changed = new Set(changedNodeKeys(before as GraphNodeInput, after as GraphNodeInput));
+  const keys = Object.keys(CHANGE_TITLES) as ComparedNodeKey[];
+  const sections: ChangeSection[] = [];
+  for (const title of new Set(Object.values(CHANGE_TITLES))) {
+    const key = keys.find((candidate) => CHANGE_TITLES[candidate] === title && changed.has(candidate));
+    if (!key) continue;
+    const previous = valueLines(before, key);
+    const next = valueLines(after, key);
+    const lines = lineChanges(previous, next);
+    const note = lines.length ? undefined : previous.join("\n") === next.join("\n") ? "Changed in spacing or details only." : "Only the order changed.";
+    sections.push({ title, lines, ...(note ? { note } : {}) });
+  }
+  const links = lineChanges([...connections.before], [...connections.after]);
+  if (links.length) sections.push({ title: "Connections", lines: links });
+  return sections;
 }
 
 function textLines(text: string | undefined): string[] {

@@ -1,4 +1,8 @@
+import { writtenConnections } from "@emviz/graph/browser";
 import type { EventModelProject, GraphDiff, ProjectEdge, ProjectNode, ValidationReport } from "./types";
+
+type GraphNodeInput = Parameters<typeof writtenConnections>[0];
+type GraphEdgeInput = Parameters<typeof writtenConnections>[1];
 
 export type FeedbackView = "current" | "session" | "turn";
 export type FeedbackStatus = "idle" | "queued" | "working" | "completed" | "stopped";
@@ -155,6 +159,15 @@ export function connectionsAfter(project: EventModelProject, diff: GraphDiff | u
   const nodeIds = new Set(nodes.map((node) => node.id));
   const edges = project.edges.filter((edge) => diff.edgeStatus[edge.id] !== "removed" && nodeIds.has(edge.source) && nodeIds.has(edge.target));
   return { ...project, nodes, edges };
+}
+
+// What the node's YAML entry listed on each side of the diff.
+export function changedConnections(project: EventModelProject, diff: GraphDiff, nodeId: string): { before: Set<string>; after: Set<string> } {
+  const listed = (excluded: "added" | "removed") => writtenConnections(
+    project.nodes as GraphNodeInput,
+    project.edges.filter((edge) => diff.edgeStatus[edge.id] !== excluded) as GraphEdgeInput
+  ).get(nodeId) ?? new Set<string>();
+  return { before: listed("added"), after: listed("removed") };
 }
 
 export function isFeedbackSession(value: unknown): value is FeedbackSession {
