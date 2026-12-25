@@ -456,7 +456,7 @@ them.
 In emviz 0.20.5 and later, the notices take their own row under the toolbar.
 Open **Validation**, and in a diff up to 991 pixels wide also the **Diff** panel,
 starts below that row, so you can read a notice and click **Close** at the same
-time. Scroll **Validation** when the round **!** button covers a finding. The
+time. The round **!** button stays behind **Validation** while it is open. The
 diagram does not move. On a short window the **Model reload failed** banner
 scrolls to its parser message. In 0.20.4 and earlier, a notice covers **Close**
 in **Current**; dismiss or wait out **Updated from disk**, or fix the YAML when

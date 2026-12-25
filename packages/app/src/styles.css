@@ -331,6 +331,11 @@ button[aria-pressed="true"] {
   line-height: 1;
 }
 
+/* The button does nothing while Validation is open, so it must not float over the findings. */
+.validation-fab[aria-expanded="true"] {
+  z-index: 1;
+}
+
 .validation-fab:hover {
   border-color: #94a3b8;
   background: #f8fafc;
@@ -392,11 +397,9 @@ button[aria-pressed="true"] {
   }
 }
 
-/* The bottom padding lets the last finding scroll above the round "!" button, which floats up to 120px over the drawer's lower edge. */
 .validation-drawer {
   grid-row: 2;
   left: 16px;
-  padding-bottom: 128px;
   width: 360px;
   max-width: calc(100vw - 32px);
 }
