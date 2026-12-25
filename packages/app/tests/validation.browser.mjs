@@ -28,8 +28,9 @@ async function textUnderButton(page, panel) {
     while (texts.nextNode()) {
       const range = document.createRange();
       range.selectNodeContents(texts.currentNode);
-      const lines = [...range.getClientRects()].filter((line) => line.width > 0 && line.bottom > shown.top && line.top < shown.bottom);
-      if (lines.some((line) => covers.some((cover) => line.right > cover.left && line.left < cover.right && line.bottom > cover.top && line.top < cover.bottom))) covered.push(texts.currentNode.data.trim().slice(-60));
+      // A line scrolled partly out of the panel shows only down to the panel's edge.
+      const lines = [...range.getClientRects()].map(({ left, right, top, bottom }) => ({ left, right, top: Math.max(top, shown.top), bottom: Math.min(bottom, shown.bottom) }));
+      if (lines.some((line) => line.bottom > line.top && covers.some((cover) => line.right > cover.left && line.left < cover.right && line.bottom > cover.top && line.top < cover.bottom))) covered.push(texts.currentNode.data.trim().slice(-60));
     }
     return covered.filter(Boolean);
   }, button);
