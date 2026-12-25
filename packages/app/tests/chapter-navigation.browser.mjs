@@ -16,6 +16,16 @@ before(async () => {
 });
 after(async () => { await browser?.close(); await server?.close(); });
 
+async function openCurrent(width, model = project) {
+  const page = await browser.newPage({ viewport: { width, height: 900 } });
+  await page.route("**/api/*", (route) => route.fulfill({ json: new URL(route.request().url()).pathname === "/api/model" ? model : { findings: [], errors: 0, warnings: 0 } }));
+  await page.route("**/api/session?**", (route) => route.fulfill({ status: 404, body: "" }));
+  await page.route("**/api/diff", (route) => route.fulfill({ status: 404, body: "" }));
+  await page.goto(url);
+  await page.locator(".react-flow__node").first().waitFor();
+  return page;
+}
+
 async function settleCamera(page) {
   await page.evaluate(() => new Promise((resolve) => {
     let previous = "", stable = 0;
@@ -30,14 +40,8 @@ async function settleCamera(page) {
 }
 
 for (const width of [1440, 390]) test(`approved Chapter Canvas journey on the real repository model at ${width}px`, async () => {
-  const context = await browser.newContext({ viewport: { width, height: 900 } });
-  const page = await context.newPage();
+  const page = await openCurrent(width);
   try {
-    await page.route("**/api/*", (route) => route.fulfill({ json: new URL(route.request().url()).pathname === "/api/model" ? project : { findings: [], errors: 0, warnings: 0 } }));
-    await page.route("**/api/session?**", (route) => route.fulfill({ status: 404, body: "" }));
-    await page.route("**/api/diff", (route) => route.fulfill({ status: 404, body: "" }));
-    await page.goto(url);
-    await page.locator(".react-flow__node").first().waitFor();
     await page.locator(".story-navigation summary").click();
     await page.getByText("No order specified", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Story overview" }).click();
@@ -75,7 +79,18 @@ for (const width of [1440, 390]) test(`approved Chapter Canvas journey on the re
       await mkdir(process.env.EMVIZ_EVIDENCE_DIR, { recursive: true });
       await page.screenshot({ path: resolve(process.env.EMVIZ_EVIDENCE_DIR, `chapter-${width}.png`) });
     }
-  } finally { await context.close(); }
+  } finally { await page.close(); }
+});
+
+// Intent: the report that in Current the Stories list runs past the right edge of a 390, 768 or 1024px window.
+for (const width of [390, 768, 1024]) test(`the whole Stories list is inside a ${width}px window`, async () => {
+  const page = await openCurrent(width);
+  try {
+    await page.locator(".story-navigation summary").click();
+    const list = await page.locator(".story-navigation-menu").boundingBox();
+    assert.ok(list.x >= 0 && list.x + list.width <= width, `the list runs from ${list.x} to ${list.x + list.width}px`);
+    assert.ok(list.y >= 0 && list.y + list.height <= 900, `the list runs from ${list.y} to ${list.y + list.height}px down`);
+  } finally { await page.close(); }
 });
 
 test("approved Chapter Canvas returns to the branch Timeline after opening a boundary Event", async () => {
@@ -90,14 +105,8 @@ test("approved Chapter Canvas returns to the branch Timeline after opening a bou
   const files = [...readDir("event-model"), ...readDir(".event-modeling")].filter((file) => file.path !== "event-model/stories/customer-onboarding.yaml");
   files.push({ path: "event-model/features/customer-onboarding/customer-onboarding.feature.yaml", content: readFileSync(resolve(root, "docs/examples/customer-onboarding.feature.yaml"), "utf8") });
   const model = loadEventModelProjectFromFiles(files);
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const page = await context.newPage();
+  const page = await openCurrent(1440, model);
   try {
-    await page.route("**/api/*", (route) => route.fulfill({ json: new URL(route.request().url()).pathname === "/api/model" ? model : { findings: [], errors: 0, warnings: 0 } }));
-    await page.route("**/api/session?**", (route) => route.fulfill({ status: 404, body: "" }));
-    await page.route("**/api/diff", (route) => route.fulfill({ status: 404, body: "" }));
-    await page.goto(url);
-    await page.locator(".react-flow__node").first().waitFor();
     const overviewOption = await page.getByLabel("Timeline", { exact: true }).locator("option").filter({ hasText: "Onboarding overview" }).getAttribute("value");
     await page.getByLabel("Timeline", { exact: true }).selectOption(overviewOption);
     await settleCamera(page);
@@ -117,18 +126,12 @@ test("approved Chapter Canvas returns to the branch Timeline after opening a bou
     await page.getByRole("button", { name: "Forward", exact: true }).click();
     assert.equal(await selector.inputValue(), "");
     if (process.env.EMVIZ_EVIDENCE_DIR) await page.screenshot({ path: resolve(process.env.EMVIZ_EVIDENCE_DIR, "chapter-timeline.png") });
-  } finally { await context.close(); }
+  } finally { await page.close(); }
 });
 
 test("approved Chapter Canvas keeps the Actor filter when a producer is hidden", async () => {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const page = await context.newPage();
+  const page = await openCurrent(1440);
   try {
-    await page.route("**/api/*", (route) => route.fulfill({ json: new URL(route.request().url()).pathname === "/api/model" ? project : { findings: [], errors: 0, warnings: 0 } }));
-    await page.route("**/api/session?**", (route) => route.fulfill({ status: 404, body: "" }));
-    await page.route("**/api/diff", (route) => route.fulfill({ status: 404, body: "" }));
-    await page.goto(url);
-    await page.locator(".react-flow__node").first().waitFor();
     await settleCamera(page);
     await page.locator(".actor-filter summary").click();
     await page.getByLabel("Customer", { exact: true }).check();
@@ -143,5 +146,5 @@ test("approved Chapter Canvas keeps the Actor filter when a producer is hidden",
     await page.getByRole("heading", { name: "CustomerRegistered", exact: true }).waitFor();
     await page.locator(".actor-filter summary").click();
     assert.equal(await page.getByLabel("Customer", { exact: true }).isChecked(), true);
-  } finally { await context.close(); }
+  } finally { await page.close(); }
 });

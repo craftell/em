@@ -2181,9 +2181,29 @@ pre {
   }
 }
 
-.story-navigation { position: relative; white-space: nowrap; }
+.story-navigation { anchor-name: --toolbar-stories; white-space: nowrap; }
 .story-navigation summary { padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 7px; cursor: pointer; font-size: 12px; }
-.story-navigation-menu { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; display: grid; gap: 5px; width: min(320px, 85vw); max-height: min(360px, 55vh); overflow-y: auto; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; box-shadow: 0 8px 24px #0002; white-space: normal; }
+.story-navigation-menu {
+  position: absolute;
+  z-index: 30;
+  /* The toolbar wraps the button to any place in a row, so the list stops at the toolbar's right edge.
+     Without anchor() support it opens under the toolbar. */
+  top: calc(100% + 6px);
+  left: 0;
+  top: calc(anchor(--toolbar-stories bottom) + 6px);
+  left: min(anchor(--toolbar-stories left), calc(100% - min(320px, 85vw)));
+  display: grid;
+  gap: 5px;
+  width: min(320px, 85vw);
+  max-height: min(360px, 55vh);
+  overflow-y: auto;
+  padding: 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 24px #0002;
+  white-space: normal;
+}
 .story-navigation-menu p { margin: 0 0 4px; color: #64748b; font-size: 12px; }
 .story-navigation-menu button { text-align: left; }
 .actor-filter { white-space: nowrap; }

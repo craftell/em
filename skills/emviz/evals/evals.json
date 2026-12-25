@@ -281,6 +281,12 @@
       "prompt": "My browser window is only 320 pixels wide. When I search for a command in emviz, the \"...\" button sits on the result and clicking opens the menu instead. How do I select the command?",
       "expected_output": "Checks the running version. Explains that in emviz 0.20.3 and earlier the menu button or a reload notice can cover a search result on a narrow window, and in a diff the results start off the left edge, so moving to the result with Tab and pressing Enter, or widening the window, selects it. In emviz 0.20.4 and later a normal click on any result works. Mentions that open results can cover the menu button until a result is chosen or the search is cleared. Does not force-click the covered result or claim that physical phones or touch input were tested.",
       "files": []
+    },
+    {
+      "id": 48,
+      "prompt": "On a 390 pixel wide browser window I open Stories in emviz and the list runs off the right edge, so I cannot read how many slices each Story has. What can I do?",
+      "expected_output": "Checks the running version. Explains that in emviz 0.20.4 and earlier the Stories list can run past the right edge of the window, so changing the window width shows the whole list, and a click on the left part of a row still opens the Story. In emviz 0.20.5 and later the whole list opens inside the window. States that Stories is available in Current and not in a diff or a saved HTML. Does not edit the model or claim that physical phones or touch input were tested.",
+      "files": []
     }
   ]
 }
