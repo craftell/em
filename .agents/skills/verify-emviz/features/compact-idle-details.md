@@ -1,7 +1,8 @@
 # One-row Details panel on a narrow view
 
 The real-CLI journey passed on Linux with Chromium for emviz 0.19.0, compared
-with a build of 0.18.5. It does not cover physical phones, touch input, or other
+with a build of 0.18.5. It passed again on 2026-12-25 for emviz 0.20.2, compared
+with a build of 0.20.1. It does not cover physical phones, touch input, or other
 browsers.
 
 ## How to get to it (user POV)
@@ -43,7 +44,9 @@ checks the button at 700 pixels and the unchanged right panel at 701 and 1200.
 With the repository model it opens a node, a scenario, scenario consultation, and
 the scenario list. It checks the 1200-pixel right panel, the offline export,
 manual import, and the diff view, with and without a selected node, and with a
-baseline holds their panel and canvas boxes to it.
+baseline holds the panel and canvas boxes of the first three to it. In the
+390-pixel diff view it holds only the canvas box to the baseline, and checks that
+Details is the lower 30% and that a normal click on a **Diff** list row opens it.
 
 `390-reject` and `680-reject` in `geometry.json` give the visible height of the
 card before selecting, after selecting, and folded.

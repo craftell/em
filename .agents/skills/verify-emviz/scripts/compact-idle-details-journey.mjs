@@ -128,9 +128,9 @@ function assertFullPanel(state, at) {
   assert.ok(state.tabsReachable, `${at}: a tab is covered or clipped`);
 }
 
-function assertSameBoxes(name) {
+function assertSameBoxes(name, parts = ["canvas", "panel"]) {
   if (!baseline) return;
-  for (const part of ["canvas", "panel"]) {
+  for (const part of parts) {
     for (const key of ["left", "top", "width", "height"]) {
       assert.ok(Math.abs(record[name][part][key] - baseline[name][part][key]) <= 1,
         `${name}: ${part} ${key} is ${record[name][part][key]}, was ${baseline[name][part][key]}`);
@@ -392,12 +392,12 @@ async function foldBoundary(url) {
   pass("700px has the button, 701px shows the whole right panel, also after folding");
 }
 
-async function assertNoFold(page, name) {
+async function assertNoFold(page, name, parts) {
   await search(page, "RegisterCustomer", "command");
   await settle(page);
   assert.equal((await observe(page, name)).heading, "RegisterCustomer");
   assert.equal(await toggle(page).count(), 0, `${name}: has the button`);
-  assertSameBoxes(name);
+  assertSameBoxes(name, parts);
 }
 
 await mkdir(evidence, { recursive: true });
@@ -621,10 +621,15 @@ try {
     await page.locator(".app-shell.diff-mode").waitFor();
     const state = await observe(page, "diff-idle");
     assert.ok(state.guidanceShown, "diff keeps the guidance");
-    assertSameBoxes("diff-idle");
-    await assertNoFold(page, "diff-selected");
+    assertSameBoxes("diff-idle", ["canvas"]);
+    if (!recordOnly) {
+      assertFullPanel(state, "diff idle");
+      await page.locator(".diff-list-item").filter({ hasText: "CompactRowChecked" }).click();
+      await page.getByRole("complementary", { name: "Node details" }).getByRole("heading", { name: "CompactRowChecked", exact: true }).click({ trial: true });
+    }
+    await assertNoFold(page, "diff-selected", ["canvas"]);
     await context.close();
-    pass("diff view keeps its panel");
+    pass("diff view keeps the Diff list above a lower Details panel");
   }
 
   assert.deepEqual(pageErrors, []);

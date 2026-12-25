@@ -43,11 +43,11 @@ function diffFixture(target) {
   return base;
 }
 
-async function openDiff(target) {
+async function openDiff(target, viewport = { width: 1440, height: 1000 }) {
   const { diffEventModelProjects } = await server.ssrLoadModule("../graph/src/index.ts");
   const base = diffFixture(target);
   const { project: merged, diff } = diffEventModelProjects(base, target, { base: "before", target: "after" });
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const page = await browser.newPage({ viewport });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/api/*", (route) => route.fulfill({ json: route.request().url().endsWith("/model") ? merged : { findings: [], errors: 0, warnings: 0 } }));
@@ -82,6 +82,20 @@ test("Diff list shows names, kinds and Slices, and a row opens its Details with 
     await changes.waitFor();
     assert.deepEqual(await changes.locator(".node-change-removed code").allTextContents(), ["event · PaymentRejected"]);
     assert.deepEqual(await changes.locator(".node-change-added code").allTextContents(), ["event · CouponRejected"]);
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+});
+
+// Intent: the user's report that on a narrow window the Details panel hides the Diff list, so no row can be clicked.
+test("On a 390px window every Diff row takes a normal click and leaves the node's Details heading uncovered", async () => {
+  const { page, errors } = await openDiff(project(), { width: 390, height: 844 });
+  try {
+    for (const name of ["StartSubscription", "Expired coupon"]) {
+      await page.locator(".diff-list-item").filter({ hasText: name }).click({ timeout: 5000 });
+      await page.getByRole("complementary", { name: "Node details" }).getByRole("heading", { name, exact: true }).click({ trial: true, timeout: 5000 });
+    }
     assert.deepEqual(errors, []);
   } finally {
     await page.close();
