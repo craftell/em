@@ -1197,6 +1197,12 @@ pre {
   outline-offset: -3px;
 }
 
+/* Below 662px the 300px Diff panel and the 330px Details panel no longer fit side by side. */
+@media (max-width: 661px) {
+  .app-shell.diff-mode .panel-right { top: auto; height: 30%; }
+  .app-shell.diff-mode .diff-panel { bottom: calc(30% + 26px); }
+}
+
 @media (max-width: 700px) {
   .canvas {
     right: 0;
