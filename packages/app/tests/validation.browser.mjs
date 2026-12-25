@@ -16,6 +16,26 @@ function overlap(a, b) {
   return Math.max(width, 0) * Math.max(height, 0);
 }
 
+// Scrolls the panel to its end and returns the text the button and its count still cover there.
+async function textUnderButton(page, panel) {
+  const button = await page.getByTitle("Open validation").elementHandle();
+  return panel.evaluate((element, control) => {
+    for (const part of [element, ...element.querySelectorAll("*")]) part.scrollTop = part.scrollHeight;
+    const shown = element.getBoundingClientRect();
+    const covers = [control, ...control.children].map((part) => part.getBoundingClientRect());
+    const covered = [];
+    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(texts.currentNode);
+      // A line scrolled partly out of the panel shows only down to the panel's edge.
+      const lines = [...range.getClientRects()].map(({ left, right, top, bottom }) => ({ left, right, top: Math.max(top, shown.top), bottom: Math.min(bottom, shown.bottom) }));
+      if (lines.some((line) => line.bottom > line.top && covers.some((cover) => line.right > cover.left && line.left < cover.right && line.bottom > cover.top && line.top < cover.bottom))) covered.push(texts.currentNode.data.trim().slice(-60));
+    }
+    return covered.filter(Boolean);
+  }, button);
+}
+
 test("Canvas validation controls", async (t) => {
   const project = await mkdtemp(join(tmpdir(), "emviz-validation-"));
   let cli;
@@ -142,20 +162,25 @@ test("Canvas validation controls", async (t) => {
     assert.ok(onTop, "the validation button covers a finding");
   });
 
+  const openEditedDiff = async (page) => {
+    await page.goto(url);
+    await page.getByRole("tab", { name: "Agent", exact: true }).click({ timeout: 5000 });
+    await page.getByRole("group", { name: "Model view" }).getByRole("button", { name: "Session diff", exact: true }).click({ timeout: 5000 });
+    // The first load of a view shows no update notice, so an edit made before it would never be announced.
+    await page.locator(".diff-panel").waitFor({ timeout: 5000 });
+    await writeFile(slice, edited);
+    const row = page.locator(".diff-list-item").filter({ hasText: "StartSubscription" });
+    await row.waitFor({ timeout: 5000 });
+    await page.getByRole("button", { name: "Dismiss update notice" }).click({ timeout: 5000 });
+    return row;
+  };
+
   // Intent: on a narrow window a reader of a diff must be able to read a reload failure, without losing the Diff list.
   for (const width of [768, 390]) {
     await t.test(`${width}px Session diff shows a whole reload failure above a usable Diff list`, async (sub) => {
       const page = await browser.newPage({ viewport: { width, height: 844 }, colorScheme: "light" });
       sub.after(() => restore(page));
-      await page.goto(url);
-      await page.getByRole("tab", { name: "Agent", exact: true }).click({ timeout: 5000 });
-      await page.getByRole("group", { name: "Model view" }).getByRole("button", { name: "Session diff", exact: true }).click({ timeout: 5000 });
-      // The first load of a view shows no update notice, so an edit made before it would never be announced.
-      await page.locator(".diff-panel").waitFor({ timeout: 5000 });
-      await writeFile(slice, edited);
-      const row = page.locator(".diff-list-item").filter({ hasText: "StartSubscription" });
-      await row.waitFor({ timeout: 5000 });
-      await page.getByRole("button", { name: "Dismiss update notice" }).click({ timeout: 5000 });
+      const row = await openEditedDiff(page);
       await writeFile(slice, broken);
       const alert = page.getByRole("alert", { name: "Model reload failed" });
       await alert.waitFor({ timeout: 5000 });
@@ -172,6 +197,28 @@ test("Canvas validation controls", async (t) => {
       await page.locator(".diff-panel").evaluate((panel) => { panel.scrollTop = panel.scrollHeight; });
       await clickWhereShown(page, row);
       await page.getByRole("complementary", { name: "Node details" }).getByRole("heading", { name: "StartSubscription", exact: true }).waitFor({ timeout: 5000 });
+    });
+  }
+
+  // Intent: a reader of a diff on a narrow window who scrolls a panel to its end must be able to read its last lines, which the round "!" button covered.
+  // A reload failure makes the panels shorter, so the end of each is checked with and without one.
+  for (const viewport of [{ width: 844, height: 390 }, { width: 390, height: 844 }, { width: 320, height: 844 }]) {
+    await t.test(`${viewport.width}x${viewport.height} Session diff keeps the end of each panel clear of the validation button`, async (sub) => {
+      const page = await browser.newPage({ viewport, colorScheme: "light" });
+      sub.after(() => restore(page));
+      await (await openEditedDiff(page)).click({ timeout: 5000 });
+      const inspector = page.getByRole("complementary", { name: /^(Node details|Agent)$/ });
+      const checkEnds = async (when) => {
+        assert.deepEqual(await textUnderButton(page, page.locator(".diff-panel")), [], `the end of the Diff list, ${when}`);
+        for (const tab of ["Details", "Agent"]) {
+          await page.getByRole("tab", { name: tab, exact: true }).click({ timeout: 5000 });
+          assert.deepEqual(await textUnderButton(page, inspector), [], `the end of ${tab}, ${when}`);
+        }
+      };
+      await checkEnds("with no notice");
+      await writeFile(slice, broken);
+      await page.getByRole("alert", { name: "Model reload failed" }).waitFor({ timeout: 5000 });
+      await checkEnds("while a reload failure shows");
     });
   }
 });

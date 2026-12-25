@@ -1242,7 +1242,18 @@ pre {
 @media (max-width: 661px) {
   .app-shell.diff-mode .panel-right { grid-row: 2; top: auto; height: 30%; }
   .app-shell.diff-mode .diff-panel,
-  .app-shell.diff-mode .validation-drawer { bottom: calc(30% + 26px); }
+  .app-shell.diff-mode .validation-drawer,
+  .app-shell.diff-mode .canvas-corner { bottom: calc(30% + 26px); }
+  /* The button goes beside the Diff list, because Details and Agent are too short here to give up a line to it. The list gets narrower where the window has no room for both. */
+  .app-shell.diff-mode .canvas-corner { grid-row: 2; left: min(324px, 100% - 54px); right: 0; }
+  .app-shell.diff-mode .diff-panel { width: min(300px, 100% - 78px); }
+  /* An open Validation covers only part of the button there. */
+  .app-shell.diff-mode .validation-fab[aria-expanded="true"] { visibility: hidden; }
+}
+
+/* Between these widths the button floats over the Diff list, so the list ends with room to scroll its last row clear of it. */
+@media (min-width: 662px) and (max-width: 850px) {
+  .diff-panel { padding-bottom: 64px; }
 }
 
 @media (max-width: 700px) {

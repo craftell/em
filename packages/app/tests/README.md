@@ -104,6 +104,8 @@ that the validation trigger and count leave the guide visible at desktop widths.
 At narrow widths, a normal click closes Validation while Details stays selected.
 It then breaks the copied YAML and checks that Validation still closes, and that a
 narrow Session diff shows the whole reload failure above a usable Diff list.
+It also scrolls the Diff list, Details, and Agent to the end on narrow windows and
+checks that the validation button covers no text there.
 See the
 [Canvas validation journey](../../../.agents/skills/verify-emviz/features/canvas-validation.md).
 
