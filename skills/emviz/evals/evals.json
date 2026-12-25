@@ -299,6 +299,12 @@
       "prompt": "In emviz Session diff on a 390 pixel wide browser window, the round ! button sits on the last lines of the YAML in Details even after I scroll all the way down. How can I read them?",
       "expected_output": "Checks the running version. Explains that in emviz 0.20.6 and earlier the button that opens Validation stays on top of the last lines of Details and Agent on a window up to about 450 pixels wide, and on the last Diff row from 662 to 850 pixels, so widening the window shows them. In emviz 0.20.7 and later the button is to the right of the Diff list up to 661 pixels wide, and from 662 to 850 pixels the last Diff row scrolls clear of it. Does not suggest that opening Validation dismisses the button for good, edit the model, or claim that physical phones or touch input were tested.",
       "files": []
+    },
+    {
+      "id": 51,
+      "prompt": "I opened a saved HTML of emviz Current at 390 pixels wide. The round ! still covers the last line under Source after I scroll Details to the end. Will upgrading emviz fix the file I already saved?",
+      "expected_output": "Explains that upgrading does not change an existing HTML file because it includes its own viewer. Widen the window to read the existing file, or export Current again using emviz 0.20.8 or later. In a new export at widths up to 450 pixels, scroll Details and Source to the end to read the last line above the button. Does not apply the diff layout to Current or edit the model.",
+      "files": []
     }
   ]
 }

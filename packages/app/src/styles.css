@@ -1256,6 +1256,20 @@ pre {
   .diff-panel { padding-bottom: 64px; }
 }
 
+@media (max-width: 450px) {
+  /* The fixed corner control and its badge sit over this scrollport. */
+  .app-shell[data-standalone]:not(.diff-mode) #inspector-details {
+    padding-bottom: 52px;
+  }
+
+  @media (max-height: 420px) {
+    /* A pinned tab row would cover the last line once it scrolls above the button. */
+    .app-shell[data-standalone]:not(.diff-mode) #inspector-details .inspector-tabs {
+      position: static;
+    }
+  }
+}
+
 @media (max-width: 700px) {
   .canvas {
     right: 0;

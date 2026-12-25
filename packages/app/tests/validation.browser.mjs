@@ -5,6 +5,7 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
 import { clickWhereShown } from "./pointer.mjs";
 
@@ -107,6 +108,54 @@ test("Canvas validation controls", async (t) => {
       assert.equal(await detailsTab.isVisible(), true, "Details is still the selected inspector tab");
     });
   }
+
+  await t.test("Saved Current keeps the end of Details clear of the Validation button on a narrow window", async (sub) => {
+    const page = await browser.newPage();
+    sub.after(() => page.close());
+    await page.goto(url);
+    await page.getByRole("button", { name: "Open menu", exact: true }).click({ timeout: 5000 });
+    const download = page.waitForEvent("download");
+    await page.getByRole("menuitem", { name: "Export", exact: true }).click({ timeout: 5000 });
+    const savedCurrent = join(project, "current.html");
+    await (await download).saveAs(savedCurrent);
+    await page.context().setOffline(true);
+
+    const coveredAtEnd = {};
+    for (const { width, height } of [{ width: 320, height: 390 }, ...[320, 390, 450].map((width) => ({ width, height: 844 }))]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(pathToFileURL(savedCurrent).href);
+      await page.getByRole("textbox", { name: "Search event model" }).fill("StartSubscription", { timeout: 5000 });
+      const command = page.getByRole("button", { name: "StartSubscription command", exact: true });
+      await command.waitFor({ timeout: 5000 });
+      await clickWhereShown(page, command);
+      const details = page.getByRole("complementary", { name: "Node details" });
+      await details.getByRole("heading", { name: "StartSubscription", exact: true }).waitFor({ timeout: 5000 });
+      const covered = await textUnderButton(page, details);
+      const size = `${width}x${height}`;
+      if (covered.length > 0) coveredAtEnd[size] = covered;
+
+      const yamlEndInView = await details.locator("pre").last().evaluate((source) => {
+        const range = document.createRange();
+        const yaml = source.firstChild;
+        const end = yaml.textContent.trimEnd().length;
+        range.setStart(yaml, yaml.textContent.lastIndexOf("\n", end - 1) + 1);
+        range.setEnd(yaml, end);
+        const line = range.getBoundingClientRect();
+        const panel = source.closest("aside");
+        return line.height > 0 && line.bottom <= panel.getBoundingClientRect().bottom
+          && line.top >= Math.max(source.getBoundingClientRect().top, panel.querySelector('[role="tablist"]').getBoundingClientRect().bottom);
+      });
+      assert.ok(yamlEndInView, `${size}: the last line of Source YAML is within Details and clear of the tabs`);
+
+      await clickWhereShown(page, page.getByTitle("Open validation"));
+      const close = page.getByRole("button", { name: "Close validation" });
+      await close.waitFor({ timeout: 5000 });
+      await clickWhereShown(page, close);
+      await close.waitFor({ state: "detached", timeout: 5000 });
+      assert.equal(await details.getByRole("tab", { name: "Details", selected: true }).isVisible(), true);
+    }
+    assert.deepEqual(coveredAtEnd, {}, "the Validation button and badge must not cover Details text at the end of scrolling");
+  });
 
   const slice = join(project, "event-model/features/subscription-checkout/start-subscription/start-subscription.slice.yaml");
   const valid = await readFile(slice, "utf8");
