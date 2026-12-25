@@ -161,7 +161,6 @@ export function connectionsAfter(project: EventModelProject, diff: GraphDiff | u
   return { ...project, nodes, edges };
 }
 
-// What the node's YAML entry listed on each side of the diff.
 export function changedConnections(project: EventModelProject, diff: GraphDiff, nodeId: string): { before: Set<string>; after: Set<string> } {
   const listed = (excluded: "added" | "removed") => writtenConnections(
     project.nodes as GraphNodeInput,

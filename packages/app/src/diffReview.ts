@@ -65,9 +65,6 @@ function valueLines(node: ProjectNode, key: ComparedNodeKey): string[] {
     case "actors":
     case "actorDefinitions":
       return (node.actors ?? []).map((id) => node.actorDefinitions?.find((actor) => actor.id === id)?.name ?? id);
-    case "description":
-    case "fields":
-      return textLines(node[key]);
     case "given":
     case "when":
     case "then":
