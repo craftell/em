@@ -102,6 +102,8 @@ Run `pnpm --filter @emviz/app test:browser:validation` after `pnpm build`.
 The built CLI serves a disposable copy of the repository model. Chromium checks
 that the validation trigger and count leave the guide visible at desktop widths.
 At narrow widths, a normal click closes Validation while Details stays selected.
+It then breaks the copied YAML and checks that Validation still closes, and that a
+narrow Session diff shows the whole reload failure above a usable Diff list.
 See the
 [Canvas validation journey](../../../.agents/skills/verify-emviz/features/canvas-validation.md).
 

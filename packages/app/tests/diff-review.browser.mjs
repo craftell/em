@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright";
 import { createServer } from "vite";
+import { clickWhereShown } from "./pointer.mjs";
 
 // Intent: the Diff list names each changed node by name, kind and Slice, and choosing a row
 // opens that node's Details, whose Changes section lists its own added and removed lines,
@@ -101,15 +102,6 @@ test("On a 390px window every Diff row takes a normal click and leaves the node'
     await page.close();
   }
 });
-
-// Playwright's own click first scrolls clipped containers, which moves a hidden control into reach. A reader cannot do that.
-async function clickWhereShown(page, control) {
-  const box = await control.boundingBox();
-  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  const reachable = await control.evaluate((element, { x, y }) => element.contains(document.elementFromPoint(x, y)), point);
-  assert.ok(reachable, `the control at ${JSON.stringify(box)} is covered or off screen`);
-  await page.mouse.click(point.x, point.y);
-}
 
 // Intent: the user's report that in a diff the Canvas runs under the Diff panel, which hides nodes and the zoom buttons.
 test("On a 1024px window the Canvas shows every node and Fit View clear of the Diff panel", async () => {

@@ -1901,22 +1901,22 @@ function FlowWorkspace() {
         onPreviewConnection={previewConnection}
         onClearPreview={clearPreviewConnection}
       />
+      {failure || showTurnNotice || diskNotice ? <div className="canvas-notices">
+        {failure ? <section className="canvas-notice canvas-notice-error" role="alert" aria-label="Model reload failed">
+          <strong>Model reload failed. The diagram shows the last valid model.</strong>
+          {failure.location ? <code className="canvas-notice-location">{failure.location}</code> : null}
+          <pre>{failure.detail}</pre>
+        </section> : null}
+        {showTurnNotice ? <section className="canvas-notice canvas-notice-turn" role="status" aria-label="Changed after reply">
+          <span>Files changed after the agent replied. Turn diff stays at the reply.</span>
+          <button type="button" onClick={() => { setView("current"); setDiffFilter("all"); }}>Show Current</button>
+        </section> : null}
+        {diskNotice ? <section className="canvas-notice canvas-notice-update" role="status" aria-label="Updated from disk">
+          <span>Updated from disk · {diskUpdateSummary(diskNotice)}</span>
+          <button type="button" aria-label="Dismiss update notice" onClick={() => setDiskNotice(undefined)}>×</button>
+        </section> : null}
+      </div> : null}
       <CanvasNavigation minZoom={minZoom} inDiff={Boolean(diff)}>
-        {failure || showTurnNotice || diskNotice ? <div className="canvas-notices" data-canvas-navigation-ignore>
-          {failure ? <section className="canvas-notice canvas-notice-error" role="alert" aria-label="Model reload failed">
-            <strong>Model reload failed. The diagram shows the last valid model.</strong>
-            {failure.location ? <code className="canvas-notice-location">{failure.location}</code> : null}
-            <pre>{failure.detail}</pre>
-          </section> : null}
-          {showTurnNotice ? <section className="canvas-notice canvas-notice-turn" role="status" aria-label="Changed after reply">
-            <span>Files changed after the agent replied. Turn diff stays at the reply.</span>
-            <button type="button" onClick={() => { setView("current"); setDiffFilter("all"); }}>Show Current</button>
-          </section> : null}
-          {diskNotice ? <section className="canvas-notice canvas-notice-update" role="status" aria-label="Updated from disk">
-            <span>Updated from disk · {diskUpdateSummary(diskNotice)}</span>
-            <button type="button" aria-label="Dismiss update notice" onClick={() => setDiskNotice(undefined)}>×</button>
-          </section> : null}
-        </div> : null}
         {travelNotice ? <div role="status" className="actor-empty">{travelNotice}</div> : null}
         {(actorFilter.actorIds.length > 0 || actorFilter.includeUnassigned) && !flow.nodes.some((node) => !node.hidden && ((node.data.projectNode.type !== "story" && node.data.projectNode.type !== "slice") || (node.data.collapsed && (node.data.sliceCount ?? 0) > 0))) ? <div className="actor-empty" role="status">No screens match the selected actors and current filters.</div> : null}
         <StoryActions.Provider value={toggleStory}>

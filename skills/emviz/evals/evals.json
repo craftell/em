@@ -287,6 +287,12 @@
       "prompt": "On a 390 pixel wide browser window I open Stories in emviz and the list runs off the right edge, so I cannot read how many slices each Story has. What can I do?",
       "expected_output": "Checks the running version. Explains that in emviz 0.20.4 and earlier the Stories list can run past the right edge of the window, so changing the window width shows the whole list, and a click on the left part of a row still opens the Story. In emviz 0.20.5 and later the whole list opens inside the window. States that Stories is available in Current and not in a diff or a saved HTML. Does not edit the model or claim that physical phones or touch input were tested.",
       "files": []
+    },
+    {
+      "id": 49,
+      "prompt": "emviz shows a red Model reload failed box, and now I cannot click Close in Validation. In Session diff on a narrow window the same box is a thin strip I cannot read. What should I do?",
+      "expected_output": "Checks the running version. Explains that in emviz 0.20.5 and earlier the box covers Close in Current until the YAML parses again, and that a narrow diff squeezes it between the panels, so reading it in Current or on a wider window and fixing the file, line, and column it names works. In emviz 0.20.6 and later the notices have their own row under the toolbar, Validation and, on a window up to 991 pixels wide, the Diff panel start below it, and Close takes a normal click. Says that the diagram shows the last valid model meanwhile. Does not force-click Close or claim that physical phones or touch input were tested.",
+      "files": []
     }
   ]
 }

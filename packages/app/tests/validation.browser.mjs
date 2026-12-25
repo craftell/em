@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { fork } from "node:child_process";
 import { once } from "node:events";
-import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright";
+import { clickWhereShown } from "./pointer.mjs";
 
 const repo = resolve(import.meta.dirname, "../../..");
 
@@ -84,6 +85,93 @@ test("Canvas validation controls", async (t) => {
       await page.getByRole("button", { name: "Close validation" }).click({ timeout: 5000 });
       await warning.waitFor({ state: "hidden", timeout: 5000 });
       assert.equal(await detailsTab.isVisible(), true, "Details is still the selected inspector tab");
+    });
+  }
+
+  const slice = join(project, "event-model/features/subscription-checkout/start-subscription/start-subscription.slice.yaml");
+  const valid = await readFile(slice, "utf8");
+  const edited = valid.replace("      amountCents: int\n", "      amountCents: int\n      couponCode: string\n");
+  const broken = edited + "\n  broken: [";
+  assert.notEqual(edited, valid, "the sample slice must still have an amountCents field to edit after");
+
+  // The next case starts from the valid file. Without the wait it can edit the file before the server has read this one, and then no update shows.
+  const restore = async (page) => {
+    await writeFile(slice, valid);
+    await page.getByRole("alert", { name: "Model reload failed" }).waitFor({ state: "detached", timeout: 5000 });
+    await page.close();
+  };
+
+  // Intent: a reload failure stays until the YAML is fixed, and a reader must be able to close Validation meanwhile.
+  for (const viewport of [{ width: 1440, height: 844 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
+    await t.test(`${viewport.width}x${viewport.height} Canvas can close Validation while a reload failure shows`, async (sub) => {
+      const page = await browser.newPage({ viewport, colorScheme: "light" });
+      sub.after(() => restore(page));
+      await page.goto(url);
+      await page.getByTitle("Open validation").getByLabel(/\d+ validation findings/).waitFor({ timeout: 5000 });
+      await writeFile(slice, broken);
+      const alert = page.getByRole("alert", { name: "Model reload failed" });
+      await alert.waitFor({ timeout: 5000 });
+
+      await clickWhereShown(page, page.getByTitle("Open validation"));
+      const close = page.getByRole("button", { name: "Close validation" });
+      await close.waitFor({ timeout: 5000 });
+      await clickWhereShown(page, close);
+      await close.waitFor({ state: "detached", timeout: 5000 });
+      assert.equal(await alert.isVisible(), true, "closing Validation leaves the failure showing");
+    });
+  }
+
+  // Intent: a reload failure leaves Validation less height, which puts the findings where the round "!" button is. It must not cover them.
+  await t.test("390x844 Canvas keeps the findings on top of the validation button while a reload failure shows", async (sub) => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, colorScheme: "light" });
+    sub.after(() => restore(page));
+    await page.goto(url);
+    const open = page.getByTitle("Open validation");
+    await open.getByLabel(/\d+ validation findings/).waitFor({ timeout: 5000 });
+    await writeFile(slice, broken);
+    await page.getByRole("alert", { name: "Model reload failed" }).waitFor({ timeout: 5000 });
+    await clickWhereShown(page, open);
+    const findings = page.locator("#validation-panel .finding");
+    await findings.first().waitFor({ timeout: 5000 });
+
+    const { x, y, width, height } = await open.boundingBox();
+    const onTop = await findings.evaluateAll((all, point) => {
+      const top = document.elementFromPoint(point.x, point.y);
+      return all.some((finding) => finding.contains(top));
+    }, { x: x + width / 2, y: y + height / 2 });
+    assert.ok(onTop, "the validation button covers a finding");
+  });
+
+  // Intent: on a narrow window a reader of a diff must be able to read a reload failure, without losing the Diff list.
+  for (const width of [768, 390]) {
+    await t.test(`${width}px Session diff shows a whole reload failure above a usable Diff list`, async (sub) => {
+      const page = await browser.newPage({ viewport: { width, height: 844 }, colorScheme: "light" });
+      sub.after(() => restore(page));
+      await page.goto(url);
+      await page.getByRole("tab", { name: "Agent", exact: true }).click({ timeout: 5000 });
+      await page.getByRole("group", { name: "Model view" }).getByRole("button", { name: "Session diff", exact: true }).click({ timeout: 5000 });
+      // The first load of a view shows no update notice, so an edit made before it would never be announced.
+      await page.locator(".diff-panel").waitFor({ timeout: 5000 });
+      await writeFile(slice, edited);
+      const row = page.locator(".diff-list-item").filter({ hasText: "StartSubscription" });
+      await row.waitFor({ timeout: 5000 });
+      await page.getByRole("button", { name: "Dismiss update notice" }).click({ timeout: 5000 });
+      await writeFile(slice, broken);
+      const alert = page.getByRole("alert", { name: "Model reload failed" });
+      await alert.waitFor({ timeout: 5000 });
+
+      const box = await alert.boundingBox();
+      assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= 844, `the failure at ${JSON.stringify(box)} runs off screen`);
+      const lines = await alert.getByText(/^Model reload failed/).evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getClientRects().length;
+      });
+      assert.ok(lines <= 2, `the failure's heading is squeezed into ${lines} lines`);
+
+      await page.locator(".diff-panel").evaluate((panel) => { panel.scrollTop = panel.scrollHeight; });
+      await clickWhereShown(page, row);
+      await page.getByRole("complementary", { name: "Node details" }).getByRole("heading", { name: "StartSubscription", exact: true }).waitFor({ timeout: 5000 });
     });
   }
 });
