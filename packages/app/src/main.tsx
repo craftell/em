@@ -1709,7 +1709,7 @@ function FlowWorkspace() {
   }
 
   return (
-    <div className={`app-shell ${diff ? "diff-mode" : ""} ${laneView !== "off" ? "lanes-active" : ""}`}>
+    <div className={`app-shell ${diff ? "diff-mode" : ""} ${laneView !== "off" ? "lanes-active" : ""}`} data-standalone={window.__EMVIZ_EXPORT__ ? "" : undefined}>
       <header className="toolbar">
         <div className="model-summary">
           <strong>emviz</strong>
