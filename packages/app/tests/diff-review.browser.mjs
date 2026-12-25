@@ -101,3 +101,47 @@ test("On a 390px window every Diff row takes a normal click and leaves the node'
     await page.close();
   }
 });
+
+// Playwright's own click first scrolls clipped containers, which moves a hidden control into reach. A reader cannot do that.
+async function clickWhereShown(page, control) {
+  const box = await control.boundingBox();
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const reachable = await control.evaluate((element, { x, y }) => element.contains(document.elementFromPoint(x, y)), point);
+  assert.ok(reachable, `the control at ${JSON.stringify(box)} is covered or off screen`);
+  await page.mouse.click(point.x, point.y);
+}
+
+// Intent: the user's report that in a diff the Canvas runs under the Diff panel, which hides nodes and the zoom buttons.
+test("On a 1024px window the Canvas shows every node and Fit View clear of the Diff panel", async () => {
+  const { page, errors } = await openDiff(project(), { width: 1024, height: 844 });
+  try {
+    const panel = await page.locator(".diff-panel").boundingBox();
+    const nodes = await page.locator(".react-flow__node").all();
+    assert.equal(nodes.length, 3);
+    for (const node of nodes) {
+      const box = await node.boundingBox();
+      assert.ok(box.x >= panel.x + panel.width, `a node starts at ${box.x}, under the Diff panel that ends at ${panel.x + panel.width}`);
+    }
+    await clickWhereShown(page, page.getByRole("button", { name: "Fit View", exact: true }));
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+});
+
+// Intent: the user's report that in a diff Validation opens off screen at 390px and Details covers its Close button at 680px.
+for (const width of [390, 680]) {
+  test(`On a ${width}px window Validation opens in reach in a diff and closes with a normal click`, async () => {
+    const { page, errors } = await openDiff(project(), { width, height: 844 });
+    try {
+      await clickWhereShown(page, page.getByTitle("Open validation"));
+      const close = page.getByRole("button", { name: "Close validation" });
+      await close.waitFor();
+      await clickWhereShown(page, close);
+      await close.waitFor({ state: "detached", timeout: 5000 });
+      assert.deepEqual(errors, []);
+    } finally {
+      await page.close();
+    }
+  });
+}

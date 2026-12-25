@@ -1901,7 +1901,7 @@ function FlowWorkspace() {
         onPreviewConnection={previewConnection}
         onClearPreview={clearPreviewConnection}
       />
-      <CanvasNavigation minZoom={minZoom}>
+      <CanvasNavigation minZoom={minZoom} inDiff={Boolean(diff)}>
         {failure || showTurnNotice || diskNotice ? <div className="canvas-notices" data-canvas-navigation-ignore>
           {failure ? <section className="canvas-notice canvas-notice-error" role="alert" aria-label="Model reload failed">
             <strong>Model reload failed. The diagram shows the last valid model.</strong>
