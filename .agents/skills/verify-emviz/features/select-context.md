@@ -7,6 +7,7 @@ Select a graph node to inspect its current reference, source file, and connected
 - `select-command` opens an ordinary command.
 - `select-gwt` opens the actual GWT scenario rather than its summary card.
 - `select-source` shows the source path and canonical slice YAML.
+- `select-narrow` selects any search result with a normal click on a 320 pixel wide window.
 - `select-copy` copies a captured node reference.
 - `select-without-moving` preserves the viewport across canvas, search, history,
   and connection selection; explicit **Focus selected node** centers the target.
@@ -27,6 +28,7 @@ Preconditions:
 - The initial model snapshot contains command and GWT node IDs.
 
 - **Search.** Fill `page.getByLabel("Search event model", { exact: true })` with `PlaceOrder`. Click `page.locator(".search-results").getByRole("button", { name: "PlaceOrder command", exact: true })`. The complementary region named **Node details** contains `event-model/features/orders/place-order.slice.yaml`.
+- **Narrow search.** At 320 by 568 pixels, search for a word that gives eight results, such as `subscription` in the repository model. Click each result at the position where it shows, with `page.mouse.click`, and check the **Details** heading. No toolbar button, notice, or Validation button covers a result, and every result is inside the window. Repeat in **Session diff** and a saved HTML. `locator.click()` first scrolls clipped containers, so it can pass on a result that starts off screen.
 - **Canvas.** Click `page.locator('.react-flow__node[data-id="' + command.id + '"]')`. The same source and reference appear. Use the ID read from the real model, not an assumed slug.
 - **GWT.** Search `Duplicate order` and click the exact result `Duplicate order gwt`. Details show the description and Given, When, and Then. Open **All scenarios**, then click the exact scenario button in `page.getByRole("complementary", { name: "GWT scenarios" })`.
 - **Viewport.** Record the canvas pan/zoom transform before selecting by canvas, search, Back/Forward history, and incoming/outgoing connection. Assert each selection changes Details without moving the camera. Hovering a connection must also preserve the transform. Use **Focus selected node** for deliberate centering; if its story is collapsed, focus the story summary without expanding unrelated stories. An outside-timeline connection may switch to All stories without automatically fitting. See the [canvas navigation journey](canvas-navigation.md) for edge modes, collapse persistence, and gestures.
@@ -45,3 +47,9 @@ hover viewport checks on 2026-10-19 at `af8f7c8`. It also passed explicit focus 
 a collapsed same-name legacy story summary. A real-server Chrome pass confirmed
 canonical sidebar connections and collapsed focus. Outside-timeline camera
 stability was not separately asserted; keep that part of the checklist open.
+
+On 2026-12-25 the **Narrow search** step passed for emviz 0.20.4 with the built CLI
+and Chromium on Linux, in **Current**, **Session diff**, and a saved HTML, with a
+disposable copy of the repository model. A mouse click selected each of eight
+results at 320, 390, 768, and 1440 pixels. With an update notice showing, it did so
+in **Current** at the same widths. The other steps above were not rerun.

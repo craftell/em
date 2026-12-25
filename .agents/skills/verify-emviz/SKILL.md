@@ -137,6 +137,7 @@ The toolbar reserves its actual wrapped height. Actors choices float over the
 canvas without changing that height. The navigation suite checks normal clicks
 at 1440, 1280, 1024, and 680px, plus open-Actors sidebar access and unchanged
 toolbar height at 1440, 1024, and 680px without camera-transform changes.
+At 320px it clicks every search result in **Current** and in a diff.
 Never force-click an obscured control to turn a failed journey into a pass.
 
 For the lower-left controls, run the real-CLI
