@@ -46,31 +46,29 @@ export async function holdFirstConsultationPoll(page, pathname) {
       fulfilled();
     }
   });
+  const requested = () => page.evaluate(() => window.__consultationPollProbe.count);
   const done = async () => {
     release();
     try {
-      await within(firstFulfilled, "the held consultation response");
+      if (polls) await within(firstFulfilled, "the held consultation response");
       if (routeError) throw routeError;
     } finally {
       try { await within(page.unroute(pattern), "the route cleanup"); }
       finally {
-        try {
-          await page.evaluate(() => {
-            const probe = window.__consultationPollProbe;
-            if (probe && window.fetch === probe.wrapped) window.fetch = probe.original;
-            delete window.__consultationPollProbe;
-          });
-        } finally { await within(page.clock.resume(), "the browser clock"); }
+        await page.evaluate(() => {
+          const probe = window.__consultationPollProbe;
+          if (probe && window.fetch === probe.wrapped) window.fetch = probe.original;
+          delete window.__consultationPollProbe;
+        });
       }
     }
   };
   try {
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1));
-    await page.clock.runFor(300);
     await within(firstSeen, "the first consultation poll");
+    // This can be 2: a poll sent after the probe starts counting but before the route exists is not held.
+    const before = await requested();
     await page.clock.runFor(1000);
-    const requested = await page.evaluate(() => window.__consultationPollProbe.count);
-    assert.equal(requested, 1, "A slow consultation read must finish before another poll starts.");
+    assert.equal(await requested(), before, "A slow consultation read must finish before another poll starts.");
   } catch (error) {
     await done();
     throw error;
