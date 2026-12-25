@@ -7,6 +7,7 @@
 - In a diff, open and close the drawer in reach at every width.
 - Close the drawer while a reload notice shows, and read both.
 - In a diff on a narrow window, read the end of every panel clear of the button.
+- In a narrow saved HTML of Current, read the last line in **Details** above the button.
 
 ## How to get to it (user POV)
 
@@ -87,6 +88,25 @@ passed in **Session diff** at 26 widths from 320 to 1440 pixels at 844 pixels hi
 and at six widths at 390 and 600 pixels high. It passed in the other three views at
 five window sizes, without a broken YAML file. The agent for **Turn diff** was a test
 program.
+
+## In a saved HTML of Current
+
+In **Current**, open the **...** menu and choose **Export**. Open the saved
+file without a network connection. At 320, 390, and 450 pixels wide, search
+for **StartSubscription** and choose the command. Scroll **Details** and the
+**Source** block to the end. Read `type: error` above the round **!** and its
+count. Click the round button and then **Close**. **Details** stays selected.
+At 320 × 390 pixels, the tabs scroll with **Details** so they do not cover the
+last line. Scroll back up to reach them again.
+
+`test:browser:validation` opens the downloaded file offline and drives this
+journey. It checks 320 × 390, 320 × 844, 390 × 844, and 450 × 844 pixels.
+
+With the emviz 0.20.8 build and Chromium 149 on Linux, the last line was
+readable at 11 widths from 320 to 768 pixels and at heights of 390, 600, and
+844 pixels. The same line was under the button in 9 of the 33 cases on 0.20.7.
+The button and **Close** accepted ordinary clicks in all cases without changing
+the selection or scroll position.
 
 ## Gotchas
 
