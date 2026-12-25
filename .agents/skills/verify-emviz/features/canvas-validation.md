@@ -6,6 +6,7 @@
 - Open the warning and close the drawer with normal clicks, without closing **Details**.
 - In a diff, open and close the drawer in reach at every width.
 - Close the drawer while a reload notice shows, and read both.
+- In a diff on a narrow window, read the end of every panel clear of the button.
 
 ## How to get to it (user POV)
 
@@ -68,6 +69,24 @@ On 2026-12-25, for emviz 0.20.6 with the built CLI and Chromium 149 on Linux,
 both notices passed at 14 widths from 320 to 1440 pixels in both views, at 844
 pixels high. Windows 390 and 600 pixels high passed the **Close** click at two
 widths each.
+
+## The end of each diff panel
+
+In **Session diff** on a narrow window, choose a **Diff** row. Scroll the **Diff**
+list, **Details**, and **Agent** to the end, each with and without **Model reload
+failed**. The round **!** button and its count must not cover a line there. Up to
+661 pixels wide the button is to the right of the **Diff** list, and it is hidden
+while the drawer is open. From 662 to 850 pixels it floats over the list, which ends
+with empty space. Repeat in **Turn diff**, `emviz diff`, and a saved HTML.
+
+`test:browser:validation` checks the three panels in **Session diff** at 844 by 390,
+390 by 844, and 320 by 844 pixels, with and without a broken YAML file.
+
+On 2026-12-25, for emviz 0.20.7 with the built CLI and Chromium 149 on Linux, this
+passed in **Session diff** at 26 widths from 320 to 1440 pixels at 844 pixels high,
+and at six widths at 390 and 600 pixels high. It passed in the other three views at
+five window sizes, without a broken YAML file. The agent for **Turn diff** was a test
+program.
 
 ## Gotchas
 

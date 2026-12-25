@@ -46,7 +46,7 @@ Never share a fixture, agent ID, port, or browser profile between verification r
 - [Open and close Canvas validation](canvas-validation.md) uses the real CLI
   and the repository model in Chromium. It checks guide visibility and normal
   Close clicks with Details open on narrow canvases, also while a reload notice
-  shows.
+  shows, and that the button leaves the end of each narrow diff panel readable.
 
 - [Open screen design links](screen-links.md) covers node and sidebar links,
   new tabs, keyboard access, stable canvas state, validation, diff, and standalone
