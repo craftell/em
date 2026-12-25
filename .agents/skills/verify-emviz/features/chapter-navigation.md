@@ -35,6 +35,11 @@ branch journey use a separate disposable copy and follow the fixture setup in
 5. Switch compact and expanded lanes. Confirm selection and camera stay fixed.
    Inspect no-producer, multiple-producer, missing-source, and restored-selection
    cases when model data for those paths is available.
+6. At 390, 768, and 1024px open **Stories** and check that every edge of the list
+   is inside the window. Click the middle of each row with `page.mouse.click`. The
+   toolbar wraps the button to another place at each width, and a **Timeline**
+   control moves it again, so repeat the step at 680 and 1440px in the branch
+   fixture.
 
 The fixture-driven regression is:
 
@@ -52,3 +57,9 @@ they are not evaluation runs. The real CLI pass for this change used the two
 repository stories and existing branch fixture at 1440px and 390px. It did not
 exercise multiple or absent producers, removed targets, real devices, Safari,
 or every lane and filter combination.
+
+On 2026-12-25 step 6 passed for emviz 0.20.5 with the built CLI and Chromium on
+Linux, on disposable copies of the repository model and the branch fixture. The
+whole list was inside the window at 115 widths from 320 to 1440px in both, and a
+mouse click opened every row at 320, 390, 680, 768, 1024, and 1440px. The other
+steps were not rerun with the CLI.
