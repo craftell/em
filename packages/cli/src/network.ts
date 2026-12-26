@@ -57,6 +57,6 @@ export function validToken(req: IncomingMessage, expected: string): boolean {
   return actual.length === wanted.length && timingSafeEqual(actual, wanted);
 }
 
-export function apiRequestAuthorized(req: IncomingMessage, pathname: string, host: string, token: string): boolean {
-  return isLoopbackHost(host) || (pathname !== "/api" && !pathname.startsWith("/api/")) || validToken(req, token);
+export function apiRequestAuthorized(req: IncomingMessage, pathname: string, host: string, token: string, requireLoopbackToken = false): boolean {
+  return (!requireLoopbackToken && isLoopbackHost(host)) || (pathname !== "/api" && !pathname.startsWith("/api/")) || validToken(req, token);
 }

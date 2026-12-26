@@ -272,7 +272,7 @@ async function runServer(host: string, targetDir?: string, diffState?: DiffServe
     if (!trustedRequest(req, listeningPort, host)) { sendText(res, 403, "Forbidden Host or Origin"); return; }
     const url = new URL(req.url ?? "/", serverOrigin(host, listeningPort));
     const isolatedAgentRequest = url.pathname.startsWith("/api/consultation/agent/") && consultation && validToken(req, consultation.agentToken);
-    if (!isolatedAgentRequest && !apiRequestAuthorized(req, url.pathname, host, token)) {
+    if (!isolatedAgentRequest && !apiRequestAuthorized(req, url.pathname, host, token, Boolean(connection))) {
       res.statusCode = 403;
       sendJson(res, { error: "Invalid session token. Open the complete viewerUrl printed by emviz in this browser." });
       return;

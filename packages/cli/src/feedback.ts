@@ -320,11 +320,18 @@ function batchRequest(input: BatchInput, receipt: BatchReceipt): FeedbackRequest
   };
 }
 
+function privateDirectoryIdentity(root: string): string {
+  const directory = fs.lstatSync(root, { bigint: true });
+  if (!directory.isDirectory()) throw new FeedbackError(422, "The private project is not a directory.");
+  return `${directory.dev}:${directory.ino}:${directory.birthtimeNs}`;
+}
+
 export class FeedbackSession {
   readonly id = randomUUID();
   readonly token = randomUUID();
   private current: Snapshot;
   private baseline: ReturnType<typeof gitBaseline>;
+  private readonly privateProjectIdentity?: string;
   private readonly privateProjectKey?: string;
   private state: RequestState = { status: "idle" };
   private history: FeedbackRequest[] = [];
@@ -336,12 +343,12 @@ export class FeedbackSession {
   private generation = 0;
 
   constructor(private target: string, private projection?: YamlProjection) {
-    this.current = readSnapshot(target, projection);
     if (projection) {
+      this.privateProjectIdentity = privateDirectoryIdentity(target);
       // Keep the Viewer namespace stable across restarts without putting a host path into the model.
-      const { dev, ino, birthtimeNs } = fs.statSync(this.current.project.root, { bigint: true });
-      this.privateProjectKey = "private-project:" + createHash("sha256").update(`${dev}:${ino}:${birthtimeNs}`).digest("hex");
+      this.privateProjectKey = "private-project:" + createHash("sha256").update(this.privateProjectIdentity).digest("hex");
     }
+    this.current = readSnapshot(target, projection);
     this.baseline = gitBaseline(this.current, projection);
   }
 
@@ -355,6 +362,9 @@ export class FeedbackSession {
 
   refresh(): Snapshot {
     try {
+      if (this.privateProjectIdentity !== undefined && privateDirectoryIdentity(this.target) !== this.privateProjectIdentity) {
+        throw new FeedbackError(422, "The private project directory changed.");
+      }
       this.current = readSnapshot(this.target, this.projection);
       this.error = undefined;
       return this.current;

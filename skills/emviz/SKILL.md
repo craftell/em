@@ -377,6 +377,11 @@ proof of file access. The packaged CLI and folder import have no image source. A
 retrieval and does not change permissions. Keep `screen.url` as the
 independent external link.
 
+The separate private Linux candidate requires the complete startup Viewer URL
+with its Token. Do not request or share the Token in chat or logs. Without it,
+the private CLI does not return the Session or start Mock retrieval. The
+packaged CLI and standalone exports do not add this requirement.
+
 ## Move around the canvas
 
 Selection, hover, and story expand/collapse do not automatically pan, zoom, or

@@ -35,11 +35,13 @@ async function boot({ privateBuild = true, selected = project, argv = ['serve', 
   let released;
   const closed = new Promise(resolve => { released = resolve; });
   const configFile = path => `${path}/.event-modeling/config.yaml`;
+  const cartFile = path => `${path}/event-model/features/cart.slice.yaml`;
+  const cart = name => `slice: Cart\nscreen: {type: user, name: ${name}, mock: '${image}'}\ncommands: [{name: UpdateCart, produces: [CartUpdated]}]\n`;
+  const identity = { dev: 10n, ino: projectInode, birthtimeNs: 1710000000000000000n };
   const model = path => [
     [configFile(path), 'paths: {event_model_dir: event-model, features_dir: event-model/features}\n'],
     [`${path}/event-model/events.yaml`, 'events: {CartUpdated: {}}\n'],
-    [`${path}/event-model/features/cart.slice.yaml`, brokenModel ? `screen: {mock: '${image}'\n` :
-      `slice: Cart\nscreen: {type: user, name: Cart, mock: '${image}'}\ncommands: [{name: UpdateCart, produces: [CartUpdated]}]\n`],
+    [cartFile(path), brokenModel ? `screen: {mock: '${image}'\n` : cart('Cart')],
   ];
   const input = new Map([...model(project), [`${selected}/README.md`, 'Checkout review notes']]);
   if (modelPresent) for (const [path, content] of model(selected)) input.set(path, content);
@@ -48,9 +50,9 @@ async function boot({ privateBuild = true, selected = project, argv = ['serve', 
   const fs = {
     ...files, constants: require('node:fs').constants,
     existsSync(path) { return path === `${selected}/.event-modeling` ? input.has(configFile(selected)) : files.existsSync(path); },
-    statSync(path) {
-      const entry = files.statSync(path);
-      return path === selected ? { ...entry, dev: 10n, ino: projectInode, birthtimeNs: 1710000000000000000n } : entry;
+    lstatSync(path) {
+      const entry = files.lstatSync(path);
+      return path === selected ? { ...entry, ...identity } : entry;
     },
     readFileSync(path, ...args) { steps.push(['model', path]); return files.readFileSync(path, ...args); },
     statfsSync(path) { assert.equal(path, '/proc/self/fd'); return { type: 0x9fa0 }; },
@@ -116,15 +118,23 @@ async function boot({ privateBuild = true, selected = project, argv = ['serve', 
   const { receipt, error } = await ready;
   const request = (url, { token = receipt?.token, host = '127.0.0.1:5173', method = 'GET' } = {}) => new Promise(resolve => {
     const req = Object.assign(Readable.from([Buffer.from('{}')]), {
-      method, url, headers: { host, 'x-emviz-token': token, 'content-type': 'application/json' },
+      method, url, headers: { host, ...(token == null ? {} : { 'x-emviz-token': token }), 'content-type': 'application/json' },
     });
     const res = new EventEmitter();
+    const headers = new Headers();
     res.statusCode = 200;
-    res.setHeader = () => {};
-    res.end = text => { resolve({ status: res.statusCode, text }); };
+    res.setHeader = (name, value) => { headers.set(name, value); };
+    res.end = text => { resolve({ status: res.statusCode, text, headers }); };
     respond(req, res);
   });
-  return { receipt, error, request, log, env: proc.env, steps, closed, removeConfig: () => input.delete(configFile(selected)) };
+  return {
+    receipt, error, request, log, env: proc.env, steps, closed,
+    removeConfig: () => input.delete(configFile(selected)),
+    updateCart(name, directoryChanges) {
+      input.set(cartFile(selected), cart(name));
+      Object.assign(identity, directoryChanges);
+    },
+  };
 }
 
 async function closeCli({ request, closed }) {
@@ -151,7 +161,6 @@ test('private CLI serve starts the projected Current with the launcher grant', {
       assert.equal(JSON.parse(text).mocks, undefined);
     }
     assert.equal((await request('/api/session?view=current', { host: 'invalid.example' })).status, 403);
-    assert.equal(JSON.parse((await request('/api/session?view=current', { token: 'wrong' })).text).mocks, undefined);
     assert.deepEqual(steps.filter(([step]) => step === 'read'), []);
 
     const current = JSON.parse((await request('/api/session?view=current')).text);
@@ -167,6 +176,35 @@ test('private CLI serve starts the projected Current with the launcher grant', {
     await closeCli(cli);
   }
   assert.deepEqual(steps.filter(([step]) => step === 'close'), [['close', 3], ['close', 17]]);
+});
+
+test('private API requires the launch Token before loading a model or Mock', { timeout: 5000 }, async () => {
+  const cli = await boot();
+  try {
+    const viewerToken = new URLSearchParams(new URL(cli.receipt.viewerUrl).hash.slice(1)).get('token');
+    assert.ok(viewerToken, 'The private startup URL must include a Token');
+    const observedFrom = cli.steps.length;
+    for (const [route, method] of [
+      ['/api/session?view=current', 'GET'], ['/api/session?view=session', 'GET'],
+      ['/api/session?view=turn', 'GET'], ['/api/model', 'GET'], ['/api/validation', 'GET'],
+      ['/api/feedback/close', 'POST'],
+    ]) {
+      for (const token of [null, 'wrong']) {
+        const { status, text, headers } = await cli.request(route, { token, method });
+        assert.equal(status, 403, route);
+        assert.equal(text.includes(viewerToken), false, 'An unauthorized response cannot contain the Token');
+        assert.equal([...headers.values()].some(value => value.includes(viewerToken)), false);
+        assert.deepEqual(Object.keys(JSON.parse(text)), ['error']);
+      }
+    }
+    assert.deepEqual(cli.steps.slice(observedFrom), []);
+    const { status, text } = await cli.request('/api/session?view=current', { token: viewerToken });
+    assert.equal(status, 200);
+    const current = JSON.parse(text);
+    assert.equal(current.stale, false);
+    assert.equal(current.project.nodes.find(node => node.type === 'screen')?.label, 'Cart');
+    assert.equal(Object.values(current.mocks.entries)[0].status, 'ready');
+  } finally { await closeCli(cli); }
 });
 
 // A missing or mismatched capability cannot become a normal or remote server with unprojected YAML.
@@ -212,6 +250,43 @@ test('private startup and refresh do not switch to a parent project', { timeout:
   } finally { await closeCli(cli); }
 });
 
+// The Session baseline and Mock grant belong to the project directory selected at launch.
+test('private refresh reads normal edits but not a replacement project at the same path', { timeout: 5000 }, async () => {
+  const fields = [['dev', 11n], ['ino', 104n], ['birthtimeNs', 1711000000000000000n]];
+  for (let mask = 0; mask < 2 ** fields.length; mask++) {
+    const changes = Object.fromEntries(fields.filter((_, bit) => mask & (1 << bit)));
+    const cli = await boot();
+    try {
+      const snapshot = async view => JSON.parse((await cli.request(`/api/session?view=${view}`)).text);
+      const screenName = model => model.nodes.find(node => node.type === 'screen')?.label;
+      const original = await snapshot('current');
+      assert.equal(screenName(original.project), 'Cart');
+      const observedFrom = cli.steps.length;
+      cli.updateCart('Review cart', changes);
+      const current = await snapshot('current');
+      if (mask === 0) {
+        assert.equal(current.stale, false);
+        assert.notEqual(current.revision, original.revision);
+        assert.equal(screenName(current.project), 'Review cart');
+        assert.deepEqual(cli.steps.slice(observedFrom).filter(([kind]) => kind === 'read'), [['read', 17, 'cart.svg']]);
+      } else {
+        for (const response of [current, await snapshot('session'), await snapshot('turn')]) {
+          assert.equal(response.stale, true, Object.keys(changes).join(', '));
+          assert.equal(response.revision, original.revision);
+          assert.deepEqual(response.baseline, original.baseline);
+          assert.equal(screenName(response.project), 'Cart');
+          assert.equal(response.mocks, undefined);
+        }
+        const model = await cli.request('/api/model');
+        assert.equal(model.status, 422);
+        assert.equal(screenName(JSON.parse(model.text)), 'Cart');
+        assert.equal((await cli.request('/api/validation')).status, 422);
+        assert.deepEqual(cli.steps.slice(observedFrom), []);
+      }
+    } finally { await closeCli(cli); }
+  }
+});
+
 // Collapsed stories and lane display are owned by the project, even for identical models.
 test('private Project identity preserves Canvas settings across restarts without sharing them', { timeout: 5000 }, async () => {
   const { canvasStorageKey, readCollapsedStories, writeCollapsedStories, readLaneView, writeLaneView } = await canvasCode();
@@ -244,6 +319,9 @@ test('normal serve still discovers a parent project from a subdirectory', { time
     const { status, text } = await cli.request('/api/model');
     assert.equal(status, 200);
     assert.equal(JSON.parse(text).root, project);
+    const session = await cli.request('/api/session?view=current', { token: null });
+    assert.equal(session.status, 200);
+    assert.equal(JSON.parse(session.text).project.root, project);
     assert.deepEqual(cli.steps.filter(([kind]) => kind === 'pin' || kind === 'read'), []);
   } finally {
     assert.equal(JSON.parse((await cli.request('/api/feedback/close', { method: 'POST' })).text).status, 'closed');
