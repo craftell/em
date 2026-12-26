@@ -7,7 +7,7 @@ import { materializeGitRef } from "./gitSources.js";
 
 // Use the host’s Git executable while exercising Windows semantics in the native path guard.
 vi.mock("node:path", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("node:path")>();
+  const actual = await importOriginal<typeof import("node:path") & { default: typeof path }>();
   return { ...actual, default: { ...actual.default, isAbsolute: actual.win32.isAbsolute } };
 });
 
