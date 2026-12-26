@@ -30,42 +30,59 @@ function traceRead(directory, reference, lookupError) {
   const traceFile = join(root, 'trace.log');
   const inject = lookupError ? ['-e', `inject=openat2:error=${lookupError}`] : [];
   const result = launch('strace', [
-    '-qq', '-y', '-o', traceFile, '-e', 'trace=open,openat,openat2',
+    '-qq', '-y', '-o', traceFile, '-e', 'trace=open,openat,openat2,creat,open_by_handle_at',
     ...inject, binary, reference,
   ], { cwd: root, stdio: ['ignore', 'pipe', 'pipe', directory] });
   const trace = readFileSync(traceFile, 'utf8').split('\n').filter(Boolean);
-  const index = trace.findIndex(line => line.startsWith('openat2('));
-  assert.notEqual(index, -1, 'The reader asked the kernel for a confined lookup.');
-  const lookup = trace[index];
-  assert.ok(lookup.startsWith(`openat2(3<${mocks}>, "${reference}", `), 'Lookup starts at the approved root descriptor.');
+  const [lookup, descriptorDir, reopen] = trace;
+  assert.ok(lookup?.startsWith(`openat2(3<${mocks}>, "${reference}", `),
+    'The first open must be the constrained lookup at the approved root descriptor.');
   const resolve = /resolve=([^,}]+)/.exec(lookup)?.[1];
   assert.deepEqual(new Set(resolve?.split('|')), new Set(['RESOLVE_BENEATH', 'RESOLVE_NO_SYMLINKS', 'RESOLVE_NO_XDEV']),
     'The kernel constrains the lookup.');
-  return { result, lookup: lookup.replaceAll(root, '[fixture]'), laterOpens: trace.slice(index + 1) };
+
+  if (lookupError) {
+    assert.match(lookup, new RegExp(` = -1 ${lookupError} .*\\(INJECTED\\)$`));
+    assert.equal(trace.length, 1, 'An unavailable lookup must be the only open attempt.');
+  } else {
+    assert.equal(trace.length, 3, 'Only the constrained lookup and its procfs reopen may open files.');
+    const selected = openedDescriptor(lookup);
+    assert.equal(selected?.[2], `${mocks}/${reference}`, 'The constrained lookup selected the approved image.');
+    assert.match(descriptorDir, /^(?:open\(|openat\(AT_FDCWD(?:<[^>]+>)?, )"\/proc\/self\/fd", /);
+    const proc = openedDescriptor(descriptorDir);
+    assert.match(proc?.[2] ?? '', /^\/proc\/\d+\/fd$/);
+    assert.ok(reopen.startsWith(`openat(${proc[1]}<${proc[2]}>, "${selected[1]}", `),
+      'The reader must reopen the image by its selected descriptor, not its model path.');
+    assert.equal(openedDescriptor(reopen)?.[2], selected[2], 'The reopened descriptor refers to the same image.');
+  }
+  return { result, opens: trace.map(line => line.replaceAll(root, '[fixture]').replace(/\/proc\/\d+\/fd/g, '/proc/[reader]/fd')) };
+}
+
+function openedDescriptor(line) {
+  return /\) = (\d+)<([^>]+)>$/.exec(line);
 }
 
 try {
-  const built = launch('cc', ['-std=c17', '-Wall', '-Wextra', '-Werror', '-O2', '-o', binary, source]);
+  // Static linking removes loader opens so the complete trace belongs to the reader.
+  const built = launch('cc', ['-std=c17', '-Wall', '-Wextra', '-Werror', '-O2', '-static', '-o', binary, source]);
   assert.equal(built.status, 0, built.stderr.toString());
   mkdirSync(join(mocks, 'checkout'), { recursive: true });
   for (const [reference, image] of examples) writeFileSync(join(mocks, reference), image);
   const directory = openSync(mocks, constants.O_RDONLY | constants.O_DIRECTORY);
   try {
     for (const [reference, image] of examples) {
-      const { result, lookup } = traceRead(directory, reference);
-      assert.equal(result.status, 0, result.stderr.toString());
-      assert.deepEqual(result.stdout, image, 'The reader returns the authorized picture unchanged.');
-      assert.match(lookup, / = \d+</, 'The restricted syscall selected the file.');
-      console.log(JSON.stringify({ reference, lookup, status: result.status, bytes: result.stdout.length,
-        sha256: createHash('sha256').update(result.stdout).digest('hex') }));
-      for (const lookupError of ['ENOSYS', 'EINVAL', 'EPERM']) {
-        const denied = traceRead(directory, reference, lookupError);
-        assert.match(denied.lookup, new RegExp(` = -1 ${lookupError} .*\\(INJECTED\\)$`));
-        assert.equal(denied.result.status, 2, 'The reader reports unavailable when constrained lookup is not usable.');
-        assert.equal(denied.result.stdout.length, 0, 'Unavailable readers emit no image bytes.');
-        assert.deepEqual(denied.laterOpens, [], 'Unavailable readers do not open a fallback path.');
-        console.log(JSON.stringify({ reference, lookupError, lookup: denied.lookup, status: denied.result.status,
-          bytes: denied.result.stdout.length, laterOpens: denied.laterOpens.length }));
+      for (const lookupError of ['ENOSYS', 'EINVAL', 'EPERM', undefined]) {
+        const { result, opens } = traceRead(directory, reference, lookupError);
+        const observed = { reference, lookupError, status: result.status, bytes: result.stdout.length, opens };
+        if (lookupError) {
+          assert.equal(result.status, 2, 'The reader reports unavailable when constrained lookup is not usable.');
+          assert.equal(result.stdout.length, 0, 'Unavailable readers emit no image bytes.');
+          console.log(JSON.stringify(observed));
+        } else {
+          assert.equal(result.status, 0, result.stderr.toString());
+          assert.deepEqual(result.stdout, image, 'The reader returns the authorized picture unchanged.');
+          console.log(JSON.stringify({ ...observed, sha256: createHash('sha256').update(result.stdout).digest('hex') }));
+        }
       }
     }
   } finally {

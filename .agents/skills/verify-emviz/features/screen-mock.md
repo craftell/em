@@ -19,12 +19,12 @@ For Git-ref Diff compatibility, run `pnpm --filter emviz exec vitest run src/git
 
 ### Isolated CLI local reader
 
-On Linux with `openat2`, a C compiler (`cc`), and `strace`, run:
+On Linux with `openat2`, a C compiler (`cc`) with static libc, and `strace`, run:
 
 ```sh
 node scripts/verify-screen-mock-local.mjs
 ```
 
-The command builds the non-packaged CLI reader in a disposable folder and passes an open descriptor for its private `mocks/` directory. It checks two normal SVG references, one below a subdirectory. For each, check stdout for the exact output byte count and SHA-256, and `openat2` for the approved directory descriptor and kernel restrictions. The script also reports exit status 2, zero bytes, and no subsequent opens when `strace` injects `ENOSYS`, `EINVAL`, or `EPERM` for the same authorized requests. The binary, fixed SVGs, and traces are removed when the script exits. Save stdout outside the checkout if you need evidence.
+The command statically links the non-packaged reader in a disposable folder so the trace contains no loader opens. It passes an open descriptor for the fixture's private `mocks/` directory and checks two normal SVG references, one below a subdirectory. Each success reports exact bytes and the complete open trace: constrained `openat2`, the procfs descriptor directory, and a reopen of the descriptor returned by `openat2`. Each `ENOSYS`, `EINVAL`, or `EPERM` injected for the same references must leave only the failed lookup in the trace, with exit status 2 and no bytes. The command removes the binary, fixed SVGs, and trace on exit. Save stdout outside the checkout if you need evidence.
 
 No boundary escape test is part of this journey. It does not exercise the packaged CLI, production image validation, the native folder picker, real DNS or HTTPS, or acquisition and cancellation in a live session. See [Screen Mock retrieval boundary](../../../../docs/screen-mock-retrieval.md) before connecting an adapter.
