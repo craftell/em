@@ -45,7 +45,6 @@ export async function __EMVIZ_PRIVATE_MOCK_STARTUP__(projectRoot) {
 
   const handle = takeInheritedDirectory(approvedDirectory);
   try {
-    if (fs.realpathSync(projectRoot) !== projectRoot) throw new Error('The private project path is not canonical.');
     const connection = await createPrivateMockFeedback(FeedbackSession, {
       projectRoot, approvedDirectory, handle, executable: bundleFile('screen-mock-local'),
     }, { ffmpeg: '/usr/bin/ffmpeg', python: '/usr/bin/python3', limitProcess: '/usr/bin/prlimit', svgPolicy: bundleFile('screen-mock-svg.py') });

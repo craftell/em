@@ -21,21 +21,38 @@ const bundle = async privateBuild => (await build({
 })).outputFiles[0].text.replace(/^#![^\n]*\n/u, '');
 const privateBundle = bundle(true);
 
-async function boot({ privateBuild = true, argv = ['serve', project], grant = approved, descriptor = approved, cloneInode = 52n,
-  failListen = false, brokenModel = false } = {}) {
+async function canvasCode() {
+  const code = await build({ entryPoints: [file('../../app/src/canvasState.ts')],
+    bundle: true, platform: 'node', format: 'cjs', write: false });
+  const module = { exports: {} };
+  new Function('require', 'module', 'exports', code.outputFiles[0].text)(require, module, module.exports);
+  return module.exports;
+}
+
+async function boot({ privateBuild = true, selected = project, argv = ['serve', selected], grant = approved, descriptor = approved,
+  cloneInode = 52n, projectInode = 103n, modelPresent = true, failListen = false, brokenModel = false } = {}) {
   const steps = [];
   let released;
   const closed = new Promise(resolve => { released = resolve; });
-  const input = new Map([
-    [`${project}/.event-modeling/config.yaml`, 'paths: {event_model_dir: event-model, features_dir: event-model/features}\n'],
-    [`${project}/event-model/events.yaml`, 'events: {CartUpdated: {}}\n'],
-    [`${project}/event-model/features/cart.slice.yaml`, brokenModel ? `screen: {mock: '${image}'\n` :
+  const configFile = path => `${path}/.event-modeling/config.yaml`;
+  const model = path => [
+    [configFile(path), 'paths: {event_model_dir: event-model, features_dir: event-model/features}\n'],
+    [`${path}/event-model/events.yaml`, 'events: {CartUpdated: {}}\n'],
+    [`${path}/event-model/features/cart.slice.yaml`, brokenModel ? `screen: {mock: '${image}'\n` :
       `slice: Cart\nscreen: {type: user, name: Cart, mock: '${image}'}\ncommands: [{name: UpdateCart, produces: [CartUpdated]}]\n`],
-  ]);
+  ];
+  const input = new Map([...model(project), [`${selected}/README.md`, 'Checkout review notes']]);
+  if (modelPresent) for (const [path, content] of model(selected)) input.set(path, content);
+  if (!privateBuild) input.set(`${project}/.event-modeling/graph.json`, '{"model":{"id":"checkout"},"nodes":{}}');
   const files = memoryFiles(project, input);
   const fs = {
     ...files, constants: require('node:fs').constants,
-    readFileSync(...args) { steps.push(['model']); return files.readFileSync(...args); },
+    existsSync(path) { return path === `${selected}/.event-modeling` ? input.has(configFile(selected)) : files.existsSync(path); },
+    statSync(path) {
+      const entry = files.statSync(path);
+      return path === selected ? { ...entry, dev: 10n, ino: projectInode, birthtimeNs: 1710000000000000000n } : entry;
+    },
+    readFileSync(path, ...args) { steps.push(['model', path]); return files.readFileSync(path, ...args); },
     statfsSync(path) { assert.equal(path, '/proc/self/fd'); return { type: 0x9fa0 }; },
     readlinkSync(path) { assert.equal(path, '/proc/self/fd/3'); return descriptor; },
     fstatSync(fd) { assert.ok(fd === 3 || fd === 17); return { dev: 10n, ino: fd === 3 ? 52n : cloneInode, isDirectory: () => true }; },
@@ -107,17 +124,23 @@ async function boot({ privateBuild = true, argv = ['serve', project], grant = ap
     res.end = text => { resolve({ status: res.statusCode, text }); };
     respond(req, res);
   });
-  return { receipt, error, request, log, env: proc.env, steps, closed };
+  return { receipt, error, request, log, env: proc.env, steps, closed, removeConfig: () => input.delete(configFile(selected)) };
+}
+
+async function closeCli({ request, closed }) {
+  assert.equal(JSON.parse((await request('/api/feedback/close', { method: 'POST' })).text).status, 'closed');
+  await closed;
 }
 
 // The approved folder is transferred before parsing YAML, and only the authorized Current route can use it.
 test('private CLI serve starts the projected Current with the launcher grant', { timeout: 5000 }, async () => {
-  const { receipt, error, request, steps, log, env, closed } = await boot();
+  const cli = await boot();
+  const { receipt, error, request, steps, log, env } = cli;
   assert.equal(error, undefined);
   assert.equal(new URL(receipt.viewerUrl).origin, 'http://127.0.0.1:5173');
   assert.equal(new URLSearchParams(new URL(receipt.viewerUrl).hash.slice(1)).get('token'), receipt.token);
   assert.deepEqual(env, {});
-  assert.deepEqual(steps.slice(0, 3), [['pin', '/proc/self/fd/3'], ['close', 3], ['model']]);
+  assert.deepEqual(steps.slice(0, 3), [['pin', '/proc/self/fd/3'], ['close', 3], ['model', `${project}/.event-modeling/config.yaml`]]);
   assert.ok(!JSON.stringify(log).includes(approved));
   try {
     for (const route of ['/api/model', '/api/validation', '/api/session?view=session', '/api/session?view=turn']) {
@@ -141,8 +164,7 @@ test('private CLI serve starts the projected Current with the launcher grant', {
     assert.equal(JSON.stringify(current).includes(image), false);
     assert.equal((await request('/api/consultation')).status, 404);
   } finally {
-    assert.equal(JSON.parse((await request('/api/feedback/close', { method: 'POST' })).text).status, 'closed');
-    await closed;
+    await closeCli(cli);
   }
   assert.deepEqual(steps.filter(([step]) => step === 'close'), [['close', 3], ['close', 17]]);
 });
@@ -167,6 +189,64 @@ test('the private CLI releases the grant when projection or listening fails', { 
     assert.equal(error, 'The private Screen Mock server could not start.');
     assert.deepEqual(steps.filter(([step]) => step === 'close'), [['close', 3], ['close', 17]]);
     assert.deepEqual(steps.filter(([step]) => step === 'read'), []);
+  }
+});
+
+// The launcher selects the project, not the nearest ancestor with a configuration.
+test('private startup and refresh do not switch to a parent project', { timeout: 5000 }, async () => {
+  const selected = `${project}/Return review`;
+  const missing = await boot({ selected, modelPresent: false });
+  if (missing.receipt) await closeCli(missing);
+  assert.equal(missing.receipt, undefined);
+  assert.equal(missing.error, 'The private Screen Mock server could not start.');
+  assert.equal(missing.steps.some(([, path]) => path === `${project}/.event-modeling/config.yaml`), false);
+
+  const cli = await boot({ selected });
+  try {
+    const model = () => cli.request('/api/model');
+    assert.equal((await model()).status, 200);
+    cli.removeConfig();
+    assert.equal((await model()).status, 422);
+    assert.equal(cli.steps.some(([, path]) => path === `${project}/.event-modeling/config.yaml`), false);
+    assert.deepEqual(cli.steps.filter(([kind]) => kind === 'read'), []);
+  } finally { await closeCli(cli); }
+});
+
+// Collapsed stories and lane display are owned by the project, even for identical models.
+test('private Project identity preserves Canvas settings across restarts without sharing them', { timeout: 5000 }, async () => {
+  const { canvasStorageKey, readCollapsedStories, writeCollapsedStories, readLaneView, writeLaneView } = await canvasCode();
+  const keys = async options => {
+    const cli = await boot(options);
+    try {
+      const { text } = await cli.request('/api/model');
+      assert.equal(text.includes(project), false);
+      const model = JSON.parse(text);
+      return [canvasStorageKey(model), canvasStorageKey(model, undefined, 'lane-view')];
+    } finally { await closeCli(cli); }
+  };
+  const initial = await keys({});
+  const saved = new Map();
+  const storage = { getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) };
+  assert.equal(writeCollapsedStories(initial[0], new Set(['Place order']), storage), true);
+  assert.equal(writeLaneView(initial[1], 'compact', storage), true);
+  const restarted = await keys({});
+  const separate = await keys({ selected: `${project}/Returns`, projectInode: 104n });
+  assert.deepEqual([...readCollapsedStories(restarted[0], undefined, storage)], ['Place order']);
+  assert.equal(readLaneView(restarted[1], storage), 'compact');
+  assert.deepEqual([...readCollapsedStories(separate[0], undefined, storage)], []);
+  assert.equal(readLaneView(separate[1], storage), 'off');
+});
+
+test('normal serve still discovers a parent project from a subdirectory', { timeout: 5000 }, async () => {
+  const cli = await boot({ privateBuild: false, selected: `${project}/Return review`, modelPresent: false });
+  assert.equal(cli.error, undefined);
+  try {
+    const { status, text } = await cli.request('/api/model');
+    assert.equal(status, 200);
+    assert.equal(JSON.parse(text).root, project);
+    assert.deepEqual(cli.steps.filter(([kind]) => kind === 'pin' || kind === 'read'), []);
+  } finally {
+    assert.equal(JSON.parse((await cli.request('/api/feedback/close', { method: 'POST' })).text).status, 'closed');
   }
 });
 

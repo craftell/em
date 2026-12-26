@@ -147,7 +147,8 @@ function parseFiles(root: string, files: Map<string, string>, config: ModelConfi
 }
 
 export function readSnapshot(target: string, projection?: YamlProjection): Snapshot {
-  const root = findProjectRoot(target);
+  const root = projection ? target : findProjectRoot(target);
+  if (projection && fs.realpathSync(root) !== root) throw new FeedbackError(422, "The private project path is not canonical.");
   const files = new Map<string, string>();
   let bytes = 0;
   const read = (source: string) => {
@@ -324,6 +325,7 @@ export class FeedbackSession {
   readonly token = randomUUID();
   private current: Snapshot;
   private baseline: ReturnType<typeof gitBaseline>;
+  private readonly privateProjectKey?: string;
   private state: RequestState = { status: "idle" };
   private history: FeedbackRequest[] = [];
   private batchReceipts = new Map<string, BatchReceipt>();
@@ -335,11 +337,16 @@ export class FeedbackSession {
 
   constructor(private target: string, private projection?: YamlProjection) {
     this.current = readSnapshot(target, projection);
+    if (projection) {
+      // Keep the Viewer namespace stable across restarts without putting a host path into the model.
+      const { dev, ino, birthtimeNs } = fs.statSync(this.current.project.root, { bigint: true });
+      this.privateProjectKey = "private-project:" + createHash("sha256").update(`${dev}:${ino}:${birthtimeNs}`).digest("hex");
+    }
     this.baseline = gitBaseline(this.current, projection);
   }
 
   publicProject<T extends EventModelProject>(project: T): T {
-    return this.projection ? { ...project, root: "." } : project;
+    return this.privateProjectKey ? { ...project, root: this.privateProjectKey } : project;
   }
 
   currentPrivateMockReferences(revision: string): ReadonlyMap<string, string> | undefined {

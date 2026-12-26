@@ -32,7 +32,7 @@ The caller supplies the canonical Screen IDs and HTTPS references separately fro
 
 ## Isolated CLI local-reader check
 
-The Linux reader under `packages/cli/native/` is not built, packaged, or called by the distributed CLI. Only the isolated checks build and call it. The caller creates the approved fixture directory and passes its open directory descriptor. A reference does not supply or change that descriptor.
+The Linux reader under `packages/cli/native/` is used by the isolated checks and the private Linux build, not by the distributed CLI. In the isolated check, the caller creates the approved fixture directory and passes its open directory descriptor. A reference does not supply or change that descriptor.
 
 The reader asks `openat2` to resolve the reference beneath the descriptor, without symlinks or mount crossings. It checks that the pinned inode is a regular file before reopening that descriptor through procfs, and caps its output at 2 MiB. It does not retry without the kernel restrictions. If the required kernel operation or procfs is unavailable, it emits no image bytes. There is no adapter for other operating systems.
 
@@ -54,7 +54,7 @@ A separate YAML projection leaves the original source available for revision and
 
 The private verifier uses bounded pipe input with explicit PNG or JPEG decoding and an XML policy for static, self-contained SVG. The SVG subset accepts common geometry, text, and internal paint references; it rejects DTDs, processing instructions, external resources, embedded content, and unrecognized elements or attributes. Unsupported formats and unavailable decoders do not produce an image. An accepted image retains its original bytes. The private Current preparer shares verified entries under opaque keys and does not include the grant or source names in the table.
 
-The private build reuses the existing `serve` server and Feedback handler on `127.0.0.1`. It keeps original YAML for revision matching and uses projected model text for the Viewer, Session and Turn comparisons, and captured Feedback Agent context. The published model uses a relative root. The private build does not auto-sync or enable detached `open`, CLI Git-ref Diff, or Consultation, which needs its own projected model input. The normal CLI does not install the Reader or change those commands.
+The private build reuses the existing `serve` server and Feedback handler on `127.0.0.1`. It keeps original YAML for revision matching and uses projected model text for the Viewer, Session and Turn comparisons, and captured Feedback Agent context. The private CLI opens only the selected project. Its model uses an opaque project identifier in place of the host root so Canvas settings persist across restarts without being shared with another project. The private build does not auto-sync or enable detached `open`, CLI Git-ref Diff, or Consultation, which needs its own projected model input. The normal CLI does not install the Reader or change those commands.
 
 The startup test passes a simulated grant, model, and requests through the bundled CLI. It does not execute the native programs, listen on a socket, or verify physical containment, the browser, or saved HTML. Stdin input alone does not guarantee network isolation; the separate trace records whether the exercised processes attempted socket connections.
 
