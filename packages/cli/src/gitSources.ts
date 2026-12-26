@@ -2,73 +2,67 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { parseConfig } from "@emviz/parser";
+import { parseConfig, readStorySources } from "@emviz/parser";
 
 export function materializeGitRef(ref: string, cwd = process.cwd()): string {
-  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "emviz-diff-"));
-  const files = execFileSync("git", ["ls-tree", "-r", "-z", "--name-only", ref, "--", ".event-modeling", "event-model"], {
-    cwd,
-    encoding: "utf8"
-  })
-    .split("\0")
-    .filter(Boolean);
-
-  let mockDirectory = "event-model/mocks";
-  const registryFiles = new Set<string>();
-  if (files.includes(".event-modeling/config.yaml")) {
-    const configText = execFileSync("git", ["show", `${ref}:.event-modeling/config.yaml`], {
-      cwd, encoding: "utf8", maxBuffer: 20 * 1024 * 1024
-    });
-    const config = parseConfig(configText);
-    const eventModelDir = path.posix.normalize(config.paths.eventModelDir);
-    if (path.posix.isAbsolute(eventModelDir) || eventModelDir === ".." || eventModelDir.startsWith("../")) {
-      throw new Error("Model directories must stay inside the project directory.");
+  const list = (...paths: string[]) => execFileSync("git", ["ls-tree", "-r", "-z", "--name-only", ref, "--", ...paths], {
+    cwd, encoding: "utf8"
+  }).split("\0").filter(Boolean);
+  const read = (file: string) => execFileSync("git", ["show", `${ref}:${file}`], {
+    cwd, encoding: "utf8", maxBuffer: 20 * 1024 * 1024
+  });
+  const localPath = (source: string, label: string) => {
+    const normalized = path.posix.normalize(source);
+    if (path.posix.isAbsolute(normalized) || normalized === ".." || normalized.startsWith("../")) {
+      throw new Error(`${label} must stay inside the project directory.`);
     }
-    mockDirectory = path.posix.join(eventModelDir, "mocks");
-    for (const directory of [config.paths.featuresDir, config.paths.storiesDir]) {
-      const normalized = path.posix.normalize(directory);
-      if (path.isAbsolute(normalized) || normalized === ".." || normalized.startsWith("../")) {
-        throw new Error("Model directories must stay inside the project directory.");
-      }
-      const tracked = execFileSync("git", ["ls-tree", "-r", "-z", "--name-only", ref, "--", normalized], {
-        cwd, encoding: "utf8"
-      }).split("\0").filter(Boolean);
-      for (const file of tracked) {
-        if ((file.endsWith(".yaml") || file.endsWith(config.paths.sliceExtension)) && !files.includes(file)) files.push(file);
+    return normalized;
+  };
+
+  const configFile = ".event-modeling/config.yaml";
+  const files = new Set(list(".event-modeling", "event-model"));
+  if (!files.size) throw new Error(`Git ref "${ref}" does not contain .event-modeling or event-model files.`);
+  const config = files.has(configFile) ? parseConfig(read(configFile)) : undefined;
+  const eventModelDir = localPath(config?.paths.eventModelDir ?? "event-model", "Model directories");
+  const mockDirectory = path.posix.join(eventModelDir, "mocks");
+  const isMockCandidate = (file: string) => file.startsWith(`${mockDirectory}/`) && /\.(?:png|jpe?g|svg)$/i.test(file);
+  const knownModelFiles = new Set<string>();
+  if (config) {
+    const { featuresDir, storiesDir, sliceExtension, eventsFile, actorsFile } = config.paths;
+    for (const [kind, directory] of [["features", featuresDir], ["stories", storiesDir]]) {
+      for (const file of list(localPath(directory, "Model directories"))) {
+        if (file.endsWith(".yaml") || file.endsWith(sliceExtension)) files.add(file);
+        if (kind === "features" && file.endsWith(sliceExtension)) knownModelFiles.add(file);
       }
     }
     for (const [label, source] of [
-      ["Event registry", config.paths.eventsFile],
-      ["Actor registry", config.paths.actorsFile ?? path.posix.join(eventModelDir, "actors.yaml")]
+      ["Event registry", eventsFile],
+      ["Actor registry", actorsFile ?? path.posix.join(eventModelDir, "actors.yaml")]
     ]) {
-      const registry = path.posix.normalize(source);
-      if (path.isAbsolute(registry) || registry === ".." || registry.startsWith("../")) {
-        throw new Error(`${label} must stay inside the project directory.`);
-      }
-      registryFiles.add(registry);
-      if (!files.includes(registry)) {
-        const tracked = execFileSync("git", ["ls-tree", "-r", "-z", "--name-only", ref, "--", registry], {
-          cwd, encoding: "utf8"
-        }).split("\0");
-        if (tracked.includes(registry)) files.push(registry);
-      }
+      const registry = localPath(source, label);
+      knownModelFiles.add(registry);
+      if (!files.has(registry) && list(registry).includes(registry)) files.add(registry);
     }
+    for (const file of list(mockDirectory)) if (isMockCandidate(file)) files.add(file);
   }
 
-  if (files.length === 0) throw new Error(`Git ref "${ref}" does not contain .event-modeling or event-model files.`);
-
-  for (const file of files) {
-    if (file.startsWith(`${mockDirectory}/`) && /\.(?:png|jpe?g|svg)$/i.test(file) && !registryFiles.has(file)) continue;
-    const content = execFileSync("git", ["show", `${ref}:${file}`], {
-      cwd,
-      encoding: "utf8",
-      maxBuffer: 20 * 1024 * 1024
-    });
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "emviz-diff-"));
+  const copy = (file: string) => {
     const outputPath = path.join(tempRoot, file);
     fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-    fs.writeFileSync(outputPath, content);
+    fs.writeFileSync(outputPath, read(file));
+  };
+  const candidates = new Set<string>();
+  for (const file of files) {
+    if (isMockCandidate(file) && !knownModelFiles.has(file)) candidates.add(file);
+    else copy(file);
   }
-
+  if (config && candidates.size) {
+    // An explicitly referenced slice can have an image suffix; only model references can select those blobs.
+    const { stories } = readStorySources(tempRoot, config.paths);
+    for (const file of new Set(stories.flatMap((story) => story.slices))) {
+      if (candidates.has(file)) copy(file);
+    }
+  }
   return tempRoot;
 }
-

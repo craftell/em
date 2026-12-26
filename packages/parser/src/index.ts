@@ -18,6 +18,7 @@ import type {
   CommandModel,
   EventModelProject,
   GwtScenario,
+  ModelConfig,
   QueryModel,
   ScreenModel,
   SliceModel,
@@ -183,16 +184,20 @@ function parseSlices(projectRoot: string, stories: StoryModel[], sliceGlob: stri
     .map((slicePath) => parseSliceText(slicePath, fs.readFileSync(resolveProjectPath(projectRoot, slicePath), "utf8"), storyBySlice));
 }
 
+export function readStorySources(root: string, paths: Pick<ModelConfig["paths"], "featuresDir" | "storiesDir">) {
+  const featureFiles = fg.sync(path.posix.join(paths.featuresDir, "**/*.feature.yaml"), {
+    cwd: root, onlyFiles: true, ignore: ["node_modules/**", ".git/**", "dist/**", "build/**"]
+  }).sort().map((filePath) => ({ path: filePath, content: fs.readFileSync(resolveProjectPath(root, filePath), "utf8") }));
+  const featureData = parseFeatureFiles(featureFiles);
+  return { ...featureData, stories: [...parseStories(root, paths.storiesDir), ...featureData.stories] };
+}
+
 export function loadEventModelProject(startDir: string): EventModelProject {
   const root = findProjectRoot(startDir);
   const config = readConfig(root);
   const eventData = parseEvents(root, config.paths.eventsFile);
   const events = eventData.events;
-  const featureFiles = fg.sync(path.posix.join(config.paths.featuresDir, "**/*.feature.yaml"), {
-    cwd: root, onlyFiles: true, ignore: ["node_modules/**", ".git/**", "dist/**", "build/**"]
-  }).sort().map((filePath) => ({ path: filePath, content: fs.readFileSync(resolveProjectPath(root, filePath), "utf8") }));
-  const featureData = parseFeatureFiles(featureFiles);
-  const stories = [...parseStories(root, config.paths.storiesDir), ...featureData.stories];
+  const { stories, timelines, modelIssues: featureIssues } = readStorySources(root, config.paths);
   const slices = parseSlices(root, stories, path.posix.join(config.paths.featuresDir, `**/*${config.paths.sliceExtension}`));
   const actorsPath = config.paths.actorsFile ?? path.posix.join(config.paths.eventModelDir, "actors.yaml");
   const absoluteActorsPath = resolveProjectPath(root, actorsPath);
@@ -205,11 +210,11 @@ export function loadEventModelProject(startDir: string): EventModelProject {
     ...(actorsContent === undefined ? [] : [{ path: actorsPath, kind: "actors" }])
   ];
   const modelIssues = [
-    ...featureData.modelIssues,
+    ...featureIssues,
     ...eventData.issues,
     ...sourceDocuments.flatMap((source) => documentIssues(fs.readFileSync(resolveProjectPath(root, source.path), "utf8"), source.path, source.kind))
   ];
-  const projectWithoutGraph = { root, config, events, stories, slices, timelines: featureData.timelines, modelIssues, ...actorData };
+  const projectWithoutGraph = { root, config, events, stories, slices, timelines, modelIssues, ...actorData };
   const graph = buildGraph(projectWithoutGraph);
 
   const { sceneLinks, issues } = resolveSceneLinks({ ...projectWithoutGraph, ...graph });

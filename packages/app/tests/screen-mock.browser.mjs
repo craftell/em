@@ -179,8 +179,8 @@ test('Current embeds each Screen Mock once and Diff exports no mock bytes', asyn
       }
       const downloaded = await save(page, scratch, label);
       if (index === 0) {
-        assert.deepEqual(Object.keys(downloaded.payload.mocks.entries), ['cart.svg']);
-        assert.equal(downloaded.saved.split(base64).length - 1, 1);
+        assert.deepEqual(downloaded.payload.mocks, mocks, 'Current exports the prepared image table');
+        assert.equal(downloaded.saved.split(base64).length - 1, 1, 'Current embeds the same image bytes once');
       } else {
         assert.ok(!Object.hasOwn(downloaded.payload, 'mocks'));
         assert.ok(!downloaded.saved.includes(base64));

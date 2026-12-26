@@ -15,4 +15,6 @@ For the **Session diff** switch, a test-only build supplies a prepared Current i
 
 For **simulated CLI HTTPS**, check `mock-cli-https.json` for two reserved hosts, a selected endpoint per host, a GET bound to the original TLS name without credentials or redirects, and `verified` before Viewer import. Each Current shows the PNG twice on Canvas and once in Details, embeds one copy, and decodes all three images offline. Diff and export start no mock acquisition.
 
+For Git-ref Diff compatibility, run `pnpm --filter emviz exec vitest run src/git-mock-exclusion.test.ts`. Both model directories must retain the three Screen slices, including the two explicitly referenced by Stories, without materializing the fixture SVG image.
+
 A pass does not cover real DNS or HTTPS policy, production image validation, the native folder picker, or acquisition and cancellation in a live session. See [Screen Mock retrieval boundary](../../../../docs/screen-mock-retrieval.md) before connecting an adapter.

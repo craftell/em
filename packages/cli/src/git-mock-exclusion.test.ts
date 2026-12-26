@@ -9,8 +9,10 @@ import { materializeGitRef } from "./gitSources.js";
 it.each(["event-model", "models/checkout"])("keeps the historical model but excludes Screen Mock images under %s", (eventModelDir) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "emviz-git-mocks-"));
   const mocks = `${eventModelDir}/mocks`;
-  const featureSlice = `${mocks}/features/cart.slice.yaml`;
-  const legacySlice = `${mocks}/features/payment.slice.yaml`;
+  const discoveredSlice = `${mocks}/features/cart.slice.svg`;
+  const featureSlice = `${mocks}/review.jpeg`;
+  const legacySlice = `${mocks}/stories/payment.png`;
+  const image = `${mocks}/features/cart.svg`;
   let copied: string | undefined;
   try {
     const put = (name: string, content: string) => {
@@ -20,15 +22,17 @@ it.each(["event-model", "models/checkout"])("keeps the historical model but excl
     };
     put(".event-modeling/config.yaml", JSON.stringify({ paths: {
       event_model_dir: eventModelDir, features_dir: `${mocks}/features`, stories_dir: `${mocks}/stories`,
+      slice_extension: ".slice.svg",
       events_file: `${mocks}/events.yaml`, actors_file: `${mocks}/actors.yaml`
     } }));
     put(`${mocks}/events.yaml`, 'events:\n  CartUpdated:\n    fields: "items: string[]"\n');
     put(`${mocks}/actors.yaml`, 'actors:\n  customer:\n    name: Customer\n    color: "#123456"\n');
     put(`${mocks}/features/cart.feature.yaml`, `kind: feature\nid: cart\nschema_version: 1\nname: Cart\nstories:\n  - id: cart\n    name: View cart\n    slices: [${featureSlice}]\n`);
     put(`${mocks}/stories/payment.yaml`, `name: Checkout\nslices: [${legacySlice}]\n`);
-    put(featureSlice, "slice: Cart\nscreen:\n  name: Cart\n  actors: [customer]\n  mock: cart.svg\n  executes: [UpdateCart]\ncommands:\n  - name: UpdateCart\n    produces: [CartUpdated]\n");
+    put(discoveredSlice, "slice: Cart\nscreen:\n  name: Cart\n  actors: [customer]\n  mock: features/cart.svg\n  executes: [UpdateCart]\ncommands:\n  - name: UpdateCart\n    produces: [CartUpdated]\n");
+    put(featureSlice, "slice: Review cart\nscreen:\n  name: Review cart\n");
     put(legacySlice, "slice: Payment\nscreen:\n  name: Payment\n");
-    put(`${mocks}/cart.svg`, '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="48"><text x="8" y="28">Cart</text></svg>');
+    put(image, '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="48"><text x="8" y="28">Cart</text></svg>');
     const git = (...args: string[]) => execFileSync("git", ["-C", root, ...args], { stdio: "pipe" });
     git("init");
     git("add", ".");
@@ -38,8 +42,9 @@ it.each(["event-model", "models/checkout"])("keeps the historical model but excl
     expect(historical.events.map(({ name }) => name)).toEqual(["CartUpdated"]);
     expect(historical.actors).toEqual([{ id: "customer", name: "Customer", color: "#123456" }]);
     expect(historical.stories.map(({ name }) => name).sort()).toEqual(["Checkout", "View cart"]);
-    expect(historical.slices.map(({ path: source }) => source).sort()).toEqual([featureSlice, legacySlice]);
-    expect(fs.existsSync(path.join(copied, mocks, "cart.svg"))).toBe(false);
+    expect(historical.slices.map(({ path: source }) => source).sort()).toEqual([discoveredSlice, featureSlice, legacySlice]);
+    expect(historical.nodes.filter(({ type }) => type === "screen").map(({ label }) => label).sort()).toEqual(["Cart", "Payment", "Review cart"]);
+    expect(fs.existsSync(path.join(copied, image))).toBe(false);
   } finally {
     if (copied) fs.rmSync(copied, { recursive: true, force: true });
     fs.rmSync(root, { recursive: true, force: true });
