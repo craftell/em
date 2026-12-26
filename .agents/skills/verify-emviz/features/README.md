@@ -56,6 +56,8 @@ Never share a fixture, agent ID, port, or browser profile between verification r
   on 2026-10-19. The companion skill eval cases are authored only and have not
   been run by an agent.
 
+- [Screen Mock display and offline export](screen-mock.md) checks fixed images in Current, non-acquisition in Diff, offline export, and the simulated CLI HTTPS contract.
+
 - [See model reloads and load failures](model-reload.md) covers the
   **Model reload failed** banner from the Details tab, the **Updated from disk**
   notice and node outlines, and the Turn diff notice after a post-reply edit.

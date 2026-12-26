@@ -67,6 +67,7 @@ export type ScreenModel = {
   type: ScreenType;
   name?: string;
   url?: string;
+  mock?: string;
   actors: string[];
   actorIssues?: string[];
   externalIO?: ExternalIO[];

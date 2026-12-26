@@ -111,6 +111,10 @@ The [actor journey](features/actors.md) adds registry tags, multi-selection, bou
 
 That older suite uses intercepted API fixtures for many checks. Its pass does not replace the new real-server feedback journey.
 
+## Verify Screen Mock display
+
+Run the [Screen Mock journey](features/screen-mock.md) after changing fixed-image rendering, export, or simulated CLI HTTPS acquisition. This journey uses fixed images in an offline browser and cannot validate a live transport.
+
 ## Verify folder import
 
 Run the [folder import journey](features/import-folder.md) after changing the

@@ -13,11 +13,17 @@ export function materializeGitRef(ref: string, cwd = process.cwd()): string {
     .split("\0")
     .filter(Boolean);
 
+  let mockDirectory = "event-model/mocks";
   if (files.includes(".event-modeling/config.yaml")) {
     const configText = execFileSync("git", ["show", `${ref}:.event-modeling/config.yaml`], {
       cwd, encoding: "utf8", maxBuffer: 20 * 1024 * 1024
     });
     const config = parseConfig(configText);
+    const eventModelDir = path.posix.normalize(config.paths.eventModelDir);
+    if (path.posix.isAbsolute(eventModelDir) || eventModelDir === ".." || eventModelDir.startsWith("../")) {
+      throw new Error("Model directories must stay inside the project directory.");
+    }
+    mockDirectory = path.posix.join(eventModelDir, "mocks");
     for (const directory of [config.paths.featuresDir, config.paths.storiesDir]) {
       const normalized = path.posix.normalize(directory);
       if (path.isAbsolute(normalized) || normalized === ".." || normalized.startsWith("../")) {
@@ -45,6 +51,7 @@ export function materializeGitRef(ref: string, cwd = process.cwd()): string {
   if (files.length === 0) throw new Error(`Git ref "${ref}" does not contain .event-modeling or event-model files.`);
 
   for (const file of files) {
+    if (file === mockDirectory || file.startsWith(`${mockDirectory}/`)) continue;
     const content = execFileSync("git", ["show", `${ref}:${file}`], {
       cwd,
       encoding: "utf8",

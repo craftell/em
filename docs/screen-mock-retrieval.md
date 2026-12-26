@@ -1,0 +1,30 @@
+# Screen Mock retrieval boundary
+
+## What is connected
+
+The Viewer accepts an already prepared image table in a Current standalone payload. The table maps canonical Screen IDs to image entries, so repeated appearances of a Screen use one stored copy. Canvas and Details use the same lookup. Current export embeds the table; Diff neither renders it nor includes it in the download. The Viewer does not resolve `screen.mock` to a disk path or URL. No packaged CLI response, browser folder import, or external fetch supplies the table yet. The CLI's internal `prepareCliViewerMocks` contract can prepare that table for a managed Current view using an injected public-endpoint selector, HTTPS transport, and image verifier. The browser journey injects only offline fixtures; it does not enable an emviz command or change which YAML declarations are accepted.
+
+## Source scope for retrieval
+
+| `screen.mock` source | CLI-backed Current | Browser folder import |
+| --- | --- | --- |
+| Relative path | Resolve from `paths.event_model_dir/mocks/` (`event-model/mocks/` by default). | Resolve against the same logical folder in the selected project. |
+| Absolute path | Supported only in the CLI for a project the operator manages. | Unavailable; no extra file picker. |
+| External HTTPS URL | Intended for a project the operator manages. | Intended for a project the operator manages, when the browser can obtain and validate the image bytes. |
+
+`screen.url` remains an external reference link. These rows describe the intended acquisition behavior, not what the current parser accepts or what a production reader can retrieve today.
+
+## Simulated CLI HTTPS contract
+
+The caller supplies the canonical Screen IDs and HTTPS references separately from the Viewer model. The contract returns before calling the transport for Diff. For Current, it requests one selected public endpoint per distinct source URL, keeps TLS validation tied to the original host, and requests an anonymous GET without redirects. It caps streamed bytes and includes an image only after the verifier accepts the bytes. The table contains opaque image keys, not URL or connection data.
+
+`pnpm --filter @emviz/app test:browser:screen-mock` runs two reserved fixture hosts through the CLI contract. The test transport returns fixed PNG bytes in memory and an isolated Chromium decoder verifies them before Viewer import. The journey opens Current, exports and reopens HTML offline, then checks the Diff output. It observes the requested connection settings; it does not prove public address classification, peer pinning, TLS, or production image verification. No CLI route or real transport is connected.
+
+## Requirements before connecting any reader
+
+- **Authority:** Define how the operator identifies a managed project independently of the YAML. A YAML reference is not itself permission to read a file or make a request. Define and verify the relative-path boundary on each supported platform. CLI-only absolute-path support does not grant browser filesystem access.
+- **Preparation:** Specify who fetches HTTPS bytes, which destinations and redirects can be accepted, and how unavailable, private, or browser-inaccessible resources are reported. Do not use an unchecked image URL as a fallback. Validate file type, SVG image safety, and the approved byte limits before passing image data to the Viewer.
+- **Offline:** Save prepared bytes, not retrieval instructions. Define how to separate safe labels and image keys from source references so the image table does not disclose host paths or authorization data. A standalone export must not need the project, credentials, or an image server to display its saved mocks.
+- **Diff:** Decide Current versus Diff before asking any acquisition code to run. Session, Turn, and Git-ref Diff must not fetch or read a Mock, including after a view switch or a late Current response. The existing Viewer and export guards do not replace the acquisition guard. Do not put image bytes into the model graph or agent state.
+
+The fixed-image browser journeys cover rendering and offline export; the simulated CLI case also checks the Current-only acquisition contract. They do not cover filesystem provenance, remote fetching, or server-side behavior when a user switches views.
