@@ -21,6 +21,14 @@ import { prepareScreenMockTable } from "@emviz/parser/screen-mock-view";
 
 declare const __EMVIZ_SCREEN_MOCK_FIXTURE__: ScreenMockFixture | undefined;
 
+type PrivateMockConnection = {
+  session: FeedbackSession;
+  prepareCurrent: CurrentMockProvider;
+  close: () => Promise<void>;
+};
+declare const __EMVIZ_PRIVATE_MOCK_STARTUP__: (project: string) => Promise<PrivateMockConnection>;
+const privateMockStartup = typeof __EMVIZ_PRIVATE_MOCK_STARTUP__ === "undefined" ? undefined : __EMVIZ_PRIVATE_MOCK_STARTUP__;
+
 function resolveTarget(value: string | undefined): string {
   return path.resolve(process.cwd(), value ?? ".");
 }
@@ -207,8 +215,20 @@ function listenWithFallback(server: http.Server, port: number, host: string): Pr
   });
 }
 
-async function runServer(host: string, targetDir?: string, diffState?: DiffServerState): Promise<void> {
-  if (targetDir) {
+async function runPrivateServer(targetDir: string, start: typeof __EMVIZ_PRIVATE_MOCK_STARTUP__): Promise<void> {
+  let connection: PrivateMockConnection | undefined;
+  try {
+    connection = await start(targetDir);
+    await runServer("127.0.0.1", targetDir, undefined, connection);
+  } catch {
+    try { await connection?.close(); }
+    catch { throw new Error("The private Screen Mock server could not release its directory after startup failed."); }
+    throw new Error("The private Screen Mock server could not start.");
+  }
+}
+
+async function runServer(host: string, targetDir?: string, diffState?: DiffServerState, connection?: PrivateMockConnection): Promise<void> {
+  if (targetDir && !connection) {
     const initial = readSnapshot(targetDir);
     if (!initial.graphSidecar) {
       console.log("Missing .event-modeling/graph.json; running initial sync...");
@@ -217,28 +237,34 @@ async function runServer(host: string, targetDir?: string, diffState?: DiffServe
   }
 
   const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "app");
-  const feedback = targetDir ? new FeedbackSession(targetDir) : undefined;
-  const consultation = targetDir && feedback ? consultationHandler(targetDir, feedback.token) : undefined;
+  const feedback = connection?.session ?? (targetDir ? new FeedbackSession(targetDir) : undefined);
+  // Consultation reads its own snapshots and must not run on unprojected YAML in the private build.
+  const consultation = !connection && targetDir && feedback ? consultationHandler(targetDir, feedback.token) : undefined;
   const fixtureMocks = typeof __EMVIZ_SCREEN_MOCK_FIXTURE__ !== "undefined" && host === "127.0.0.1" &&
     targetDir === __EMVIZ_SCREEN_MOCK_FIXTURE__.project ? fixtureMockTable(__EMVIZ_SCREEN_MOCK_FIXTURE__) : undefined;
-  const projectMocks: CurrentMockProvider | undefined = projectScreenMockSource && targetDir && !diffState && host === "127.0.0.1"
+  const projectMocks: CurrentMockProvider | undefined = connection?.prepareCurrent ?? (projectScreenMockSource && targetDir && !diffState && host === "127.0.0.1"
     ? (project, _, signal) => prepareScreenMockTable(project, projectScreenMockSource?.(project.root), signal)
-    : undefined;
+    : undefined);
   const token = feedback?.token ?? randomUUID();
   let listeningPort = 0;
   const server = http.createServer((req, res) => {
     void respond(req, res).catch((error) => {
-      if (!res.headersSent) sendText(res, 500, error instanceof Error ? error.message : String(error));
+      if (!res.headersSent) sendText(res, 500, connection ? "The private model request failed." : error instanceof Error ? error.message : String(error));
       else res.end();
     });
   });
   server.requestTimeout = 10000;
   const close = () => {
     feedback?.stop();
+    const cleanup = connection?.close();
     server.close();
     server.closeIdleConnections();
     const timer = setTimeout(() => server.closeAllConnections(), 1000);
     timer.unref();
+    return cleanup?.catch(() => {
+      console.error("The private Screen Mock server could not release its directory.");
+      process.exitCode = 1;
+    });
   };
   const respond = async (req: http.IncomingMessage, res: http.ServerResponse): Promise<void> => {
     res.setHeader("cache-control", "no-store");
@@ -275,7 +301,7 @@ async function runServer(host: string, targetDir?: string, diffState?: DiffServe
       try {
         const snapshot = feedback!.snapshot("current");
         if (snapshot.stale) res.statusCode = 422;
-        sendJson(res, snapshot.project);
+        sendJson(res, feedback!.publicProject(snapshot.project));
       } catch (error) {
         res.statusCode = 500;
         sendJson(res, { error: error instanceof Error ? error.message : String(error) });
@@ -312,7 +338,9 @@ async function runServer(host: string, targetDir?: string, diffState?: DiffServe
   process.once("SIGINT", close);
   console.log(`  ➜  ${isLoopbackHost(host) ? "Local" : "Remote"}:   ${viewerUrl}`);
   if (!isLoopbackHost(host)) console.warn("Remote access requires the complete viewerUrl. Treat that link and the token as secrets. HTTP is unencrypted; use a trusted private network such as Tailscale.");
-  if (diffState) {
+  if (connection) {
+    console.log("Mode: private Screen Mock");
+  } else if (diffState) {
     console.log(`Diff: ${diffState.diff.base.label} -> ${diffState.diff.target.label}`);
   } else {
     console.log(targetDir ? `Project: ${targetDir}` : "Mode: manual import");
@@ -321,6 +349,13 @@ async function runServer(host: string, targetDir?: string, diffState?: DiffServe
 
 async function main(): Promise<void> {
   const rawArgs = process.argv.slice(2);
+  if (privateMockStartup) {
+    if (rawArgs.length !== 2 || rawArgs[0] !== "serve" || !path.isAbsolute(rawArgs[1])) {
+      throw new Error("Start the private Screen Mock server through its Linux launcher.");
+    }
+    await runPrivateServer(rawArgs[1], privateMockStartup);
+    return;
+  }
   if (rawArgs[0] === "consult-agent") {
     await runConsultationAgent(rawArgs.slice(1));
     return;

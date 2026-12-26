@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { createRequire } from 'node:module';
-import { basename, dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { createPrivateMockFeedback } from './screen-mock-feedback.mjs';
+import { memoryFiles } from './screen-mock-memory-files.mjs';
 
 const tools = {
   ffmpeg: '/usr/bin/ffmpeg', python: '/usr/bin/python3', limitProcess: '/usr/bin/prlimit',
@@ -20,30 +21,6 @@ const { build } = require('esbuild');
 const bundle = build({ entryPoints: [fileURLToPath(new URL('../src/feedback.ts', import.meta.url))],
   bundle: true, platform: 'node', format: 'cjs', write: false, target: 'node20' });
 
-function memoryFiles(files) {
-  const directories = new Set();
-  for (const file of files.keys()) {
-    for (let parent = dirname(file); !directories.has(parent); parent = dirname(parent)) {
-      directories.add(parent);
-      if (parent === root) break;
-    }
-  }
-  const exists = path => directories.has(path) || files.has(path);
-  const missing = () => Object.assign(new Error('No such model source'), { code: 'ENOENT' });
-  const stat = path => {
-    if (!exists(path)) throw missing();
-    return { size: Buffer.byteLength(files.get(path) ?? ''), isDirectory: () => directories.has(path), isFile: () => files.has(path) };
-  };
-  return {
-    existsSync: exists, statSync: stat, lstatSync: stat,
-    realpathSync(path) { if (!exists(path)) throw missing(); return path; },
-    readFileSync(path) { if (!files.has(path)) throw missing(); return files.get(path); },
-    readdirSync(path) {
-      return [...directories, ...files.keys()].filter(entry => dirname(entry) === path).map(entry => ({ name: basename(entry) }));
-    },
-  };
-}
-
 async function setup({ modelDir = 'event-model', mock = "'cart.svg'", verify, close = async () => {} } = {}) {
   const approvedDirectory = join(root, modelDir, 'mocks');
   const files = new Map([
@@ -51,7 +28,7 @@ async function setup({ modelDir = 'event-model', mock = "'cart.svg'", verify, cl
     [join(root, 'event-model/events.yaml'), 'events: {CartUpdated: {}}\n'],
     [sourceFile, source('Cart', mock)],
   ]);
-  const fs = memoryFiles(files);
+  const fs = memoryFiles(root, files);
   const module = { exports: {} };
   const memoryRequire = name => name === 'node:fs' || name === 'fs' ? fs : name === 'node:child_process'
     ? { execFileSync() { throw new Error('No Git baseline in the model fixture'); } } : require(name);

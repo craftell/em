@@ -338,6 +338,10 @@ export class FeedbackSession {
     this.baseline = gitBaseline(this.current, projection);
   }
 
+  publicProject<T extends EventModelProject>(project: T): T {
+    return this.projection ? { ...project, root: "." } : project;
+  }
+
   currentPrivateMockReferences(revision: string): ReadonlyMap<string, string> | undefined {
     if (!this.error && this.current.revision === revision) return this.current.privateMockReferences;
   }
@@ -557,7 +561,7 @@ export type CurrentMockProvider = (project: EventModelProject, revision: string,
   CurrentMockTable | undefined | Promise<CurrentMockTable | undefined>;
 
 export async function handleFeedback(
-  req: IncomingMessage, res: ServerResponse, session: FeedbackSession, close: () => void,
+  req: IncomingMessage, res: ServerResponse, session: FeedbackSession, close: () => void | Promise<void>,
   currentMocks?: CurrentMockProvider
 ): Promise<boolean> {
   const url = new URL(req.url ?? "/", "http://localhost");
@@ -568,6 +572,7 @@ export async function handleFeedback(
       const view = url.searchParams.get("view") ?? "current";
       if (!["current", "session", "turn"].includes(view)) throw new FeedbackError(400, "Unknown view.");
       const snapshot = session.snapshot(view);
+      const visible = { ...snapshot, project: session.publicProject(snapshot.project) };
       if (currentMocks && view === "current" && !snapshot.stale && validToken(req, session.token)) {
         const controller = new AbortController();
         const cancel = () => controller.abort();
@@ -577,14 +582,14 @@ export async function handleFeedback(
           if (res.destroyed) return true;
           if (mocks) {
             const mockRevision = createHash("sha256").update(JSON.stringify(mocks)).digest("hex");
-            send({ ...snapshot, mocks, mockRevision });
+            send({ ...visible, mocks, mockRevision });
             return true;
           }
         } finally {
           res.removeListener("close", cancel);
         }
       }
-      send(snapshot);
+      send(visible);
       return true;
     }
     if (!validToken(req, session.token)) throw new FeedbackError(403, "Invalid session token.");
@@ -603,7 +608,7 @@ export async function handleFeedback(
       case "/api/feedback/reply": send({ request: session.reply(body), next_step: "Run emviz poll with the same connection options." }); break;
       case "/api/feedback/stop": session.stop(); send({ status: "stopped" }); break;
       case "/api/feedback/start": session.start(); send({ status: "idle" }); break;
-      case "/api/feedback/close": session.stop(); send({ status: "closed" }); close(); break;
+      case "/api/feedback/close": session.stop(); send({ status: "closed" }); await close(); break;
       default: throw new FeedbackError(404, "Unknown feedback endpoint.");
     }
   } catch (error) {

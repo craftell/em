@@ -61,10 +61,14 @@ On Linux with Node, FFmpeg, Python with Expat, and `prlimit`, run the private ca
 
 ```sh
 node --test scripts/screen-mock-private-{scope,projection,reader}.test.mjs
-node --test packages/cli/private/screen-mock-{image,current,handler}.test.mjs
+node --test packages/cli/private/screen-mock-{image,current,handler,startup}.test.mjs
 ```
 
 The first command checks folder-relative names, YAML projection, and operator-handle identity and lifetime with a memory transport. In the projection check, raising the number of protected locators from 1 to 256 must not increase visible model traversals. A locator that remains within a visible value or key must still block projection. The second command checks decoding PNG and JPEG, static SVG validation, exact prepared bytes, opaque image keys, duplicate references, the table budget, and cancellation. The handler test supplies model YAML from memory and sends simulated HTTP messages. Only a fresh Current request with the matching Token calls the provider. Check that Current, stale Current, Session Diff, Turn Diff, and captured Agent context omit the private locator. An invalid declaration returns `L12` on startup and after an edit without blocking the model or reading an image. For a model at the project root, relative and absolute references use the same approved folder. Session close cancels a held verifier, waits for it to finish, and returns no image table. The tests pass images through pipes or buffers; they do not run the native Reader, an HTTP listener, or the Viewer. To observe whether the exercised processes attempted connections, optionally trace the second command with `strace -f -qq -e trace=%network` and keep the trace outside the checkout. Distinguish local socket pairs used for child-process pipes from network connections. Neither command checks the physical Reader boundary, the Viewer or saved HTML, or a live transport.
+
+The startup test drives the bundled CLI with a memory filesystem, simulated descriptor, and simulated HTTP server. Check that `serve` selects `127.0.0.1`, requires the matching grant before model reads, and gives the image table only to fresh Current with the Token. It also checks that close and startup failure release the descriptor, and that normal CLI help does not select the private mode. The guard against CLI Git-ref Diff and Consultation is not evidence that those paths are wired.
+
+To build the candidate without starting it, pass a new absolute directory outside the checkout to `node packages/cli/private/build.mjs`. This compiles the launcher and Reader and copies the existing Viewer build. Do not execute those binaries as part of the memory checks. In an authorized live run, the launcher takes four arguments: the absolute Node executable, the private `index.mjs`, the project directory, and the separately approved image directory. A YAML path is never the fourth argument by default.
 
 ### One disposable JPEG through isolated CLI Current
 
