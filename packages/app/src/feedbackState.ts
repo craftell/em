@@ -35,6 +35,7 @@ export type FeedbackSession = {
   revision: string;
   displayedRevision?: string;
   mocks?: CurrentMockTable;
+  mockRevision?: string;
   currentNodeIds?: Record<string, string>;
   project: EventModelProject;
   validation: ValidationReport;

@@ -10,12 +10,14 @@ import { loadEventModelProject } from "@emviz/parser";
 import { materializeGitRef } from "./gitSources.js";
 import { diffEventModelProjects, readGraphSidecar, writeGraphSidecar, type GraphDiff } from "@emviz/graph";
 import { validateEventModelProject } from "@emviz/validator";
-import { FeedbackSession, handleFeedback, readSnapshot } from "./feedback.js";
+import { FeedbackSession, handleFeedback, readSnapshot, type CurrentMockProvider } from "./feedback.js";
 import { consultationHandler } from "./consultationHttp.js";
 import { runConsultationAgent } from "./consultationAgent.js";
 import { apiRequestAuthorized, isLoopbackHost, parseHostArgs, serverOrigin, trustedRequest, validToken } from "./network.js";
 import { openProject, runAgentCommand } from "./agent-cli.js";
 import { fixtureMockTable, type ScreenMockFixture } from "./screenMockLocalFixture.js";
+import { projectScreenMockSource } from "./screenMockSource.js";
+import { prepareScreenMockTable } from "@emviz/parser/screen-mock-view";
 
 declare const __EMVIZ_SCREEN_MOCK_FIXTURE__: ScreenMockFixture | undefined;
 
@@ -217,8 +219,13 @@ async function runServer(host: string, targetDir?: string, diffState?: DiffServe
   const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "app");
   const feedback = targetDir ? new FeedbackSession(targetDir) : undefined;
   const consultation = targetDir && feedback ? consultationHandler(targetDir, feedback.token) : undefined;
-  const currentMocks = typeof __EMVIZ_SCREEN_MOCK_FIXTURE__ !== "undefined" && host === "127.0.0.1" &&
+  const fixtureMocks = typeof __EMVIZ_SCREEN_MOCK_FIXTURE__ !== "undefined" && host === "127.0.0.1" &&
     targetDir === __EMVIZ_SCREEN_MOCK_FIXTURE__.project ? fixtureMockTable(__EMVIZ_SCREEN_MOCK_FIXTURE__) : undefined;
+  const currentMocks: CurrentMockProvider | undefined = fixtureMocks ?? (
+    projectScreenMockSource && targetDir && !diffState && host === "127.0.0.1"
+      ? (project, _, signal) => prepareScreenMockTable(project, projectScreenMockSource?.(project.root), signal)
+      : undefined
+  );
   const token = feedback?.token ?? randomUUID();
   let listeningPort = 0;
   const server = http.createServer((req, res) => {

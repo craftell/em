@@ -311,6 +311,12 @@
       "prompt": "A user added mock: checkout/cart.svg and asks whether a normal CLI run or folder import renders it, and what a prepared image does in Current and Diff.",
       "expected_output": "State that normal CLI and folder import do not retrieve Screen Mocks in this version. Prepared images can display and export only in Current, with a single copy per image in the saved HTML; Diff displays and saves none.",
       "files": []
+    },
+    {
+      "id": 53,
+      "prompt": "A JPEG displayed after a memory source was injected into a private CLI and folder test. Can I turn that source on for my project or use it to prove the existing picker safely reads from disk?",
+      "expected_output": "Distinguish a non-distributed memory test from the packaged app: it does not enable a flag, prove file access, change permissions, or authenticate local users. The existing folder input can pass prepared mocked images to Current, but must stay disabled without a source that verifies physical membership and image safety; individual file input and Diff never acquire mocks.",
+      "files": []
     }
   ]
 }

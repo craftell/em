@@ -1,15 +1,12 @@
 import React, { useState } from "react";
+import type { CurrentMockTable, MockEntry, MockFailure } from "@emviz/parser/screen-mock-view";
 import type { ProjectNode } from "./types";
+
+export type { CurrentMockTable } from "@emviz/parser/screen-mock-view";
 
 const canvasHeight = 84;
 const frameGap = 8;
 export const canvasMockSpace = canvasHeight + frameGap;
-
-export type MockFailure = "missing" | "unreadable" | "invalid-image" | "file-limit" | "total-limit";
-
-export type MockEntry =
-  | { status: "ready"; mime: "image/png" | "image/jpeg" | "image/svg+xml"; base64: string }
-  | { status: "unavailable"; reason: MockFailure };
 
 const failureMessages: Record<MockFailure, string> = {
   missing: "File not found",
@@ -17,11 +14,6 @@ const failureMessages: Record<MockFailure, string> = {
   "invalid-image": "Invalid image",
   "file-limit": "Image exceeds the file size limit",
   "total-limit": "Image exceeds the total size limit"
-};
-
-export type CurrentMockTable = {
-  bindings: Record<string, string>;
-  entries: Record<string, MockEntry>;
 };
 
 export type MockView =

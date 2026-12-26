@@ -1,0 +1,375 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { test } from 'node:test';
+import { chromium } from 'playwright';
+import { build as buildViewer } from 'vite';
+
+const repo = fileURLToPath(new URL('../../../', import.meta.url));
+const cliRoot = join(repo, 'packages/cli');
+const appRoot = join(repo, 'packages/app');
+const { build } = createRequire(join(cliRoot, 'package.json'))('esbuild');
+const evidence = process.env.EMVIZ_EVIDENCE_DIR;
+const slicePath = 'event-model/features/cart/cart.slice.yaml';
+const reference = 'cart.jpg';
+const imagePath = `event-model/mocks/${reference}`;
+const model = `slice: Update the shopping cart
+screen:
+  type: user
+  name: Cart
+  mock: ${reference}
+  executes: [UpdateCart]
+commands:
+  - name: UpdateCart
+    fields: "items: string[]"
+    produces: [CartUpdated]
+`;
+const files = {
+  '.event-modeling/config.yaml': 'paths:\n  event_model_dir: event-model\n',
+  'event-model/events.yaml': 'events:\n  CartUpdated:\n    fields: "items: string[]"\n',
+  'event-model/stories/checkout.yaml': `name: Checkout\nslices: [${slicePath}]\n`,
+  [slicePath]: model,
+};
+
+async function jpeg(page, label) {
+  return page.evaluate((text) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = 168;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#eef4ff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#172845';
+    ctx.font = '24px sans-serif';
+    ctx.fillText('Shopping cart', 24, 49);
+    ctx.font = '17px sans-serif';
+    ctx.fillText(text, 24, 86);
+    return canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
+  }, label);
+}
+
+async function seed(project) {
+  for (const [name, text] of Object.entries(files)) {
+    const file = join(project, name);
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, text);
+  }
+}
+
+async function candidateCli(folder, project, images) {
+  const entry = join(folder, 'index.mjs');
+  await build({
+    entryPoints: [join(cliRoot, 'src/index.ts')], outfile: entry, bundle: true, platform: 'node', format: 'esm', target: 'node20',
+    define: { __EMVIZ_SCREEN_MOCK_FIXTURE__: 'undefined' },
+    banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' },
+    plugins: [{ name: 'memory-image-source', setup(builder) {
+      builder.onResolve({ filter: /^\.\/screenMockSource\.js$/ }, () => ({ path: 'screen-mock-source', namespace: 'memory-image-source' }));
+      builder.onLoad({ filter: /.*/, namespace: 'memory-image-source' }, () => ({ contents: `
+        const images = ${JSON.stringify(images)};
+        let image = 0;
+        process.on('message', message => { image = message.image; process.send({ image }); });
+        process.channel.unref();
+        export const projectScreenMockSource = root => {
+          if (root !== ${JSON.stringify(project)}) return;
+          if (!images[image]) throw new Error('Cannot establish image source for ' + root);
+          return async reference => {
+            process.send({ imageRequest: reference });
+            if (reference !== ${JSON.stringify(imagePath)}) return 'missing';
+            return { mime: 'image/jpeg', bytes: Buffer.from(images[image], 'base64') };
+          };
+        };
+      ` }));
+    }}],
+  });
+  await cp(join(cliRoot, 'dist/app'), join(folder, 'app'), { recursive: true });
+  return entry;
+}
+
+function launch(script, args, cwd, env) {
+  const child = spawn(process.execPath, [script, ...args, '--host', '127.0.0.1'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+  const closed = once(child, 'close');
+  const reads = [];
+  let output = '';
+  let errors = '';
+  child.stderr.on('data', data => { errors += data; });
+  child.on('message', (message) => { if (message.imageRequest) reads.push(message.imageRequest); });
+  const ready = new Promise((resolve, reject) => {
+    child.on('message', (message) => { if (message.url) resolve(message); });
+    child.stdout.on('data', (data) => {
+      output += data;
+      const url = output.match(/Local:\s+(http:\/\/127\.0\.0\.1:\d+\/)/)?.[1];
+      if (url && args[0] !== 'serve') resolve({ url });
+    });
+    void closed.then(([code]) => reject(new Error(`The CLI stopped before readiness (${code}): ${errors}`)), reject);
+    AbortSignal.timeout(8000).addEventListener('abort', () => reject(new Error('The CLI did not become ready')), { once: true });
+  });
+  return { reads, ready, async changeImage(image) {
+    const deadline = AbortSignal.timeout(5000);
+    try {
+      child.send({ image });
+      for (;;) {
+        const [message] = await once(child, 'message', { signal: deadline });
+        if (message.image === image) return;
+      }
+    } catch (error) {
+      throw new Error('The memory source did not acknowledge the image replacement', { cause: error });
+    }
+  }, async close() {
+    child.kill('SIGTERM');
+    const [code, signal] = await closed;
+    assert.deepEqual([code, signal], [0, null], 'the candidate CLI did not shut down cleanly');
+  } };
+}
+
+async function api(session, path, { withToken = true, body } = {}) {
+  const response = await fetch(new URL(path, session.url), {
+    headers: { ...(withToken ? { 'X-Emviz-Token': session.token } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    signal: AbortSignal.timeout(5000), ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
+  });
+  assert.equal(response.status, 200, path);
+  return response.json();
+}
+
+async function viewer(browser, session, outbound) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: 'light', acceptDownloads: true, serviceWorkers: 'block' });
+  await page.route(/^https?:/, (route) => {
+    const origin = new URL(route.request().url()).origin;
+    if (origin === new URL(session.url).origin) return route.continue();
+    outbound.push(origin);
+    return route.abort('blockedbyclient');
+  });
+  await page.goto(session.token ? `${session.url}#token=${session.token}` : session.url);
+  return page;
+}
+
+async function selectCart(page) {
+  await page.getByRole('textbox', { name: 'Search event model' }).fill('Cart');
+  await page.getByRole('button', { name: 'Cart screen', exact: true }).click();
+  await page.getByRole('heading', { name: 'Cart', exact: true }).waitFor();
+}
+
+async function waitForImage(page, bytes) {
+  const image = page.locator(`.screen-mock img[src="data:image/jpeg;base64,${bytes}"]`);
+  await image.nth(1).waitFor({ timeout: 5000 });
+  assert.deepEqual(await image.evaluateAll(async nodes => Promise.all(nodes.map(async node => {
+    await node.decode();
+    return [node.naturalWidth, node.naturalHeight];
+  }))), [[320, 168], [320, 168]]);
+}
+
+async function save(page) {
+  await page.getByRole('button', { name: 'Open menu', exact: true }).click();
+  const pending = page.waitForEvent('download');
+  await page.getByRole('menuitem', { name: /Export/ }).click();
+  return readFile(await (await pending).path(), 'utf8');
+}
+
+async function capture(page, label) {
+  if (!evidence) return;
+  await mkdir(evidence, { recursive: true });
+  await page.screenshot({ path: join(evidence, `${label}.png`), animations: 'disabled' });
+}
+
+test('candidate CLI supplies memory-only images through Current, not through the model API or Diff', { timeout: 45_000 }, async () => {
+  // The retrieval contract excludes file access from this journey so only the Current connection is under test.
+  const scratch = await mkdtemp(join(process.env.EMVIZ_TEMP_DIR ?? tmpdir(), 'emviz-mock-candidate-'));
+  const project = join(scratch, 'project');
+  const home = join(scratch, 'home');
+  const env = { PATH: process.env.PATH, HOME: home, TMPDIR: scratch, GIT_CONFIG_NOSYSTEM: '1' };
+  const servers = [];
+  const outgoing = [];
+  let browser;
+  try {
+    await mkdir(home);
+    await seed(project);
+    const git = (...args) => execFileSync('git', ['-c', 'user.name=emviz verification', '-c', 'user.email=verification@example.invalid',
+      '-c', 'commit.gpgsign=false', ...args], { cwd: project, env, stdio: 'pipe' }).toString().trim();
+    git('init', '-q');
+    git('add', '.');
+    git('commit', '-qm', 'Add the Checkout model');
+    browser = await chromium.launch();
+    const memory = await browser.newPage();
+    const images = [await jpeg(memory, 'Coffee beans × 1'), await jpeg(memory, 'Coffee beans × 2')];
+    await memory.close();
+
+    const baseline = launch(join(cliRoot, 'dist/index.js'), ['serve', project], project, env);
+    servers.push(baseline);
+    assert.equal(Object.hasOwn(await api(await baseline.ready, '/api/session?view=current'), 'mocks'), false);
+
+    const script = await candidateCli(scratch, project, images);
+    const server = launch(script, ['serve', project], project, env);
+    servers.push(server);
+    const session = await server.ready;
+    assert.equal(Object.hasOwn(await api(session, '/api/session?view=current', { withToken: false }), 'mocks'), false);
+    assert.deepEqual(server.reads, [], 'adding the candidate does not change the existing token requirement');
+    const initial = await api(session, '/api/session?view=current');
+    assert.equal(initial.mocks?.entries[reference]?.base64, images[0], 'the regular CLI Current response contains the supplied JPEG');
+    assert.deepEqual(server.reads, [imagePath]);
+    const modelResponse = await api(session, '/api/model');
+    assert.equal(Object.hasOwn(modelResponse, 'mocks'), false);
+    assert.equal(JSON.stringify(modelResponse).includes(images[0]), false);
+    const page = await viewer(browser, session, outgoing);
+    await selectCart(page);
+    await waitForImage(page, images[0]);
+    await capture(page, 'cli-current');
+    const html = await save(page);
+    assert.equal(html.split(images[0]).length - 1, 1);
+    assert.equal(html.includes(project), false);
+
+    await server.changeImage(1);
+    const updated = await api(session, '/api/session?view=current');
+    assert.equal(updated.revision, initial.revision);
+    assert.notEqual(updated.mockRevision, initial.mockRevision);
+    await waitForImage(page, images[1]);
+    await page.close();
+
+    const beforeDiff = server.reads.length;
+    await server.changeImage(-1);
+    const unavailable = await api(session, '/api/session?view=current');
+    assert.equal(unavailable.revision, initial.revision, 'an unavailable source does not break the model response');
+    assert.equal(unavailable.error, undefined);
+    assert.equal(Object.hasOwn(unavailable, 'mocks'), false);
+    assert.equal(server.reads.length, beforeDiff);
+    await server.changeImage(1);
+    await writeFile(join(project, slicePath), 'slice: Update the shopping cart\nscreen: [\n');
+    const stale = await api(session, '/api/session?view=current');
+    assert.equal(stale.stale, true);
+    assert.equal(stale.revision, initial.revision);
+    assert.equal(Object.hasOwn(stale, 'mocks'), false);
+    assert.equal(server.reads.length, beforeDiff, 'a stale Current did not reach the byte source');
+    await writeFile(join(project, slicePath), model);
+
+    const nodeId = initial.project.nodes.find(node => node.type === 'command' && node.label === 'UpdateCart')?.id;
+    assert.ok(nodeId);
+    const job = await api(session, '/api/feedback/request', { body: {
+      nodeId, clientRequestId: crypto.randomUUID(), revision: initial.revision, message: 'Add the cart identifier to UpdateCart.',
+    } });
+    const agent = 'checkout-candidate-verifier';
+    const editable = await api(session, `/api/feedback/poll?agent=${agent}`);
+    assert.equal(editable.request.id, job.id);
+    assert.ok(images.every(image => !JSON.stringify(editable).includes(image)));
+    await writeFile(join(project, slicePath), model.replace('items: string[]', 'cartId: uuid, items: string[]'));
+    await api(session, '/api/feedback/reply', { body: { id: job.id, agent, reply: 'Added a cart identifier.' } });
+    for (const view of ['session', 'turn']) {
+      const response = await api(session, `/api/session?view=${view}`);
+      assert.equal(response.diff?.nodeStatus[nodeId], 'changed');
+      assert.equal(Object.hasOwn(response, 'mocks'), false);
+    }
+    assert.equal(server.reads.length, beforeDiff, 'Session and Turn requests did not reach the byte source');
+    const diff = launch(script, ['diff', '--from', 'HEAD', '--to', project], project, env);
+    servers.push(diff);
+    const diffSession = await diff.ready;
+    const diffPage = await viewer(browser, diffSession, outgoing);
+    await diffPage.locator('.diff-panel').waitFor();
+    await selectCart(diffPage);
+    assert.equal(await diffPage.locator('.screen-mock').count(), 0);
+    assert.deepEqual(diff.reads, []);
+    const diffHtml = await save(diffPage);
+    assert.ok(images.every(image => !diffHtml.includes(image)));
+    await capture(diffPage, 'git-ref');
+    assert.deepEqual(outgoing, []);
+    if (evidence) await writeFile(join(evidence, 'cli-observation.json'), JSON.stringify({
+      baselineTable: false, currentJpegFrames: 2, exportCopies: 1, currentReferences: [...new Set(server.reads)],
+      modelRevisionUnchanged: true, imageRevisionChanged: true, unavailableSourceCalls: 0, staleSourceCalls: 0, agentImageBytes: false,
+      sessionAndTurnSourceCalls: 0, gitRefSourceCalls: 0,
+      gitRefFrames: 0, gitRefExportCopies: 0, outbound: outgoing,
+    }, null, 2));
+  } finally {
+    await browser?.close();
+    await Promise.all(servers.map(server => server.close()));
+    await rm(scratch, { recursive: true, force: true });
+  }
+});
+
+async function importModel(page, kind, bytes) {
+  const input = page.locator(kind === 'folder' ? 'input[webkitdirectory]' : 'input[accept]');
+  await input.evaluate((element, { files, imagePath, bytes }) => {
+    const toBytes = (data) => Uint8Array.from(atob(data), c => c.charCodeAt(0));
+    const images = [imagePath, 'event-model/mocks/shipping.jpg'];
+    const selected = new DataTransfer();
+    // Register only the disposable image Files created here, not files that a native picker might supply.
+    globalThis.mockFolderFiles = new WeakSet();
+    for (const [name, data] of [...Object.entries(files), ...images.map(path => [path, toBytes(bytes)])]) {
+      const file = new File([data], name.split('/').at(-1));
+      // Preserve model paths in both tests so the chosen input, not a parser error, decides whether images are available.
+      Object.defineProperty(file, 'webkitRelativePath', { value: `Checkout/${name}` });
+      if (images.includes(name)) globalThis.mockFolderFiles.add(file);
+      selected.items.add(file);
+    }
+    element.files = selected.files;
+    element.dispatchEvent(new Event('change', { bubbles: true }));
+  }, { files, imagePath, bytes });
+  await selectCart(page);
+}
+
+test('candidate folder input supplies the selected memory mock without changing the manual file input', { timeout: 45_000 }, async () => {
+  // The retrieval contract gives the folder selection, not the YAML or the individual file input, authority over the candidate images.
+  const scratch = await mkdtemp(join(process.env.EMVIZ_TEMP_DIR ?? tmpdir(), 'emviz-mock-folder-'));
+  const home = join(scratch, 'home');
+  const env = { PATH: process.env.PATH, HOME: home, TMPDIR: scratch };
+  const servers = [];
+  const outgoing = [];
+  let browser;
+  try {
+    await mkdir(home);
+    browser = await chromium.launch();
+    const memory = await browser.newPage();
+    const bytes = await jpeg(memory, 'Coffee beans × 1');
+    await memory.close();
+    const standard = launch(join(cliRoot, 'dist/index.js'), [], scratch, env);
+    servers.push(standard);
+    const before = await viewer(browser, await standard.ready, outgoing);
+    await importModel(before, 'folder', bytes);
+    assert.equal(await before.locator('.screen-mock').count(), 0);
+    await before.close();
+
+    await cp(join(cliRoot, 'dist/index.js'), join(scratch, 'index.mjs'));
+    await buildViewer({
+      root: appRoot, configFile: join(appRoot, 'vite.config.ts'), logLevel: 'error',
+      build: { outDir: join(scratch, 'app'), emptyOutDir: true },
+      plugins: [{ name: 'memory-folder-image-source', enforce: 'pre',
+        resolveId(id) { if (id === './screenMockFolderReader') return '\0memory-folder-image-source'; },
+        load(id) { if (id === '\0memory-folder-image-source') return `
+          export async function verifySelectedMock(file) {
+            if (!globalThis.mockFolderFiles.has(file)) return 'unreadable';
+            (globalThis.mockFolderReads ??= []).push(file.webkitRelativePath);
+            return { mime: 'image/jpeg', bytes: new Uint8Array(await file.arrayBuffer()) };
+          }
+        `; },
+      }],
+    });
+    const candidate = launch(join(scratch, 'index.mjs'), [], scratch, env);
+    servers.push(candidate);
+    const session = await candidate.ready;
+    const folder = await viewer(browser, session, outgoing);
+    const picker = folder.locator('input[webkitdirectory]');
+    await picker.waitFor({ state: 'attached' });
+    assert.equal(await picker.count(), 1);
+    await importModel(folder, 'folder', bytes);
+    await waitForImage(folder, bytes);
+    const reads = await folder.evaluate(() => globalThis.mockFolderReads);
+    assert.deepEqual(reads, [`Checkout/${imagePath}`], 'only the referenced image from the selected folder was supplied');
+    const saved = await save(folder);
+    assert.equal(saved.split(bytes).length - 1, 1);
+    await capture(folder, 'import-folder');
+
+    const explicit = await viewer(browser, session, outgoing);
+    await importModel(explicit, 'files', bytes);
+    assert.equal(await explicit.locator('.screen-mock').count(), 0);
+    assert.equal(await explicit.evaluate(() => globalThis.mockFolderReads), undefined);
+    assert.deepEqual(outgoing, []);
+    if (evidence) await writeFile(join(evidence, 'folder-observation.json'), JSON.stringify({
+      standardFrames: 0, selectedImages: reads, currentJpegFrames: 2, exportCopies: 1,
+      importFilesFrames: 0, importFilesSourceCalls: 0, outbound: outgoing,
+    }, null, 2));
+  } finally {
+    await browser?.close();
+    await Promise.all(servers.map(server => server.close()));
+    await rm(scratch, { recursive: true, force: true });
+  }
+});

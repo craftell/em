@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import type { EventModelProject } from "@emviz/parser";
-import type { FixtureMockTable } from "./feedback.js";
+import type { CurrentMockTable } from "@emviz/parser/screen-mock-view";
 
 export type ScreenMockFixture = {
   project: string;
@@ -12,8 +12,8 @@ export type ScreenMockFixture = {
 };
 
 export function fixtureMockTable(fixture: ScreenMockFixture) {
-  let cached: { revision: string; table: FixtureMockTable } | undefined;
-  return (project: EventModelProject, revision: string): FixtureMockTable | undefined => {
+  let cached: { revision: string; table: CurrentMockTable } | undefined;
+  return (project: EventModelProject, revision: string): CurrentMockTable | undefined => {
     if (process.platform !== "linux" || project.root !== fixture.project) return;
     if (cached?.revision === revision) return cached.table;
     const sources = new Map(project.slices.flatMap(({ path, screen }) =>
@@ -30,7 +30,7 @@ export function fixtureMockTable(fixture: ScreenMockFixture) {
   };
 }
 
-function readFixture(fixture: ScreenMockFixture, reference: string): FixtureMockTable["entries"][string] {
+function readFixture(fixture: ScreenMockFixture, reference: string): CurrentMockTable["entries"][string] {
   let fd: number;
   try {
     fd = fs.openSync(fixture.directory, fs.constants.O_RDONLY | fs.constants.O_DIRECTORY | fs.constants.O_NOFOLLOW);

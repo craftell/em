@@ -2,7 +2,13 @@
 
 ## What is connected
 
-The Viewer accepts an already prepared image table in a Current standalone payload. The table maps canonical Screen IDs to image entries, so repeated appearances of a Screen use one stored copy. Canvas and Details use the same lookup. Current export embeds the table; Diff neither renders it nor includes it in the download. The Viewer does not resolve `screen.mock` to a disk path or URL. No packaged CLI response, browser folder import, or external fetch supplies the table. An isolated fixture build can exercise the real CLI and Viewer without enabling retrieval in the packaged build. The CLI's internal `prepareCliViewerMocks` contract can prepare that table for a managed Current view using an injected public-endpoint selector, HTTPS transport, and image verifier. The browser journey injects only offline fixtures; it does not enable an emviz command or change which YAML declarations are accepted.
+The Viewer accepts a prepared image table in a fresh Current session, a Current folder import, or a Current standalone payload. The table maps canonical Screen IDs to image entries, so repeated appearances use one stored copy. Canvas and Details share the lookup. Current export embeds the table; Diff neither renders nor saves it. The Viewer does not resolve `screen.mock` to a disk path or URL. The packaged CLI and browser app ship without image sources, so a declaration alone does not load an image.
+
+## CLI and folder connection
+
+The CLI asks its source for a table only on fresh loopback Current requests that already carry the matching Session Token. It sends the table separately from the model and uses a separate image revision, so changing an image would not change the YAML revision or the Agent context. The folder input passes only exact names found in the selected project, using the existing picker. The individual file input never attaches a Mock table. Both entries resolve declared relative references through `paths.event_model_dir/mocks/`, deduplicate by reference, and cap the prepared bytes at 2 MiB per image and 8 MiB per table.
+
+A source must establish that each file is authorized and safe before supplying bytes. The CLI does not treat a model root as read permission. The browser's `FileList` does not establish physical directory membership or rule out symlinks. Neither default adapter falls back to reading a file or fetching a URL. The memory-source journey injects JPEG bytes into non-distributed builds without creating image files or calling a native picker. It does not change the YAML declaration contract or enable a runtime switch.
 
 ## Source scope for retrieval
 
@@ -38,7 +44,7 @@ See the [Screen Mock verification journey](../.agents/skills/verify-emviz/featur
 
 ## Requirements before connecting any reader
 
-- **Authority:** Define how the operator identifies a managed project independently of the YAML. A YAML reference is not itself permission to read a file or make a request. Define and verify the relative-path boundary on each supported platform. CLI-only absolute-path support does not grant browser filesystem access.
+- **Authority:** Use the operator's selected image directory independently of the YAML. A YAML reference is not permission to read a file or make a request. Verify each supported platform's physical path boundary before installing its source. CLI-only absolute-path support does not grant browser filesystem access.
 - **Preparation:** Specify who fetches HTTPS bytes, which destinations and redirects can be accepted, and how unavailable, private, or browser-inaccessible resources are reported. Do not use an unchecked image URL as a fallback. Validate file type, SVG image safety, and the approved byte limits before passing image data to the Viewer.
 - **Offline:** Save prepared bytes, not retrieval instructions. Define how to separate safe labels and image keys from source references so the image table does not disclose host paths or authorization data. A standalone export must not need the project, credentials, or an image server to display its saved mocks.
 - **Diff:** Decide Current versus Diff before asking any acquisition code to run. Session, Turn, and Git-ref Diff must not fetch or read a Mock, including after a view switch or a late Current response. The existing Viewer and export guards do not replace the acquisition guard. Do not put image bytes into the model graph or agent state.

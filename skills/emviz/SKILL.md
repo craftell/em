@@ -367,11 +367,13 @@ A prepared image on a user screen appears on the Current Canvas and in
 Details. The saved Current HTML can display the bundled image offline.
 Diff never displays or bundles Screen Mocks. An omitted mock has no frame.
 
-Check the running viewer before promising images. The isolated viewer can
-render a prepared image table, and the CLI HTTPS contract has simulated
-coverage. Normal CLI runs and folder import do not retrieve Screen Mocks in
-this version. A `screen.mock` declaration does not enable local, absolute-path,
-or HTTPS retrieval. Keep `screen.url` as the independent external link.
+Check the running Viewer before promising images. Non-distributed builds can
+supply prepared images through the regular CLI Current session or existing
+folder input, using a memory source. This is not a user-facing mode or proof of
+file access. The packaged CLI and folder import have no image source. A
+`screen.mock` declaration does not enable local, absolute-path, or HTTPS
+retrieval and does not change permissions. Keep `screen.url` as the
+independent external link.
 
 ## Move around the canvas
 

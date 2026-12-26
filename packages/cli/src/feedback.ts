@@ -7,6 +7,7 @@ import { loadEventModelProjectFromFiles, findProjectRoot, parseConfig, ModelSour
 import { diffEventModelProjects, type GraphSidecar } from "@emviz/graph";
 import { validateEventModelProject } from "@emviz/validator";
 import { validToken } from "./network.js";
+import type { CurrentMockTable } from "@emviz/parser/screen-mock-view";
 export { trustedRequest, validToken } from "./network.js";
 
 export class FeedbackError extends Error {
@@ -523,17 +524,12 @@ export async function readJson(req: IncomingMessage, maxBytes = 32768): Promise<
   } catch { throw new FeedbackError(400, "Expected a JSON object."); }
 }
 
-export type FixtureMockTable = {
-  bindings: Record<string, string>;
-  entries: Record<string,
-    { status: "ready"; mime: "image/svg+xml"; base64: string } |
-    { status: "unavailable"; reason: "unreadable" | "invalid-image" }
-  >;
-};
+export type CurrentMockProvider = (project: EventModelProject, revision: string, signal: AbortSignal) =>
+  CurrentMockTable | undefined | Promise<CurrentMockTable | undefined>;
 
 export async function handleFeedback(
   req: IncomingMessage, res: ServerResponse, session: FeedbackSession, close: () => void,
-  currentMocks?: (project: EventModelProject, revision: string) => FixtureMockTable | undefined
+  currentMocks?: CurrentMockProvider
 ): Promise<boolean> {
   const url = new URL(req.url ?? "/", "http://localhost");
   if (url.pathname !== "/api/session" && !url.pathname.startsWith("/api/feedback/")) return false;
@@ -543,9 +539,30 @@ export async function handleFeedback(
       const view = url.searchParams.get("view") ?? "current";
       if (!["current", "session", "turn"].includes(view)) throw new FeedbackError(400, "Unknown view.");
       const snapshot = session.snapshot(view);
-      const mocks = currentMocks && view === "current" && !snapshot.stale && validToken(req, session.token)
-        ? currentMocks(snapshot.project, snapshot.displayedRevision) : undefined;
-      send(mocks ? { ...snapshot, mocks } : snapshot);
+      if (currentMocks && view === "current" && !snapshot.stale && validToken(req, session.token)) {
+        const controller = new AbortController();
+        const cancel = () => controller.abort();
+        res.once("close", cancel);
+        try {
+          const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(3000)]);
+          let mocks: CurrentMockTable | undefined;
+          try {
+            mocks = await currentMocks(snapshot.project, snapshot.displayedRevision, signal);
+          } catch {
+            // A source failure is not a model failure and may include host paths.
+            mocks = undefined;
+          }
+          if (res.destroyed) return true;
+          if (mocks && !signal.aborted) {
+            const mockRevision = createHash("sha256").update(JSON.stringify(mocks)).digest("hex");
+            send({ ...snapshot, mocks, mockRevision });
+            return true;
+          }
+        } finally {
+          res.removeListener("close", cancel);
+        }
+      }
+      send(snapshot);
       return true;
     }
     if (!validToken(req, session.token)) throw new FeedbackError(403, "Invalid session token.");

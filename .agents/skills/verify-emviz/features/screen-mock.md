@@ -43,3 +43,14 @@ The journey starts the built CLI against a disposable Checkout project and trace
 Select **Cart** and check that the exact fixed SVG decodes in Canvas and Details. Export from the regular controls and check the entire download for exactly one copy of the fixed image. Make the fixture YAML invalid and check that the same model stays visible but its mock disappears from the view and from a new export. Restore the same YAML and check that the image returns. Apply an edit with the direct, local Agent protocol, then open and export **Session diff**, **Turn diff**, and **Git-ref Diff**. Check the responses, frames, and HTML for zero images. Read the actual `openat2` trace and Git command trace for no image acquisition on the comparison paths. Finally stop both CLI servers, move the fixture image directory, and reopen the Current download in an offline Chromium context. Both images must decode without a new image read or HTTP request.
 
 With `EMVIZ_EVIDENCE_DIR`, the run keeps `observation.json`, screenshots, and matching ARIA snapshots outside the checkout. It removes the disposable model, Git repository, privately compiled builds, traces, and download files. This does not cover production file authority, arbitrary SVG validation, the browser folder picker, HTTPS, other operating systems, or every acquisition timing.
+
+### Regular CLI and folder input with memory sources
+
+```sh
+pnpm build
+EMVIZ_EVIDENCE_DIR=/path/outside/the/checkout node --test packages/app/tests/screen-mock-candidate.browser.mjs
+```
+
+The normal CLI must return no mock table for the disposable Checkout model. A private build substitutes a memory source behind the regular `serve` command. Select **Cart** in Current and check that the JPEG decodes in Canvas and Details. **Open menu → Export** saves exactly one copy. A change to the memory image must update the display without changing the model revision. The model response, Agent context, stale Current, and Session and Turn comparison responses must not get image bytes. Open CLI **Git-ref Diff** and check that its view and download also contain no mock and that the memory source was not called.
+
+The folder check sends virtual files to the existing **Import folder** input. A private Viewer build supplies only the referenced virtual JPEG, and Current displays and saves it. Repeating the simulated selection through **Import files** does not invoke the source. The regular Viewer has no source even on **Import folder**. The journey records `cli-observation.json`, `folder-observation.json`, and the Current, folder, and Git-ref screenshots. No image file is created, no native picker is driven, and no external service is contacted. This does not verify file access, physical membership, SVG validation, or public HTTPS.
