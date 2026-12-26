@@ -54,3 +54,15 @@ EMVIZ_EVIDENCE_DIR=/path/outside/the/checkout node --test packages/app/tests/scr
 The normal CLI must return no mock table for the disposable Checkout model. A private build substitutes a memory source. Open the URL printed by `serve` and the positional command, or returned by `open`, without adding a Token by hand. Select **Cart** in Current and check that the JPEG decodes in Canvas and Details. **Open menu → Export** saves one copy. Replacing the memory image updates the display without changing the model revision. A held image response is cancelled at the deadline and Current still returns the model, without the table. The model API, Agent context, stale Current, and Session and Turn comparisons must not get image bytes. Open CLI **Git-ref Diff** and check that its view and download contain no mock and that the memory source was not called.
 
 The folder check sends virtual files to **Import folder**. Both inputs exercise the `./event-model` spelling with explicit event and Story paths. The private Viewer supplies only the referenced JPEG. Check Canvas and Details independently for a visible image that decodes, then check the saved HTML. With a held source, the model opens before the deadline. Release the result after cancellation and check that it is absent from the view and export. **Import files** does not invoke the image source, and the regular Viewer has no source even on **Import folder**. The journey records `cli-observation.json`, `folder-observation.json`, and screenshots of Current, folder import with and without the mock, and Git-ref Diff. For `open`, let the CLI finish its own startup deadline and verify that the recorded server PID exits before removing the fixture. The journey creates no image file, drives no native image picker, and contacts no external service. It does not verify file access, physical membership, SVG validation, or public HTTPS.
+
+### One disposable JPEG through isolated CLI Current
+
+Use this separate journey to observe a disk image through Linux's constrained Reader and the CLI's shared Current image table. It needs the compiler, `strace`, and `openat2` from the isolated Reader journey. To check setup before an authorized read, build and run with `EMVIZ_DISPOSABLE_JPEG_PREPARE=1`; that mode generates the JPEG only in memory and builds the private CLI without launching it.
+
+```sh
+pnpm build
+EMVIZ_TEMP_DIR=/path/to/scratch EMVIZ_EVIDENCE_DIR=/path/outside/the/checkout \
+  node --test packages/app/tests/screen-mock-disposable-jpeg.browser.mjs
+```
+
+The private build admits only the generated `Checkout/event-model/mocks/cart.jpg`. Check `observation.json` for each constrained lookup and matching descriptor reopen, two visible JPEG frames, and one copy in the entire Export download. Check `current.png` and `offline.png` for Cart on the Canvas and in Details. The offline screenshot is taken after stopping the CLI and deleting the JPEG; no outbound HTTP request should be attempted. The run removes its model, build, original image and download. It does not enable package retrieval or check general image validation, other files or operating systems, Diff, or the native picker.
