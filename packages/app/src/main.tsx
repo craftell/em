@@ -1229,19 +1229,24 @@ function FlowWorkspace() {
   const pendingViewport = useRef<CanvasPlace | undefined>(undefined);
   const [view, setView] = useState<FeedbackView>("current");
   const session = useFeedbackSession(!window.__EMVIZ_EXPORT__ && sourceMode === "remote" && loadState !== "import", view);
+  const fixtureMocks = typeof __EMVIZ_SCREEN_MOCK_FIXTURE__ !== "undefined" && __EMVIZ_SCREEN_MOCK_FIXTURE__ &&
+    session.snapshotView === "current" && !session.snapshot?.stale ? session.snapshot?.mocks : undefined;
+  const hasFixtureMocks = fixtureMocks !== undefined;
   const appliedSnapshot = useRef<({ key: string; mocks?: CurrentMockTable } & DisplayedModel) | undefined>(undefined);
   const mockView = useMemo<MockView>(() => {
     const savedView = window.__EMVIZ_EXPORT__;
     if (diff || savedView?.diff || view !== "current") return { kind: "diff" };
-    const liveMocks = typeof __EMVIZ_SCREEN_MOCK_FIXTURE__ !== "undefined" && __EMVIZ_SCREEN_MOCK_FIXTURE__ &&
-      project === appliedSnapshot.current?.project ? appliedSnapshot.current?.mocks : undefined;
+    const liveMocks = hasFixtureMocks && project === appliedSnapshot.current?.project ? appliedSnapshot.current?.mocks : undefined;
     return { kind: "current", mocks: savedView ? (project === savedView.project ? savedView.mocks : undefined) : liveMocks };
-  }, [diff, project, view]);
+  }, [diff, hasFixtureMocks, project, view]);
   useEffect(() => {
     if (session.snapshot) setQueue((current) => reconcileFeedbackQueue(current, session.snapshot!));
   }, [session.snapshot, setQueue]);
   const [diskNotice, setDiskNotice] = useState<DiskUpdate>();
-  const snapshotKey = session.snapshot ? JSON.stringify([session.snapshot.sessionId, session.snapshot.revision, view, session.snapshot.feedback.request?.id, session.snapshot.feedback.status]) : undefined;
+  const snapshotKey = session.snapshot ? JSON.stringify([
+    session.snapshot.sessionId, session.snapshot.revision, view, session.snapshot.feedback.request?.id, session.snapshot.feedback.status,
+    hasFixtureMocks
+  ]) : undefined;
   const displayedSession: SessionController = {
     ...session,
     connection: sourceMode !== "remote" || window.__EMVIZ_EXPORT__ ? "unavailable" : session.connection === "live" && snapshotKey && appliedSnapshot.current?.key !== snapshotKey ? "checking" : session.connection
@@ -1296,10 +1301,7 @@ function FlowWorkspace() {
     const displayedModel: DisplayedModel = { sessionId: snapshot.sessionId, view, displayedRevision: snapshot.displayedRevision, project: snapshot.project, diff: snapshot.diff };
     const update = diskUpdate(appliedSnapshot.current, displayedModel);
     if (update) setDiskNotice(update);
-    appliedSnapshot.current = { key, ...displayedModel,
-      ...(typeof __EMVIZ_SCREEN_MOCK_FIXTURE__ !== "undefined" && __EMVIZ_SCREEN_MOCK_FIXTURE__ && view === "current" && !snapshot.stale
-        ? { mocks: snapshot.mocks } : {})
-    };
+    appliedSnapshot.current = { key, ...displayedModel, ...(view === "current" && fixtureMocks ? { mocks: fixtureMocks } : {}) };
     setProject(snapshot.project);
     setReport(snapshot.validation);
     setDiff(snapshot.diff);
@@ -1309,7 +1311,7 @@ function FlowWorkspace() {
       const restoredView = !snapshot.diff ? readLaneView(canvasStorageKey(snapshot.project, undefined, "lane-view")) : "off";
       window.setTimeout(() => void fitCanvas(fitOptions(restoredView)), 50);
     }
-  }, [fitCanvas, session.snapshot, session.snapshotView, snapshotKey, view]);
+  }, [fitCanvas, fixtureMocks, session.snapshot, session.snapshotView, snapshotKey, view]);
 
   useEffect(() => {
     if (!diskNotice) return;

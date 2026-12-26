@@ -19,6 +19,7 @@ const viewport = { width: 1440, height: 900 };
 const reference = 'cart.svg';
 const slice = 'event-model/features/cart/cart.slice.yaml';
 const image = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="280" height="90"><rect width="280" height="90" fill="#eef4ff"/><text x="16" y="34" font-size="20">Shopping cart</text><text x="16" y="64" font-size="14">Coffee beans × 1</text></svg>\n`);
+const fixtureBase64 = image.toString('base64');
 const model = `slice: Update the shopping cart
 screen:
   type: user
@@ -65,8 +66,11 @@ async function buildFixture(scratch, fixture) {
   return cli;
 }
 
-function launch(cli, args, cwd, env) {
-  const child = spawn(process.execPath, [cli, ...args, '--host', '127.0.0.1'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+function launch(cli, args, cwd, env, trace) {
+  const command = [process.execPath, cli, ...args, '--host', '127.0.0.1'];
+  if (trace) command.unshift('strace', '-D', '-f', '-qq', '-y', '-P', trace.file,
+    '-e', 'trace=open,openat,openat2,creat,open_by_handle_at', '-e', 'signal=none', '-o', trace.log);
+  const child = spawn(command[0], command.slice(1), { cwd, env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
   const closed = once(child, 'close');
   let stdout = '';
   let stderr = '';
@@ -92,8 +96,8 @@ function launch(cli, args, cwd, env) {
   } };
 }
 
-async function json(session, pathname, { body, authenticated = true } = {}) {
-  const headers = { ...(authenticated && session.token ? { 'X-Emviz-Token': session.token } : {}),
+async function json(session, pathname, { body, sendSessionToken = true } = {}) {
+  const headers = { ...(sendSessionToken && session.token ? { 'X-Emviz-Token': session.token } : {}),
     ...(body ? { 'content-type': 'application/json' } : {}) };
   const res = await fetch(new URL(pathname, session.url), { headers, signal: AbortSignal.timeout(5000),
     ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}) });
@@ -127,7 +131,7 @@ async function save(page, scratch, label) {
   const data = html.match(/<script>window\.__EMVIZ_EXPORT__ = (.*);<\/script>/)?.[1];
   assert.ok(data, 'the actual download contains a Viewer payload');
   assert.equal(html.includes(scratch), false, `${label} download exposed the disposable project path`);
-  return { file, payload: JSON.parse(data) };
+  return { file, payload: JSON.parse(data), imageCopies: html.split(fixtureBase64).length - 1 };
 }
 
 async function images(page) {
@@ -136,7 +140,7 @@ async function images(page) {
     await item.decode();
     return item.getAttribute('src');
   })));
-  for (const src of observed) assert.equal(src, `data:image/svg+xml;base64,${image.toString('base64')}`);
+  for (const src of observed) assert.equal(src, `data:image/svg+xml;base64,${fixtureBase64}`);
   return observed.length;
 }
 
@@ -151,10 +155,10 @@ async function checkDiff(page, scratch, label) {
   await page.locator('.diff-panel').waitFor();
   await selectCart(page);
   assert.equal(await page.locator('.screen-mock').count(), 0, `${label} rendered an image frame`);
-  const { payload } = await save(page, scratch, label);
+  const { payload, imageCopies } = await save(page, scratch, label);
   assert.ok(payload.diff, `${label} download was not a diff`);
   assert.equal(Object.hasOwn(payload, 'mocks'), false, `${label} download embedded mock images`);
-  assert.equal(JSON.stringify(payload).includes(image.toString('base64')), false, `${label} download embedded image bytes`);
+  assert.equal(imageCopies, 0, `${label} download embedded image bytes`);
   await capture(page, label);
 }
 
@@ -169,6 +173,7 @@ test('the isolated regular CLI reads Screen Mocks in Current only and exports th
   const home = join(scratch, 'home');
   const gitTrace = join(scratch, 'git.trace');
   const readTrace = join(scratch, 'reader.trace');
+  const standardTrace = join(scratch, 'standard.trace');
   const directory = join(project, 'event-model/mocks');
   const inherited = Object.fromEntries(Object.entries(process.env).filter(([name]) =>
     !name.startsWith('GIT_') || /^GIT_(AUTHOR|COMMITTER)_(NAME|EMAIL)$/.test(name)));
@@ -177,9 +182,9 @@ test('the isolated regular CLI reads Screen Mocks in Current only and exports th
   const observed = [];
   const servers = [];
   let browser;
-  const serve = (cli, ...args) => { const server = launch(cli, args, project, env); servers.push(server); return server; };
+  const serve = (cli, args, trace) => { const server = launch(cli, args, project, env, trace); servers.push(server); return server; };
   const git = (...args) => execFileSync('git', ['-c', 'commit.gpgsign=false', ...args], { cwd: project, env, stdio: 'pipe' }).toString().trim();
-  async function pageFor(session, offline = false, login = true) {
+  async function pageFor(session, offline = false) {
     const context = await browser.newContext({ viewport, acceptDownloads: true, offline, serviceWorkers: 'block' });
     await context.route(/^https?:/, (route) => {
       if (!offline && new URL(route.request().url()).origin === new URL(session.url).origin) return route.continue();
@@ -187,7 +192,7 @@ test('the isolated regular CLI reads Screen Mocks in Current only and exports th
       return route.abort('blockedbyclient');
     });
     const page = await context.newPage();
-    const url = login && session.token ? `${session.url}#token=${session.token}` : session.url;
+    const url = session.token ? `${session.url}#token=${session.token}` : session.url;
     await page.goto(url).catch(() => assert.fail('the isolated Viewer did not open'));
     return { page, context };
   }
@@ -199,7 +204,7 @@ test('the isolated regular CLI reads Screen Mocks in Current only and exports th
     git('commit', '-qm', 'Add the cart Screen and its mock');
     const base = git('rev-parse', 'HEAD');
     browser = await chromium.launch();
-    const ordinary = serve(join(cliRoot, 'dist/index.js'), 'serve', project);
+    const ordinary = serve(join(cliRoot, 'dist/index.js'), ['serve', project], { file: join(directory, reference), log: standardTrace });
     const disabled = await ordinary.ready;
     const before = await pageFor(disabled);
     await selectCart(before.page);
@@ -208,14 +213,16 @@ test('the isolated regular CLI reads Screen Mocks in Current only and exports th
     await capture(before.page, 'standard-current');
     await before.context.close();
     await ordinary.close();
-    observed.push({ view: 'standard CLI Current', frames: 0, acquired: 0 });
+    const standardOpens = (await readFile(standardTrace, 'utf8')).trim().split('\n').filter(Boolean);
+    assert.deepEqual(standardOpens, [], 'the standard CLI did not open the declared fixture image');
+    observed.push({ view: 'standard CLI Current', frames: 0, imageOpens: standardOpens.length });
 
     const cli = await buildFixture(scratch, { project, directory, reader: join(scratch, 'trace-reader'),
       digests: { [reference]: createHash('sha256').update(image).digest('hex') } });
-    const current = serve(cli, 'serve', project);
+    const current = serve(cli, ['serve', project]);
     const session = await current.ready;
-    assert.equal(Object.hasOwn(await json(session, '/api/session?view=current', { authenticated: false }), 'mocks'), false);
-    assert.deepEqual(await knownReads(readTrace), [], 'a Current request without the owned session token did not start the reader');
+    assert.equal(Object.hasOwn(await json(session, '/api/session?view=current', { sendSessionToken: false }), 'mocks'), false);
+    assert.deepEqual(await knownReads(readTrace), [], 'a Current request without the Session Token header did not start the reader');
     const { page, context } = await pageFor(session);
     await selectCart(page);
     await page.getByRole('complementary', { name: 'Node details' }).locator('.screen-mock img').waitFor();
@@ -225,15 +232,38 @@ test('the isolated regular CLI reads Screen Mocks in Current only and exports th
     for (const flag of ['RESOLVE_BENEATH', 'RESOLVE_NO_SYMLINKS', 'RESOLVE_NO_XDEV']) assert.ok(firstReads[0].includes(flag));
     const saved = await save(page, scratch, 'current');
     assert.ok(saved.payload.mocks, 'Current download retained the prepared image table');
-    assert.deepEqual(Object.keys(saved.payload.mocks.entries), [reference], 'the download contains one image');
+    assert.deepEqual(Object.keys(saved.payload.mocks.entries), [reference], 'the table binds the expected image');
+    assert.equal(saved.imageCopies, 1, 'the whole exported HTML contains exactly one copy of the fixed image');
     assert.ok(Buffer.from(saved.payload.mocks.entries[reference].base64, 'base64').equals(image));
-    assert.equal(JSON.stringify(saved.payload.project).includes(image.toString('base64')), false, 'the graph has no image bytes');
+    assert.equal(JSON.stringify(saved.payload.project).includes(fixtureBase64), false, 'the graph has no image bytes');
     assert.equal(Object.hasOwn(await json(session, '/api/model'), 'mocks'), false, 'the model endpoint does not carry images');
     await capture(page, 'isolated-current');
-    observed.push({ view: 'isolated Current', frames: 2, readerOpens: firstReads.length, embedded: 1 });
+    observed.push({ view: 'isolated Current', frames: 2, readerOpens: firstReads.length, embedded: saved.imageCopies });
 
     const snapshot = await json(session, '/api/session?view=current');
     assert.ok(snapshot.mocks, 'the comparison starts from a Current with a prepared image');
+    const currentSession = (stale) => page.waitForResponse(async (res) => new URL(res.url()).searchParams.get('view') === 'current' &&
+      res.ok() && (await res.json()).stale === stale);
+    const staleResponse = currentSession(true);
+    await writeFile(join(project, slice), 'slice: Update the shopping cart\nscreen: [\n');
+    const stale = await (await staleResponse).json();
+    assert.equal(stale.revision, snapshot.revision, 'the failed reload keeps the model revision');
+    assert.deepEqual(stale.project.nodes, snapshot.project.nodes);
+    assert.equal(Object.hasOwn(stale, 'mocks'), false, 'the stale Session response has no image table');
+    await page.getByRole('alert', { name: 'Model reload failed' }).waitFor();
+    await page.getByRole('complementary', { name: 'Node details' }).getByRole('heading', { name: 'Cart', exact: true }).waitFor();
+    await capture(page, 'stale-current');
+    assert.equal(await page.locator('.screen-mock').count(), 0, 'stale Current keeps the model but hides the prior mock');
+    const staleFile = await save(page, scratch, 'stale-current');
+    assert.equal(staleFile.imageCopies, 0, 'stale Current exports no prior image bytes');
+    assert.equal(Object.hasOwn(staleFile.payload, 'mocks'), false);
+    const freshResponse = currentSession(false);
+    await writeFile(join(project, slice), model);
+    assert.equal((await (await freshResponse).json()).revision, snapshot.revision, 'the restored model has the same revision');
+    await page.getByRole('alert', { name: 'Model reload failed' }).waitFor({ state: 'detached' });
+    await page.getByRole('complementary', { name: 'Node details' }).locator('.screen-mock img').waitFor();
+    assert.equal(await images(page), 2, 'restoring the model restores the isolated image');
+    observed.push({ view: 'stale Current', revisionUnchanged: true, modelRetained: true, frames: 0, embedded: staleFile.imageCopies, recoveredFrames: 2 });
     const readsBeforeDiff = await knownReads(readTrace);
     const firstDiff = await changeView(page, 'Session diff', 'session');
     assert.equal(Object.hasOwn(firstDiff, 'mocks'), false, 'Session diff response supplied an image table');
@@ -246,7 +276,7 @@ test('the isolated regular CLI reads Screen Mocks in Current only and exports th
     const agent = 'mock-reader-verifier';
     const poll = await json(session, `/api/feedback/poll?agent=${agent}`);
     assert.equal(poll.request.id, request.id);
-    assert.equal(JSON.stringify(poll).includes(image.toString('base64')), false, 'agent context has no image bytes');
+    assert.equal(JSON.stringify(poll).includes(fixtureBase64), false, 'agent context has no image bytes');
     const editedSession = page.waitForResponse(async (res) => new URL(res.url()).searchParams.get('view') === 'session' &&
       res.ok() && (await res.json()).diff?.nodeStatus[command.id] === 'changed');
     await writeFile(join(project, slice), model.replace('items: string[]', 'cartId: uuid, items: string[]'));
@@ -267,7 +297,7 @@ test('the isolated regular CLI reads Screen Mocks in Current only and exports th
     await current.close();
     git('add', slice);
     git('commit', '-qm', 'Add a cart identifier');
-    const gitDiff = serve(cli, 'diff', base, 'HEAD');
+    const gitDiff = serve(cli, ['diff', base, 'HEAD']);
     const historical = await gitDiff.ready;
     const { page: diffPage, context: diffContext } = await pageFor(historical);
     await checkDiff(diffPage, scratch, 'git-ref');
@@ -292,7 +322,7 @@ test('the isolated regular CLI reads Screen Mocks in Current only and exports th
     await offlineContext.close();
     if (evidence) {
       const trace = await readFile(readTrace, 'utf8');
-      await writeFile(join(evidence, 'observation.json'), JSON.stringify({ observed, gitReads, opens: trace.trim().replaceAll(scratch, '[fixture]').split('\n') }, null, 2));
+      await writeFile(join(evidence, 'observation.json'), JSON.stringify({ observed, standardOpens, gitReads, opens: trace.trim().replaceAll(scratch, '[fixture]').split('\n') }, null, 2));
     }
   } finally {
     const results = await Promise.allSettled([browser?.close(), ...servers.map((server) => server.close())]);
