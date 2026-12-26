@@ -55,6 +55,17 @@ The normal CLI must return no mock table for the disposable Checkout model. A pr
 
 The folder check sends virtual files to **Import folder**. Both inputs exercise the `./event-model` spelling with explicit event and Story paths. The private Viewer supplies only the referenced JPEG. Check Canvas and Details independently for a visible image that decodes, then check the saved HTML. With a held source, the model opens before the deadline. Release the result after cancellation and check that it is absent from the view and export. **Import files** does not invoke the image source, and the regular Viewer has no source even on **Import folder**. The journey records `cli-observation.json`, `folder-observation.json`, and screenshots of Current, folder import with and without the mock, and Git-ref Diff. For `open`, let the CLI finish its own startup deadline and verify that the recorded server PID exits before removing the fixture. The journey creates no image file, drives no native image picker, and contacts no external service. It does not verify file access, physical membership, SVG validation, or public HTTPS.
 
+### Private Linux Reader without image-file reads
+
+On Linux with Node, FFmpeg, Python with Expat, and `prlimit`, run the private candidate against memory inputs. Build the workspace first so the Current test can use the real parser.
+
+```sh
+node --test scripts/screen-mock-private-{scope,projection,reader}.test.mjs
+node --test packages/cli/private/screen-mock-{image,current}.test.mjs
+```
+
+The first command checks folder-relative names, YAML projection, and operator-handle identity and lifetime with a memory transport. The second checks decoding PNG and JPEG, static SVG validation, exact prepared bytes, opaque image keys, duplicate references, the table budget, and cancellation. The images are generated and passed through pipes or buffers; the tests do not run the native Reader or start the Viewer. To observe whether the exercised processes attempted connections, optionally trace the second command with `strace -f -qq -e trace=%network` and keep the trace outside the checkout. Distinguish local socket pairs used for child-process pipes from network connections. Neither command checks the physical Reader boundary, the Viewer or saved HTML, or a live transport.
+
 ### One disposable JPEG through isolated CLI Current
 
 Use this separate journey to observe a disk image through Linux's constrained Reader and the CLI's shared Current image table. It needs the compiler, `strace`, and `openat2` from the isolated Reader journey. After `pnpm build`, run `node --test packages/app/tests/screen-mock-disposable-jpeg.browser.mjs` to prepare without a disk image or a running CLI. Only use the following mode for an authorized live read:

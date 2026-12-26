@@ -1,0 +1,56 @@
+import { maxMockBytes } from './screen-mock-reader.mjs';
+
+const tableLimit = 8 * 1024 * 1024;
+const unavailable = reason => ({ status: 'unavailable', reason });
+
+export async function preparePrivateCurrentMocks(project, privateReferences, reader, verify, signal) {
+  if (signal.aborted) return;
+  const references = new Map(project.slices.flatMap(({ path, screen }) => {
+    if (screen.type !== 'user') return [];
+    const reference = privateReferences.get(path) ?? screen.mock;
+    return reference ? [[path, reference]] : [];
+  }));
+  const groups = new Map();
+  const notAuthorized = [];
+  for (const node of project.nodes) {
+    const reference = node.type === 'screen' && node.screenType === 'user' && references.get(node.sourcePath);
+    if (!reference) continue;
+    const resolved = reader.authorize(project.root, project.config.paths.eventModelDir, reference);
+    if (!resolved) {
+      notAuthorized.push(node.id);
+      continue;
+    }
+    const group = groups.get(resolved.key);
+    if (group) group.screens.push(node.id);
+    else groups.set(resolved.key, { resolved, screens: [node.id] });
+  }
+  if (!groups.size && !notAuthorized.length) return;
+
+  const bindings = new Map(), entries = new Map();
+  const include = (screens, entry) => {
+    const id = `Image ${entries.size + 1}`;
+    entries.set(id, entry);
+    for (const screen of screens) bindings.set(screen, id);
+  };
+  let remaining = tableLimit;
+  for (const key of [...groups.keys()].sort()) {
+    if (signal.aborted) return;
+    const { resolved, screens } = groups.get(key);
+    const bytes = remaining ? await resolved.read(signal) : 'total-limit';
+    if (signal.aborted) return;
+    const image = typeof bytes !== 'string' ? await verify(key, bytes, signal) : bytes;
+    if (signal.aborted) return;
+    if (typeof image === 'string') {
+      include(screens, unavailable(image));
+    } else if (image.bytes.byteLength > maxMockBytes) {
+      include(screens, unavailable('file-limit'));
+    } else if (image.bytes.byteLength > remaining) {
+      include(screens, unavailable('total-limit'));
+    } else {
+      remaining -= image.bytes.byteLength;
+      include(screens, { status: 'ready', mime: image.mime, base64: Buffer.from(image.bytes).toString('base64') });
+    }
+  }
+  if (notAuthorized.length) include(notAuthorized, unavailable('unreadable'));
+  return { bindings: Object.fromEntries(bindings), entries: Object.fromEntries(entries) };
+}

@@ -46,6 +46,16 @@ Only the loopback fixture server for the pinned project can add the table to a f
 
 See the [Screen Mock verification journey](../.agents/skills/verify-emviz/features/screen-mock.md) for the executable check. This fixture adds no browser permissions, HTTPS transport, production reader, or public runtime setting.
 
+## Private Linux Reader candidate
+
+The private modules in `packages/cli/private/` form a separate acquisition path. A caller must supply the directory handle and the approved project and directory identities independently of the model. The candidate maps declarations to names for that handle; it does not open a grant from YAML or establish how the launcher obtains it. Relative declarations use the configured `mocks/` directory, and a Linux absolute declaration must name a file inside the approved directory. Both forms can resolve to one image entry. Cancellation discards partial or late results, and close waits for the Reader process before releasing the handle.
+
+A separate YAML projection leaves the original source available for revision and editing. It returns an absolute declaration only to the private caller, not in the projected model text. It does not return original text when it cannot remove a protected locator. The packaged parser still accepts relative references only.
+
+The private verifier uses bounded pipe input with explicit PNG or JPEG decoding and an XML policy for static, self-contained SVG. The SVG subset accepts common geometry, text, and internal paint references; it rejects DTDs, processing instructions, external resources, embedded content, and unrecognized elements or attributes. Unsupported formats and unavailable decoders do not produce an image. An accepted image retains its original bytes. The private Current preparer shares verified entries under opaque keys and does not include the grant or source names in the table.
+
+The candidate modules are not in the distributed package or activated by the normal CLI. The memory checks do not show directory-handle acquisition, actual local reads, the HTTP or browser handoff, saved HTML, or physical filesystem containment. Stdin input alone does not guarantee network isolation; the separate trace records whether the exercised processes attempted socket connections.
+
 ## Requirements before connecting any reader
 
 - **Authority:** Use the operator's selected image directory independently of the YAML. A YAML reference is not permission to read a file or make a request. Verify each supported platform's physical path boundary before installing its source. CLI-only absolute-path support does not grant browser filesystem access.

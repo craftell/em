@@ -12,7 +12,7 @@
 #include <unistd.h>
 #endif
 
-enum { unreadable = 1, unavailable = 2 };
+enum { unreadable = 1, unavailable = 2, missing = 3, file_limit = 4, invalid_image = 5 };
 
 #if defined(SYS_openat2)
 // Descriptor 3 comes from the caller's approval, not from the model reference.
@@ -52,7 +52,8 @@ static int copy_image(int file) {
         if (count == 0) break;
         size += (size_t)count;
     }
-    if (size == 0 || size == sizeof bytes) return unreadable;
+    if (size == 0) return invalid_image;
+    if (size == sizeof bytes) return file_limit;
     return fwrite(bytes, 1, size, stdout) == size && fflush(stdout) == 0 ? 0 : unreadable;
 }
 
@@ -67,7 +68,8 @@ static int read_from_approval(const char *reference) {
     int entry = (int)syscall(SYS_openat2, approved_directory, reference, &how, sizeof how);
     if (entry < 0) {
         // A runtime that cannot enforce the lookup must not retry without the policy.
-        return errno == ENOSYS || errno == EINVAL || errno == EPERM ? unavailable : unreadable;
+        if (errno == ENOSYS || errno == EINVAL || errno == EPERM) return unavailable;
+        return errno == ENOENT ? missing : unreadable;
     }
     int file = open_regular(entry);
     close(entry);
