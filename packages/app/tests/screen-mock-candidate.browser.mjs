@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 import { build as buildViewer } from 'vite';
 
@@ -70,7 +71,10 @@ async function candidateCli(folder, project, images) {
     plugins: [{ name: 'memory-image-source', setup(builder) {
       builder.onResolve({ filter: /^\.\/screenMockSource\.js$/ }, () => ({ path: 'screen-mock-source', namespace: 'memory-image-source' }));
       builder.onLoad({ filter: /.*/, namespace: 'memory-image-source' }, () => ({ contents: `
+        import { writeFileSync } from 'node:fs';
         const images = ${JSON.stringify(images)};
+        const receipt = process.env.EMVIZ_CANDIDATE_OPEN_PID;
+        if (receipt && process.argv[2] === 'serve') writeFileSync(receipt, String(process.pid), { flag: 'wx' });
         let image = 0;
         const held = new Set();
         const observe = message => { if (process.connected) process.send(message); };
@@ -105,21 +109,39 @@ async function candidateCli(folder, project, images) {
   return entry;
 }
 
+async function waitForServerExit(pid) {
+  const deadline = AbortSignal.timeout(5000);
+  for (;;) {
+    try { process.kill(pid, 0); }
+    catch (error) { if (error.code === 'ESRCH') return; throw error; }
+    await delay(25, undefined, { signal: deadline }).catch(() => { throw new Error('The candidate server did not stop'); });
+  }
+}
+
 function launch(script, args, cwd, env) {
-  const child = spawn(process.execPath, [script, ...args, '--host', '127.0.0.1'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+  const openReceipt = args[0] === 'open' ? join(dirname(script), 'open-server.pid') : undefined;
+  const child = spawn(process.execPath, [script, ...args, '--host', '127.0.0.1'], {
+    cwd, env: openReceipt ? { ...env, EMVIZ_CANDIDATE_OPEN_PID: openReceipt } : env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+  });
   const closed = once(child, 'close');
   const reads = [];
   let output = '';
   let errors = '';
   let info;
-  function nextMessage(matches) {
-    const deadline = AbortSignal.timeout(6500);
-    return (async () => {
-      for (;;) {
-        const [message] = await once(child, 'message', { signal: deadline });
-        if (matches(message)) return message;
-      }
-    })();
+  function nextMessage(label, matches) {
+    return new Promise((resolve, reject) => {
+      const listener = message => {
+        if (!matches(message)) return;
+        clearTimeout(timer);
+        child.off('message', listener);
+        resolve(message);
+      };
+      const timer = setTimeout(() => {
+        child.off('message', listener);
+        reject(new Error(`The memory source did not report ${label}`));
+      }, 6500);
+      child.on('message', listener);
+    });
   }
   child.stderr.on('data', data => { errors += data; });
   child.on('message', (message) => { if (message.imageRequest) reads.push(message.imageRequest); });
@@ -136,26 +158,39 @@ function launch(script, args, cwd, env) {
     child.on('message', message => { if (message.url) { info = message; publish(); } });
     child.stdout.on('data', data => { output += data; publish(); });
     void closed.then(([code]) => reject(new Error(`The CLI stopped before readiness (${code}): ${errors}`)), reject);
-    AbortSignal.timeout(8000).addEventListener('abort', () => reject(new Error('The CLI did not become ready')), { once: true });
+    // open owns its 15-second startup deadline and must finish handing off its server before cleanup.
+    if (!openReceipt) AbortSignal.timeout(8000).addEventListener('abort', () => reject(new Error('The CLI did not become ready')), { once: true });
   });
   return { reads, ready, nextMessage, async changeImage(image) {
-    const deadline = AbortSignal.timeout(5000);
-    try {
-      child.send({ image });
-      for (;;) {
-        const [message] = await once(child, 'message', { signal: deadline });
-        if (message.image === image) return;
-      }
-    } catch (error) {
-      throw new Error('The memory source did not acknowledge the image replacement', { cause: error });
-    }
+    const acknowledged = nextMessage(`image selection ${image}`, message => message.image === image);
+    child.send({ image });
+    await acknowledged;
   }, async close() {
-    if (args[0] === 'open' && info?.pid) {
-      try { await api(info, '/api/feedback/close', { body: {} }); }
-      catch (error) { try { process.kill(info.pid, 'SIGTERM'); } catch {} throw error; }
-    } else {
-      child.kill('SIGTERM');
+    if (openReceipt) {
+      const [code] = await closed;
+      const pid = Number(await readFile(openReceipt, 'utf8').catch(error => {
+        if (error.code === 'ENOENT') return '';
+        throw error;
+      }));
+      if (!pid && !info && code !== 0) return;
+      assert.ok(Number.isSafeInteger(pid) && pid > 0, 'the detached fixture server did not record its PID');
+      let closing = false;
+      try {
+        if (info) {
+          assert.equal(info.pid, pid, 'open returned the detached fixture server PID');
+          await api(info, '/api/feedback/close', { body: {} });
+          closing = true;
+        }
+      } finally {
+        if (!closing) {
+          try { process.kill(pid, 'SIGTERM'); }
+          catch (error) { if (error.code !== 'ESRCH') throw error; }
+        }
+        await waitForServerExit(pid);
+      }
+      return;
     }
+    child.kill('SIGTERM');
     const [code, signal] = await closed;
     assert.deepEqual([code, signal], [0, null], 'the candidate CLI did not shut down cleanly');
   } };
@@ -189,12 +224,28 @@ async function selectCart(page) {
 }
 
 async function waitForImage(page, bytes) {
-  const image = page.locator(`.screen-mock img[src="data:image/jpeg;base64,${bytes}"]`);
-  await image.nth(1).waitFor({ timeout: 5000 });
-  assert.deepEqual(await image.evaluateAll(async nodes => Promise.all(nodes.map(async node => {
-    await node.decode();
-    return [node.naturalWidth, node.naturalHeight];
-  }))), [[320, 168], [320, 168]]);
+  const selector = `.screen-mock img[src="data:image/jpeg;base64,${bytes}"]`;
+  const images = [page.locator('.react-flow').locator(selector), page.getByRole('complementary', { name: 'Node details' }).locator(selector)];
+  try {
+    await Promise.all(images.map(image => image.waitFor({ timeout: 5000 })));
+  } catch (error) {
+    if (evidence) {
+      await capture(page, 'mock-render-failure');
+      const frames = await page.locator('.screen-mock img').evaluateAll(nodes => nodes.map(node => ({
+        visibility: getComputedStyle(node).visibility, size: [node.offsetWidth, node.offsetHeight],
+        naturalSize: [node.naturalWidth, node.naturalHeight],
+        flowNodeStyle: node.closest('.react-flow__node')?.getAttribute('style'),
+      })));
+      await writeFile(join(evidence, 'mock-render-failure.json'), JSON.stringify(frames, null, 2));
+    }
+    throw error;
+  }
+  for (const image of images) {
+    assert.deepEqual(await image.evaluate(async node => {
+      await node.decode();
+      return [node.naturalWidth, node.naturalHeight];
+    }), [320, 168]);
+  }
 }
 
 async function save(page) {
@@ -276,15 +327,17 @@ test('candidate CLI supplies memory-only images through Current, not through the
     }
 
     await server.changeImage(-2);
-    const abandoned = server.nextMessage(message => message.aborted === imagePath);
-    const bounded = await api(session, '/api/session?view=current');
+    const [bounded] = await Promise.all([
+      api(session, '/api/session?view=current'),
+      server.nextMessage('the held request cancellation', message => message.aborted === imagePath),
+    ]);
     assert.equal(bounded.revision, initial.revision, 'a held source cannot prevent the Current model response');
     assert.ok(bounded.project.nodes.some(node => node.type === 'screen' && node.label === 'Cart'));
     assert.equal(Object.hasOwn(bounded, 'mocks'), false);
-    await abandoned;
-    const released = server.nextMessage(message => message.released === imagePath);
-    await server.changeImage(-1);
-    await released;
+    await Promise.all([
+      server.nextMessage('the late response release', message => message.released === imagePath),
+      server.changeImage(-1),
+    ]);
 
     const beforeDiff = server.reads.length;
     await server.changeImage(-1);

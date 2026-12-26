@@ -1372,17 +1372,19 @@ function FlowWorkspace() {
     return new Set(projectedProject.edges.filter((edge) => isBehaviorConnection(edge.kind) &&
       (edge.source === selectedViewNode.id || edge.target === selectedViewNode.id)).map((edge) => edge.id));
   }, [fieldEdgeIds, hoveredEdgeId, projectedProject, selectedViewNode]);
-  const [screenHeights, setScreenHeights] = useState<ReadonlyMap<string, number>>(new Map());
+  const [nodeMeasurements, setNodeMeasurements] = useState<ReadonlyMap<string, { width: number; height: number }>>(new Map());
+  const screenHeights = useMemo(() => new Map([...nodeMeasurements].map(([id, size]) => [id, size.height])), [nodeMeasurements]);
   const onNodesChange = useCallback((changes: NodeChange[]) => {
-    const screenIds = new Set(projectedProject?.nodes.filter((node) => ["screen", "processor", "command", "query", "event"].includes(node.type)).map((node) => node.id));
-    setScreenHeights((current) => {
-      const next = new Map(current);
+    const measuredIds = new Set(projectedProject?.nodes.filter((node) => ["screen", "processor", "command", "query", "event"].includes(node.type)).map((node) => node.id));
+    setNodeMeasurements((current) => {
+      let next: Map<string, { width: number; height: number }> | undefined;
       for (const change of changes) {
-        if (change.type === "dimensions" && change.dimensions && screenIds.has(change.id)) {
-          next.set(change.id, change.dimensions.height);
-        }
+        if (change.type !== "dimensions" || !change.dimensions || !measuredIds.has(change.id)) continue;
+        const known = (next ?? current).get(change.id);
+        if (known?.width === change.dimensions.width && known.height === change.dimensions.height) continue;
+        (next ??= new Map(current)).set(change.id, change.dimensions);
       }
-      return next.size === current.size && [...next].every(([id, height]) => current.get(id) === height) ? current : next;
+      return next ?? current;
     });
   }, [projectedProject]);
   const flow = useMemo(
@@ -1409,9 +1411,10 @@ function FlowWorkspace() {
   );
   const flowNodes = useMemo(() => flow.nodes.map((node) => ({
     ...node,
-    measured: getInternalNode(node.id)?.measured,
+    // A layout update can render before React Flow commits its current measurements.
+    measured: nodeMeasurements.get(node.id) ?? getInternalNode(node.id)?.measured,
     ...(diskNotice?.nodeIds.has(node.data.projectNode.canonicalId ?? node.id) ? { className: "recently-updated" } : {})
-  })), [diskNotice, flow.nodes, getInternalNode]);
+  })), [diskNotice, flow.nodes, getInternalNode, nodeMeasurements]);
   const selectedOccurrenceNode = selectedOccurrenceId ? selectedViewNode : undefined;
   const occurrenceNodes = selectedOccurrenceNode
     ? projectedProject?.nodes.filter((node) => node.type === "slice" && node.sourcePath === selectedOccurrenceNode.sourcePath) ?? []
