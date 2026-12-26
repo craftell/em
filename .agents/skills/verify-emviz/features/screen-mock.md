@@ -17,4 +17,14 @@ For **simulated CLI HTTPS**, check `mock-cli-https.json` for two reserved hosts,
 
 For Git-ref Diff compatibility, run `pnpm --filter emviz exec vitest run src/git-mock-exclusion.test.ts src/git-native-path.test.ts`. Both model directories must retain the three Screen slices, including the two explicitly referenced by Stories, without materializing either fixture SVG. The path test exercises Windows absolute-path semantics in the native predicate without a Windows device.
 
-A pass does not cover real DNS or HTTPS policy, production image validation, the native folder picker, or acquisition and cancellation in a live session. See [Screen Mock retrieval boundary](../../../../docs/screen-mock-retrieval.md) before connecting an adapter.
+### Isolated CLI local reader
+
+On Linux with `openat2`, a C compiler (`cc`), and `strace`, run:
+
+```sh
+node scripts/verify-screen-mock-local.mjs
+```
+
+The command builds the non-packaged CLI reader in a disposable folder and passes an open descriptor for its private `mocks/` directory. It checks two normal SVG references, one below a subdirectory. For each, check stdout for the exact output byte count and SHA-256, and `openat2` for the approved directory descriptor and kernel restrictions. The script also reports exit status 2, zero bytes, and no subsequent opens when `strace` injects `ENOSYS`, `EINVAL`, or `EPERM` for the same authorized requests. The binary, fixed SVGs, and traces are removed when the script exits. Save stdout outside the checkout if you need evidence.
+
+No boundary escape test is part of this journey. It does not exercise the packaged CLI, production image validation, the native folder picker, real DNS or HTTPS, or acquisition and cancellation in a live session. See [Screen Mock retrieval boundary](../../../../docs/screen-mock-retrieval.md) before connecting an adapter.
