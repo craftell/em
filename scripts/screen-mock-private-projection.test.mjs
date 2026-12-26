@@ -53,6 +53,7 @@ test('private projection does not return model text when it cannot remove a prot
     [`locator: &locator '${privateLocator}'\nscreen: {type: user, mock: *locator}\n`, 'unsupported-mock'],
     [`checkout: &checkout {type: user, mock: '${privateLocator}'}\nscreen: *checkout\n`, 'unsupported-mock'],
     [`screen: {type: user, mock: '${privateLocator}'}\nnotes: 'Latest image: ${privateLocator}'\n`, 'unsupported-mock'],
+    [`screen: {type: user, mock: [&image '${privateLocator}']}\nnotes: *image\n`, 'unsupported-mock'],
     [`screen: {type: user, mock: '${privateLocator}'\n`, 'invalid-yaml'],
     [`screen: {type: user, mock: '${privateLocator}', mock: cart.jpg}\n`, 'invalid-yaml'],
   ];

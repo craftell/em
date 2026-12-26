@@ -19,7 +19,7 @@ function directory(value) {
 // The returned names can be used only with the descriptor for this same approved directory.
 export function bindMockScope({ projectRoot, eventModelDir, approvedDirectory }) {
   if (!directory(projectRoot) || !directory(approvedDirectory) || typeof eventModelDir !== 'string' ||
-      !eventModelDir || eventModelDir.startsWith('/')) return;
+      eventModelDir.startsWith('/')) return;
   const modelParts = eventModelDir.split('/').filter(part => part !== '' && part !== '.');
   if (!modelParts.every(unambiguous)) return;
   const relativeBase = path.join(projectRoot, modelParts.join('/'), 'mocks');
