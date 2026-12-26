@@ -163,7 +163,49 @@ function parseSliceText(slicePath: string, content: string, storyBySlice: Map<st
   };
 }
 
-function parseSlices(projectRoot: string, stories: StoryModel[], sliceGlob: string): SliceModel[] {
+function listedDirectories(root: string, names: ReadonlySet<string>): Partial<fg.FileSystemAdapter> {
+  type Entry = fg.Entry["dirent"];
+  const directories = new Map<string, Map<string, Entry>>();
+  const no = () => false;
+  for (const file of names) {
+    for (let current = file; current !== "."; current = path.posix.dirname(current)) {
+      const parent = path.posix.dirname(current);
+      const name = path.posix.basename(current);
+      let children = directories.get(parent);
+      if (!children) directories.set(parent, children = new Map());
+      if (children.has(name)) break;
+      const directory = current !== file;
+      children.set(name, {
+        name, isDirectory: () => directory, isFile: () => !directory,
+        isBlockDevice: no, isCharacterDevice: no, isFIFO: no, isSocket: no, isSymbolicLink: no
+      });
+    }
+  }
+  function readdirSync(directory: string, options: { withFileTypes: true }): Entry[];
+  function readdirSync(directory: string): string[];
+  function readdirSync(directory: string, options?: { withFileTypes: true }) {
+    const relative = path.relative(root, directory).split(path.sep).join("/") || ".";
+    const children = directories.get(relative);
+    return options ? [...(children?.values() ?? [])] : [...(children?.keys() ?? [])];
+  }
+  const unlisted = () => { throw Object.assign(new Error("Tracked names do not expose file metadata."), { code: "ENOENT" }); };
+  return { readdirSync, lstatSync: unlisted, statSync: unlisted };
+}
+
+export function discoverSlicePaths(
+  root: string,
+  paths: Pick<ModelConfig["paths"], "featuresDir" | "sliceExtension">,
+  names?: ReadonlySet<string>
+): string[] {
+  return fg.sync(path.posix.join(paths.featuresDir, `**/*${paths.sliceExtension}`), {
+    cwd: root,
+    onlyFiles: true,
+    ignore: ["node_modules/**", ".git/**", "dist/**", "build/**"],
+    ...(names ? { fs: listedDirectories(root, names) } : {})
+  });
+}
+
+function parseSlices(projectRoot: string, stories: StoryModel[], discoveredSlices: string[]): SliceModel[] {
   const storyBySlice = new Map<string, StoryModel>();
   for (const story of stories) {
     for (const slicePath of story.slices) {
@@ -172,12 +214,6 @@ function parseSlices(projectRoot: string, stories: StoryModel[], sliceGlob: stri
   }
 
   const storySlices = stories.flatMap((story) => story.slices);
-  const discoveredSlices = fg.sync(sliceGlob, {
-    cwd: projectRoot,
-    onlyFiles: true,
-    ignore: ["node_modules/**", ".git/**", "dist/**", "build/**"]
-  });
-
   const paths = [...new Set([...storySlices, ...discoveredSlices])].sort();
   return paths
     .filter((slicePath) => fs.existsSync(resolveProjectPath(projectRoot, slicePath)))
@@ -198,7 +234,7 @@ export function loadEventModelProject(startDir: string): EventModelProject {
   const eventData = parseEvents(root, config.paths.eventsFile);
   const events = eventData.events;
   const { stories, timelines, modelIssues: featureIssues } = readStorySources(root, config.paths);
-  const slices = parseSlices(root, stories, path.posix.join(config.paths.featuresDir, `**/*${config.paths.sliceExtension}`));
+  const slices = parseSlices(root, stories, discoverSlicePaths(root, config.paths));
   const actorsPath = config.paths.actorsFile ?? path.posix.join(config.paths.eventModelDir, "actors.yaml");
   const absoluteActorsPath = resolveProjectPath(root, actorsPath);
   const actorsContent = fs.existsSync(absoluteActorsPath) ? fs.readFileSync(absoluteActorsPath, "utf8") : undefined;

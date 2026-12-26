@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { parseConfig, readStorySources } from "@emviz/parser";
+import { discoverSlicePaths, parseConfig, readStorySources } from "@emviz/parser";
 
 export function materializeGitRef(ref: string, cwd = process.cwd()): string {
   const list = (...paths: string[]) => execFileSync("git", ["ls-tree", "-r", "-z", "--name-only", ref, "--", ...paths], {
@@ -13,7 +13,7 @@ export function materializeGitRef(ref: string, cwd = process.cwd()): string {
   });
   const localPath = (source: string, label: string) => {
     const normalized = path.posix.normalize(source);
-    if (path.posix.isAbsolute(normalized) || normalized === ".." || normalized.startsWith("../")) {
+    if (path.isAbsolute(source) || path.posix.isAbsolute(normalized) || normalized === ".." || normalized.startsWith("../")) {
       throw new Error(`${label} must stay inside the project directory.`);
     }
     return normalized;
@@ -29,10 +29,9 @@ export function materializeGitRef(ref: string, cwd = process.cwd()): string {
   const knownModelFiles = new Set<string>();
   if (config) {
     const { featuresDir, storiesDir, sliceExtension, eventsFile, actorsFile } = config.paths;
-    for (const [kind, directory] of [["features", featuresDir], ["stories", storiesDir]]) {
+    for (const directory of [featuresDir, storiesDir]) {
       for (const file of list(localPath(directory, "Model directories"))) {
         if (file.endsWith(".yaml") || file.endsWith(sliceExtension)) files.add(file);
-        if (kind === "features" && file.endsWith(sliceExtension)) knownModelFiles.add(file);
       }
     }
     for (const [label, source] of [
@@ -58,9 +57,10 @@ export function materializeGitRef(ref: string, cwd = process.cwd()): string {
     else copy(file);
   }
   if (config && candidates.size) {
-    // An explicitly referenced slice can have an image suffix; only model references can select those blobs.
     const { stories } = readStorySources(tempRoot, config.paths);
-    for (const file of new Set(stories.flatMap((story) => story.slices))) {
+    // Discover on the Git names alone so omitted images are never opened as part of the scan.
+    const discovered = discoverSlicePaths(tempRoot, config.paths, candidates);
+    for (const file of new Set([...discovered, ...stories.flatMap((story) => story.slices)])) {
       if (candidates.has(file)) copy(file);
     }
   }
