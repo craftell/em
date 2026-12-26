@@ -221,11 +221,9 @@ async function runServer(host: string, targetDir?: string, diffState?: DiffServe
   const consultation = targetDir && feedback ? consultationHandler(targetDir, feedback.token) : undefined;
   const fixtureMocks = typeof __EMVIZ_SCREEN_MOCK_FIXTURE__ !== "undefined" && host === "127.0.0.1" &&
     targetDir === __EMVIZ_SCREEN_MOCK_FIXTURE__.project ? fixtureMockTable(__EMVIZ_SCREEN_MOCK_FIXTURE__) : undefined;
-  const currentMocks: CurrentMockProvider | undefined = fixtureMocks ?? (
-    projectScreenMockSource && targetDir && !diffState && host === "127.0.0.1"
-      ? (project, _, signal) => prepareScreenMockTable(project, projectScreenMockSource?.(project.root), signal)
-      : undefined
-  );
+  const projectMocks: CurrentMockProvider | undefined = projectScreenMockSource && targetDir && !diffState && host === "127.0.0.1"
+    ? (project, _, signal) => prepareScreenMockTable(project, projectScreenMockSource?.(project.root), signal)
+    : undefined;
   const token = feedback?.token ?? randomUUID();
   let listeningPort = 0;
   const server = http.createServer((req, res) => {
@@ -253,7 +251,7 @@ async function runServer(host: string, targetDir?: string, diffState?: DiffServe
       sendJson(res, { error: "Invalid session token. Open the complete viewerUrl printed by emviz in this browser." });
       return;
     }
-    if (feedback && await handleFeedback(req, res, feedback, close, currentMocks)) return;
+    if (feedback && await handleFeedback(req, res, feedback, close, fixtureMocks ?? projectMocks)) return;
     if (consultation && await consultation(req, res)) return;
 
     if (req.method !== "GET" && req.method !== "HEAD") { sendText(res, 405, "Method not allowed"); return; }
@@ -304,7 +302,7 @@ async function runServer(host: string, targetDir?: string, diffState?: DiffServe
   const port = await listenWithFallback(server, 5173, host);
   listeningPort = port;
   const url = serverOrigin(host, port) + "/";
-  const viewerUrl = isLoopbackHost(host) ? url : url + "#token=" + encodeURIComponent(token);
+  const viewerUrl = isLoopbackHost(host) && !projectMocks ? url : url + "#token=" + encodeURIComponent(token);
   if (feedback) {
     const ready = { url, viewerUrl, token, consultationToken: consultation?.agentToken, pid: process.pid, next_step: `Run emviz poll --url ${url} --token ${token} --agent <unique-agent-id> in your external agent.` };
     if (process.send) process.send(ready);

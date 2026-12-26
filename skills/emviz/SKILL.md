@@ -369,8 +369,10 @@ Diff never displays or bundles Screen Mocks. An omitted mock has no frame.
 
 Check the running Viewer before promising images. Non-distributed builds can
 supply prepared images through the regular CLI Current session or existing
-folder input, using a memory source. This is not a user-facing mode or proof of
-file access. The packaged CLI and folder import have no image source. A
+folder input, using a memory source. These builds use the CLI's printed Viewer
+URL without editing it. A source that misses its deadline does not prevent using
+the model or add images to exports afterward. This is not a user-facing mode or
+proof of file access. The packaged CLI and folder import have no image source. A
 `screen.mock` declaration does not enable local, absolute-path, or HTTPS
 retrieval and does not change permissions. Keep `screen.url` as the
 independent external link.

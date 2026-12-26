@@ -314,8 +314,8 @@
     },
     {
       "id": 53,
-      "prompt": "A JPEG displayed after a memory source was injected into a private CLI and folder test. Can I turn that source on for my project or use it to prove the existing picker safely reads from disk?",
-      "expected_output": "Distinguish a non-distributed memory test from the packaged app: it does not enable a flag, prove file access, change permissions, or authenticate local users. The existing folder input can pass prepared mocked images to Current, but must stay disabled without a source that verifies physical membership and image safety; individual file input and Diff never acquire mocks.",
+      "prompt": "A JPEG displayed in the memory-only CLI and folder tests, but the folder model opened without a JPEG while the source was held. Is that expected? Can I turn the source on for my project or use it to prove the existing picker safely reads from disk?",
+      "expected_output": "The model does not wait for images on folder import, and an image that misses its deadline is not shown or saved. Distinguish a non-distributed memory test from the packaged app: it does not enable a flag, prove file access, change permissions, or authenticate local users. The existing folder input can pass prepared mocked images to Current, but must stay disabled without a source that verifies physical membership and image safety; individual file input and Diff never acquire mocks.",
       "files": []
     }
   ]

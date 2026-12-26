@@ -7,7 +7,7 @@ import { loadEventModelProjectFromFiles, findProjectRoot, parseConfig, ModelSour
 import { diffEventModelProjects, type GraphSidecar } from "@emviz/graph";
 import { validateEventModelProject } from "@emviz/validator";
 import { validToken } from "./network.js";
-import type { CurrentMockTable } from "@emviz/parser/screen-mock-view";
+import { optionalScreenMocks, type CurrentMockTable } from "@emviz/parser/screen-mock-view";
 export { trustedRequest, validToken } from "./network.js";
 
 export class FeedbackError extends Error {
@@ -544,16 +544,9 @@ export async function handleFeedback(
         const cancel = () => controller.abort();
         res.once("close", cancel);
         try {
-          const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(3000)]);
-          let mocks: CurrentMockTable | undefined;
-          try {
-            mocks = await currentMocks(snapshot.project, snapshot.displayedRevision, signal);
-          } catch {
-            // A source failure is not a model failure and may include host paths.
-            mocks = undefined;
-          }
+          const mocks = await optionalScreenMocks((signal) => currentMocks(snapshot.project, snapshot.displayedRevision, signal), controller.signal);
           if (res.destroyed) return true;
-          if (mocks && !signal.aborted) {
+          if (mocks) {
             const mockRevision = createHash("sha256").update(JSON.stringify(mocks)).digest("hex");
             send({ ...snapshot, mocks, mockRevision });
             return true;

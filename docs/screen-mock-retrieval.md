@@ -6,7 +6,11 @@ The Viewer accepts a prepared image table in a fresh Current session, a Current 
 
 ## CLI and folder connection
 
-The CLI asks its source for a table only on fresh loopback Current requests that already carry the matching Session Token. It sends the table separately from the model and uses a separate image revision, so changing an image would not change the YAML revision or the Agent context. The folder input passes only exact names found in the selected project, using the existing picker. The individual file input never attaches a Mock table. Both entries resolve declared relative references through `paths.event_model_dir/mocks/`, deduplicate by reference, and cap the prepared bytes at 2 MiB per image and 8 MiB per table.
+The CLI asks its source for a table only on fresh loopback Current requests that already carry the matching Session Token. For the private candidate with a source, the CLI's usual Viewer URL carries the Token in its fragment. The loopback URL is unchanged in the packaged CLI. The Token is not local user authentication. The table and its image revision are separate from the model, the YAML revision, and the Agent context.
+
+The existing folder input passes only exact names found in the selected project. The individual file input never attaches a Mock table. Both inputs resolve relative references through `paths.event_model_dir/mocks/`. Equivalent directory spellings such as `./event-model` and `event-model/` use the same key; absolute and parent directory paths do not produce a key. Both inputs deduplicate by reference and cap prepared bytes at 2 MiB per image and 8 MiB per table.
+
+A Current response sends the model without a table if the source does not finish within three seconds. Folder import opens the model without waiting for images, and attaches a table only if it finishes before that deadline for the current selection. Late results do not update the Viewer or enter an export.
 
 A source must establish that each file is authorized and safe before supplying bytes. The CLI does not treat a model root as read permission. The browser's `FileList` does not establish physical directory membership or rule out symlinks. Neither default adapter falls back to reading a file or fetching a URL. The memory-source journey injects JPEG bytes into non-distributed builds without creating image files or calling a native picker. It does not change the YAML declaration contract or enable a runtime switch.
 

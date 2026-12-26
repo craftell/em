@@ -30,7 +30,7 @@ commands:
     produces: [CartUpdated]
 `;
 const files = {
-  '.event-modeling/config.yaml': 'paths:\n  event_model_dir: event-model\n',
+  '.event-modeling/config.yaml': 'paths:\n  event_model_dir: ./event-model\n  events_file: event-model/events.yaml\n  stories_dir: event-model/stories\n',
   'event-model/events.yaml': 'events:\n  CartUpdated:\n    fields: "items: string[]"\n',
   'event-model/stories/checkout.yaml': `name: Checkout\nslices: [${slicePath}]\n`,
   [slicePath]: model,
@@ -72,15 +72,30 @@ async function candidateCli(folder, project, images) {
       builder.onLoad({ filter: /.*/, namespace: 'memory-image-source' }, () => ({ contents: `
         const images = ${JSON.stringify(images)};
         let image = 0;
-        process.on('message', message => { image = message.image; process.send({ image }); });
-        process.channel.unref();
+        const held = new Set();
+        const observe = message => { if (process.connected) process.send(message); };
+        process.on('message', message => {
+          image = message.image;
+          if (image !== -2) for (const release of held) release();
+          observe({ image });
+        });
+        process.channel?.unref();
         export const projectScreenMockSource = root => {
           if (root !== ${JSON.stringify(project)}) return;
-          if (!images[image]) throw new Error('Cannot establish image source for ' + root);
-          return async reference => {
-            process.send({ imageRequest: reference });
+          if (image !== -2 && !images[image]) throw new Error('Cannot establish image source for ' + root);
+          return async (reference, limit, signal) => {
+            const waiting = image === -2;
+            observe({ imageRequest: reference });
             if (reference !== ${JSON.stringify(imagePath)}) return 'missing';
-            return { mime: 'image/jpeg', bytes: Buffer.from(images[image], 'base64') };
+            if (waiting) {
+              await new Promise(resolve => {
+                const release = () => { held.delete(release); resolve(); };
+                held.add(release);
+                signal.addEventListener('abort', () => observe({ aborted: reference }), { once: true });
+              });
+              observe({ released: reference });
+            }
+            return { mime: 'image/jpeg', bytes: Buffer.from(images[waiting ? 0 : image], 'base64') };
           };
         };
       ` }));
@@ -96,19 +111,34 @@ function launch(script, args, cwd, env) {
   const reads = [];
   let output = '';
   let errors = '';
+  let info;
+  function nextMessage(matches) {
+    const deadline = AbortSignal.timeout(6500);
+    return (async () => {
+      for (;;) {
+        const [message] = await once(child, 'message', { signal: deadline });
+        if (matches(message)) return message;
+      }
+    })();
+  }
   child.stderr.on('data', data => { errors += data; });
   child.on('message', (message) => { if (message.imageRequest) reads.push(message.imageRequest); });
   const ready = new Promise((resolve, reject) => {
-    child.on('message', (message) => { if (message.url) resolve(message); });
-    child.stdout.on('data', (data) => {
-      output += data;
-      const url = output.match(/Local:\s+(http:\/\/127\.0\.0\.1:\d+\/)/)?.[1];
-      if (url && args[0] !== 'serve') resolve({ url });
-    });
+    const publish = () => {
+      if (args[0] === 'open') {
+        const line = output.split('\n').slice(0, -1).find(line => line.startsWith('{'));
+        if (line) { info = JSON.parse(line); resolve(info); }
+        return;
+      }
+      const viewerUrl = output.match(/Local:[ \t]+(http:\/\/127\.0\.0\.1:\d+\/[^\s]*)\r?\n/)?.[1];
+      if (viewerUrl && (info || !args.length || args[0] === 'diff')) resolve({ ...info, viewerUrl, url: info?.url ?? viewerUrl });
+    };
+    child.on('message', message => { if (message.url) { info = message; publish(); } });
+    child.stdout.on('data', data => { output += data; publish(); });
     void closed.then(([code]) => reject(new Error(`The CLI stopped before readiness (${code}): ${errors}`)), reject);
     AbortSignal.timeout(8000).addEventListener('abort', () => reject(new Error('The CLI did not become ready')), { once: true });
   });
-  return { reads, ready, async changeImage(image) {
+  return { reads, ready, nextMessage, async changeImage(image) {
     const deadline = AbortSignal.timeout(5000);
     try {
       child.send({ image });
@@ -120,7 +150,12 @@ function launch(script, args, cwd, env) {
       throw new Error('The memory source did not acknowledge the image replacement', { cause: error });
     }
   }, async close() {
-    child.kill('SIGTERM');
+    if (args[0] === 'open' && info?.pid) {
+      try { await api(info, '/api/feedback/close', { body: {} }); }
+      catch (error) { try { process.kill(info.pid, 'SIGTERM'); } catch {} throw error; }
+    } else {
+      child.kill('SIGTERM');
+    }
     const [code, signal] = await closed;
     assert.deepEqual([code, signal], [0, null], 'the candidate CLI did not shut down cleanly');
   } };
@@ -143,12 +178,12 @@ async function viewer(browser, session, outbound) {
     outbound.push(origin);
     return route.abort('blockedbyclient');
   });
-  await page.goto(session.token ? `${session.url}#token=${session.token}` : session.url);
+  await page.goto(session.viewerUrl);
   return page;
 }
 
 async function selectCart(page) {
-  await page.getByRole('textbox', { name: 'Search event model' }).fill('Cart');
+  await page.getByRole('textbox', { name: 'Search event model' }).fill('Cart', { timeout: 5000 });
   await page.getByRole('button', { name: 'Cart screen', exact: true }).click();
   await page.getByRole('heading', { name: 'Cart', exact: true }).waitFor();
 }
@@ -199,7 +234,9 @@ test('candidate CLI supplies memory-only images through Current, not through the
 
     const baseline = launch(join(cliRoot, 'dist/index.js'), ['serve', project], project, env);
     servers.push(baseline);
-    assert.equal(Object.hasOwn(await api(await baseline.ready, '/api/session?view=current'), 'mocks'), false);
+    const standard = await baseline.ready;
+    assert.equal(standard.viewerUrl, standard.url);
+    assert.equal(Object.hasOwn(await api(standard, '/api/session?view=current'), 'mocks'), false);
 
     const script = await candidateCli(scratch, project, images);
     const server = launch(script, ['serve', project], project, env);
@@ -215,7 +252,8 @@ test('candidate CLI supplies memory-only images through Current, not through the
     assert.equal(JSON.stringify(modelResponse).includes(images[0]), false);
     const page = await viewer(browser, session, outgoing);
     await selectCart(page);
-    await waitForImage(page, images[0]);
+    try { await waitForImage(page, images[0]); }
+    catch (error) { await capture(page, 'cli-current-without-mock'); throw error; }
     await capture(page, 'cli-current');
     const html = await save(page);
     assert.equal(html.split(images[0]).length - 1, 1);
@@ -227,6 +265,26 @@ test('candidate CLI supplies memory-only images through Current, not through the
     assert.notEqual(updated.mockRevision, initial.mockRevision);
     await waitForImage(page, images[1]);
     await page.close();
+
+    for (const args of [[project], ['open', project]]) {
+      const launcher = launch(script, args, project, env);
+      servers.push(launcher);
+      const opened = await viewer(browser, await launcher.ready, outgoing);
+      await selectCart(opened);
+      await waitForImage(opened, images[0]);
+      await opened.close();
+    }
+
+    await server.changeImage(-2);
+    const abandoned = server.nextMessage(message => message.aborted === imagePath);
+    const bounded = await api(session, '/api/session?view=current');
+    assert.equal(bounded.revision, initial.revision, 'a held source cannot prevent the Current model response');
+    assert.ok(bounded.project.nodes.some(node => node.type === 'screen' && node.label === 'Cart'));
+    assert.equal(Object.hasOwn(bounded, 'mocks'), false);
+    await abandoned;
+    const released = server.nextMessage(message => message.released === imagePath);
+    await server.changeImage(-1);
+    await released;
 
     const beforeDiff = server.reads.length;
     await server.changeImage(-1);
@@ -275,6 +333,7 @@ test('candidate CLI supplies memory-only images through Current, not through the
     assert.deepEqual(outgoing, []);
     if (evidence) await writeFile(join(evidence, 'cli-observation.json'), JSON.stringify({
       baselineTable: false, currentJpegFrames: 2, exportCopies: 1, currentReferences: [...new Set(server.reads)],
+      launchers: ['serve', 'positional', 'open'], heldSourceAborted: true, heldSourceInResponse: false,
       modelRevisionUnchanged: true, imageRevisionChanged: true, unavailableSourceCalls: 0, staleSourceCalls: 0, agentImageBytes: false,
       sessionAndTurnSourceCalls: 0, gitRefSourceCalls: 0,
       gitRefFrames: 0, gitRefExportCopies: 0, outbound: outgoing,
@@ -335,10 +394,17 @@ test('candidate folder input supplies the selected memory mock without changing 
       plugins: [{ name: 'memory-folder-image-source', enforce: 'pre',
         resolveId(id) { if (id === './screenMockFolderReader') return '\0memory-folder-image-source'; },
         load(id) { if (id === '\0memory-folder-image-source') return `
-          export async function verifySelectedMock(file) {
+          export async function verifySelectedMock(file, limit, signal) {
             if (!globalThis.mockFolderFiles.has(file)) return 'unreadable';
             (globalThis.mockFolderReads ??= []).push(file.webkitRelativePath);
-            return { mime: 'image/jpeg', bytes: new Uint8Array(await file.arrayBuffer()) };
+            const bytes = new Uint8Array(await file.arrayBuffer());
+            if (globalThis.holdMockFolderImage) {
+              await new Promise(resolve => {
+                globalThis.releaseMockFolderImage = resolve;
+                signal.addEventListener('abort', () => { globalThis.mockFolderAborted = true; }, { once: true });
+              });
+            }
+            return { mime: 'image/jpeg', bytes };
           }
         `; },
       }],
@@ -358,6 +424,20 @@ test('candidate folder input supplies the selected memory mock without changing 
     assert.equal(saved.split(bytes).length - 1, 1);
     await capture(folder, 'import-folder');
 
+    const held = await viewer(browser, session, outgoing);
+    await held.evaluate(() => { globalThis.holdMockFolderImage = true; });
+    try { await importModel(held, 'folder', bytes); }
+    catch (error) { await capture(held, 'import-folder-waiting'); throw error; }
+    await held.waitForFunction(() => typeof globalThis.releaseMockFolderImage === 'function');
+    assert.equal(await held.evaluate(() => globalThis.mockFolderAborted), undefined, 'folder import renders before the source deadline');
+    assert.equal(await held.locator('.screen-mock').count(), 0, 'the model is usable with no image result');
+    await capture(held, 'import-folder-without-mock');
+    await held.waitForFunction(() => globalThis.mockFolderAborted, undefined, { timeout: 5000 });
+    await held.evaluate(async () => { globalThis.releaseMockFolderImage(); });
+    const heldExport = await save(held);
+    assert.equal(await held.locator('.screen-mock').count(), 0);
+    assert.equal(heldExport.includes(bytes), false, 'the result arriving after the deadline is never exported');
+
     const explicit = await viewer(browser, session, outgoing);
     await importModel(explicit, 'files', bytes);
     assert.equal(await explicit.locator('.screen-mock').count(), 0);
@@ -365,6 +445,7 @@ test('candidate folder input supplies the selected memory mock without changing 
     assert.deepEqual(outgoing, []);
     if (evidence) await writeFile(join(evidence, 'folder-observation.json'), JSON.stringify({
       standardFrames: 0, selectedImages: reads, currentJpegFrames: 2, exportCopies: 1,
+      heldSourceAborted: true, heldSourceFrames: 0, heldSourceExportCopies: 0,
       importFilesFrames: 0, importFilesSourceCalls: 0, outbound: outgoing,
     }, null, 2));
   } finally {

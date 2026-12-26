@@ -17,9 +17,33 @@ const fileLimit = 2 * 1024 * 1024;
 const totalLimit = 8 * 1024 * 1024;
 
 function mockDirectory(directory: string): string | undefined {
-  if (directory === ".") return "mocks";
-  const candidate = `${directory}/mocks/image.png`;
-  return parseScreenMock({ mock: candidate }).mock.mock === candidate ? `${directory}/mocks` : undefined;
+  if (typeof directory !== "string" || !directory || directory.startsWith("/")) return;
+  // Remove only aliases for the same directory. A parent segment must still be rejected.
+  const prefix = [...directory.split("/").filter((part) => part && part !== "."), "mocks"].join("/");
+  const candidate = `${prefix}/image.png`;
+  return parseScreenMock({ mock: candidate }).mock.mock === candidate ? prefix : undefined;
+}
+
+export async function optionalScreenMocks(
+  prepare: (signal: AbortSignal) => CurrentMockTable | undefined | Promise<CurrentMockTable | undefined>,
+  parentSignal: AbortSignal
+): Promise<CurrentMockTable | undefined> {
+  if (parentSignal.aborted) return;
+  const signal = AbortSignal.any([parentSignal, AbortSignal.timeout(3000)]);
+  let cancel: (() => void) | undefined;
+  const cancelled = new Promise<undefined>((resolve) => {
+    cancel = () => resolve(undefined);
+    signal.addEventListener("abort", cancel, { once: true });
+  });
+  try {
+    const table = await Promise.race([prepare(signal), cancelled]);
+    return signal.aborted ? undefined : table;
+  } catch {
+    // A source failure is not a model failure and may include host paths.
+    return undefined;
+  } finally {
+    if (cancel) signal.removeEventListener("abort", cancel);
+  }
 }
 
 function base64Image(bytes: Uint8Array): string {

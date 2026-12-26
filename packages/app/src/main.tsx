@@ -44,7 +44,7 @@ import { diffListEntries, nodeChangeSections } from "./diffReview";
 import { changedConnections, connectionsAfter, connectionsBefore, feedbackDraftKey, previousNodeFor, resolveSelection, selectionForNode, selectionForOccurrence, updateFeedbackDraft, type FeedbackView, type NodeSelection } from "./feedbackState";
 import type { EventModelProject, FieldFlow, GraphDiff, GraphDiffStatus, ProjectNode, ValidationFinding, ValidationReport } from "./types";
 import { loadEventModelProjectFromFiles, type InMemoryEventModelFile } from "@emviz/parser/browser";
-import { prepareScreenMockTable } from "@emviz/parser/screen-mock-view";
+import { optionalScreenMocks, prepareScreenMockTable } from "@emviz/parser/screen-mock-view";
 import { validateEventModelProject as validateImportedProject } from "@emviz/validator/browser";
 import { verifySelectedMock } from "./screenMockFolderReader";
 import { selectedFolderMocks } from "./screenMockImport";
@@ -1698,13 +1698,11 @@ function FlowWorkspace() {
           name: "Browser Import"
         }
       };
-      const mocks = source ? await prepareScreenMockTable(parserProject, source, signal) : undefined;
-      if (signal.aborted) return;
       setTimelineId(undefined);
       setView("current");
       setSourceMode("local");
       setProject(importedProject);
-      setFolderMocks(mocks ? { project: importedProject, table: mocks } : undefined);
+      setFolderMocks(undefined);
       const baseReport = validateImportedProject(parserProject);
       const extraFindings = sidecarFindings(importedProject);
       setReport({
@@ -1724,6 +1722,10 @@ function FlowWorkspace() {
       setLoadState("ready");
       setImportError(undefined);
       window.setTimeout(() => void fitCanvas({ padding: 0.18, duration: 300 }), 50);
+      if (source) {
+        const table = await optionalScreenMocks((readSignal) => prepareScreenMockTable(parserProject, source, readSignal), signal);
+        if (table && !signal.aborted) setFolderMocks({ project: importedProject, table });
+      }
     }).catch((error) => {
       if (signal.aborted) return;
       setImportError(error instanceof Error ? error.message : String(error));
