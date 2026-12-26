@@ -14,6 +14,76 @@ function someText(root, matches) {
   return visit(root);
 }
 
+function matchLocators(locators) {
+  if (locators.size === 1) {
+    const [locator] = locators;
+    return text => text.includes(locator);
+  }
+
+  // Most trie states have one edge. Index extra edges separately and keep the per-character data compact.
+  let capacity = 1;
+  for (const locator of locators) capacity += locator.length;
+  const unit = new Uint16Array(capacity);
+  const child = new Uint32Array(capacity);
+  const sibling = new Uint32Array(capacity);
+  const suffix = new Uint32Array(capacity);
+  const endsMatch = new Uint8Array(capacity);
+  const extraEdges = new Map();
+  const edgeKey = (state, code) => state * 0x10000 + code;
+  const edge = (state, code) => {
+    const first = child[state];
+    return !first || unit[first] === code ? first : extraEdges.get(edgeKey(state, code)) ?? 0;
+  };
+  let states = 1;
+  for (const locator of locators) {
+    let state = 0;
+    for (let i = 0; i < locator.length; i++) {
+      const code = locator.charCodeAt(i);
+      let next = edge(state, code);
+      if (!next) {
+        next = states++;
+        unit[next] = code;
+        const first = child[state];
+        if (first) {
+          sibling[next] = sibling[first];
+          sibling[first] = next;
+          extraEdges.set(edgeKey(state, code), next);
+        } else child[state] = next;
+      }
+      state = next;
+    }
+    endsMatch[state] = 1;
+  }
+
+  // A failed edge resumes at the longest matching suffix without rereading text (Aho–Corasick).
+  function advance(state, code) {
+    let next = edge(state, code);
+    while (!next && state) {
+      state = suffix[state];
+      next = edge(state, code);
+    }
+    return next;
+  }
+  const queue = new Uint32Array(states);
+  for (let read = 0, write = 1; read < write; read++) {
+    const state = queue[read];
+    for (let next = child[state]; next; next = sibling[next]) {
+      suffix[next] = state ? advance(suffix[state], unit[next]) : 0;
+      endsMatch[next] ||= endsMatch[suffix[next]];
+      queue[write++] = next;
+    }
+  }
+
+  return text => {
+    let state = 0;
+    for (let i = 0; i < text.length; i++) {
+      state = advance(state, text.charCodeAt(i));
+      if (endsMatch[state]) return true;
+    }
+    return false;
+  };
+}
+
 export function projectPrivateMockYaml(text) {
   try {
     const document = parseDocument(text, { prettyErrors: false });
@@ -28,13 +98,18 @@ export function projectPrivateMockYaml(text) {
     const absolute = screen.type !== 'system' && isLinuxAbsoluteMock(reference);
     const { mock: _locator, ...visibleScreen } = screen;
     const visible = { ...model, screen: absolute ? visibleScreen : { ...visibleScreen, mock: null } };
-    if (someText(reference, isProtectedLocator)) {
+    const locators = new Set();
+    someText(reference, value => {
+      if (isProtectedLocator(value)) locators.add(value);
+      return false;
+    });
+    if (locators.size) {
       const authoredScreen = document.get('screen', true);
       const authoredMock = isMap(authoredScreen) && authoredScreen.get('mock', true);
       // A protected locator with an indirect owner may also appear outside screen.mock.
       if (!isMap(authoredScreen) || authoredScreen.anchor ||
           !(isScalar(authoredMock) || isCollection(authoredMock)) || authoredMock.anchor ||
-          someText(reference, locator => isProtectedLocator(locator) && someText(visible, text => text.includes(locator)))) {
+          someText(visible, matchLocators(locators))) {
         return { kind: 'blocked', reason: 'unsupported-mock' };
       }
     }

@@ -54,10 +54,43 @@ test('private projection does not return model text when it cannot remove a prot
     [`checkout: &checkout {type: user, mock: '${privateLocator}'}\nscreen: *checkout\n`, 'unsupported-mock'],
     [`screen: {type: user, mock: '${privateLocator}'}\nnotes: 'Latest image: ${privateLocator}'\n`, 'unsupported-mock'],
     [`screen: {type: user, mock: [&image '${privateLocator}']}\nnotes: *image\n`, 'unsupported-mock'],
+    [`screen: {type: user, mock: ['${privateLocator}', '/images/summary.svg']}\nnotes: 'Design preview (/images/summary.svg)'\n`, 'unsupported-mock'],
+    [`screen: {type: user, mock: ['/design/images/summary.svg', '/images/summary.svg']}\nnotes: {'/design/images/summary.svg-backup': keep}\n`, 'unsupported-mock'],
+    [`screen: {type: user, mock: ['/design/images/summary.svg', '/images/summary.svg']}\nnotes: 'Draft: /design/images/summary.svg'\n`, 'unsupported-mock'],
+    [`screen: {type: user, mock: ['/design/images/summary.svg.rev', '/images/summary.svg']}\nnotes: 'Draft: /design/images/summary.svg'\n`, 'unsupported-mock'],
     [`screen: {type: user, mock: '${privateLocator}'\n`, 'invalid-yaml'],
     [`screen: {type: user, mock: '${privateLocator}', mock: cart.jpg}\n`, 'invalid-yaml'],
   ];
   for (const [declaration, reason] of cases) {
     assert.deepEqual(projectPrivateMockYaml(source + declaration), { kind: 'blocked', reason });
   }
+});
+
+// The invalid declaration must not make Feedback visit each model string once per protected locator.
+test('more protected locators do not increase visits to visible model data', t => {
+  const entries = Object.entries;
+  let visits = 0;
+  t.mock.method(Object, 'entries', record => {
+    if (record?.slice === 'Cart' && record?.screen?.mock === null) visits++;
+    return entries(record);
+  });
+  const descriptions = [
+    '  - Draft reference /work/Design/Checkout mocks/revision-draft.svg awaits feedback.',
+    ...Array.from({ length: 199 }, (_, index) => `  - Cart design review ${index + 1} awaits feedback.`),
+  ];
+  const locators = Array.from({ length: 256 }, (_, index) => `/work/Design/Checkout mocks/revision-${index + 1}.svg`);
+  const model = count => `${source}notes:\n${descriptions.join('\n')}\nscreen:\n  type: user\n  mock:\n${locators.slice(0, count).map(path => `    - '${path}'`).join('\n')}\n`;
+  const visitCounts = [1, 32, 256].map(count => {
+    const yaml = model(count);
+    assert.ok(Buffer.byteLength(yaml) < 8 * 1024 * 1024);
+    visits = 0;
+    const result = projectPrivateMockYaml(yaml);
+    const observed = visits;
+    assert.equal(result.kind, 'model');
+    assert.equal(result.privateReference, undefined);
+    assert.deepEqual(parse(result.modelText), { ...parse(source), notes: descriptions.map(line => line.slice(4)), screen: { type: 'user', mock: null } });
+    return observed;
+  });
+  t.diagnostic(`Visible model visits at 1, 32 and 256 protected locators: ${visitCounts.join(', ')}`);
+  assert.deepEqual(visitCounts, [1, 1, 1]);
 });
