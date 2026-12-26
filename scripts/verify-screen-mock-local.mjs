@@ -5,6 +5,7 @@ import { closeSync, constants, mkdirSync, mkdtempSync, openSync, readFileSync, r
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkReaderOpens, openCalls, unavailableErrors } from './screen-mock-reader-trace.mjs';
 
 assert.equal(process.platform, 'linux', 'The isolated proof needs Linux and openat2.');
 const root = mkdtempSync(join(process.env.EMVIZ_TEMP_DIR ?? tmpdir(), 'emviz-local-mock-'));
@@ -30,36 +31,13 @@ function traceRead(directory, reference, lookupError) {
   const traceFile = join(root, 'trace.log');
   const inject = lookupError ? ['-e', `inject=openat2:error=${lookupError}`] : [];
   const result = launch('strace', [
-    '-qq', '-y', '-o', traceFile, '-e', 'trace=open,openat,openat2,creat,open_by_handle_at',
+    '-qq', '-y', '-o', traceFile, '-e', `trace=${openCalls}`,
     ...inject, binary, reference,
   ], { cwd: root, stdio: ['ignore', 'pipe', 'pipe', directory] });
   const trace = readFileSync(traceFile, 'utf8').split('\n').filter(Boolean);
-  const [lookup, descriptorDir, reopen] = trace;
-  assert.ok(lookup?.startsWith(`openat2(3<${mocks}>, "${reference}", `),
-    'The first open must be the constrained lookup at the approved root descriptor.');
-  const resolve = /resolve=([^,}]+)/.exec(lookup)?.[1];
-  assert.deepEqual(new Set(resolve?.split('|')), new Set(['RESOLVE_BENEATH', 'RESOLVE_NO_SYMLINKS', 'RESOLVE_NO_XDEV']),
-    'The kernel constrains the lookup.');
-
-  if (lookupError) {
-    assert.match(lookup, new RegExp(` = -1 ${lookupError} .*\\(INJECTED\\)$`));
-    assert.equal(trace.length, 1, 'An unavailable lookup must be the only open attempt.');
-  } else {
-    assert.equal(trace.length, 3, 'Only the constrained lookup and its procfs reopen may open files.');
-    const selected = openedDescriptor(lookup);
-    assert.equal(selected?.[2], `${mocks}/${reference}`, 'The constrained lookup selected the approved image.');
-    assert.match(descriptorDir, /^(?:open\(|openat\(AT_FDCWD(?:<[^>]+>)?, )"\/proc\/self\/fd", /);
-    const proc = openedDescriptor(descriptorDir);
-    assert.match(proc?.[2] ?? '', /^\/proc\/\d+\/fd$/);
-    assert.ok(reopen.startsWith(`openat(${proc[1]}<${proc[2]}>, "${selected[1]}", `),
-      'The reader must reopen the image by its selected descriptor, not its model path.');
-    assert.equal(openedDescriptor(reopen)?.[2], selected[2], 'The reopened descriptor refers to the same image.');
-  }
+  checkReaderOpens(trace, mocks, reference, lookupError);
+  if (lookupError) assert.ok(trace[0].endsWith(' (INJECTED)'));
   return { result, opens: trace.map(line => line.replaceAll(root, '[fixture]').replace(/\/proc\/\d+\/fd/g, '/proc/[reader]/fd')) };
-}
-
-function openedDescriptor(line) {
-  return /\) = (\d+)<([^>]+)>$/.exec(line);
 }
 
 try {
@@ -71,7 +49,7 @@ try {
   const directory = openSync(mocks, constants.O_RDONLY | constants.O_DIRECTORY);
   try {
     for (const [reference, image] of examples) {
-      for (const lookupError of ['ENOSYS', 'EINVAL', 'EPERM', undefined]) {
+      for (const lookupError of [...unavailableErrors, undefined]) {
         const { result, opens } = traceRead(directory, reference, lookupError);
         const observed = { reference, lookupError, status: result.status, bytes: result.stdout.length, opens };
         if (lookupError) {

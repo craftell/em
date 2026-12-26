@@ -57,12 +57,12 @@ The folder check sends virtual files to **Import folder**. Both inputs exercise 
 
 ### One disposable JPEG through isolated CLI Current
 
-Use this separate journey to observe a disk image through Linux's constrained Reader and the CLI's shared Current image table. It needs the compiler, `strace`, and `openat2` from the isolated Reader journey. To check setup before an authorized read, build and run with `EMVIZ_DISPOSABLE_JPEG_PREPARE=1`; that mode generates the JPEG only in memory and builds the private CLI without launching it.
+Use this separate journey to observe a disk image through Linux's constrained Reader and the CLI's shared Current image table. It needs the compiler, `strace`, and `openat2` from the isolated Reader journey. After `pnpm build`, run `node --test packages/app/tests/screen-mock-disposable-jpeg.browser.mjs` to prepare without a disk image or a running CLI. Only use the following mode for an authorized live read:
 
 ```sh
-pnpm build
-EMVIZ_TEMP_DIR=/path/to/scratch EMVIZ_EVIDENCE_DIR=/path/outside/the/checkout \
+EMVIZ_DISPOSABLE_JPEG_LIVE=1 EMVIZ_TEMP_DIR=/path/to/scratch \
+  EMVIZ_EVIDENCE_DIR=/path/outside/the/checkout \
   node --test packages/app/tests/screen-mock-disposable-jpeg.browser.mjs
 ```
 
-The private build admits only the generated `Checkout/event-model/mocks/cart.jpg`. Check `observation.json` for each constrained lookup and matching descriptor reopen, two visible JPEG frames, and one copy in the entire Export download. Check `current.png` and `offline.png` for Cart on the Canvas and in Details. The offline screenshot is taken after stopping the CLI and deleting the JPEG; no outbound HTTP request should be attempted. The run removes its model, build, original image and download. It does not enable package retrieval or check general image validation, other files or operating systems, Diff, or the native picker.
+The private build admits only the generated `Checkout/event-model/mocks/cart.jpg`. Read `reader-observation.json` even if the Viewer fails: it records exit status and redacted opens, distinguishes an unavailable OS lookup from an unconfirmed Reader launch, and survives scratch cleanup. A successful run shows a constrained lookup and matching descriptor reopen for each attempt, two visible frames and one whole-HTML copy in `observation.json`. Check Cart in `current.png` and `offline.png`. The offline screenshot is taken after the owned CLI exits and the JPEG is deleted; no outbound HTTP request should be attempted. If the CLI ignores SIGTERM, the journey forces that owned process to exit before cleanup; that run is not a pass. The journey does not enable package retrieval or check general image validation, other files or operating systems, Diff, or the native picker.

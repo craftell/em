@@ -9,12 +9,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
+import { finishDisposableRun, liveEvidenceDirectory, preserveReaderReport, readReaderAttempts, stopOwnedCli } from './fixtures/screen-mock-disposable-jpeg-run.mjs';
 
 const cli = fileURLToPath(new URL('../../cli/', import.meta.url));
 const source = fileURLToPath(new URL('./fixtures/screen-mock-disposable-jpeg-source.mjs', import.meta.url));
 const { build } = createRequire(join(cli, 'package.json'))('esbuild');
-const evidence = process.env.EMVIZ_EVIDENCE_DIR;
-const prepareOnly = process.env.EMVIZ_DISPOSABLE_JPEG_PREPARE === '1';
+const evidence = liveEvidenceDirectory(process.env);
 const slice = 'event-model/features/cart/cart.slice.yaml';
 const viewport = { width: 1440, height: 900 };
 
@@ -96,12 +96,9 @@ function serve(entry, project, scratch, home) {
     const deadline = AbortSignal.timeout(8000);
     deadline.addEventListener('abort', () => reject(deadline.reason), { once: true });
   });
-  let stopped = false;
-  return { ready, async close() {
-    if (stopped) return;
-    stopped = true;
-    child.kill('SIGTERM');
-    assert.deepEqual(await closed, [0, null], 'the owned CLI must exit before the download is reopened');
+  let stopping;
+  return { ready, close() {
+    return stopping ??= stopOwnedCli(child, closed);
   } };
 }
 
@@ -121,30 +118,8 @@ async function display(page, base64) {
   assert.equal(await page.locator(mock).count(), 2);
 }
 
-async function inspectOpens(fixture, scratch) {
-  const opens = (await readFile(fixture.trace, 'utf8')).trim().split('\n');
-  assert.ok(opens.length >= 3 && opens.length % 3 === 0, 'the reader must open only the fixture and its procfs descriptor directory');
-  const opened = line => /\) = (\d+)<([^>]+)>$/.exec(line);
-  for (let i = 0; i < opens.length; i += 3) {
-    const [lookup, dir, reopen] = opens.slice(i, i + 3);
-    assert.ok(lookup.startsWith(`openat2(3<${fixture.mocks}>, "cart.jpg", `),
-      'the reader selects the fixture through the approved directory descriptor');
-    assert.ok(/flags=([^,}]+)/.exec(lookup)?.[1].split('|').includes('O_PATH'), 'select an inode without reading it');
-    assert.deepEqual(new Set(/resolve=([^,}]+)/.exec(lookup)?.[1].split('|')),
-      new Set(['RESOLVE_BENEATH', 'RESOLVE_NO_SYMLINKS', 'RESOLVE_NO_XDEV']));
-    const selected = opened(lookup);
-    assert.equal(selected?.[2], join(fixture.mocks, 'cart.jpg'));
-    assert.match(dir, /^(?:open\(|openat\(AT_FDCWD(?:<[^>]+>)?, )"\/proc\/self\/fd", /);
-    const proc = opened(dir);
-    assert.match(proc?.[2] ?? '', /^\/proc\/\d+\/fd$/);
-    assert.ok(reopen.startsWith(`openat(${proc[1]}<${proc[2]}>, "${selected[1]}", `), 'only reopen the selected inode');
-    assert.equal(opened(reopen)?.[2], selected[2]);
-  }
-  return opens.map(line => line.replaceAll(scratch, '[fixture]').replace(/\/proc\/\d+\/fd/g, '/proc/[reader]/fd'));
-}
-
-test(prepareOnly ? 'prepare the isolated JPEG CLI without writing or reading an image file' :
-  'the isolated CLI opens its single generated JPEG and restores it from the saved Current view', { timeout: 45_000 }, async () => {
+test(evidence ? 'the isolated CLI opens its single generated JPEG and restores it from the saved Current view' :
+  'prepare the isolated JPEG CLI without writing or reading an image file', { timeout: 45_000 }, async () => {
   assert.equal(process.platform, 'linux');
   const scratch = await mkdtemp(join(await realpath(process.env.EMVIZ_TEMP_DIR ?? tmpdir()), 'emviz-disposable-jpeg-'));
   const project = join(scratch, 'Checkout');
@@ -153,16 +128,21 @@ test(prepareOnly ? 'prepare the isolated JPEG CLI without writing or reading an 
   const home = join(scratch, 'home');
   let browser;
   let server;
+  let fixture;
+  let readerAttempts;
+  let shutdown;
   try {
+    if (evidence) await mkdir(evidence, { recursive: true });
     browser = await chromium.launch();
     const base64 = await generateJpeg(browser);
     const bytes = Buffer.from(base64, 'base64');
     const sha256 = createHash('sha256').update(bytes).digest('hex');
-    const fixture = { project, mocks, sha256, reader: join(scratch, 'reader'), trace: join(scratch, 'reader.trace') };
+    fixture = { project, mocks, sha256, reader: join(scratch, 'reader') };
     const entry = await buildFixture(scratch, fixture);
-    if (prepareOnly) return;
-
-    if (evidence) await mkdir(evidence, { recursive: true });
+    if (!evidence) {
+      await assert.rejects(stat(file), { code: 'ENOENT' });
+      return;
+    }
     await mkdir(home);
     await seed(project);
     await mkdir(mocks);
@@ -186,7 +166,7 @@ test(prepareOnly ? 'prepare the isolated JPEG CLI without writing or reading an 
     }
 
     const current = await openPage(url.href, false);
-    if (evidence) await current.screenshot({ path: join(evidence, 'current.png'), animations: 'disabled' });
+    await current.screenshot({ path: join(evidence, 'current.png'), animations: 'disabled' });
     await current.getByRole('button', { name: 'Open menu', exact: true }).click();
     const download = current.waitForEvent('download');
     await current.getByRole('menuitem', { name: /Export/ }).click();
@@ -197,23 +177,30 @@ test(prepareOnly ? 'prepare the isolated JPEG CLI without writing or reading an 
     assert.equal(copies, 1, 'the entire HTML contains one copy of the JPEG');
     assert.ok(!html.includes(scratch) && !html.includes(token), 'the export must not contain the host path or token');
     await current.context().close();
-    await server.close();
-    const opens = await inspectOpens(fixture, scratch);
+    shutdown = await server.close();
+    assert.deepEqual(shutdown, { forced: false, exit: [0, null] }, 'the owned CLI must exit cleanly before the download is reopened');
+    readerAttempts = await readReaderAttempts(scratch, fixture);
+    assert.ok(readerAttempts.length && readerAttempts.every(attempt => attempt.outcome === 'read'),
+      'every Reader invocation used only the constrained lookup and streamed the fixed JPEG');
     await rm(file);
     await assert.rejects(stat(file), { code: 'ENOENT' });
     const offline = await openPage(pathToFileURL(saved).href, true);
-    if (evidence) await offline.screenshot({ path: join(evidence, 'offline.png'), animations: 'disabled' });
+    await offline.screenshot({ path: join(evidence, 'offline.png'), animations: 'disabled' });
     await offline.context().close();
     assert.deepEqual(outbound, []);
-    if (evidence) await writeFile(join(evidence, 'observation.json'), JSON.stringify({
-      image: 'Checkout/event-model/mocks/cart.jpg', bytes: bytes.length, sha256, opens, currentFrames: 2,
+    await writeFile(join(evidence, 'observation.json'), JSON.stringify({
+      image: 'Checkout/event-model/mocks/cart.jpg', bytes: bytes.length, sha256, readerAttempts: readerAttempts.length, currentFrames: 2,
       copies, serverStopped: true, sourceRemoved: true, offlineFrames: 2, outbound,
     }, null, 2) + '\n');
   } finally {
-    try { await server?.close(); }
-    finally {
-      try { await browser?.close(); }
-      finally { await rm(scratch, { recursive: true }); }
-    }
+    await finishDisposableRun({
+      stop: async () => { if (server) shutdown = await server.close(); },
+      preserve: async () => {
+        if (!evidence || !fixture) return;
+        await preserveReaderReport(evidence, scratch, fixture, shutdown, readerAttempts);
+      },
+      close: async () => { await browser?.close(); },
+      remove: () => rm(scratch, { recursive: true }),
+    });
   }
 });
