@@ -54,7 +54,7 @@ A separate YAML projection leaves the original source available for revision and
 
 The private verifier uses bounded pipe input with explicit PNG or JPEG decoding and an XML policy for static, self-contained SVG. The SVG subset accepts common geometry, text, and internal paint references; it rejects DTDs, processing instructions, external resources, embedded content, and unrecognized elements or attributes. Unsupported formats and unavailable decoders do not produce an image. An accepted image retains its original bytes. The private Current preparer shares verified entries under opaque keys and does not include the grant or source names in the table.
 
-The candidate modules are not in the distributed package or activated by the normal CLI. The memory checks do not show directory-handle acquisition, actual local reads, the HTTP or browser handoff, saved HTML, or physical filesystem containment. Stdin input alone does not guarantee network isolation; the separate trace records whether the exercised processes attempted socket connections.
+The candidate composes with the existing Feedback session and Current request handler. The private session keeps the original YAML for revision matching and uses projected model text for the Viewer, the session baseline, and captured Agent context. The handler tests use simulated HTTP requests and responses, not a running server. They do not cover starting the private CLI, Git-ref Diff, the browser, saved HTML, directory-handle acquisition, or physical containment. The normal CLI does not instantiate the candidate. Stdin input alone does not guarantee network isolation; the separate trace records whether the exercised processes attempted socket connections.
 
 ## Requirements before connecting any reader
 

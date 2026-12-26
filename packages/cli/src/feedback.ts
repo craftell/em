@@ -18,9 +18,31 @@ type Snapshot = {
   project: EventModelProject;
   revision: string;
   files: Map<string, string>;
+  modelFiles?: Map<string, string>;
+  privateMockReferences?: Map<string, string>;
   graphSidecar: GraphSidecar | undefined;
   validation: ReturnType<typeof validateEventModelProject>;
 };
+
+type YamlProjection = (content: string) =>
+  { kind: "model"; modelText: string; privateReference?: string } | { kind: "blocked" };
+
+function projectModelFiles(files: Map<string, string>, projection?: YamlProjection) {
+  if (!projection) return;
+  const modelFiles = new Map<string, string>();
+  const privateMockReferences = new Map<string, string>();
+  for (const [name, content] of files) {
+    if (name === ".event-modeling/config.yaml" || name === ".event-modeling/graph.json") {
+      modelFiles.set(name, content);
+      continue;
+    }
+    const projected = projection(content);
+    if (projected.kind === "blocked") throw new FeedbackError(422, "A model source could not be projected safely.");
+    modelFiles.set(name, projected.modelText);
+    if (projected.privateReference) privateMockReferences.set(name, projected.privateReference);
+  }
+  return { modelFiles, privateMockReferences };
+}
 
 export type FeedbackItem = Readonly<{
   id: string;
@@ -124,7 +146,7 @@ function parseFiles(root: string, files: Map<string, string>, config: ModelConfi
   })), { root });
 }
 
-export function readSnapshot(target: string): Snapshot {
+export function readSnapshot(target: string, projection?: YamlProjection): Snapshot {
   const root = findProjectRoot(target);
   const files = new Map<string, string>();
   let bytes = 0;
@@ -162,13 +184,14 @@ export function readSnapshot(target: string): Snapshot {
   walk(config.paths.storiesDir, false, ".yaml");
   walk(config.paths.featuresDir, true, config.paths.sliceExtension);
   walk(config.paths.featuresDir, true, ".feature.yaml");
-  const preliminary = parseFiles(root, files, config);
+  const preliminary = parseFiles(root, projectModelFiles(files, projection)?.modelFiles ?? files, config);
   for (const source of preliminary.stories.flatMap((story) => story.slices)) {
     const key = sourceKey(root, source);
     if (sourceExists(root, key)) read(key);
   }
   if (sourceExists(root, ".event-modeling/graph.json")) read(".event-modeling/graph.json");
-  const project = parseFiles(root, files, config);
+  const projected = projectModelFiles(files, projection);
+  const project = parseFiles(root, projected?.modelFiles ?? files, config);
   const sidecarText = files.get(".event-modeling/graph.json");
   const graphSidecar = sidecarText === undefined ? undefined : JSON.parse(sidecarText) as GraphSidecar;
   if (graphSidecar !== undefined && (
@@ -184,10 +207,10 @@ export function readSnapshot(target: string): Snapshot {
     if (fs.statSync(actual).size > 8 * 1024 * 1024 || fs.readFileSync(actual, "utf8") !== content) throw new FeedbackError(409, "Model changed while reading. Try again.");
     hash.update(JSON.stringify([source, content]));
   }
-  return { project, revision: hash.digest("hex"), files, graphSidecar, validation };
+  return { project, revision: hash.digest("hex"), files, ...projected, graphSidecar, validation };
 }
 
-function gitBaseline(snapshot: Snapshot): { project: EventModelProject; label: string; kind: "git" | "startup" } {
+function gitBaseline(snapshot: Snapshot, projection?: YamlProjection): { project: EventModelProject; label: string; kind: "git" | "startup" } {
   const root = snapshot.project.root;
   try {
     const git = (args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8", maxBuffer: 8 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
@@ -220,11 +243,13 @@ function gitBaseline(snapshot: Snapshot): { project: EventModelProject; label: s
       const isSlice = !ignored && (config.paths.featuresDir === "" || key.startsWith(config.paths.featuresDir + "/")) && (key.endsWith(config.paths.sliceExtension) || key.endsWith(".feature.yaml"));
       if (isStory || isSlice) read(key);
     }
-    const preliminary = parseFiles(root, files, config);
+    const preliminary = parseFiles(root, projectModelFiles(files, projection)?.modelFiles ?? files, config);
     for (const source of preliminary.stories.flatMap((story) => story.slices)) read(source);
-    return { project: parseFiles(root, files, config), label: commit, kind: "git" };
+    return { project: parseFiles(root, projectModelFiles(files, projection)?.modelFiles ?? files, config), label: commit, kind: "git" };
   } catch (error) {
-    return { project: structuredClone(snapshot.project), label: "Startup snapshot (Git baseline unavailable: " + (error instanceof Error ? error.message.split("\n")[0] : "unknown error") + ")", kind: "startup" };
+    const label = projection ? "Startup snapshot (Git baseline unavailable)" :
+      "Startup snapshot (Git baseline unavailable: " + (error instanceof Error ? error.message.split("\n")[0] : "unknown error") + ")";
+    return { project: structuredClone(snapshot.project), label, kind: "startup" };
   }
 }
 
@@ -276,7 +301,7 @@ function captureNode(snapshot: Snapshot, nodeId: string) {
   const node = snapshot.project.nodes.find((item) => item.id === nodeId);
   if (!node) throw new FeedbackError(409, "This element is no longer in the current model.");
   const reference = "em://" + (snapshot.graphSidecar?.model.id ?? "event_model") + "/" + nodeId;
-  const yaml = (node.sourcePath && snapshot.files.get(node.sourcePath)) || node.raw || node.fields || node.description || node.label;
+  const yaml = (node.sourcePath && (snapshot.modelFiles ?? snapshot.files).get(node.sourcePath)) || node.raw || node.fields || node.description || node.label;
   if (yaml.length > 64000) throw new FeedbackError(413, "Selected source exceeds 64000 characters.");
   const related = snapshot.project.edges.filter((edge) => edge.source === nodeId || edge.target === nodeId);
   const context = JSON.stringify({ node, validationFindings: snapshot.validation.findings.filter((finding) => finding.nodeId === nodeId || finding.path === node.sourcePath), connections: related.map((edge) => ({ ...edge, sourceNode: snapshot.project.nodes.find((item) => item.id === edge.source), targetNode: snapshot.project.nodes.find((item) => item.id === edge.target) })) });
@@ -308,18 +333,22 @@ export class FeedbackSession {
   private polling = false;
   private generation = 0;
 
-  constructor(private target: string) {
-    this.current = readSnapshot(target);
-    this.baseline = gitBaseline(this.current);
+  constructor(private target: string, private projection?: YamlProjection) {
+    this.current = readSnapshot(target, projection);
+    this.baseline = gitBaseline(this.current, projection);
+  }
+
+  currentPrivateMockReferences(revision: string): ReadonlyMap<string, string> | undefined {
+    if (!this.error && this.current.revision === revision) return this.current.privateMockReferences;
   }
 
   refresh(): Snapshot {
     try {
-      this.current = readSnapshot(this.target);
+      this.current = readSnapshot(this.target, this.projection);
       this.error = undefined;
       return this.current;
     } catch (error) {
-      this.error = {
+      this.error = this.projection ? { message: "The model could not be projected safely." } : {
         message: error instanceof Error ? error.message : String(error),
         source: error instanceof ModelSourceError ? { path: error.sourcePath, line: error.line, column: error.column } : undefined
       };

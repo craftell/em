@@ -61,10 +61,10 @@ On Linux with Node, FFmpeg, Python with Expat, and `prlimit`, run the private ca
 
 ```sh
 node --test scripts/screen-mock-private-{scope,projection,reader}.test.mjs
-node --test packages/cli/private/screen-mock-{image,current}.test.mjs
+node --test packages/cli/private/screen-mock-{image,current,handler}.test.mjs
 ```
 
-The first command checks folder-relative names, YAML projection, and operator-handle identity and lifetime with a memory transport. The second checks decoding PNG and JPEG, static SVG validation, exact prepared bytes, opaque image keys, duplicate references, the table budget, and cancellation. The images are generated and passed through pipes or buffers; the tests do not run the native Reader or start the Viewer. To observe whether the exercised processes attempted connections, optionally trace the second command with `strace -f -qq -e trace=%network` and keep the trace outside the checkout. Distinguish local socket pairs used for child-process pipes from network connections. Neither command checks the physical Reader boundary, the Viewer or saved HTML, or a live transport.
+The first command checks folder-relative names, YAML projection, and operator-handle identity and lifetime with a memory transport. The second checks decoding PNG and JPEG, static SVG validation, exact prepared bytes, opaque image keys, duplicate references, the table budget, and cancellation. The handler test uses disposable model YAML and simulated HTTP messages. It checks that the existing Current handler calls the provider only for a fresh, matching-token Current and never exposes the private locator in Current, stale, Session Diff, Turn Diff, or captured Agent context. The tests pass images through pipes or buffers; they do not run the native Reader, an HTTP listener, or the Viewer. To observe whether the exercised processes attempted connections, optionally trace the second command with `strace -f -qq -e trace=%network` and keep the trace outside the checkout. Distinguish local socket pairs used for child-process pipes from network connections. Neither command checks the physical Reader boundary, the Viewer or saved HTML, or a live transport.
 
 ### One disposable JPEG through isolated CLI Current
 
