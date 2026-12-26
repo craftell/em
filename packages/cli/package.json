@@ -25,6 +25,7 @@
   "types": "dist/index.d.ts",
   "files": [
     "dist",
+    "!dist/screenMockLocalFixture.d.ts*",
     "README.md"
   ],
   "engines": {

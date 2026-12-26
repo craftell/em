@@ -11,7 +11,7 @@ The journey opens the two occurrences of the Cart Screen in **Current**, selects
 
 For **Diff**, the journey opens a fixture with the same prepared SVG table as Current, selects the changed Screen, inspects the old version, exports, and opens the saved result offline. Even with the table present at load, the image frame and bytes are absent. Check the Current and Diff captures, their offline counterparts, and `viewer-after.json`.
 
-For the **Session diff** switch, a test-only build supplies a prepared Current image table while the unmodified Viewer controls use intercepted session responses. Select the Cart Screen, choose **Agent → Session diff**, and use **Open menu → Export** both while the response is pending and after the Diff list appears. Check `mock-view-switch.json` for zero frames, bundled mocks, and outbound attempts. This does not exercise a production acquisition lifecycle.
+For the **Session diff** switch, an intercepted Current session response supplies a prepared table to an isolated Viewer build. Select the Cart Screen, choose **Agent → Session diff**, and use **Open menu → Export** both while the response is pending and after the Diff list appears. Check `mock-view-switch.json` for zero frames, bundled mocks, and outbound attempts. This does not exercise a production acquisition lifecycle.
 
 For **simulated CLI HTTPS**, check `mock-cli-https.json` for two reserved hosts, a selected endpoint per host, a GET bound to the original TLS name without credentials or redirects, and `verified` before Viewer import. Each Current shows the PNG twice on Canvas and once in Details, embeds one copy, and decodes all three images offline. Diff and export start no mock acquisition.
 
@@ -28,3 +28,18 @@ node scripts/verify-screen-mock-local.mjs
 The command statically links the non-packaged reader in a disposable folder so the trace contains no loader opens. It passes an open descriptor for the fixture's private `mocks/` directory and checks two normal SVG references, one below a subdirectory. Each success reports exact bytes and the complete open trace: constrained `openat2`, the procfs descriptor directory, and a reopen of the descriptor returned by `openat2`. Each `ENOSYS`, `EINVAL`, or `EPERM` injected for the same references must leave only the failed lookup in the trace, with exit status 2 and no bytes. The command removes the binary, fixed SVGs, and trace on exit. Save stdout outside the checkout if you need evidence.
 
 No boundary escape test is part of this journey. It does not exercise the packaged CLI, production image validation, the native folder picker, real DNS or HTTPS, or acquisition and cancellation in a live session. See [Screen Mock retrieval boundary](../../../../docs/screen-mock-retrieval.md) before connecting an adapter.
+
+### Isolated regular CLI Current, Diff, and offline export
+
+On the same Linux setup, run the regular build, then the isolated browser journey:
+
+```sh
+pnpm build
+EMVIZ_EVIDENCE_DIR=/path/outside/the/checkout node --test packages/app/tests/screen-mock-cli.browser.mjs
+```
+
+The journey starts the built CLI against a disposable Checkout project and checks that it does not show a mock or supply one in its Current session response. It then builds another copy of the same entry points with a fixture bound to the disposable project. No runtime flag enables the reader in the distributed build. Do not switch the fixture to a user project.
+
+Select **Cart** and check that the exact fixed SVG decodes in Canvas and Details. Export from the regular controls and check that only one copy of the image is embedded. Apply an edit with the direct, local Agent protocol, then open and export **Session diff**, **Turn diff**, and **Git-ref Diff**. Check the responses, frames, and HTML for zero images. Read the actual `openat2` trace and Git command trace for no image acquisition on the comparison paths. Finally stop both CLI servers, move the fixture image directory, and reopen the Current download in an offline Chromium context. Both images must decode without a new image read or HTTP request.
+
+With `EMVIZ_EVIDENCE_DIR`, the run keeps `observation.json`, screenshots, and matching ARIA snapshots outside the checkout. It removes the disposable model, Git repository, privately compiled builds, traces, and download files. This does not cover production file authority, arbitrary SVG validation, the browser folder picker, HTTPS, other operating systems, or every acquisition timing.

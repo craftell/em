@@ -523,7 +523,18 @@ export async function readJson(req: IncomingMessage, maxBytes = 32768): Promise<
   } catch { throw new FeedbackError(400, "Expected a JSON object."); }
 }
 
-export async function handleFeedback(req: IncomingMessage, res: ServerResponse, session: FeedbackSession, close: () => void): Promise<boolean> {
+export type FixtureMockTable = {
+  bindings: Record<string, string>;
+  entries: Record<string,
+    { status: "ready"; mime: "image/svg+xml"; base64: string } |
+    { status: "unavailable"; reason: "unreadable" | "invalid-image" }
+  >;
+};
+
+export async function handleFeedback(
+  req: IncomingMessage, res: ServerResponse, session: FeedbackSession, close: () => void,
+  currentMocks?: (project: EventModelProject, revision: string) => FixtureMockTable | undefined
+): Promise<boolean> {
   const url = new URL(req.url ?? "/", "http://localhost");
   if (url.pathname !== "/api/session" && !url.pathname.startsWith("/api/feedback/")) return false;
   const send = (value: unknown) => { res.setHeader("content-type", "application/json; charset=utf-8"); res.setHeader("cache-control", "no-store"); res.end(JSON.stringify(value)); };
@@ -531,7 +542,10 @@ export async function handleFeedback(req: IncomingMessage, res: ServerResponse, 
     if (url.pathname === "/api/session" && req.method === "GET") {
       const view = url.searchParams.get("view") ?? "current";
       if (!["current", "session", "turn"].includes(view)) throw new FeedbackError(400, "Unknown view.");
-      send(session.snapshot(view));
+      const snapshot = session.snapshot(view);
+      const mocks = currentMocks && view === "current" && !snapshot.stale && validToken(req, session.token)
+        ? currentMocks(snapshot.project, snapshot.displayedRevision) : undefined;
+      send(mocks ? { ...snapshot, mocks } : snapshot);
       return true;
     }
     if (!validToken(req, session.token)) throw new FeedbackError(403, "Invalid session token.");

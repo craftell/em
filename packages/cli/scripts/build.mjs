@@ -25,6 +25,7 @@ await build({
   bundle: true,
   platform: "node",
   target: "node20",
+  define: { __EMVIZ_SCREEN_MOCK_FIXTURE__: "undefined" },
   format: "esm",
   sourcemap: true,
   banner: {

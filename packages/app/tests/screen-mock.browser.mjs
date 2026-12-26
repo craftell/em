@@ -77,7 +77,7 @@ async function capture(page, label) {
   await mkdir(output, { recursive: true });
   await page.screenshot({ path: join(output, `${label}.png`) });
 }
-async function open(browser, payload, { app = shipped, api, preparedMocks } = {}) {
+async function open(browser, payload, { app = shipped, api } = {}) {
   const context = await browser.newContext({ viewport, acceptDownloads: true, offline: true, serviceWorkers: 'block' });
   await context.route('**/*', async (route) => {
     const url = new URL(route.request().url());
@@ -92,7 +92,6 @@ async function open(browser, payload, { app = shipped, api, preparedMocks } = {}
     return route.abort('blockedbyclient');
   });
   if (payload) await context.addInitScript((data) => { window.__EMVIZ_EXPORT__ = data; }, payload);
-  if (preparedMocks) await context.addInitScript((data) => { window.__EMVIZ_FIXTURE_SCREEN_MOCKS__ = data; }, preparedMocks);
   const page = await context.newPage();
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(origin);
@@ -314,21 +313,9 @@ test('choosing Session diff hides the same prepared Current image before the dif
   t.after(() => rm(scratch, { recursive: true, force: true }));
   const root = fileURLToPath(new URL('../', import.meta.url));
   const bundle = join(scratch, 'app');
-  const currentTable = 'project === savedView?.project ? savedView?.mocks : undefined';
-  let injected = false;
-  // A test-only prepared table exercises the unmodified session controls and guards without adding a production reader.
   await buildViewer({
-    root, logLevel: 'error', build: { outDir: bundle }, plugins: [{
-      name: 'fixture-prepared-screen-mock', enforce: 'pre',
-      transform(code, id) {
-        if (id !== join(root, 'src/main.tsx')) return;
-        assert.equal(code.split(currentTable).length, 2, 'inject only the prepared table, not the view guard');
-        injected = true;
-        return code.replace(currentTable, `(${currentTable}) ?? window.__EMVIZ_FIXTURE_SCREEN_MOCKS__`);
-      }
-    }]
+    root, logLevel: 'error', build: { outDir: bundle }, define: { __EMVIZ_SCREEN_MOCK_FIXTURE__: 'true' }
   });
-  assert.ok(injected);
   const browser = await chromium.launch({ args: ['--disable-background-networking'] });
   t.after(() => browser.close());
   const reply = gate();
@@ -340,14 +327,14 @@ test('choosing Session diff hides the same prepared Current image before the dif
     baseline: { kind: 'startup', label: 'Startup snapshot' }, stale: false
   };
   const { page, context } = await open(browser, undefined, {
-    app: await assets(bundle), preparedMocks: mocks,
+    app: await assets(bundle),
     async api(route, url) {
       if (url.pathname === '/api/session') {
         if (url.searchParams.get('view') === 'session') {
           await reply.promise;
           return route.fulfill({ json: { ...snapshot, diff } });
         }
-        return route.fulfill({ json: snapshot });
+        return route.fulfill({ json: { ...snapshot, mocks } });
       }
       if (url.pathname === '/api/consultation' || url.pathname === '/api/consultation/example') {
         return route.fulfill({ json: { comparisonUnavailable: false } });

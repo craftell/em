@@ -1,3 +1,4 @@
+import type { CurrentMockTable } from "./screenMock";
 import { writtenConnections } from "@emviz/graph/browser";
 import type { EventModelProject, GraphDiff, ProjectEdge, ProjectNode, ValidationReport } from "./types";
 
@@ -33,6 +34,7 @@ export type FeedbackSession = {
   token: string;
   revision: string;
   displayedRevision?: string;
+  mocks?: CurrentMockTable;
   currentNodeIds?: Record<string, string>;
   project: EventModelProject;
   validation: ValidationReport;

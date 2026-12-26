@@ -46,6 +46,8 @@ import type { EventModelProject, FieldFlow, GraphDiff, GraphDiffStatus, ProjectN
 import { loadEventModelProjectFromFiles, type InMemoryEventModelFile } from "@emviz/parser/browser";
 import { validateEventModelProject as validateImportedProject } from "@emviz/validator/browser";
 
+declare const __EMVIZ_SCREEN_MOCK_FIXTURE__: boolean;
+
 type StandalonePayload = {
   project: EventModelProject;
   report?: ValidationReport;
@@ -1226,16 +1228,18 @@ function FlowWorkspace() {
   const [travelNotice, setTravelNotice] = useState<string>();
   const pendingViewport = useRef<CanvasPlace | undefined>(undefined);
   const [view, setView] = useState<FeedbackView>("current");
+  const session = useFeedbackSession(!window.__EMVIZ_EXPORT__ && sourceMode === "remote" && loadState !== "import", view);
+  const appliedSnapshot = useRef<({ key: string; mocks?: CurrentMockTable } & DisplayedModel) | undefined>(undefined);
   const mockView = useMemo<MockView>(() => {
     const savedView = window.__EMVIZ_EXPORT__;
     if (diff || savedView?.diff || view !== "current") return { kind: "diff" };
-    return { kind: "current", mocks: project === savedView?.project ? savedView?.mocks : undefined };
+    const liveMocks = typeof __EMVIZ_SCREEN_MOCK_FIXTURE__ !== "undefined" && __EMVIZ_SCREEN_MOCK_FIXTURE__ &&
+      project === appliedSnapshot.current?.project ? appliedSnapshot.current?.mocks : undefined;
+    return { kind: "current", mocks: savedView ? (project === savedView.project ? savedView.mocks : undefined) : liveMocks };
   }, [diff, project, view]);
-  const session = useFeedbackSession(!window.__EMVIZ_EXPORT__ && sourceMode === "remote" && loadState !== "import", view);
   useEffect(() => {
     if (session.snapshot) setQueue((current) => reconcileFeedbackQueue(current, session.snapshot!));
   }, [session.snapshot, setQueue]);
-  const appliedSnapshot = useRef<{ key: string } & DisplayedModel | undefined>(undefined);
   const [diskNotice, setDiskNotice] = useState<DiskUpdate>();
   const snapshotKey = session.snapshot ? JSON.stringify([session.snapshot.sessionId, session.snapshot.revision, view, session.snapshot.feedback.request?.id, session.snapshot.feedback.status]) : undefined;
   const displayedSession: SessionController = {
@@ -1292,7 +1296,10 @@ function FlowWorkspace() {
     const displayedModel: DisplayedModel = { sessionId: snapshot.sessionId, view, displayedRevision: snapshot.displayedRevision, project: snapshot.project, diff: snapshot.diff };
     const update = diskUpdate(appliedSnapshot.current, displayedModel);
     if (update) setDiskNotice(update);
-    appliedSnapshot.current = { key, ...displayedModel };
+    appliedSnapshot.current = { key, ...displayedModel,
+      ...(typeof __EMVIZ_SCREEN_MOCK_FIXTURE__ !== "undefined" && __EMVIZ_SCREEN_MOCK_FIXTURE__ && view === "current" && !snapshot.stale
+        ? { mocks: snapshot.mocks } : {})
+    };
     setProject(snapshot.project);
     setReport(snapshot.validation);
     setDiff(snapshot.diff);
@@ -1501,6 +1508,9 @@ function FlowWorkspace() {
     setExportError(undefined);
     setMenuOpen(false);
     const { sceneLinks: _sceneLinks, ...exportProject } = project;
+    if (typeof __EMVIZ_SCREEN_MOCK_FIXTURE__ !== "undefined" && __EMVIZ_SCREEN_MOCK_FIXTURE__) {
+      exportProject.root = ".";
+    }
     void createStandaloneHtml(exportProject, mockView, report, diff, timelineId)
       .then((html) => {
         downloadTextFile(`${modelFileBaseName(project)}.emviz.html`, html);

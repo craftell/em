@@ -2,7 +2,7 @@
 
 ## What is connected
 
-The Viewer accepts an already prepared image table in a Current standalone payload. The table maps canonical Screen IDs to image entries, so repeated appearances of a Screen use one stored copy. Canvas and Details use the same lookup. Current export embeds the table; Diff neither renders it nor includes it in the download. The Viewer does not resolve `screen.mock` to a disk path or URL. No packaged CLI response, browser folder import, or external fetch supplies the table yet. The CLI's internal `prepareCliViewerMocks` contract can prepare that table for a managed Current view using an injected public-endpoint selector, HTTPS transport, and image verifier. The browser journey injects only offline fixtures; it does not enable an emviz command or change which YAML declarations are accepted.
+The Viewer accepts an already prepared image table in a Current standalone payload. The table maps canonical Screen IDs to image entries, so repeated appearances of a Screen use one stored copy. Canvas and Details use the same lookup. Current export embeds the table; Diff neither renders it nor includes it in the download. The Viewer does not resolve `screen.mock` to a disk path or URL. No packaged CLI response, browser folder import, or external fetch supplies the table. An isolated fixture build can exercise the real CLI and Viewer without enabling retrieval in the packaged build. The CLI's internal `prepareCliViewerMocks` contract can prepare that table for a managed Current view using an injected public-endpoint selector, HTTPS transport, and image verifier. The browser journey injects only offline fixtures; it does not enable an emviz command or change which YAML declarations are accepted.
 
 ## Source scope for retrieval
 
@@ -22,11 +22,19 @@ The caller supplies the canonical Screen IDs and HTTPS references separately fro
 
 ## Isolated CLI local-reader check
 
-The Linux reader under `packages/cli/native/` is not built, packaged, or called by emviz. Only the isolated check builds and calls it. The caller creates the approved fixture directory and passes its open directory descriptor. A reference does not supply or change that descriptor.
+The Linux reader under `packages/cli/native/` is not built, packaged, or called by the distributed CLI. Only the isolated checks build and call it. The caller creates the approved fixture directory and passes its open directory descriptor. A reference does not supply or change that descriptor.
 
 The reader asks `openat2` to resolve the reference beneath the descriptor, without symlinks or mount crossings. It checks that the pinned inode is a regular file before reopening that descriptor through procfs, and caps its output at 2 MiB. It does not retry without the kernel restrictions. If the required kernel operation or procfs is unavailable, it emits no image bytes. There is no adapter for other operating systems.
 
-The check uses only ordinary fixed SVG files in a private fixture directory with no other writers. It observes the constrained lookup and exact bytes. It also intercepts the same in-folder lookups to return kernel errors, then checks that the reader emits no bytes and opens no fallback path. The check does not exercise untrusted directory selection, hard-link provenance, concurrent directory changes, invalid image content, or escape attempts. It does not implement absolute-path mapping or establish image safety. The normal CLI, folder import, and saved HTML do not use this reader.
+The check uses only ordinary fixed SVG files in a private fixture directory with no other writers. It observes the constrained lookup and exact bytes. It also intercepts the same in-folder lookups to return kernel errors, then checks that the reader emits no bytes and opens no fallback path. The check does not exercise untrusted directory selection, hard-link provenance, concurrent directory changes, invalid image content, or escape attempts. It does not implement absolute-path mapping or establish image safety. The distributed CLI, folder import, and saved HTML do not use this reader.
+
+## Isolated CLI-to-Viewer fixture
+
+The browser journey builds the regular CLI and Viewer entry points in a disposable directory on Linux. The build pins one project, its approved image directory, the non-packaged reader, and the digest of one ordinary SVG. The adapter passes the directory descriptor to the reader and checks the returned bytes against the fixture digest. This is an identity check for a fixed test input, not a general SVG validator.
+
+Only a loopback server for that project can attach the prepared table to an authenticated Current session response. The table is separate from the model, agent context, and `/api/model`. The regular build does not activate the adapter. The Viewer discards the table for Session, Turn, and Git-ref Diff. Current export saves the prepared bytes and does not invoke the adapter when reopened.
+
+See the [Screen Mock verification journey](../.agents/skills/verify-emviz/features/screen-mock.md) for the executable check. This fixture adds no browser permissions, HTTPS transport, production reader, or public runtime setting.
 
 ## Requirements before connecting any reader
 

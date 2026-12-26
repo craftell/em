@@ -15,6 +15,9 @@ import { consultationHandler } from "./consultationHttp.js";
 import { runConsultationAgent } from "./consultationAgent.js";
 import { apiRequestAuthorized, isLoopbackHost, parseHostArgs, serverOrigin, trustedRequest, validToken } from "./network.js";
 import { openProject, runAgentCommand } from "./agent-cli.js";
+import { fixtureMockTable, type ScreenMockFixture } from "./screenMockLocalFixture.js";
+
+declare const __EMVIZ_SCREEN_MOCK_FIXTURE__: ScreenMockFixture | undefined;
 
 function resolveTarget(value: string | undefined): string {
   return path.resolve(process.cwd(), value ?? ".");
@@ -214,6 +217,8 @@ async function runServer(host: string, targetDir?: string, diffState?: DiffServe
   const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "app");
   const feedback = targetDir ? new FeedbackSession(targetDir) : undefined;
   const consultation = targetDir && feedback ? consultationHandler(targetDir, feedback.token) : undefined;
+  const currentMocks = typeof __EMVIZ_SCREEN_MOCK_FIXTURE__ !== "undefined" && host === "127.0.0.1" &&
+    targetDir === __EMVIZ_SCREEN_MOCK_FIXTURE__.project ? fixtureMockTable(__EMVIZ_SCREEN_MOCK_FIXTURE__) : undefined;
   const token = feedback?.token ?? randomUUID();
   let listeningPort = 0;
   const server = http.createServer((req, res) => {
@@ -241,7 +246,7 @@ async function runServer(host: string, targetDir?: string, diffState?: DiffServe
       sendJson(res, { error: "Invalid session token. Open the complete viewerUrl printed by emviz in this browser." });
       return;
     }
-    if (feedback && await handleFeedback(req, res, feedback, close)) return;
+    if (feedback && await handleFeedback(req, res, feedback, close, currentMocks)) return;
     if (consultation && await consultation(req, res)) return;
 
     if (req.method !== "GET" && req.method !== "HEAD") { sendText(res, 405, "Method not allowed"); return; }
