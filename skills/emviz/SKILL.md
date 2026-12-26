@@ -361,6 +361,18 @@ URLs, use relative or local paths, or add links to processors. Export preserves
 the URL without fetching or bundling the destination. The page still needs its
 original host and any required authentication.
 
+## Inspect Screen Mocks
+
+A prepared image on a user screen appears on the Current Canvas and in
+Details. The saved Current HTML can display the bundled image offline.
+Diff never displays or bundles Screen Mocks. An omitted mock has no frame.
+
+Check the running viewer before promising images. The isolated viewer can
+render a prepared image table, and the CLI HTTPS contract has simulated
+coverage. Normal CLI runs and folder import do not retrieve Screen Mocks in
+this version. A `screen.mock` declaration does not enable local, absolute-path,
+or HTTPS retrieval. Keep `screen.url` as the independent external link.
+
 ## Move around the canvas
 
 Selection, hover, and story expand/collapse do not automatically pan, zoom, or

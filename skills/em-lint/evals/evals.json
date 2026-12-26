@@ -53,6 +53,12 @@
       "prompt": "Check a scene naming a missing GWT and another containing two identically named GWTs.",
       "expected_output": "Reports unknown-scenario and ambiguous-scenario as F2 without substituting another slice or discarding the Timeline.",
       "files": []
+    },
+    {
+      "id": 10,
+      "prompt": "Review a Cart user screen with mock: checkout/cart.svg and a Payment Processor with mock: checkout/payment.png. No images are provided.",
+      "expected_output": "Accept the Cart declaration on syntax alone. Report L12 for the Processor with its slice path and screen.mock. Do not read images or confuse missing images with L12.",
+      "files": []
     }
   ]
 }

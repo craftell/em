@@ -53,6 +53,7 @@ async function prepareImage(url: URL, dependencies: Dependencies, signal: AbortS
       url: url.href, publicEndpoint, tlsServerName: url.hostname, rejectUnauthorized: true,
       method: "GET", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer"
     }, signal);
+    signal.throwIfAborted();
     if (response.status !== 200) return unavailable("unreadable");
     const chunks: Buffer[] = [];
     let length = 0;

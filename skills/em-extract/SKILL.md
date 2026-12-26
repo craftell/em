@@ -95,7 +95,10 @@ and edge fields are present.
    Preserve user-authored `screen.url` values. Propose new links only from
    explicit design references, never from guessed Figma URLs. Use an absolute
    HTTP or HTTPS URL on user screens only. Do not open destinations as part
-   of extraction.
+   of extraction. Preserve user-authored `screen.mock` values. Add a mock only
+   when the source explicitly supplies a user-screen image under the model’s
+   `mocks/` directory. Follow [Screen Mock path rules](references/yaml-format.md#screen-mocks);
+   extraction does not retrieve images.
 10. Mark uncertainty explicitly:
    - `confirmed`: directly evidenced by code/graph
    - `inferred`: likely but not directly named

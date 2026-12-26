@@ -63,6 +63,9 @@ model.
 - Optional `screen.url` uses a supplied absolute HTTP or HTTPS design link on
   user screens only. Do not invent URLs or add links to system processors.
   Preserve omitted fields on existing screens.
+- Use an optional `screen.mock` only for a supplied user-screen mock. Write
+  the path relative to the configured model’s `mocks/` directory and follow
+  [Screen Mock path rules](references/yaml-format.md#screen-mocks).
 - `screen.reads` and `screen.executes` reference names in the same slice only.
 - Timeline `step.slice` repeats an existing slice definition as an occurrence.
   Keep one definition file and put `screen_state` on the occurrence when its

@@ -53,6 +53,12 @@
       "prompt": "Assign Card declined to one payment scene without changing the retry scene.",
       "expected_output": "Writes examples with the existing scenario name for the specified scene, preserves other scenes, and does not invent expected outcomes.",
       "files": []
+    },
+    {
+      "id": 10,
+      "prompt": "Add the supplied Cart SVG at event-model/mocks/checkout/cart.svg to the Cart user screen. Preserve its existing design link and leave the payment Processor unchanged.",
+      "expected_output": "The Cart screen adds mock: checkout/cart.svg without changing screen.url or graph links. The Processor has no mock.",
+      "files": []
     }
   ]
 }

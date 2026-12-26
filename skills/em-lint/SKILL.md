@@ -47,7 +47,7 @@ Run the full check set from `references/checks.md`:
 - feature schema version, stable IDs, local references, story-only and explicit
   slice occurrence rules, screen-state shape, and layout cycle checks
 - slice schema checks, including optional user-only `screen.url` strings with
-  absolute HTTP or HTTPS URLs
+  absolute HTTP or HTTPS URLs, and user-only `screen.mock` path syntax (L12)
 - within-slice references
 - cross-slice graph checks
 - domain-event validity heuristics

@@ -110,6 +110,22 @@ The viewer's top-right screen link and Details reference link open the URL in
 a new tab. Export preserves the URL without downloading the destination.
 The linked page still requires its host's availability and authentication.
 
+### Screen mocks
+
+Optional `screen.mock` is one path on a user screen, for example
+`checkout/desktop.svg`. Resolve the path from `paths.event_model_dir/mocks/`
+(`event-model/mocks/` by default), not from the slice's own directory. The
+suffix must be `.png`, `.jpg`, `.jpeg`, or `.svg` (case insensitive).
+Use `/` separators. Empty, current (`.`), and parent (`..`) segments, trailing
+periods or spaces in a segment, and Windows device names are invalid. The
+parser also rejects backslashes, colons, percent encoding, query/fragment
+characters, and control characters. Absolute paths and URLs are not accepted
+by this parser. Invalid values and declarations on a Processor produce L12;
+they do not block the rest of the slice. Omit the field if there is no mock.
+
+`screen.mock` is a visual reference, separate from `screen.url`. It does not
+change graph connections. Declaring it does not enable image retrieval.
+
 ### Commands
 
 ```yaml

@@ -305,6 +305,12 @@
       "prompt": "I opened a saved HTML of emviz Current at 390 pixels wide. The round ! still covers the last line under Source after I scroll Details to the end. Will upgrading emviz fix the file I already saved?",
       "expected_output": "Explains that upgrading does not change an existing HTML file because it includes its own viewer. Widen the window to read the existing file, or export Current again using emviz 0.20.8 or later. In a new export at widths up to 450 pixels, scroll Details and Source to the end to read the last line above the button. Does not apply the diff layout to Current or edit the model.",
       "files": []
+    },
+    {
+      "id": 52,
+      "prompt": "A user added mock: checkout/cart.svg and asks whether a normal CLI run or folder import renders it, and what a prepared image does in Current and Diff.",
+      "expected_output": "State that normal CLI and folder import do not retrieve Screen Mocks in this version. Prepared images can display and export only in Current, with a single copy per image in the saved HTML; Diff displays and saves none.",
+      "files": []
     }
   ]
 }

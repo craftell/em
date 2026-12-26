@@ -14,6 +14,7 @@ export function materializeGitRef(ref: string, cwd = process.cwd()): string {
     .filter(Boolean);
 
   let mockDirectory = "event-model/mocks";
+  const registryFiles = new Set<string>();
   if (files.includes(".event-modeling/config.yaml")) {
     const configText = execFileSync("git", ["show", `${ref}:.event-modeling/config.yaml`], {
       cwd, encoding: "utf8", maxBuffer: 20 * 1024 * 1024
@@ -36,22 +37,28 @@ export function materializeGitRef(ref: string, cwd = process.cwd()): string {
         if ((file.endsWith(".yaml") || file.endsWith(config.paths.sliceExtension)) && !files.includes(file)) files.push(file);
       }
     }
-    const actorsFile = path.posix.normalize(config.paths.actorsFile ?? path.posix.join(config.paths.eventModelDir, "actors.yaml"));
-    if (path.isAbsolute(actorsFile) || actorsFile === ".." || actorsFile.startsWith("../")) {
-      throw new Error("Actor registry must stay inside the project directory.");
-    }
-    if (!files.includes(actorsFile)) {
-      const tracked = execFileSync("git", ["ls-tree", "-r", "-z", "--name-only", ref, "--", actorsFile], {
-        cwd, encoding: "utf8"
-      }).split("\0");
-      if (tracked.includes(actorsFile)) files.push(actorsFile);
+    for (const [label, source] of [
+      ["Event registry", config.paths.eventsFile],
+      ["Actor registry", config.paths.actorsFile ?? path.posix.join(eventModelDir, "actors.yaml")]
+    ]) {
+      const registry = path.posix.normalize(source);
+      if (path.isAbsolute(registry) || registry === ".." || registry.startsWith("../")) {
+        throw new Error(`${label} must stay inside the project directory.`);
+      }
+      registryFiles.add(registry);
+      if (!files.includes(registry)) {
+        const tracked = execFileSync("git", ["ls-tree", "-r", "-z", "--name-only", ref, "--", registry], {
+          cwd, encoding: "utf8"
+        }).split("\0");
+        if (tracked.includes(registry)) files.push(registry);
+      }
     }
   }
 
   if (files.length === 0) throw new Error(`Git ref "${ref}" does not contain .event-modeling or event-model files.`);
 
   for (const file of files) {
-    if (file === mockDirectory || file.startsWith(`${mockDirectory}/`)) continue;
+    if (file.startsWith(`${mockDirectory}/`) && /\.(?:png|jpe?g|svg)$/i.test(file) && !registryFiles.has(file)) continue;
     const content = execFileSync("git", ["show", `${ref}:${file}`], {
       cwd,
       encoding: "utf8",
