@@ -365,6 +365,12 @@
       "prompt": "I upgraded emviz, and Current now opens with rows for people and domains and the last Stories run off the right edge. I want the old view back, and I don't want to pick it every time.",
       "expected_output": "Checks the running version. Explains that emviz 0.24.0 and later open CLI Current in 展開 until a layout is picked, no smaller than 20%, starting at the first Story. Says to pick レーンなし once: the browser keeps it for that project and timeline, so each Timeline is picked separately, and another browser or a different port starts at 展開 again. Mentions Fit View for seeing the whole model with lanes. Does not edit the model or suggest a CLI option for it.",
       "files": []
+    },
+    {
+      "id": 62,
+      "prompt": "I upgraded emviz to 0.24.1. My Slices are in event-model/features and Import folder used to show them. Now the canvas is empty and there is no error. My config.yaml only has language: en.",
+      "expected_output": "Explains that the default for paths.features_dir is src/features, that Import folder used event-model/features by mistake up to 0.24.0, and that the CLI never found these Slices. Suggests adding paths.features_dir: event-model/features to .event-modeling/config.yaml and importing the project root again. Asks before editing the file. Does not suggest downgrading or moving the Slices as the only way.",
+      "files": []
     }
   ]
 }
