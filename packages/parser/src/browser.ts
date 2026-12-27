@@ -8,12 +8,15 @@ export { safeScreenUrl } from "./screen-link.js";
 import { documentIssues, parseFeatureFiles } from "./features.js";
 import { loadActors, parseActorReferences } from "./actors.js";
 export { actorColor } from "./actors.js";
+import { documentKind, type DocumentKind } from "./documentKind.js";
+export { documentKind } from "./documentKind.js";
 import { buildGraph } from "./graph.js";
 import { resolveSceneLinks } from "./sceneLinks.js";
 import type {
   CommandModel,
   EventModelProject,
   GwtScenario,
+  ModelConfig,
   QueryModel,
   ScreenModel,
   SliceModel,
@@ -147,57 +150,69 @@ function parseSliceText(slicePath: string, content: string, storyBySlice: Map<st
   };
 }
 
-export function loadEventModelProjectFromFiles(files: InMemoryEventModelFile[], options: InMemoryLoadOptions = {}): EventModelProject {
-  const normalizedFiles = new Map(files.map((file) => [normalizeRelativePath(file.path), file.content]));
-  const configContent = normalizedFiles.get(".event-modeling/config.yaml");
-  const configRaw = configContent ? (parseYamlSource(".event-modeling/config.yaml", configContent) as { language?: string; paths?: Record<string, string> } | null) : null;
-  const eventModelDir = configRaw?.paths?.event_model_dir ?? "event-model";
-  const featuresDir = configRaw?.paths?.features_dir ?? "event-model/features";
-  const sliceExtension = configRaw?.paths?.slice_extension ?? ".slice.yaml";
-  const eventsFile = configRaw?.paths?.events_file ?? `${eventModelDir}/events.yaml`;
-  const actorsFile = normalizeRelativePath(configRaw?.paths?.actors_file ?? `${eventModelDir}/actors.yaml`);
-  const storiesDir = configRaw?.paths?.stories_dir ?? `${eventModelDir}/stories`;
-  const eventsContent = normalizedFiles.get(eventsFile);
-  if (eventsContent === undefined) throw new Error(`Missing events file: ${eventsFile}`);
+type RawConfig = { language?: string; paths?: Record<string, string> } | null;
 
-  const eventData = parseEventsText(eventsFile, eventsContent);
-  const events = eventData.events;
-  const featureData = parseFeatureFiles([...normalizedFiles.entries()]
-    .filter(([filePath]) => (featuresDir === "" || filePath.startsWith(`${featuresDir}/`)) && filePath.endsWith(".feature.yaml"))
-    .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
-    .map(([path, content]) => ({ path, content })));
-  const stories = [...normalizedFiles.entries()]
-    .filter(([filePath]) => filePath.split("/").slice(0, -1).join("/") === storiesDir && filePath.endsWith(".yaml"))
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([filePath, content]) => parseStoryText(filePath, content));
-  stories.push(...featureData.stories);
+type ModelSources = {
+  config: ModelConfig & { paths: { actorsFile: string } };
+  events: string;
+  actors?: string;
+  features: InMemoryEventModelFile[];
+  stories: InMemoryEventModelFile[];
+  /** Every file a Story may name as a Slice, by path. */
+  files: ReadonlyMap<string, string>;
+  /** Slices to show even when no Story names them. */
+  slicePaths: string[];
+};
+
+function readConfig(file: InMemoryEventModelFile | undefined): ModelSources["config"] {
+  const raw = file?.content ? parseYamlSource(file.path, file.content) as RawConfig : null;
+  const eventModelDir = raw?.paths?.event_model_dir ?? "event-model";
+  return {
+    language: raw?.language,
+    paths: {
+      eventModelDir,
+      featuresDir: raw?.paths?.features_dir ?? "event-model/features",
+      sliceExtension: raw?.paths?.slice_extension ?? ".slice.yaml",
+      eventsFile: raw?.paths?.events_file ?? `${eventModelDir}/events.yaml`,
+      actorsFile: normalizeRelativePath(raw?.paths?.actors_file ?? `${eventModelDir}/actors.yaml`),
+      storiesDir: raw?.paths?.stories_dir ?? `${eventModelDir}/stories`
+    }
+  };
+}
+
+function readStories(sources: Pick<ModelSources, "features" | "stories">) {
+  const featureData = parseFeatureFiles([...sources.features].sort(({ path: a }, { path: b }) => a < b ? -1 : a > b ? 1 : 0));
+  return { ...featureData, stories: [...sources.stories.map((file) => parseStoryText(file.path, file.content)), ...featureData.stories] };
+}
+
+function buildProject(sources: ModelSources, options: InMemoryLoadOptions): EventModelProject {
+  const { eventsFile, actorsFile } = sources.config.paths;
+  const eventData = parseEventsText(eventsFile, sources.events);
+  const storyFiles = [...sources.stories].sort((a, b) => a.path.localeCompare(b.path));
+  const { stories, timelines, modelIssues: featureIssues } = readStories({ features: sources.features, stories: storyFiles });
   const storyBySlice = new Map<string, StoryModel>();
   for (const story of stories) for (const slicePath of story.slices) storyBySlice.set(normalizeRelativePath(slicePath), story);
   const storySlicePaths = stories.flatMap((story) => story.slices.map(normalizeRelativePath));
-  const discoveredSlicePaths = [...normalizedFiles.keys()].filter((filePath) => (featuresDir === "" || filePath.startsWith(`${featuresDir}/`)) && filePath.endsWith(sliceExtension));
-  const slicePaths = [...new Set([...storySlicePaths, ...discoveredSlicePaths])].sort();
-  const slices = slicePaths.filter((filePath) => normalizedFiles.has(filePath)).map((filePath) => parseSliceText(filePath, normalizedFiles.get(filePath) ?? "", storyBySlice));
-  const actorData = loadActors(normalizedFiles.get(actorsFile), actorsFile, slices);
+  const slicePaths = [...new Set([...storySlicePaths, ...sources.slicePaths])].sort();
+  const slices = slicePaths.filter((filePath) => sources.files.has(filePath)).map((filePath) => parseSliceText(filePath, sources.files.get(filePath) ?? "", storyBySlice));
+  const actorData = loadActors(sources.actors, actorsFile, slices);
   const sourceDocuments = [
-    { path: eventsFile, kind: "events" },
-    ...stories.filter((story) => !story.id).map((story) => ({ path: story.path, kind: "story" })),
-    ...slices.map((slice) => ({ path: slice.path, kind: "slice" })),
-    ...(normalizedFiles.has(actorsFile) ? [{ path: actorsFile, kind: "actors" }] : [])
+    { path: eventsFile, content: sources.events, kind: "events" },
+    ...storyFiles.map((story) => ({ ...story, kind: "story" })),
+    ...slices.map((slice) => ({ path: slice.path, content: slice.raw, kind: "slice" })),
+    ...(sources.actors === undefined ? [] : [{ path: actorsFile, content: sources.actors, kind: "actors" }])
   ];
   const modelIssues = [
-    ...featureData.modelIssues,
+    ...featureIssues,
     ...eventData.issues,
-    ...sourceDocuments.flatMap((source) => documentIssues(normalizedFiles.get(source.path) ?? "", source.path, source.kind))
+    ...sourceDocuments.flatMap((source) => documentIssues(source.content, source.path, source.kind))
   ];
   const projectWithoutGraph = {
     root: options.root ?? "browser-import",
-    config: {
-      language: configRaw?.language,
-      paths: { eventModelDir, featuresDir, sliceExtension, eventsFile, actorsFile, storiesDir }
-    },
-    events,
+    config: sources.config,
+    events: eventData.events,
     stories,
-    timelines: featureData.timelines,
+    timelines,
     modelIssues,
     slices,
     ...actorData
@@ -205,6 +220,74 @@ export function loadEventModelProjectFromFiles(files: InMemoryEventModelFile[], 
   const graph = buildGraph(projectWithoutGraph);
   const { sceneLinks, issues } = resolveSceneLinks({ ...projectWithoutGraph, ...graph });
   return { ...projectWithoutGraph, ...graph, modelIssues: [...modelIssues, ...issues], ...(Object.keys(sceneLinks).length ? { sceneLinks } : {}) };
+}
+
+export function loadEventModelProjectFromFiles(files: InMemoryEventModelFile[], options: InMemoryLoadOptions = {}): EventModelProject {
+  const normalizedFiles = new Map(files.map((file) => [normalizeRelativePath(file.path), file.content]));
+  const select = (matches: (filePath: string) => boolean) => [...normalizedFiles.entries()]
+    .filter(([filePath]) => matches(filePath))
+    .map(([path, content]) => ({ path, content }));
+  const configPath = ".event-modeling/config.yaml";
+  const config = readConfig({ path: configPath, content: normalizedFiles.get(configPath) ?? "" });
+  const { featuresDir, sliceExtension, eventsFile, actorsFile, storiesDir } = config.paths;
+  const events = normalizedFiles.get(eventsFile);
+  if (events === undefined) throw new Error(`Missing events file: ${eventsFile}`);
+  const inFeatures = (filePath: string) => featuresDir === "" || filePath.startsWith(`${featuresDir}/`);
+
+  return buildProject({
+    config,
+    events,
+    actors: normalizedFiles.get(actorsFile),
+    features: select((filePath) => inFeatures(filePath) && filePath.endsWith(".feature.yaml")),
+    stories: select((filePath) => filePath.split("/").slice(0, -1).join("/") === storiesDir && filePath.endsWith(".yaml")),
+    files: normalizedFiles,
+    slicePaths: [...normalizedFiles.keys()].filter((filePath) => inFeatures(filePath) && filePath.endsWith(sliceExtension))
+  }, options);
+}
+
+/**
+ * Loads files chosen one by one, whose paths are only file names. The contents tell what each file is, and the
+ * Stories give each Slice its path. Throws when that leaves more than one answer.
+ */
+export function loadEventModelProjectFromChosenFiles(files: InMemoryEventModelFile[], options: InMemoryLoadOptions = {}): EventModelProject {
+  const chosen: Record<DocumentKind, InMemoryEventModelFile[]> = { slice: [], story: [], feature: [], events: [], actors: [], graph: [], config: [] };
+  const unknown: string[] = [];
+  for (const file of files) {
+    const kind = documentKind(file);
+    if (kind === undefined) unknown.push(file.path);
+    else if (chosen[kind].some(({ path }) => path === file.path)) {
+      throw new Error(`Two of the chosen files are named ${file.path}. To keep them apart, use Import folder.`);
+    } else chosen[kind].push(file);
+  }
+  if (unknown.length) throw new Error(`Not recognized as Event Model files: ${unknown.join(", ")}. Choose the files again without them.`);
+  const only = (kind: DocumentKind, label: string) => {
+    if (chosen[kind].length > 1) throw new Error(`More than one ${label} was chosen: ${chosen[kind].map(({ path }) => path).join(", ")}. Choose one of them.`);
+    return chosen[kind][0];
+  };
+  const events = only("events", "Event Registry");
+  if (!events || !chosen.slice.length) {
+    throw new Error(`The chosen files do not include ${events ? "a Slice" : "an Event Registry, such as events.yaml"}. Choose all files of the model together, or use Import folder.`);
+  }
+  const actors = only("actors", "Actor Registry");
+  only("graph", "graph.json");
+  const config = readConfig(only("config", "configuration file"));
+
+  const declaredPaths = [...new Set(readStories({ features: chosen.feature, stories: chosen.story }).stories.flatMap((story) => story.slices))];
+  const slices = new Map(chosen.slice.map((file) => {
+    const paths = declaredPaths.filter((declared) => basename(declared) === file.path);
+    if (paths.length > 1) throw new Error(`${file.path} could be any of these Slices: ${paths.join(", ")}. To keep them apart, use Import folder.`);
+    return [paths[0] ?? file.path, file.content];
+  }));
+
+  return buildProject({
+    config: { ...config, paths: { ...config.paths, eventsFile: events.path, ...(actors ? { actorsFile: actors.path } : {}) } },
+    events: events.content,
+    actors: actors?.content,
+    features: chosen.feature,
+    stories: chosen.story,
+    files: slices,
+    slicePaths: [...slices.keys()]
+  }, options);
 }
 export type { SceneLinks } from "./sceneLinks.js";
 

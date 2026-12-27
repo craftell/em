@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cp, mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
@@ -28,7 +28,7 @@ paths:
 `);
 }
 
-test("Import folder resolves model paths from the selected project root", async (t) => {
+async function openViewer(t) {
   const scratch = await mkdtemp(join(tmpdir(), "emviz-import-"));
   t.after(() => rm(scratch, { recursive: true, force: true }));
   const server = await preview({ root: app, preview: { host: "127.0.0.1", port: 0, open: false } });
@@ -38,6 +38,21 @@ test("Import folder resolves model paths from the selected project root", async 
   t.after(() => browser.close());
   if (evidence) await mkdir(evidence, { recursive: true });
   t.diagnostic(`Chromium ${browser.version()}`);
+  const newPage = () => browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: "light" });
+  return { scratch, url, newPage };
+}
+
+async function choose(page, control, paths) {
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser", { timeout: 5000 }),
+    page.getByText(control, { exact: true }).click({ timeout: 5000 })
+  ]);
+  await chooser.setFiles(paths);
+  return chooser;
+}
+
+test("Import folder resolves model paths from the selected project root", async (t) => {
+  const { scratch, url, newPage } = await openViewer(t);
 
   for (const configured of [false, true]) {
     const layout = configured ? "configured" : "standard";
@@ -45,16 +60,12 @@ test("Import folder resolves model paths from the selected project root", async 
       await t.test(`${layout} paths, selected folder ${folder}`, async (sub) => {
         const project = join(scratch, layout, folder);
         await copyProject(project, configured);
-        const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: "light" });
+        const page = await newPage();
         sub.after(() => page.close());
         const search = page.getByRole("textbox", { name: "Search event model" });
         const error = page.locator(".import-error");
         await page.goto(url);
-        const [chooser] = await Promise.all([
-          page.waitForEvent("filechooser", { timeout: 5000 }),
-          page.getByText("Import folder", { exact: true }).click({ timeout: 5000 })
-        ]);
-        await chooser.setFiles(project);
+        const chooser = await choose(page, "Import folder", project);
         await search.or(error).waitFor({ timeout: 5000 });
         if (await error.isVisible()) {
           if (evidence) {
@@ -82,4 +93,33 @@ test("Import folder resolves model paths from the selected project root", async 
       });
     }
   }
+});
+
+// Intent: Import files opens a model from the files a person chooses. It used to end in an error for every choice.
+test("Import files opens a model from individually chosen files", async (t) => {
+  const { scratch, url, newPage } = await openViewer(t);
+  const model = join(scratch, "event-model");
+  await cp(join(repo, "event-model"), model, { recursive: true });
+  const slice = "features/customer-onboarding/register-customer/register-customer.slice.yaml";
+  await writeFile(join(model, slice), (await readFile(join(model, slice), "utf8")).replace("  name: Sign Up\n", "  name: Sign Up\n  mock: sign-up.png\n"));
+  const files = (await readdir(model, { recursive: true })).filter((file) => file.endsWith(".yaml")).map((file) => join(model, file));
+  const page = await newPage();
+  const search = page.getByRole("textbox", { name: "Search event model" });
+  const error = page.locator(".import-error");
+  await page.goto(url);
+
+  await choose(page, "Import files", files.filter((file) => !file.endsWith("events.yaml")));
+  await error.getByText("do not include an Event Registry").waitFor({ timeout: 5000 });
+  if (evidence) await page.screenshot({ path: join(evidence, "files-without-registry.png") });
+
+  await choose(page, "Import files", files);
+  await search.waitFor({ timeout: 5000 });
+  for (const count of ["3 stories", "7 slices", "11 events"]) await page.getByText(count, { exact: true }).waitFor({ timeout: 5000 });
+
+  await search.fill("Sign Up");
+  await page.getByRole("button", { name: "Sign Up screen", exact: true }).click({ timeout: 5000 });
+  const details = page.getByRole("complementary", { name: "Node details" });
+  await details.getByText(`event-model/${slice}`, { exact: true }).waitFor({ timeout: 5000 });
+  await details.getByText("Images are shown only for a model opened with Import folder").waitFor({ timeout: 5000 });
+  if (evidence) await page.screenshot({ path: join(evidence, "files-opened.png") });
 });

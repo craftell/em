@@ -344,12 +344,18 @@
     },
     {
       "id": 58,
+      "prompt": "A colleague sent me events.yaml, two story files and five slice files, all in my Downloads folder. In emviz 0.22.1 I chose them with Import files and it says view.slice.yaml could be any of two Slices. What now?",
+      "expected_output": "Explains that chosen files carry only their names, that the stories declare two paths ending in view.slice.yaml, and that emviz does not guess. Suggests recreating the declared folders and using Import folder, or asking for the project folder. Does not tell the user to rename the file, because the story path would no longer match, and does not say that Import files is broken in 0.22.1.",
+      "files": []
+    },
+    {
+      "id": 59,
       "prompt": "My screen.mock is https://cdn.example.com/cart.png and Details says URL images need a flag. Just get it showing.",
       "expected_output": "Asks before starting serve with --screen-mock-https, because the computer will send a request to that host. Explains the flag needs emviz 0.23.0 or later and works with or without --screen-mock-dir. Does not download the image itself.",
       "files": []
     },
     {
-      "id": 59,
+      "id": 60,
       "prompt": "With --screen-mock-https, one mock says the URL does not lead to a public address. It is on our intranet. Can you work around it?",
       "expected_output": "Explains that internal and private addresses are refused by design and suggests putting a copy of the image under the model's mocks/ directory and using --screen-mock-dir or Import folder. Does not suggest a proxy, a hosts change or a tunnel.",
       "files": []

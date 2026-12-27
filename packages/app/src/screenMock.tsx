@@ -23,7 +23,8 @@ const failureMessages: Record<MockFailure, string> = {
   "url-pending": "The image is still downloading",
   "url-blocked": "The URL does not lead to a public address",
   "url-redirected": "The URL redirects. Use the final image URL",
-  "url-failed": "The image could not be downloaded"
+  "url-failed": "The image could not be downloaded",
+  "folder-required": "Images are shown only for a model opened with Import folder"
 };
 
 export type MockView =

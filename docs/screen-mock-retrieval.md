@@ -116,5 +116,8 @@ are decoded by the browser, which accepts some damaged files that ffmpeg
 refuses. Absolute mock paths are never read, and URLs are never downloaded;
 Details names the CLI flag instead.
 
+**Import files** reads no image, because chosen files carry no folder path.
+Details shows the reason.
+
 See the [Screen Mock verification journey](../.agents/skills/verify-emviz/features/screen-mock.md)
 for the checks and their limits.
