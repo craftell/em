@@ -27,10 +27,12 @@ type DiffInput = Parameters<typeof diffEventModelProjects>[0];
 
 // A diff view's project keeps removed items on screen; the files no longer hold them.
 function onDisk({ project, diff }: DisplayedModel): DiffInput {
-  const removedSlices = new Set(project.nodes.filter((node) => node.type === "slice" && diff?.nodeStatus[node.id] === "removed").map((node) => node.sourcePath));
+  // A renamed Slice keeps its path: the old name stays as a removed node beside the current one.
+  const gone = new Set(project.nodes.filter((node) => node.type === "slice" && diff?.nodeStatus[node.id] === "removed").map((node) => node.sourcePath));
+  for (const node of project.nodes) if (node.type === "slice" && diff?.nodeStatus[node.id] !== "removed") gone.delete(node.sourcePath);
   return (diff ? {
     ...project,
-    slices: project.slices.filter((slice) => !removedSlices.has(slice.path)),
+    slices: project.slices.filter((slice) => !gone.has(slice.path)),
     nodes: project.nodes.filter((node) => diff.nodeStatus[node.id] !== "removed"),
     edges: project.edges.filter((edge) => diff.edgeStatus[edge.id] !== "removed")
   } : project) as unknown as DiffInput;
@@ -44,7 +46,7 @@ export function diskUpdate(previous: DisplayedModel | undefined, next: Displayed
   const { added, changed, removed } = diff.summary.nodes;
   const statusPaths = new Set(diff.statusChanges?.map((change) => change.path));
   for (const node of next.project.nodes) {
-    if (node.type === "slice" && statusPaths.has(node.sourcePath ?? "")) nodeIds.add(node.id);
+    if (node.type === "slice" && next.diff?.nodeStatus[node.id] !== "removed" && statusPaths.has(node.sourcePath ?? "")) nodeIds.add(node.id);
   }
   return { added, changed, removed, statusChanges: diff.statusChanges?.length ?? 0, nodeIds };
 }

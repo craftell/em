@@ -231,7 +231,7 @@ function GroupNode({ id, data }: NodeProps) {
   const node = nodeData.projectNode;
   const statusView = React.useContext(SliceStatusViewContext);
   const state = node.type === "slice" && statusView.definitions ? sliceState(statusView.definitions, node.status) : undefined;
-  const statusChange = node.type === "slice" ? statusView.changes.get(node.sourcePath ?? "") : undefined;
+  const statusChange = node.type === "slice" && nodeData.diffStatus !== "removed" ? statusView.changes.get(node.sourcePath ?? "") : undefined;
   const storyTally = node.type === "story" ? statusView.storyTallies.get(nodeData.storyId ?? "") : undefined;
   const header = <>
     <div className="group-title">

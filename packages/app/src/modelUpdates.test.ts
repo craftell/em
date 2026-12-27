@@ -69,6 +69,21 @@ describe("disk updates", () => {
     expect(update.nodeIds.size).toBe(0);
   });
 
+  // Intent: a status change on disk is announced, also for a Slice renamed earlier in the session diff.
+  it("announces a status change of a renamed Slice and highlights only its current node", () => {
+    const written = (name: string, status: string) =>
+      model(`status: ${status}\nslice: ${name}\ncommands:\n  - name: Register\n    produces: [Registered]\n`);
+    const view = (target: EventModelProject, revision: string) => {
+      type Input = Parameters<typeof diffEventModelProjects>[0];
+      const { project, diff } = diffEventModelProjects(written("Register", "todo") as unknown as Input, target as unknown as Input);
+      return displayed(project as unknown as EventModelProject, revision, { view: "session", diff });
+    };
+    const next = view(written("Enroll", "done"), "r2");
+    const update = diskUpdate(view(written("Enroll", "todo"), "r1"), next)!;
+    expect(update.statusChanges).toBe(1);
+    expect([...update.nodeIds].map((id) => next.project.nodes.find((node) => node.id === id)?.label)).toEqual(["Enroll"]);
+  });
+
   it("stays quiet for the first snapshot, view switches, session restarts, and same-revision polls", () => {
     expect(diskUpdate(undefined, displayed(edited, "r2"))).toBeUndefined();
     expect(diskUpdate(displayed(original, "r1"), displayed(edited, "r2", { view: "session" }))).toBeUndefined();
