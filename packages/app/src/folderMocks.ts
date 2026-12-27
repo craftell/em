@@ -11,7 +11,7 @@ type MockMime = Extract<MockEntry, { status: "ready" }>["mime"];
 export type FolderSelection =
   | { files: ReadonlyMap<string, Blob> }
   | { unavailable: "browser-unsupported" | "folder-required" };
-export type ImageCheck = (name: string, bytes: Uint8Array) => Promise<MockMime | MockFailure>;
+export type ImageCheck = (name: string, bytes: Uint8Array, signal?: AbortSignal) => Promise<MockMime | MockFailure>;
 
 export function folderSelection(files: Iterable<File>, userAgent: string): FolderSelection {
   // A file list proves nothing about where a file is stored. Chromium 108 and later leave symbolic links
@@ -78,7 +78,7 @@ export async function prepareFolderMocks(
     } catch {
       return unavailable("unreadable");
     }
-    const result = await check(path, bytes);
+    const result = await check(path, bytes, signal);
     if (!result.startsWith("image/")) return unavailable(result as MockFailure);
     if (bytes.length > remaining) return unavailable("total-limit");
     remaining -= bytes.length;
@@ -157,13 +157,17 @@ const codecs = {
   jpeg: { mime: "image/jpeg", start: [0xff, 0xd8, 0xff], end: [0xff, 0xd9] }
 } as const;
 
-export const checkBrowserImage: ImageCheck = async (name, bytes) => {
+export const checkBrowserImage: ImageCheck = async (name, bytes, signal) => {
   const extension = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
   if (extension === "svg") return isStaticSvg(bytes) ? "image/svg+xml" : "invalid-image";
   const codec = extension === "png" ? codecs.png : extension === "jpg" || extension === "jpeg" ? codecs.jpeg : undefined;
   if (!codec || bytes.length < codec.end.length || !codec.start.every((byte, at) => bytes[at] === byte) ||
       !codec.end.every((byte, at) => bytes[bytes.length - codec.end.length + at] === byte)) return "invalid-image";
+  if (signal?.aborted) return "check-timeout";
   const image = new Image();
+  // Emptying the source is how a page drops a load or decode that nobody waits for.
+  const cancel = () => { image.src = ""; };
+  signal?.addEventListener("abort", cancel, { once: true });
   try {
     await new Promise((resolve, reject) => {
       image.onload = resolve;
@@ -175,6 +179,8 @@ export const checkBrowserImage: ImageCheck = async (name, bytes) => {
     await image.decode();
   } catch {
     return "invalid-image";
+  } finally {
+    signal?.removeEventListener("abort", cancel);
   }
   return codec.mime;
 };
@@ -183,8 +189,8 @@ const extensions: Record<MockMime, string> = { "image/png": "png", "image/jpeg":
 
 /**
  * Checks served bytes with the rules folder images get. The memo keeps a poll from decoding them again.
- * An image the check has not answered for when the signal ends is left out, so a stalled decode holds back
- * neither the model nor the other images.
+ * An image the check has not answered for when the signal ends is cancelled and left out, so a stalled
+ * decode holds back neither the model nor the other images.
  */
 export async function checkServedMocks(
   table: ServedMockTable,
@@ -193,8 +199,8 @@ export async function checkServedMocks(
   signal?: AbortSignal
 ): Promise<CurrentMockTable> {
   const stopped = new Promise<MockFailure>((resolve) => {
-    if (signal?.aborted) resolve("decoder-unavailable");
-    else signal?.addEventListener("abort", () => resolve("decoder-unavailable"), { once: true });
+    if (signal?.aborted) resolve("check-timeout");
+    else signal?.addEventListener("abort", () => resolve("check-timeout"), { once: true });
   });
   const current = new Set<string>();
   const entries = await Promise.all(Object.entries(table.entries).map(async ([id, entry]): Promise<[string, MockEntry]> => {
@@ -208,16 +214,15 @@ export async function checkServedMocks(
       const name = entry.mime ? `mock.${extensions[entry.mime]}`
         : codecs.png.start.every((byte, at) => bytes[at] === byte) ? "mock.png"
           : codecs.jpeg.start.every((byte, at) => bytes[at] === byte) ? "mock.jpg" : "mock.svg";
-      const result = await Promise.race([check(name, bytes), stopped]);
+      const result = await Promise.race([stopped, check(name, bytes, signal)]);
       checked = result.startsWith("image/") && (!entry.mime || result === entry.mime)
         ? { status: "ready", mime: result as MockMime, base64: entry.base64 }
         : { status: "unavailable", reason: result.startsWith("image/") ? "invalid-image" : result as MockFailure };
       // An answer cut off by the time limit says nothing about the image.
-      if (!signal?.aborted) memo.set(key, checked);
+      if (result !== "check-timeout") memo.set(key, checked);
     }
     return [id, checked];
   }));
   for (const key of memo.keys()) if (!current.has(key)) memo.delete(key);
   return { bindings: table.bindings, entries: Object.fromEntries(entries) };
-}
 }

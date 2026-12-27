@@ -114,7 +114,15 @@ export function useFeedbackSession(enabled: boolean, view: FeedbackView): Sessio
         // Only here do served images enter the viewer, so nothing unchecked reaches the canvas or an export.
         if (next.mocks) {
           const deadline = AbortSignal.any([controller.signal, AbortSignal.timeout(2000)]);
-          next.mocks = await checkServedMocks(next.mocks, checkBrowserImage, checkedMocks, deadline);
+          const table = await checkServedMocks(next.mocks, checkBrowserImage, checkedMocks, deadline);
+          next.mocks = table;
+          const unanswered = Object.keys(table.entries).filter((id) => {
+            const entry = table.entries[id]!;
+            return entry.status === "unavailable" && entry.reason === "check-timeout";
+          });
+          // An image cut short is checked again by the next poll. The viewer redraws by revision, which must
+          // therefore differ from the one of the finished table.
+          if (unanswered.length) next.mockRevision = `${next.mockRevision}:${unanswered.join()}`;
         }
         if (disposed) return;
         if (sessionId.current && sessionId.current !== next.sessionId) {

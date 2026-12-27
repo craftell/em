@@ -423,8 +423,8 @@ and below it, and a name that differs only in letter case. On macOS `/tmp` and
 supported. This reader is weaker than the Linux x64 one: a program that replaces
 files while they are read can get a file outside the folder read. Do not promise
 the Linux guarantee there. The browser checks these images; one it has not
-checked within two seconds shows that the image validator is not available, is
-left out of saved HTML, and is checked again.
+checked within two seconds shows that the check did not finish in time, is left
+out of saved HTML, and is checked again. It appears once a check answers.
 
 In emviz 0.22.0 and later, the viewer's **Import folder** control also shows
 Mocks, in Chrome or Edge 108 and later on any operating system. It reads only

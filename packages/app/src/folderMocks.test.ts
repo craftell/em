@@ -173,7 +173,12 @@ describe("images served without decoding", () => {
 
   it("leaves out only the image whose check has not answered when the time is up", async () => {
     const deadline = new AbortController();
-    const check: ImageCheck = (name) => name.endsWith(".png") ? new Promise(() => {}) : Promise.resolve("image/jpeg");
+    let cancelled = false;
+    const check: ImageCheck = (name, _bytes, signal) => {
+      if (!name.endsWith(".png")) return Promise.resolve("image/jpeg");
+      signal?.addEventListener("abort", () => { cancelled = true; });
+      return new Promise(() => {});
+    };
     const pending = checkServedMocks({
       bindings: { cart: "a", pay: "b" },
       entries: {
@@ -184,8 +189,9 @@ describe("images served without decoding", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     deadline.abort();
     expect((await pending).entries).toEqual({
-      a: { status: "unavailable", reason: "decoder-unavailable" },
+      a: { status: "unavailable", reason: "check-timeout" },
       b: { status: "ready", mime: "image/jpeg", base64: "anBn" }
     });
+    expect(cancelled).toBe(true);
   });
 });

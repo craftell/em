@@ -180,20 +180,36 @@ try {
     assert.ok(!html.includes(bytes.toString('base64')), 'a refused image must not be saved');
   }
 
-  // A decode that never answers: the model and saving still work, and no unchecked image is saved.
-  if (servedStatus === 'unchecked') {
+  // A decode that never answers: the model and saving still work, no unchecked image is saved, and the images
+  // come back once it answers, with the model and the files unchanged.
+  if (servedStatus === 'unverified') {
     const stalled = await context.newPage();
-    await stalled.addInitScript(() => { HTMLImageElement.prototype.decode = () => new Promise(() => {}); });
+    await stalled.addInitScript(() => {
+      const decode = HTMLImageElement.prototype.decode;
+      window.stalledDecodes = [];
+      window.stall = true;
+      HTMLImageElement.prototype.decode = function () {
+        if (!window.stall) return decode.call(this);
+        window.stalledDecodes.push(this);
+        return new Promise(() => {});
+      };
+    });
     await stalled.goto(url.href);
     for (const name of ['Cart', 'Payment']) {
       const details = await select(stalled, name);
-      await details.getByText('The required image validator is not available', { exact: false }).waitFor();
+      await details.getByText('The image check did not finish in time', { exact: false }).waitFor();
       assert.equal(await details.locator('.screen-mock img').count(), 0, name);
     }
     await shot(stalled, 'stalled-check');
     const incomplete = await downloadHtml(stalled, path.join(evidence, 'stalled.html'));
     for (const name of ['Cart', 'Payment']) assert.ok(!incomplete.includes(known[name][1]), `${name} was not checked`);
     assert.equal(incomplete.split(known.Receipt[1]).length - 1, 1, 'the checked SVG is saved');
+    assert.ok(await stalled.evaluate(() => window.stalledDecodes.slice(0, 2).every(image => image.getAttribute('src') === '')),
+      'a check that ran out of time is cancelled');
+    await stalled.evaluate(() => { window.stall = false; });
+    for (const name of ['Cart', 'Payment']) await expectImage(stalled, name);
+    const recovered = await downloadHtml(stalled, path.join(evidence, 'recovered.html'));
+    for (const name of ['Cart', 'Payment']) assert.equal(recovered.split(known[name][1]).length - 1, 1, `${name} is saved after its check`);
     await stalled.close();
   }
 
