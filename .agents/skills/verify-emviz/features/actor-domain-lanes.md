@@ -2,7 +2,7 @@
 
 A preliminary isolated CLI and Chromium run exercised the lane views, a shared screen, explicit domain, Branch/Join, scoped restoration, pan, zoom, and fit. The full journey below covers additional paths.
 
-On 2026-12-27, step 1 passed for emviz 0.23.0 on Linux with Chromium 149. So did
+On 2026-12-27, step 1 passed for emviz 0.24.0 on Linux with Chromium 149. So did
 the reload in step 4, for each layout in **All stories**, and the diff and
 standalone export. Separate settings per timeline were checked in unit tests only.
 
