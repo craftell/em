@@ -361,6 +361,11 @@ reads it. With every Story collapsed, the screen rows become one **Actors** row;
 of a Story names at most four Events, and counts the rest. **レーンなし** and
 **集約** collapse to Story headers only.
 
+A Slice that no Story lists is still on the Canvas. From emviz 0.25.1, these
+Slices stand side by side in one row below the Stories in **レーンなし**, diffs,
+saved HTML, and imported folders. In **集約** and **展開** each has its own lanes
+below the Stories.
+
 In CLI Current, **Stories** opens an overview or a Story's slices. All stories
 has no specified order; a Timeline shows its declared order without creating
 connections. **Open producer** on an Event opens its producer in All stories

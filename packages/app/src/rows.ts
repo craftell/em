@@ -105,9 +105,11 @@ export const storyRows: RowPolicy = (columns) => {
     nextY.set(story.x, y + height + STORY_GAP_Y);
   }
 
+  const belowStories = Math.max(STORY_Y, ...nextY.values());
   const slices = new Map<string, Extent>();
   for (const slice of columns.slices) {
-    slices.set(slice.key, { y: (stories.get(slice.storyId ?? "")?.y ?? STORY_Y) + STORY_HEADER_HEIGHT, height: sliceHeight.get(slice.key)! });
+    const story = stories.get(slice.storyId ?? "");
+    slices.set(slice.key, { y: story ? story.y + STORY_HEADER_HEIGHT : belowStories, height: sliceHeight.get(slice.key)! });
   }
 
   let boundary = 0;

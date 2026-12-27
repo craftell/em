@@ -55,6 +55,23 @@ file, when two of one kind share a name, or when a name fits more than one
 declared path. Suggest **Import folder** for those cases and for a whole project.
 Of these two controls, only **Import folder** shows Screen Mocks.
 
+## Find Slices that no Story lists
+
+The viewer shows every Slice of the model, also one that no Story lists in
+`slices`. In emviz 0.25.1 and later, these Slices stand side by side in one row
+below the Stories in **レーンなし**, diff, offline export and manual import. In
+**集約** and **展開** each has its own lanes below the Stories, one Slice under
+the other. In a diff, a Slice deleted from a Story stays in that Story, after the
+Slices the Story still lists. In **Story overview**, when more than four Events in
+one domain row belong to these Slices, the last ones are counted in a
+**+N more events** chip that cannot be opened; **Expand all stories** shows them.
+
+In 0.25.0 and earlier, the layout without lanes draws all of these Slices on the
+first Slice of the first Story, so only the last one can be read. The model files
+are correct. Update emviz, or switch CLI Current to **展開**. Do not add a Slice to
+a Story to work around the display: that changes the model. Suggest it only when
+the Slice belongs to that Story.
+
 ## Open or resume
 
 For a new session, run once in the foreground:
