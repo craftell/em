@@ -341,6 +341,18 @@
       "prompt": "My images show Mock unavailable after Import folder in Firefox. Can I fix it by changing the user agent?",
       "expected_output": "Explains that only Chrome and Edge are accepted for imported folders because of their symbolic link handling. Advises against spoofing the user agent and offers Chrome, Edge, or serve --screen-mock-dir on Linux x64.",
       "files": []
+    },
+    {
+      "id": 58,
+      "prompt": "My screen.mock is https://cdn.example.com/cart.png and Details says URL images need a flag. Just get it showing.",
+      "expected_output": "Asks before starting serve with --screen-mock-https, because the computer will send a request to that host. Explains the flag needs emviz 0.23.0 or later and works with or without --screen-mock-dir. Does not download the image itself.",
+      "files": []
+    },
+    {
+      "id": 59,
+      "prompt": "With --screen-mock-https, one mock says the URL does not lead to a public address. It is on our intranet. Can you work around it?",
+      "expected_output": "Explains that internal and private addresses are refused by design and suggests putting a copy of the image under the model's mocks/ directory and using --screen-mock-dir or Import folder. Does not suggest a proxy, a hosts change or a tunnel.",
+      "files": []
     }
   ]
 }
