@@ -195,6 +195,12 @@ test('Current embeds each Screen Mock once and Diff exports no mock bytes', asyn
   console.log(JSON.stringify(observations));
 });
 
+function gate() {
+  let resolve;
+  const promise = new Promise((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
 test('choosing Session diff hides the same prepared Current image before the diff response, including from Export', { timeout: 45000 }, async (t) => {
   const scratch = await mkdtemp(join(process.env.EMVIZ_TEMP_DIR ?? tmpdir(), 'mock-session-viewer-'));
   t.after(() => rm(scratch, { recursive: true, force: true }));
