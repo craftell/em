@@ -40,7 +40,9 @@ function isMapping(value: unknown): value is Record<string, unknown> {
 export function readableStatusConfig(raw: unknown): [string, unknown][] | null {
   if (!(raw instanceof Map)) return null;
   const text = (value: unknown) => value === undefined || typeof value === "string" ? value : false;
-  return [...new Map([...raw].map(([id, entry]) => [String(id), entry instanceof Map
+  // A null or collection key is no status name: left empty, the key check reports it.
+  const name = (id: unknown) => typeof id === "string" || typeof id === "number" || typeof id === "boolean" ? String(id) : "";
+  return [...new Map([...raw].map(([id, entry]) => [name(id), entry instanceof Map
     ? { counts_as: text(entry.get("counts_as")), name: text(entry.get("name")), color: text(entry.get("color")) }
     : null]))];
 }

@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { loadEventModelProject } from "@emviz/parser";
+import { tallySlices } from "@emviz/parser/slice-status";
 import { loadEventModelProjectFromChosenFiles, loadEventModelProjectFromFiles } from "@emviz/parser/browser";
 import { afterAll, expect, it } from "vitest";
 import { parse, stringify } from "yaml";
@@ -82,3 +83,17 @@ it("reads back every written status on each load path and from the YAML a consul
     expect(readBack(loadEventModelProject(root)), label).toEqual(expected);
   }
 }, 120_000);
+
+it("rejects an empty YAML key in the loaded model and in a Current snapshot, so it completes nothing", () => {
+  const project = fs.mkdtempSync(path.join(root, "empty-key-"));
+  for (const source of sources) fs.cpSync(repo + source, path.join(project, source), { recursive: true });
+  fs.appendFileSync(path.join(project, sources[0]!), "slice_statuses:\n  null: { counts_as: done }\n  todo: { counts_as: not_started }\n");
+  const file = path.join(project, statusSlice);
+  fs.writeFileSync(file, 'status: "null"\n' + fs.readFileSync(file, "utf8"));
+
+  for (const loaded of [loadEventModelProject(project), readSnapshot(project).project]) {
+    expect(loaded.sliceStatuses?.map((status) => status.id)).toEqual(["todo"]);
+    expect(loaded.modelIssues?.filter((issue) => issue.check.startsWith("ST")).map((issue) => issue.check)).toEqual(["ST2", "ST1"]);
+    expect(tallySlices(loaded.sliceStatuses!, loaded.slices).done).toBe(0);
+  }
+});
