@@ -97,7 +97,9 @@ node "$SCRATCH/runner/screen-mock-portable.browser.mjs" "$SCRATCH/runner/node_mo
 The journey serves a disposable project and checks the token, the absence of
 absolute paths, the images and reasons on Canvas and in Details, one copy of each
 image in saved HTML, Session and Turn diff without images, and the saved HTML
-offline. It runs on Linux x64, macOS and Windows. On Linux it covers the native
+offline. On macOS and Windows it also stalls the browser's image decode and
+requires the model to open and save HTML without the unchecked images. It runs
+on Linux x64, macOS and Windows. On Linux it covers the native
 reader, so it does not show how the macOS and Windows reader behaves. The
 `screen-mock-platforms` workflow runs it, and
 `packages/cli/screen-mock/screen-mock-portable.test.mjs`, on macOS and Windows
