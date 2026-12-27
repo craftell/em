@@ -1045,7 +1045,7 @@ function SourcePanel({
           />
         </div>
       </details>
-      {selectedNode.type === "event" && onOpenProducer ? <section aria-label="Event producers">
+      {selectedNode.type === "event" && onOpenProducer ? <section className="event-producers" aria-label="Event producers">
         <h3>Event producers</h3>
         {eventProducers(project, selectedNode.id).length === 0 ? <p>No producer is modeled for this event.</p> : eventProducers(project, selectedNode.id).map((producer) =>
           <button type="button" key={producer.commandId} onClick={() => onOpenProducer(selectedNode.id, producer)}>

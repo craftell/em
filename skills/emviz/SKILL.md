@@ -388,7 +388,11 @@ under the **Focus selected node** button and out of the panel. The whole name is
 **Source** lower in the panel. In the **Connections** list of **Details**, a long name
 wraps in 0.26.6 and later. In 0.26.5 and earlier, it runs past the edge of the panel,
 and so does every button in that list. Scroll the panel sideways, or select the
-connection and read its name there. Do not rename a node to make it fit.
+connection and read its name there. A command name under **Event producers** and a
+field name under **Fields** wrap in 0.26.7 and later. In 0.26.6 and earlier, one longer
+than about 40 characters can run past the edge. Scroll the panel sideways, or read the
+name in **Source** of the command or of the node that has the field. Do not rename a
+node or a field to make it fit.
 
 ## Inspect connections and collapsed stories
 

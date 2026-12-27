@@ -322,7 +322,7 @@ slice_statuses:
 ```
 
 An unknown status or a wrong entry is a validation error (ST1, ST2). A model
-without statuses looks as before. emviz 0.26.6 and earlier ignore statuses,
+without statuses looks as before. emviz 0.26.7 and earlier ignore statuses,
 except that importing chosen files there rejects a config that holds
 `slice_statuses`.
 

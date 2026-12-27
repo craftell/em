@@ -79,7 +79,7 @@ project uses. Each entry is a mapping:
 
 The listed order is the order the viewer shows. An empty or non-mapping value,
 or a wrong entry, is an ST2 error. Do not add this key unless the user asks to
-change names, colors, or statuses. emviz 0.26.6 and earlier ignore both keys,
+change names, colors, or statuses. emviz 0.26.7 and earlier ignore both keys,
 and importing chosen files there rejects a config that holds
 `slice_statuses`.
 
