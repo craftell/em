@@ -25,7 +25,7 @@ export function materializeGitRef(ref: string, cwd = process.cwd()): string {
   const config = files.has(configFile) ? parseConfig(read(configFile)) : undefined;
   const eventModelDir = localPath(config?.paths.eventModelDir ?? "event-model", "Model directories");
   const mockDirectory = path.posix.join(eventModelDir, "mocks");
-  const isMockCandidate = (file: string) => file.startsWith(`${mockDirectory}/`) && /\.(?:png|jpe?g|svg)$/i.test(file);
+  const isMockCandidate = (file: string) => /\.(?:png|jpe?g|svg)$/i.test(file);
   const knownModelFiles = new Set<string>();
   if (config) {
     const { featuresDir, storiesDir, sliceExtension, eventsFile, actorsFile } = config.paths;

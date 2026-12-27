@@ -13,7 +13,10 @@ const failureMessages: Record<MockFailure, string> = {
   unreadable: "File could not be read",
   "invalid-image": "Invalid image",
   "file-limit": "Image exceeds the file size limit",
-  "total-limit": "Image exceeds the total size limit"
+  "total-limit": "Image exceeds the total size limit",
+  "reader-unavailable": "Local image reading is not supported in this environment",
+  "decoder-unavailable": "The required image validator is not available",
+  "folder-unavailable": "The approved image folder could not be opened"
 };
 
 export type MockView =

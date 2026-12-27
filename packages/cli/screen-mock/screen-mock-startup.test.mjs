@@ -13,13 +13,10 @@ const approved = '/work/Design/Checkout mocks';
 const image = `${approved}/cart.svg`;
 const bytes = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="64"><rect width="96" height="64"/></svg>');
 const file = name => fileURLToPath(new URL(name, import.meta.url));
-const bundle = async privateBuild => (await build({
-  entryPoints: [file('../src/index.ts')], inject: privateBuild ? [file('./screen-mock-startup.mjs')] : [],
-  bundle: true, platform: 'node', format: 'cjs', write: false, target: 'node20',
-  define: { 'import.meta.url': JSON.stringify('file:///private-cli/index.mjs'), __EMVIZ_SCREEN_MOCK_FIXTURE__: 'undefined',
-    ...(privateBuild ? {} : { __EMVIZ_PRIVATE_MOCK_STARTUP__: 'undefined' }) },
-})).outputFiles[0].text.replace(/^#![^\n]*\n/u, '');
-const privateBundle = bundle(true);
+const bundle = build({
+  entryPoints: [file('../src/index.ts')], bundle: true, platform: 'node', format: 'cjs', write: false, target: 'node20',
+  define: { 'import.meta.url': JSON.stringify('file:///emviz/dist/index.js') },
+}).then(result => result.outputFiles[0].text.replace(/^#![^\n]*\n/u, ''));
 
 async function canvasCode() {
   const code = await build({ entryPoints: [file('../../app/src/canvasState.ts')],
@@ -29,8 +26,9 @@ async function canvasCode() {
   return module.exports;
 }
 
-async function boot({ privateBuild = true, selected = project, argv = ['serve', selected], grant = approved, descriptor = approved,
-  cloneInode = 52n, projectInode = 103n, modelPresent = true, failListen = false, brokenModel = false } = {}) {
+async function boot({ mock = true, selected = project, argv = [mock ? '--internal-screen-mock-serve' : 'serve', selected],
+  grant = mock ? approved : undefined, descriptor = approved, platform = 'linux', arch = 'x64', missingExecutables = [],
+  cloneInode = 52n, projectInode = 103n, modelPresent = true, failListen = false, brokenModel = false, before = undefined } = {}) {
   const steps = [];
   let released;
   const closed = new Promise(resolve => { released = resolve; });
@@ -38,14 +36,15 @@ async function boot({ privateBuild = true, selected = project, argv = ['serve', 
   const cartFile = path => `${path}/event-model/features/cart.slice.yaml`;
   const cart = name => `slice: Cart\nscreen: {type: user, name: ${name}, mock: '${image}'}\ncommands: [{name: UpdateCart, produces: [CartUpdated]}]\n`;
   const identity = { dev: 10n, ino: projectInode, birthtimeNs: 1710000000000000000n };
-  const model = path => [
+  const model = (path, screen = 'Cart') => [
     [configFile(path), 'paths: {event_model_dir: event-model, features_dir: event-model/features}\n'],
     [`${path}/event-model/events.yaml`, 'events: {CartUpdated: {}}\n'],
-    [cartFile(path), brokenModel ? `screen: {mock: '${image}'\n` : cart('Cart')],
+    [cartFile(path), brokenModel ? `screen: {mock: '${image}'\n` : cart(screen)],
   ];
   const input = new Map([...model(project), [`${selected}/README.md`, 'Checkout review notes']]);
   if (modelPresent) for (const [path, content] of model(selected)) input.set(path, content);
-  if (!privateBuild) input.set(`${project}/.event-modeling/graph.json`, '{"model":{"id":"checkout"},"nodes":{}}');
+  if (before) for (const [path, content] of model(before, 'Basket')) input.set(path, content);
+  if (!mock) input.set(`${project}/.event-modeling/graph.json`, '{"model":{"id":"checkout"},"nodes":{}}');
   const files = memoryFiles(project, input);
   const fs = {
     ...files, constants: require('node:fs').constants,
@@ -55,6 +54,9 @@ async function boot({ privateBuild = true, selected = project, argv = ['serve', 
       return path === selected ? { ...entry, ...identity } : entry;
     },
     readFileSync(path, ...args) { steps.push(['model', path]); return files.readFileSync(path, ...args); },
+    accessSync(path) {
+      if (missingExecutables.includes(path)) throw new Error('Tool not installed');
+    },
     statfsSync(path) { assert.equal(path, '/proc/self/fd'); return { type: 0x9fa0 }; },
     readlinkSync(path) { assert.equal(path, '/proc/self/fd/3'); return descriptor; },
     fstatSync(fd) { assert.ok(fd === 3 || fd === 17); return { dev: 10n, ino: fd === 3 ? 52n : cloneInode, isDirectory: () => true }; },
@@ -83,7 +85,7 @@ async function boot({ privateBuild = true, selected = project, argv = ['serve', 
       const child = new EventEmitter();
       child.stdin = new PassThrough();
       child.stdout = new PassThrough();
-      if (program === '/private-cli/screen-mock-local') {
+      if (program === '/emviz/dist/screen-mock-local') {
         steps.push(['read', options.stdio[3], ...args]);
         queueMicrotask(() => { child.stdout.end(bytes); child.emit('close', 0, null); });
       } else {
@@ -101,19 +103,20 @@ async function boot({ privateBuild = true, selected = project, argv = ['serve', 
   let started;
   const ready = new Promise(resolve => { started = resolve; });
   const proc = Object.create(process, {
-    argv: { value: ['/tools/node', '/private-cli/index.mjs', ...argv] },
-    env: { value: grant ? { EMVIZ_PRIVATE_MOCK_FOLDER: grant } : {} },
+    platform: { value: platform }, arch: { value: arch },
+    argv: { value: ['/tools/node', '/emviz/dist/index.js', ...argv] },
+    env: { value: grant ? { EMVIZ_SCREEN_MOCK_GRANT: grant } : {} },
     send: { value: receipt => started({ receipt }) }, once: { value: (...args) => signals.once(...args) },
     exitCode: { writable: true, value: 0 },
   });
   const log = [];
   const console = {
-    log: line => { log.push(line); if (!privateBuild) started({}); },
+    log: line => { log.push(line); if (!mock) started({}); },
     warn: line => { log.push(line); },
     error: error => started({ error }),
   };
   const module = { exports: {} };
-  new Function('require', 'module', 'exports', 'process', 'console', await (privateBuild ? privateBundle : bundle(false)))(
+  new Function('require', 'module', 'exports', 'process', 'console', await bundle)(
     memoryRequire, module, module.exports, proc, console);
   const { receipt, error } = await ready;
   const request = (url, { token = receipt?.token, host = '127.0.0.1:5173', method = 'GET' } = {}) => new Promise(resolve => {
@@ -143,7 +146,7 @@ async function closeCli({ request, closed }) {
 }
 
 // The approved folder is transferred before parsing YAML, and only the authorized Current route can use it.
-test('private CLI serve starts the projected Current with the launcher grant', { timeout: 5000 }, async () => {
+test('packaged CLI serve starts the projected Current with the launcher grant', { timeout: 5000 }, async () => {
   const cli = await boot();
   const { receipt, error, request, steps, log, env } = cli;
   assert.equal(error, undefined);
@@ -178,7 +181,7 @@ test('private CLI serve starts the projected Current with the launcher grant', {
   assert.deepEqual(steps.filter(([step]) => step === 'close'), [['close', 3], ['close', 17]]);
 });
 
-test('private API requires the launch Token before loading a model or Mock', { timeout: 5000 }, async () => {
+test('Screen Mock API requires the launch Token before loading a model or Mock', { timeout: 5000 }, async () => {
   const cli = await boot();
   try {
     const viewerToken = new URLSearchParams(new URL(cli.receipt.viewerUrl).hash.slice(1)).get('token');
@@ -208,35 +211,35 @@ test('private API requires the launch Token before loading a model or Mock', { t
 });
 
 // A missing or mismatched capability cannot become a normal or remote server with unprojected YAML.
-test('private startup rejects an ungranted launch before reading a model or listening', { timeout: 5000 }, async () => {
+test('Screen Mock startup rejects an ungranted launch before reading a model or listening', { timeout: 5000 }, async () => {
   for (const options of [{ grant: null }, { descriptor: '/work/Design/Different mocks' }, { cloneInode: 53n },
-    { argv: ['serve', project, '--host', '192.0.2.1'] }, { argv: ['diff', 'HEAD'] }]) {
+    { argv: ['serve', project, '--screen-mock-dir', approved, '--host', '192.0.2.1'] }, { argv: ['diff', 'HEAD', '--screen-mock-dir', approved] }]) {
     const { receipt, error, steps } = await boot(options);
     assert.equal(receipt, undefined);
-    assert.match(error, /Linux launcher|could not start/);
+    assert.match(error, /could not start|requires --host|supported only by emviz serve/);
     assert.deepEqual(steps.filter(([kind]) => kind === 'model' || kind === 'listen' || kind === 'read'), []);
     const expected = options.cloneInode ? [['close', 3], ['close', 17]] : options.descriptor ? [['close', 3]] : [];
     assert.deepEqual(steps.filter(([kind]) => kind === 'close'), expected);
   }
 });
 
-test('the private CLI releases the grant when projection or listening fails', { timeout: 5000 }, async () => {
+test('the Screen Mock CLI releases the grant when projection or listening fails', { timeout: 5000 }, async () => {
   for (const options of [{ brokenModel: true }, { failListen: true }]) {
     const { receipt, error, steps } = await boot(options);
     assert.equal(receipt, undefined);
-    assert.equal(error, 'The private Screen Mock server could not start.');
+    assert.equal(error, 'The Screen Mock server could not start. Use an event-modeling project directory and --screen-mock-dir.');
     assert.deepEqual(steps.filter(([step]) => step === 'close'), [['close', 3], ['close', 17]]);
     assert.deepEqual(steps.filter(([step]) => step === 'read'), []);
   }
 });
 
 // The launcher selects the project, not the nearest ancestor with a configuration.
-test('private startup and refresh do not switch to a parent project', { timeout: 5000 }, async () => {
+test('Screen Mock startup and refresh do not switch to a parent project', { timeout: 5000 }, async () => {
   const selected = `${project}/Return review`;
   const missing = await boot({ selected, modelPresent: false });
   if (missing.receipt) await closeCli(missing);
   assert.equal(missing.receipt, undefined);
-  assert.equal(missing.error, 'The private Screen Mock server could not start.');
+  assert.equal(missing.error, 'The Screen Mock server could not start. Use an event-modeling project directory and --screen-mock-dir.');
   assert.equal(missing.steps.some(([, path]) => path === `${project}/.event-modeling/config.yaml`), false);
 
   const cli = await boot({ selected });
@@ -251,7 +254,7 @@ test('private startup and refresh do not switch to a parent project', { timeout:
 });
 
 // The Session baseline and Mock grant belong to the project directory selected at launch.
-test('private refresh reads normal edits but not a replacement project at the same path', { timeout: 5000 }, async () => {
+test('Screen Mock refresh reads normal edits but not a replacement project at the same path', { timeout: 5000 }, async () => {
   const fields = [['dev', 11n], ['ino', 104n], ['birthtimeNs', 1711000000000000000n]];
   for (let mask = 0; mask < 2 ** fields.length; mask++) {
     const changes = Object.fromEntries(fields.filter((_, bit) => mask & (1 << bit)));
@@ -288,7 +291,7 @@ test('private refresh reads normal edits but not a replacement project at the sa
 });
 
 // Collapsed stories and lane display are owned by the project, even for identical models.
-test('private Project identity preserves Canvas settings across restarts without sharing them', { timeout: 5000 }, async () => {
+test('Screen Mock project identity preserves Canvas settings across restarts without sharing them', { timeout: 5000 }, async () => {
   const { canvasStorageKey, readCollapsedStories, writeCollapsedStories, readLaneView, writeLaneView } = await canvasCode();
   const keys = async options => {
     const cli = await boot(options);
@@ -313,7 +316,7 @@ test('private Project identity preserves Canvas settings across restarts without
 });
 
 test('normal serve still discovers a parent project from a subdirectory', { timeout: 5000 }, async () => {
-  const cli = await boot({ privateBuild: false, selected: `${project}/Return review`, modelPresent: false });
+  const cli = await boot({ mock: false, selected: `${project}/Return review`, modelPresent: false });
   assert.equal(cli.error, undefined);
   try {
     const { status, text } = await cli.request('/api/model');
@@ -328,9 +331,64 @@ test('normal serve still discovers a parent project from a subdirectory', { time
   }
 });
 
-test('standard CLI help ignores the private launch marker', { timeout: 5000 }, async () => {
-  const { error, log, steps } = await boot({ privateBuild: false, argv: ['--help'] });
+test('standard CLI help does not activate an inherited marker without the launcher command', { timeout: 5000 }, async () => {
+  const { error, log, steps } = await boot({ mock: false, grant: approved, argv: ['--help'] });
   assert.equal(error, undefined);
   assert.match(log[0], /^Usage: emviz \[project-dir\]/);
   assert.deepEqual(steps, []);
+});
+
+// DOTF-337 requires a reason without image I/O when the operator's runtime cannot enforce the read boundary.
+test('unsupported Screen Mock runtimes serve the model without spawning a reader', { timeout: 5000 }, async () => {
+  for (const [platform, arch, missingExecutables] of [
+    ['darwin', 'x64', []], ['win32', 'x64', []], ['linux', 'arm64', []],
+    ['linux', 'x64', ['/emviz/dist/screen-mock-launch']],
+    ['linux', 'x64', ['/emviz/dist/screen-mock-local']],
+  ]) {
+    const cli = await boot({ platform, arch, missingExecutables, argv: ['serve', project, '--screen-mock-dir', approved] });
+    assert.equal(cli.error, undefined);
+    assert.ok(cli.receipt, "the model must start without spawning the launcher");
+    try {
+      const response = await cli.request('/api/session?view=current');
+      assert.equal(response.status, 200);
+      const current = JSON.parse(response.text);
+      assert.equal(current.project.nodes.find(node => node.type === 'screen')?.label, 'Cart');
+      assert.deepEqual(Object.values(current.mocks.entries), [{ status: 'unavailable', reason: 'reader-unavailable' }]);
+      assert.ok(!response.text.includes(approved));
+      assert.deepEqual(cli.steps.filter(([step]) => ['read', 'verify', 'pin'].includes(step)), []);
+    } finally {
+      const response = await cli.request('/api/feedback/close', { method: 'POST' });
+      assert.equal(JSON.parse(response.text).status, 'closed');
+    }
+  }
+});
+
+test('an unavailable SVG validator never opens the approved image', { timeout: 5000 }, async () => {
+  for (const tool of ['/usr/bin/python3', '/usr/bin/prlimit', '/emviz/dist/screen-mock-svg.py']) {
+    const cli = await boot({ missingExecutables: [tool] });
+    try {
+      const { text } = await cli.request('/api/session?view=current');
+      assert.deepEqual(Object.values(JSON.parse(text).mocks.entries), [{ status: 'unavailable', reason: 'decoder-unavailable' }]);
+      assert.deepEqual(cli.steps.filter(([step]) => ['read', 'verify'].includes(step)), []);
+    } finally { await closeCli(cli); }
+  }
+});
+
+// DOTF-337 excludes protected locators from public comparisons, including both sides of the CLI Diff.
+test('ordinary Diff projects the old and new Screen source before publishing it', { timeout: 5000 }, async () => {
+  const before = `${project}/Previous checkout`;
+  const cli = await boot({ mock: false, before, argv: ['diff', '--from', before, '--to', project] });
+  assert.equal(cli.error, undefined);
+  const current = await cli.request('/api/model');
+  const comparison = await cli.request('/api/diff');
+  const newScreen = JSON.parse(current.text).nodes.find(node => node.type === 'screen');
+  const oldScreen = Object.values(JSON.parse(comparison.text).previousNodes).find(node => node.type === 'screen');
+  assert.equal(newScreen.label, 'Cart');
+  assert.equal(oldScreen.label, 'Basket');
+  for (const response of [current, comparison]) {
+    assert.equal(response.status, 200);
+    assert.ok(!response.text.includes(image));
+    assert.ok(!Object.hasOwn(JSON.parse(response.text), 'mocks'));
+  }
+  assert.deepEqual(cli.steps.filter(([step]) => ['read', 'pin', 'verify'].includes(step)), []);
 });

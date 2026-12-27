@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { accessSync, constants } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { createImageVerifier } from './screen-mock-image.mjs';
@@ -10,6 +11,13 @@ const tools = {
 };
 const signal = new AbortController().signal;
 const validate = createImageVerifier(tools);
+function missing(...programs) {
+  for (const name of programs) {
+    try { accessSync(tools[name], constants.X_OK); }
+    catch { return `${name} is not available`; }
+  }
+  return false;
+}
 
 function checkoutFrame() {
   const width = 96, height = 64;
@@ -34,7 +42,7 @@ function encode(codec) {
 const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 64"><title>Checkout</title><rect width="96" height="64" fill="#e1eaf8"/><text x="16" y="24" fill="navy">Cart</text></svg>');
 
 // The format promise is based on decoding, not the suffix, signature or transport.
-test('private decoder accepts real memory PNG, JPEG and static SVG without changing the bytes', async () => {
+test('validates real PNG, JPEG and static SVG without changing the bytes', { skip: missing('ffmpeg', 'python', 'limitProcess') }, async () => {
   for (const [name, mime, bytes] of [
     ['cart.png', 'image/png', encode('png')], ['cart.jpeg', 'image/jpeg', encode('mjpeg')], ['cart.svg', 'image/svg+xml', svg],
   ]) {
@@ -44,7 +52,7 @@ test('private decoder accepts real memory PNG, JPEG and static SVG without chang
   }
 });
 
-test('private decoder rejects mismatched, malformed and over-budget memory images', async () => {
+test('rejects mismatched, malformed and over-budget images', { skip: missing('ffmpeg', 'python', 'limitProcess') }, async () => {
   const png = encode('png');
   const jpeg = encode('mjpeg');
   const corruptPng = Buffer.concat([png.subarray(0, 33), png.subarray(-12)]);
@@ -61,7 +69,7 @@ test('private decoder rejects mismatched, malformed and over-budget memory image
   assert.equal(await validate('cart.svg', svg, AbortSignal.abort()), 'unreadable');
 });
 
-test('private SVG policy refuses external references and content outside static image elements', async () => {
+test('the SVG policy refuses external references and content outside static image elements', { skip: missing('python', 'limitProcess') }, async () => {
   for (const inner of [
     '<image href="https://design.example/cart.png"/>',
     '<rect width="96" height="64" fill="url(https://design.example/paint.svg)"/>',

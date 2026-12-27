@@ -1,0 +1,113 @@
+import fs from "node:fs";
+import { spawn } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import type { MockFailure } from "@emviz/parser/screen-mock-view";
+import { createScreenMockFeedback, type ScreenMockConnection } from "../screen-mock/screen-mock-feedback.mjs";
+import { FeedbackSession } from "./feedback.js";
+
+const grantVariable = "EMVIZ_SCREEN_MOCK_GRANT";
+export const grantedServe = "--internal-screen-mock-serve";
+const bundled = (name: string) => fileURLToPath(new URL(name, import.meta.url));
+
+export function parseScreenMockServe(args: string[], host: string) {
+  const index = args.indexOf("--screen-mock-dir");
+  if (index < 0) return;
+  const folder = args[index + 1];
+  const rest = args.filter((_, position) => position !== index && position !== index + 1);
+  if (rest.length > 1 || folder === undefined || !folder || folder.startsWith("-") || rest[0]?.startsWith("-")) {
+    throw new Error("Usage: emviz serve [project-dir] --screen-mock-dir <directory>");
+  }
+  if (host !== "127.0.0.1") throw new Error("Screen Mock reading requires --host 127.0.0.1.");
+  return { project: path.resolve(rest[0] ?? "."), directory: path.resolve(folder) };
+}
+
+function accessible(file: string, mode = fs.constants.X_OK): string | undefined {
+  try {
+    fs.accessSync(file, mode);
+    return file;
+  } catch {
+    return undefined;
+  }
+}
+
+function canUseProcfs() {
+  try { return fs.statfsSync("/proc/self/fd").type === 0x9fa0; }
+  catch { return false; }
+}
+
+export async function launchScreenMockServer(project: string, directory: string): Promise<MockFailure | undefined> {
+  if (process.platform !== "linux" || process.arch !== "x64" || !canUseProcfs()) return "reader-unavailable";
+  const launcher = accessible(bundled("screen-mock-launch"));
+  if (!launcher || !accessible(bundled("screen-mock-local"))) return "reader-unavailable";
+
+  const child = spawn(launcher, [process.execPath, bundled("index.js"), project, directory], { env: {}, stdio: "inherit" });
+  let interrupted = false;
+  let failure = false;
+  const stop = () => { interrupted = true; child.kill("SIGTERM"); };
+  process.on("SIGINT", stop);
+  process.on("SIGTERM", stop);
+  try {
+    child.once("error", () => { failure = true; });
+    const status = await new Promise<number | null>(resolve => child.once("close", resolve));
+    if (interrupted || status === 0) return;
+    if (failure || status === 69) return "reader-unavailable";
+    if (status === 78) return "folder-unavailable";
+    throw new Error("The Screen Mock server could not start or stopped unexpectedly.");
+  } finally {
+    process.removeListener("SIGINT", stop);
+    process.removeListener("SIGTERM", stop);
+  }
+}
+
+function takeGrantedDirectory(directory: string) {
+  const inherited = 3;
+  const descriptor = `/proc/self/fd/${inherited}`;
+  let fd: number | undefined;
+  try {
+    const grant = fs.fstatSync(inherited, { bigint: true });
+    try {
+      if (!grant.isDirectory() || !canUseProcfs() || fs.readlinkSync(descriptor) !== directory) {
+        throw new Error("The Screen Mock folder grant does not match.");
+      }
+      // Replace the launcher's inheritable descriptor with a close-on-exec copy before starting another child.
+      fd = fs.openSync(descriptor, fs.constants.O_RDONLY | fs.constants.O_DIRECTORY);
+      const owned = fs.fstatSync(fd, { bigint: true });
+      if (!owned.isDirectory() || owned.dev !== grant.dev || owned.ino !== grant.ino) {
+        throw new Error("The Screen Mock folder grant changed.");
+      }
+    } finally {
+      fs.closeSync(inherited);
+    }
+  } catch {
+    if (fd !== undefined) fs.closeSync(fd);
+    throw new Error("The Screen Mock folder grant could not be used.");
+  }
+  const owned = fd;
+  let closed = false;
+  return { fd: owned, async close() {
+    if (closed) return;
+    closed = true;
+    fs.closeSync(owned);
+  } };
+}
+
+export async function connectScreenMockServe(projectRoot: string, unavailable?: MockFailure): Promise<ScreenMockConnection> {
+  if (unavailable) return createScreenMockFeedback(FeedbackSession, { projectRoot, unavailable });
+
+  const approvedDirectory = process.env[grantVariable];
+  delete process.env[grantVariable];
+  if (process.platform !== "linux" || process.arch !== "x64" || !approvedDirectory?.startsWith("/")) {
+    throw new Error("Use emviz serve with --screen-mock-dir to grant a folder.");
+  }
+  const handle = takeGrantedDirectory(approvedDirectory);
+  try {
+    return await createScreenMockFeedback(FeedbackSession, { projectRoot, approvedDirectory, handle, executable: bundled("screen-mock-local") }, {
+      ffmpeg: accessible("/usr/bin/ffmpeg"), python: accessible("/usr/bin/python3"),
+      limitProcess: accessible("/usr/bin/prlimit"), svgPolicy: accessible(bundled("screen-mock-svg.py"), fs.constants.R_OK),
+    });
+  } catch (error) {
+    await handle.close();
+    throw error;
+  }
+}

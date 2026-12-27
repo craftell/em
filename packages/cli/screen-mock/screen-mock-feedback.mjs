@@ -3,9 +3,9 @@ import { createImageVerifier } from './screen-mock-image.mjs';
 import { projectPrivateMockYaml } from './screen-mock-projection.mjs';
 import { takeLinuxMockDirectory } from './screen-mock-reader.mjs';
 
-export async function createPrivateMockFeedback(FeedbackSession, approval, tools, { verifyImage, ...readerOptions } = {}) {
-  const reader = takeLinuxMockDirectory(approval, readerOptions);
-  if (!reader) return;
+export async function createScreenMockFeedback(FeedbackSession, approval, tools = {}, { verifyImage, ...readerOptions } = {}) {
+  const reader = approval.unavailable ? undefined : takeLinuxMockDirectory(approval, readerOptions);
+  if (!reader && !approval.unavailable) throw new Error("The Screen Mock directory grant could not be used.");
   try {
     const session = new FeedbackSession(approval.projectRoot, projectPrivateMockYaml);
     const verify = verifyImage ?? createImageVerifier(tools);
@@ -19,7 +19,7 @@ export async function createPrivateMockFeedback(FeedbackSession, approval, tools
         const references = session.currentPrivateMockReferences(displayedRevision);
         if (!references) return;
         const scope = AbortSignal.any([signal, lifetime.signal]);
-        const preparation = preparePrivateCurrentMocks(project, references, reader, verify, scope)
+        const preparation = preparePrivateCurrentMocks(project, references, reader, verify, scope, approval.unavailable)
           .then(table => scope.aborted ? undefined : table)
           .finally(() => pending.delete(preparation));
         pending.add(preparation);
@@ -28,7 +28,7 @@ export async function createPrivateMockFeedback(FeedbackSession, approval, tools
       close() {
         if (!closing) {
           closing = Promise.resolve().then(async () => {
-            try { await reader.close(); }
+            try { await reader?.close(); }
             finally { await Promise.allSettled(pending); }
           });
           lifetime.abort();
@@ -37,7 +37,7 @@ export async function createPrivateMockFeedback(FeedbackSession, approval, tools
       },
     };
   } catch {
-    await reader.close();
+    await reader?.close();
     throw new Error('Could not prepare the private Screen Mock session.');
   }
 }

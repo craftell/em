@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#include <errno.h>
 #include <fcntl.h>
 #include <linux/openat2.h>
 #include <stdio.h>
@@ -24,7 +25,7 @@ static int canonical_directory(const char *name) {
 int main(int argc, char **argv) {
     if (argc != 5 || argv[1][0] != '/' || argv[2][0] != '/' ||
         !canonical_directory(argv[3]) || !canonical_directory(argv[4])) {
-        fputs("Usage: screen-mock-launch <absolute-node> <absolute-private-cli> <project> <approved-directory>\n", stderr);
+        fputs("Usage: screen-mock-launch <absolute-node> <absolute-cli> <project> <approved-directory>\n", stderr);
         return 1;
     }
 #if defined(SYS_openat2)
@@ -36,6 +37,7 @@ int main(int argc, char **argv) {
     int root = open("/", O_PATH | O_DIRECTORY | O_CLOEXEC);
     if (root >= 0) {
         int granted = (int)syscall(SYS_openat2, root, argv[4] + 1, &how, sizeof how);
+        int lookup_error = errno;
         close(root);
         if (granted >= 0) {
             const int inherited = 3;
@@ -43,18 +45,20 @@ int main(int argc, char **argv) {
             if (dup2(granted, inherited) >= 0 && fcntl(inherited, F_SETFD, 0) == 0) {
                 if (granted != inherited) close(granted);
                 char *grant = NULL;
-                if (asprintf(&grant, "EMVIZ_PRIVATE_MOCK_FOLDER=%s", argv[4]) >= 0) {
-                    char *const args[] = { argv[1], argv[2], "serve", argv[3], NULL };
+                if (asprintf(&grant, "EMVIZ_SCREEN_MOCK_GRANT=%s", argv[4]) >= 0) {
+                    char *const args[] = { argv[1], argv[2], "--internal-screen-mock-serve", argv[3], NULL };
                     char *const env[] = { grant, "PATH=/usr/bin:/bin", NULL };
                     execve(argv[1], args, env);
                     free(grant);
                 }
             }
-            fputs("Could not start the private Screen Mock CLI.\n", stderr);
+            fputs("Could not start the Screen Mock CLI.\n", stderr);
             return 1;
         }
+        if (lookup_error == ENOSYS || lookup_error == EINVAL || lookup_error == EPERM) return 69;
     }
+    return 78;
+#else
+    return 69;
 #endif
-    fputs("Could not acquire the approved directory.\n", stderr);
-    return 1;
 }

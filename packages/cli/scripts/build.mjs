@@ -25,13 +25,20 @@ await build({
   bundle: true,
   platform: "node",
   target: "node20",
-  define: { __EMVIZ_SCREEN_MOCK_FIXTURE__: "undefined", __EMVIZ_PRIVATE_MOCK_STARTUP__: "undefined" },
   format: "esm",
   sourcemap: true,
   banner: {
     js: 'import { createRequire } from "node:module";\nconst require = createRequire(import.meta.url);'
   }
 });
+
+if (process.platform === "linux" && process.arch === "x64") {
+  for (const helper of ["screen-mock-launch", "screen-mock-local"]) {
+    execFileSync("cc", ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-static",
+      path.join(packageRoot, "native", `${helper}.c`), "-o", path.join(outDir, helper)], { stdio: "inherit" });
+  }
+  fs.copyFileSync(path.join(packageRoot, "screen-mock", "screen-mock-svg.py"), path.join(outDir, "screen-mock-svg.py"));
+}
 
 fs.chmodSync(path.resolve(outDir, "index.js"), 0o755);
 fs.copyFileSync(path.resolve(packageRoot, "src/consultation-sandbox.py"), path.resolve(outDir, "consultation-sandbox.py"));

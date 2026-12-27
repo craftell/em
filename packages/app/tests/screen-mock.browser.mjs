@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { test } from 'node:test';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -196,125 +195,13 @@ test('Current embeds each Screen Mock once and Diff exports no mock bytes', asyn
   console.log(JSON.stringify(observations));
 });
 
-test('approved simulated CLI HTTPS contract supplies validated images only to Current', async (t) => {
-  const cliRequire = createRequire(new URL('../../cli/package.json', import.meta.url));
-  const { build } = cliRequire('esbuild');
-  const bundled = await build({
-    entryPoints: [fileURLToPath(new URL('../../cli/src/screenMockHttps.ts', import.meta.url))],
-    format: 'esm', platform: 'node', bundle: true, write: false
-  });
-  const { prepareCliViewerMocks } = await import('data:text/javascript;base64,' + Buffer.from(bundled.outputFiles[0].text).toString('base64'));
-  const scratch = await mkdtemp(join(process.env.EMVIZ_TEMP_DIR ?? tmpdir(), 'mock-https-viewer-'));
-  t.after(() => rm(scratch, { recursive: true, force: true }));
-  const browser = await chromium.launch({ args: ['--disable-background-networking'] });
-  t.after(() => browser.close());
-  const decoder = await browser.newContext({ offline: true, serviceWorkers: 'block' });
-  const decoderPage = await decoder.newPage();
-  const hosts = ['cart-assets.invalid', 'catalog-images.invalid'];
-  const fixtureImages = await decoderPage.evaluate(() => ['Coffee beans × 1', 'Coffee beans × 2'].map((label) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 320;
-    canvas.height = 168;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#edf4ff';
-    ctx.fillRect(0, 0, 320, 168);
-    ctx.fillStyle = '#122d56';
-    ctx.font = 'bold 26px sans-serif';
-    ctx.fillText('Shopping cart', 24, 46);
-    ctx.font = '18px sans-serif';
-    ctx.fillText(label, 24, 82);
-    ctx.fillStyle = '#265bd7';
-    ctx.fillRect(24, 106, 272, 38);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText('Checkout', 122, 131);
-    return canvas.toDataURL('image/png').split(',')[1];
-  }));
-  const fixtures = new Map(hosts.map((host, index) => [host, Buffer.from(fixtureImages[index], 'base64')]));
-  const lifecycle = [];
-  const dependencies = {
-    transport: {
-      async selectPublicEndpoint(hostname) {
-        lifecycle.push({ step: 'select', hostname });
-        assert.ok(fixtures.has(hostname));
-        return `simulated-peer-for-${hostname}`;
-      },
-      async request(connection) {
-        lifecycle.push({ step: 'request', ...connection });
-        const body = fixtures.get(new URL(connection.url).hostname);
-        assert.ok(body);
-        return { status: 200, body: (async function* () { yield body.subarray(0, 128); yield body.subarray(128); })() };
-      }
-    },
-    async verifyImage(bytes) {
-      const signature = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
-      if (!signature.every((value, index) => bytes[index] === value)) return;
-      const dimensions = await decoderPage.evaluate(async (base64) => {
-        const image = new Image();
-        image.src = 'data:image/png;base64,' + base64;
-        await image.decode();
-        return [image.naturalWidth, image.naturalHeight];
-      }, Buffer.from(bytes).toString('base64'));
-      assert.deepEqual(dimensions, [320, 168]);
-      lifecycle.push({ step: 'verified', mime: 'image/png', dimensions });
-      return 'image/png';
-    }
-  };
-  const run = new AbortController();
-  const phases = [];
-  try {
-    for (const [index, host] of hosts.entries()) {
-      const source = `https://${host}/cart.png`;
-      const table = await prepareCliViewerMocks({ kind: 'current', managed: true, screens: [{ screenId: screen.id, reference: source }, { screenId: 'checkout-review', reference: source }] }, dependencies, run.signal);
-      assert.deepEqual(lifecycle.slice(index * 3), [
-        { step: 'select', hostname: host },
-        { step: 'request', url: source, publicEndpoint: `simulated-peer-for-${host}`, tlsServerName: host, rejectUnauthorized: true, method: 'GET', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer' },
-        { step: 'verified', mime: 'image/png', dimensions: [320, 168] }
-      ]);
-      assert.deepEqual(table, { bindings: { [screen.id]: 'Image 1', 'checkout-review': 'Image 1' }, entries: { 'Image 1': { status: 'ready', mime: 'image/png', base64: fixtureImages[index] } } });
-      const { page, context } = await open(browser, { project, exportedAt: '2000-01-01T00:00:00.000Z', timelineId: project.timelines?.[0]?.id, mocks: table });
-      const beforeSave = lifecycle.length;
-      try {
-        await select(page);
-        assert.equal(await decoded(page, '.react-flow__node .screen-mock img'), 2);
-        assert.equal(await decoded(page, '#inspector-details .screen-mock img'), 1);
-        const label = `mock-https-current-${index + 1}`;
-        const downloaded = await save(page, scratch, label);
-        assert.deepEqual(downloaded.payload.mocks, table);
-        assert.equal(downloaded.saved.split(fixtureImages[index]).length - 1, 1);
-        assert.equal(downloaded.saved.includes(source), false);
-        await reopen(browser, downloaded.file, `${label}-offline`, 3);
-        assert.equal(lifecycle.length, beforeSave, 'exporting and reopening did not invoke the transport');
-        phases.push({ host, canvas: 2, details: 1, saved: 1, newAcquisitionSteps: lifecycle.length - beforeSave });
-      } finally { await context.close(); }
-    }
-    const beforeDiff = lifecycle.length;
-    const table = await prepareCliViewerMocks({
-      kind: 'diff', managed: true, screens: [{ screenId: screen.id, reference: `https://${hosts[0]}/cart.png` }]
-    }, dependencies, run.signal);
-    assert.equal(table, undefined);
-    assert.equal(lifecycle.length, beforeDiff, 'Diff did not invoke the transport');
-    phases.push({ view: 'diff', newAcquisitionSteps: lifecycle.length - beforeDiff });
-    assert.deepEqual(attempts, []);
-    assert.deepEqual(errors, []);
-    const evidence = { lifecycle, phases, outboundAttempts: attempts.length, offline: observations.filter(({ label }) => label.startsWith('mock-https-')) };
-    if (output) await writeFile(join(output, 'mock-cli-https.json'), JSON.stringify(evidence, null, 2) + '\n');
-    console.log(JSON.stringify(evidence));
-  } finally { await decoder.close(); }
-});
-
-function gate() {
-  let resolve;
-  const promise = new Promise((done) => { resolve = done; });
-  return { promise, resolve };
-}
-
 test('choosing Session diff hides the same prepared Current image before the diff response, including from Export', { timeout: 45000 }, async (t) => {
   const scratch = await mkdtemp(join(process.env.EMVIZ_TEMP_DIR ?? tmpdir(), 'mock-session-viewer-'));
   t.after(() => rm(scratch, { recursive: true, force: true }));
   const root = fileURLToPath(new URL('../', import.meta.url));
   const bundle = join(scratch, 'app');
   await buildViewer({
-    root, logLevel: 'error', build: { outDir: bundle }, define: { __EMVIZ_SCREEN_MOCK_FIXTURE__: 'true' }
+    root, logLevel: 'error', build: { outDir: bundle }
   });
   const browser = await chromium.launch({ args: ['--disable-background-networking'] });
   t.after(() => browser.close());

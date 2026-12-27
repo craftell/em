@@ -31,12 +31,13 @@ export function createImageVerifier({ ffmpeg, python, svgPolicy, limitProcess })
     return validateProcess(limitProcess, ['--as=1073741824', '--cpu=2:3', '--', program, ...args], input,
       AbortSignal.any([signal, AbortSignal.timeout(2000)]));
   }
-  return async (name, bytes, signal) => {
+  const extensionOf = name => name.slice(name.lastIndexOf('.') + 1).toLowerCase();
+  const verify = async (name, bytes, signal) => {
     if (signal.aborted) return 'unreadable';
     if (bytes.byteLength > maxMockBytes) return 'file-limit';
     if (!bytes.byteLength) return 'invalid-image';
     const input = Buffer.from(bytes);
-    const extension = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
+    const extension = extensionOf(name);
     if (extension === 'svg') {
       if (typeof svgPolicy !== 'string' || !svgPolicy.startsWith('/')) return 'unreadable';
       const failure = await decode(python, ['-I', '-S', svgPolicy], input, signal);
@@ -54,4 +55,7 @@ export function createImageVerifier({ ffmpeg, python, svgPolicy, limitProcess })
     ], input, signal);
     return failure ?? { mime: codec.mime, bytes: input };
   };
+  verify.unavailableFor = name => !limitProcess || (extensionOf(name) === 'svg' ? !python || !svgPolicy : !ffmpeg)
+    ? 'decoder-unavailable' : undefined;
+  return verify;
 }

@@ -3,7 +3,7 @@ import { maxMockBytes } from './screen-mock-reader.mjs';
 const tableLimit = 8 * 1024 * 1024;
 const unavailable = reason => ({ status: 'unavailable', reason });
 
-export async function preparePrivateCurrentMocks(project, privateReferences, reader, verify, signal) {
+export async function preparePrivateCurrentMocks(project, privateReferences, reader, verify, signal, unavailableReason = "unreadable") {
   if (signal.aborted) return;
   const references = new Map(project.slices.flatMap(({ path, screen }) => {
     if (screen.type !== 'user') return [];
@@ -15,7 +15,7 @@ export async function preparePrivateCurrentMocks(project, privateReferences, rea
   for (const node of project.nodes) {
     const reference = node.type === 'screen' && node.screenType === 'user' && references.get(node.sourcePath);
     if (!reference) continue;
-    const resolved = reader.authorize(project.root, project.config.paths.eventModelDir, reference);
+    const resolved = reader?.authorize(project.root, project.config.paths.eventModelDir, reference);
     if (!resolved) {
       notAuthorized.push(node.id);
       continue;
@@ -36,7 +36,7 @@ export async function preparePrivateCurrentMocks(project, privateReferences, rea
   for (const key of [...groups.keys()].sort()) {
     if (signal.aborted) return;
     const { resolved, screens } = groups.get(key);
-    const bytes = remaining ? await resolved.read(signal) : 'total-limit';
+    const bytes = !remaining ? 'total-limit' : verify.unavailableFor?.(key) ?? await resolved.read(signal);
     if (signal.aborted) return;
     const image = typeof bytes !== 'string' ? await verify(key, bytes, signal) : bytes;
     if (signal.aborted) return;
@@ -51,6 +51,6 @@ export async function preparePrivateCurrentMocks(project, privateReferences, rea
       include(screens, { status: 'ready', mime: image.mime, base64: Buffer.from(image.bytes).toString('base64') });
     }
   }
-  if (notAuthorized.length) include(notAuthorized, unavailable('unreadable'));
+  if (notAuthorized.length) include(notAuthorized, unavailable(unavailableReason));
   return { bindings: Object.fromEntries(bindings), entries: Object.fromEntries(entries) };
 }

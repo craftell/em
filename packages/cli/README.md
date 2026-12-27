@@ -2,6 +2,23 @@
 
 Interactive visualizer for Event Modeling YAML projects.
 
+
+## Show local Screen Mocks
+
+With emviz 0.21.0 or later on Linux x64, grant a directory you manage:
+
+```sh
+npx emviz serve . --screen-mock-dir event-model/mocks
+```
+
+Use the complete local viewer URL. `screen.mock: checkout.svg` resolves below
+`paths.event_model_dir/mocks/`. The flag is required, and emviz does not read
+outside its argument. On an unsupported system or with a missing reader or image
+validator, the model opens without reading the affected images. Details gives the
+reason. The other CLI modes are unchanged. See the
+[Screen Mock boundary](https://github.com/craftell/em/blob/main/docs/screen-mock-retrieval.md)
+for OS and tool requirements.
+
 ## Viewer commands
 
 ```sh

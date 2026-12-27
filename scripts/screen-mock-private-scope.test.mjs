@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bindMockScope } from '../packages/cli/private/screen-mock-scope.mjs';
+import { bindMockScope } from '../packages/cli/screen-mock/screen-mock-scope.mjs';
 
 const projectRoot = '/work/Checkout';
 const defaults = '/work/Checkout/event-model/mocks';

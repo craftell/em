@@ -44,12 +44,8 @@ import { diffListEntries, nodeChangeSections } from "./diffReview";
 import { changedConnections, connectionsAfter, connectionsBefore, feedbackDraftKey, previousNodeFor, resolveSelection, selectionForNode, selectionForOccurrence, updateFeedbackDraft, type FeedbackView, type NodeSelection } from "./feedbackState";
 import type { EventModelProject, FieldFlow, GraphDiff, GraphDiffStatus, ProjectNode, ValidationFinding, ValidationReport } from "./types";
 import { loadEventModelProjectFromFiles, type InMemoryEventModelFile } from "@emviz/parser/browser";
-import { optionalScreenMocks, prepareScreenMockTable } from "@emviz/parser/screen-mock-view";
 import { validateEventModelProject as validateImportedProject } from "@emviz/validator/browser";
-import { verifySelectedMock } from "./screenMockFolderReader";
-import { selectedFolderMocks } from "./screenMockImport";
 
-declare const __EMVIZ_SCREEN_MOCK_FIXTURE__: boolean;
 
 type StandalonePayload = {
   project: EventModelProject;
@@ -1236,16 +1232,15 @@ function FlowWorkspace() {
     ? session.snapshot?.mocks : undefined;
   const mockRevision = currentMocks && (session.snapshot?.mockRevision ?? true);
   const appliedSnapshot = useRef<({ key: string; mocks?: CurrentMockTable } & DisplayedModel) | undefined>(undefined);
-  const [folderMocks, setFolderMocks] = useState<{ project: EventModelProject; table: CurrentMockTable }>();
   const importController = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => importController.current?.abort(), []);
   const mockView = useMemo<MockView>(() => {
     const savedView = window.__EMVIZ_EXPORT__;
     if (diff || savedView?.diff || view !== "current") return { kind: "diff" };
-    if (sourceMode === "local") return { kind: "current", mocks: folderMocks && project === folderMocks.project ? folderMocks.table : undefined };
+    if (sourceMode === "local") return { kind: "current" };
     const liveMocks = mockRevision && project === appliedSnapshot.current?.project ? appliedSnapshot.current?.mocks : undefined;
     return { kind: "current", mocks: savedView ? (project === savedView.project ? savedView.mocks : undefined) : liveMocks };
-  }, [diff, folderMocks, mockRevision, project, sourceMode, view]);
+  }, [diff, mockRevision, project, sourceMode, view]);
   useEffect(() => {
     if (session.snapshot) setQueue((current) => reconcileFeedbackQueue(current, session.snapshot!));
   }, [session.snapshot, setQueue]);
@@ -1520,8 +1515,7 @@ function FlowWorkspace() {
     setExportError(undefined);
     setMenuOpen(false);
     const { sceneLinks: _sceneLinks, ...exportProject } = project;
-    if ((mockView.kind === "current" && mockView.mocks) ||
-      (typeof __EMVIZ_SCREEN_MOCK_FIXTURE__ !== "undefined" && __EMVIZ_SCREEN_MOCK_FIXTURE__)) {
+    if (mockView.kind === "current" && mockView.mocks) {
       exportProject.root = ".";
     }
     void createStandaloneHtml(exportProject, mockView, report, diff, timelineId)
@@ -1684,13 +1678,12 @@ function FlowWorkspace() {
     }
   };
 
-  const importFiles = useCallback((fileList: FileList, kind: "folder" | "files") => {
+  const importFiles = useCallback((fileList: FileList) => {
     importController.current?.abort();
     const controller = new AbortController();
     importController.current = controller;
     const { signal } = controller;
-    const source = kind === "folder" ? selectedFolderMocks(fileList, verifySelectedMock) : undefined;
-    void filesFromFileList(fileList).then(async (files) => {
+    void filesFromFileList(fileList).then((files) => {
       if (signal.aborted) return;
       const sidecar = graphSidecarFromFiles(files);
       const parserProject = loadEventModelProjectFromFiles(files, { root: browserImportRoot(sidecar?.model?.id, crypto.getRandomValues(new Uint32Array(4)).join("-")) });
@@ -1705,7 +1698,6 @@ function FlowWorkspace() {
       setView("current");
       setSourceMode("local");
       setProject(importedProject);
-      setFolderMocks(undefined);
       const baseReport = validateImportedProject(parserProject);
       const extraFindings = sidecarFindings(importedProject);
       setReport({
@@ -1725,10 +1717,6 @@ function FlowWorkspace() {
       setLoadState("ready");
       setImportError(undefined);
       window.setTimeout(() => void fitCanvas({ padding: 0.18, duration: 300 }), 50);
-      if (source) {
-        const table = await optionalScreenMocks((readSignal) => prepareScreenMockTable(parserProject, source, readSignal), signal);
-        if (table && !signal.aborted) setFolderMocks({ project: importedProject, table });
-      }
     }).catch((error) => {
       if (signal.aborted) return;
       setImportError(error instanceof Error ? error.message : String(error));

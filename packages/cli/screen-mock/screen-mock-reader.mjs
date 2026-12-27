@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { bindMockScope } from './screen-mock-scope.mjs';
 
 export const maxMockBytes = 2 * 1024 * 1024;
-const nativeFailure = { 3: 'missing', 4: 'file-limit', 5: 'invalid-image' };
+const nativeFailure = { 2: 'reader-unavailable', 3: 'missing', 4: 'file-limit', 5: 'invalid-image' };
 
 function readNative(executable, fd, name, signal) {
   if (signal.aborted) return Promise.resolve('unreadable');

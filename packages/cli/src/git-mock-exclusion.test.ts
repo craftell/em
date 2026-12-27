@@ -14,6 +14,7 @@ it.each(["event-model", "models/checkout"])("keeps the historical model but excl
   const featureSlice = `${mocks}/review.jpeg`;
   const legacySlice = `${mocks}/stories/.archive/payment.png`;
   const image = `${features}/cart.svg`;
+  const absoluteImage = "event-model/design/cart.png";
   const hiddenImage = `${features}/.archive/cart.slice.svg`;
   let copied: string | undefined;
   try {
@@ -37,6 +38,7 @@ it.each(["event-model", "models/checkout"])("keeps the historical model but excl
     const cartImage = '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="48"><text x="8" y="28">Cart</text></svg>';
     put(image, cartImage);
     put(hiddenImage, cartImage);
+    put(absoluteImage, "PNG checkout preview");
     const git = (...args: string[]) => execFileSync("git", ["-C", root, ...args], { stdio: "pipe" });
     git("init");
     git("add", ".");
@@ -50,6 +52,7 @@ it.each(["event-model", "models/checkout"])("keeps the historical model but excl
     expect(historical.nodes.filter(({ type }) => type === "screen").map(({ label }) => label).sort()).toEqual(["Cart", "Payment", "Review cart"]);
     expect(fs.existsSync(path.join(copied, image)), image).toBe(false);
     expect(fs.existsSync(path.join(copied, hiddenImage)), hiddenImage).toBe(false);
+    expect(fs.existsSync(path.join(copied, absoluteImage)), absoluteImage).toBe(false);
   } finally {
     if (copied) fs.rmSync(copied, { recursive: true, force: true });
     fs.rmSync(root, { recursive: true, force: true });

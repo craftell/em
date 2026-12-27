@@ -19,7 +19,9 @@ export function memoryFiles(root, files) {
     realpathSync(path) { if (!exists(path)) throw missing(); return path; },
     readFileSync(path) { if (!files.has(path)) throw missing(); return files.get(path); },
     readdirSync(path) {
-      return [...directories, ...files.keys()].filter(entry => dirname(entry) === path).map(entry => ({ name: basename(entry) }));
+      return [...directories, ...files.keys()].filter(entry => dirname(entry) === path).map(entry => ({
+        name: basename(entry), ...stat(entry), isSymbolicLink: () => false,
+      }));
     },
   };
 }

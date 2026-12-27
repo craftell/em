@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { createPrivateMockFeedback } from './screen-mock-feedback.mjs';
+import { createScreenMockFeedback } from './screen-mock-feedback.mjs';
 import { memoryFiles } from './screen-mock-memory-files.mjs';
 
 const tools = {
@@ -35,7 +35,7 @@ async function setup({ modelDir = 'event-model', mock = "'cart.svg'", verify, cl
   new Function('require', 'module', 'exports', (await bundle).outputFiles[0].text)(memoryRequire, module, module.exports);
   const { FeedbackSession, handleFeedback } = module.exports;
   const read = [], requested = [];
-  const connection = await createPrivateMockFeedback(FeedbackSession, {
+  const connection = await createScreenMockFeedback(FeedbackSession, {
     projectRoot: root, approvedDirectory, executable: '/tools/private-reader', handle: { fd: 17, close },
   }, tools, { platform: 'linux', verifyImage: verify, async transport(_binary, _fd, name) { read.push(name); return fixture; } });
   const { session, prepareCurrent } = connection;

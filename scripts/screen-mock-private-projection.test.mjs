@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
-import { projectPrivateMockYaml } from '../packages/cli/private/screen-mock-projection.mjs';
+import { projectPrivateMockYaml } from '../packages/cli/screen-mock/screen-mock-projection.mjs';
 
 const { parse } = createRequire(new URL('../packages/cli/package.json', import.meta.url))('yaml');
 const privateLocator = '/work/Design/Checkout mocks/cart.jpg';

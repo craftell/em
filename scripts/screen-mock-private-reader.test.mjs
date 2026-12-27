@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { takeLinuxMockDirectory } from '../packages/cli/private/screen-mock-reader.mjs';
+import { takeLinuxMockDirectory } from '../packages/cli/screen-mock/screen-mock-reader.mjs';
 
 const projectRoot = '/work/Checkout';
 const approvedDirectory = '/work/Checkout/event-model/mocks';
