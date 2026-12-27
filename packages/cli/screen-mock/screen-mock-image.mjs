@@ -24,6 +24,33 @@ function validateProcess(executable, args, input, signal) {
   });
 }
 
+const extensionOf = name => name.slice(name.lastIndexOf('.') + 1).toLowerCase();
+
+// The type by name, and for PNG and JPEG a whole container. Says nothing about whether the image decodes.
+function inspect(name, bytes) {
+  if (bytes.byteLength > maxMockBytes) return 'file-limit';
+  if (!bytes.byteLength) return 'invalid-image';
+  const input = Buffer.from(bytes);
+  const extension = extensionOf(name);
+  if (extension === 'svg') return { mime: 'image/svg+xml', input };
+  const codec = extension === 'png' ? { mime: 'image/png', format: 'png_pipe', name: 'png', start: pngStart, end: pngEnd } :
+    ['jpg', 'jpeg'].includes(extension) ? { mime: 'image/jpeg', format: 'jpeg_pipe', name: 'mjpeg', start: jpegStart, end: jpegEnd } : undefined;
+  if (!codec || !input.subarray(0, codec.start.length).equals(codec.start) || !input.subarray(-codec.end.length).equals(codec.end)) {
+    return 'invalid-image';
+  }
+  return { mime: codec.mime, input, codec };
+}
+
+// For macOS and Windows, which need no installed decoder: the viewer's browser checks these bytes
+// before it shows or saves them.
+export function createContainerCheck() {
+  return async (name, bytes, signal) => {
+    if (signal.aborted) return 'unreadable';
+    const image = inspect(name, bytes);
+    return typeof image === 'string' ? image : { mime: image.mime, bytes: image.input, unchecked: true };
+  };
+}
+
 export function createImageVerifier({ ffmpeg, python, svgPolicy, limitProcess }) {
   function decode(program, args, input, signal) {
     if (![program, limitProcess].every(path => typeof path === 'string' && path.startsWith('/'))) return 'unreadable';
@@ -31,29 +58,22 @@ export function createImageVerifier({ ffmpeg, python, svgPolicy, limitProcess })
     return validateProcess(limitProcess, ['--as=1073741824', '--cpu=2:3', '--', program, ...args], input,
       AbortSignal.any([signal, AbortSignal.timeout(2000)]));
   }
-  const extensionOf = name => name.slice(name.lastIndexOf('.') + 1).toLowerCase();
   const verify = async (name, bytes, signal) => {
     if (signal.aborted) return 'unreadable';
-    if (bytes.byteLength > maxMockBytes) return 'file-limit';
-    if (!bytes.byteLength) return 'invalid-image';
-    const input = Buffer.from(bytes);
-    const extension = extensionOf(name);
-    if (extension === 'svg') {
+    const image = inspect(name, bytes);
+    if (typeof image === 'string') return image;
+    const { mime, input, codec } = image;
+    if (!codec) {
       if (typeof svgPolicy !== 'string' || !svgPolicy.startsWith('/')) return 'unreadable';
       const failure = await decode(python, ['-I', '-S', svgPolicy], input, signal);
-      return failure ?? { mime: 'image/svg+xml', bytes: input };
-    }
-    const codec = extension === 'png' ? { mime: 'image/png', format: 'png_pipe', name: 'png', start: pngStart, end: pngEnd } :
-      ['jpg', 'jpeg'].includes(extension) ? { mime: 'image/jpeg', format: 'jpeg_pipe', name: 'mjpeg', start: jpegStart, end: jpegEnd } : undefined;
-    if (!codec || !input.subarray(0, codec.start.length).equals(codec.start) || !input.subarray(-codec.end.length).equals(codec.end)) {
-      return 'invalid-image';
+      return failure ?? { mime, bytes: input };
     }
     const failure = await decode(ffmpeg, [
       '-nostdin', '-hide_banner', '-loglevel', 'error', '-xerror', '-abort_on', 'empty_output+empty_output_stream',
       '-protocol_whitelist', 'pipe', '-threads', '1', '-max_pixels', '16777216', '-err_detect', 'crccheck+explode',
       '-f', codec.format, '-c:v', codec.name, '-i', 'pipe:0', '-map', '0:v:0', '-f', 'null', '-',
     ], input, signal);
-    return failure ?? { mime: codec.mime, bytes: input };
+    return failure ?? { mime, bytes: input };
   };
   verify.unavailableFor = name => !limitProcess || (extensionOf(name) === 'svg' ? !python || !svgPolicy : !ffmpeg)
     ? 'decoder-unavailable' : undefined;
