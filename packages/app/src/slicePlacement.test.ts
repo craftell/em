@@ -8,7 +8,7 @@ import { toFlow } from "./layout";
 // Intent: a reported bug. Slices that no Story lists were drawn on top of each other, so only one could be read.
 
 const VIEWS: LaneView[] = ["off", "compact", "expanded"];
-/** Pixels above a Slice's first card, where its title is drawn. */
+/** Pixels above a Slice's first card, where its title is drawn, unless a test gives the Slice a taller header. */
 const TITLE_HEIGHT = 42;
 
 type Kind = "plain" | "examples" | "wide";
@@ -62,12 +62,12 @@ function drawn(flow: Flow, screenHeights: ReadonlyMap<string, number>) {
 const overlap = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 const inside = (a: Box, b: Box) => a.x >= b.x && a.x + a.width <= b.x + b.width && a.y >= b.y && a.y + a.height <= b.y + b.height;
 
-function problems({ stories, slices, cards }: ReturnType<typeof drawn>): string[] {
+function problems({ stories, slices, cards }: ReturnType<typeof drawn>, headers: ReadonlyMap<string, number> = new Map()): string[] {
   const pairs = (boxes: readonly Box[]) => boxes.flatMap((a, index) => boxes.slice(index + 1).filter((b) => overlap(a, b)).map((b) => `${a.id} over ${b.id}`));
   return [
     ...pairs(slices), ...pairs(cards),
     ...slices.flatMap((slice) => stories.filter((story) => story.storyId !== slice.storyId && overlap(story, slice)).map((story) => `${slice.id} over ${story.id}`)),
-    ...slices.flatMap((slice) => cards.filter((card) => overlap(card, { ...slice, height: TITLE_HEIGHT })).map((card) => `${card.id} over the title of ${slice.id}`)),
+    ...slices.flatMap((slice) => cards.filter((card) => overlap(card, { ...slice, height: headers.get(slice.id) ?? TITLE_HEIGHT })).map((card) => `${card.id} over the title of ${slice.id}`)),
     ...slices.flatMap((slice) => cards.filter((card) => card.path === slice.path && !card.chip && !inside(card, slice)).map((card) => `${card.id} outside ${slice.id}`))
   ];
 }
@@ -93,6 +93,23 @@ it("keeps every Slice, card and title apart for up to three Slices, listed by a 
   }
   // Guards the cases: the bug needs two Slices outside a Story on one canvas.
   expect(outside).toBeGreaterThan(1000);
+}, 60_000);
+
+// Intent: a reported bug. A card covered the scene state under a Slice title, because rows assumed a title on one line.
+it("starts every card below its Slice's header, however tall the headers of up to three Slices are", () => {
+  // Chromium drew these for a title on one line, with a short scene state, and with a state that wraps to three lines.
+  const headerSpecs = [undefined, "Buy" as const, "Return" as const].flatMap((story) => [41, 78, 112].map((header) => ({ story, header })));
+  for (const slices of [1, 2, 3].flatMap((length) => sequences(headerSpecs, length))) {
+    const project = load(slices.map(({ story }) => ({ story, kind: "examples" })));
+    const headers = new Map(project.nodes.filter((node) => node.type === "slice").map((node) => [node.id, slices[project.slices.findIndex((slice) => slice.path === node.sourcePath)].header]));
+    const [buy, back] = project.stories.map(stableStoryId);
+    for (const laneView of VIEWS) {
+      for (const collapsed of [[], [buy], [buy, back]]) {
+        const shown = drawn(toFlow(project, undefined, { laneView, sliceHeaderHeights: headers, collapsedStoryIds: new Set(collapsed) }), new Map());
+        expect(problems(shown, headers), JSON.stringify({ slices, laneView, collapsed })).toEqual([]);
+      }
+    }
+  }
 }, 60_000);
 
 it("keeps every Slice apart when the project has no Story", () => {
