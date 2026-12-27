@@ -10,7 +10,7 @@ const maxPixels = 16_777_216;
 type MockMime = Extract<MockEntry, { status: "ready" }>["mime"];
 export type FolderSelection =
   | { files: ReadonlyMap<string, Blob> }
-  | { unavailable: "browser-unsupported" };
+  | { unavailable: "browser-unsupported" | "folder-required" };
 export type ImageCheck = (name: string, bytes: Uint8Array) => Promise<MockMime | MockFailure>;
 
 export function folderSelection(files: Iterable<File>, userAgent: string): FolderSelection {
