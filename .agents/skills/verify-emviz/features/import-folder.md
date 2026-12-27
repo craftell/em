@@ -9,6 +9,7 @@
 - Draw every Event that no command produces apart from the other cards.
 - Preserve nested Slice paths even when the project root is also named `event-model`.
 - Open a model from individually chosen files, and explain a choice without an Event Registry.
+- Open a model in the oldest Chrome and Edge that the README names.
 
 ## How to get to it (user POV)
 
@@ -36,6 +37,8 @@ To compare **Import folder** with the CLI, keep Slices and a Feature file in `sr
 To check Slices that no Story lists, make a disposable project with three Slices and one Story that lists only the first. Give one of the other two a title of 30 characters or more. Import the folder and choose **Fit View**. The two Slices must stand in one row below the Story, with no title or card covering another. Repeat with no Story file, and in a saved HTML from **Export**. For a diff, run `emviz diff <before> <after>` where the Story lists all three before; afterwards delete one Slice file and take another out of `slices`. The deleted Slice must stay in the Story next to the listed one. Compare the positions of the `.react-flow__node` elements rather than only the picture. On 2026-12-27, in Chromium 149 on Linux, emviz 0.25.0 drew the three Slices on one spot in all of these views, and 0.25.1 drew them apart at 1440 and 680 pixels.
 
 To check Events that no command produces, add three Events to the Event Registry of that project and to no `produces`. Give one a name of 70 characters or more, so that its card grows. Import the folder and choose **Fit View**. The three Events must stand in one column left of the Stories, each fully visible. Repeat in **レーンなし** with the Story open and collapsed, in a saved HTML from **Export**, and in `emviz diff <before> <after>` with one of the Events only in the first registry and one only in the second. On 2026-12-27, in Chromium 149 on Linux, emviz 0.25.1 drew the three Events on the **PlaceOrder** card in all of these views, and 0.25.2 drew them apart at 1440 and 680 pixels.
+
+To check the oldest supported browsers, use real old builds. A current Chromium with a changed user agent still has every new browser function. Unpack Chromium 108 (`https://cdn.playwright.dev/builds/chromium/1033/chromium-linux.zip`) and Chrome 115 (`https://storage.googleapis.com/chrome-for-testing-public/115.0.5790.170/linux64/chrome-linux64.zip`) in a disposable directory, with the operator's permission to download them. Launch each with Playwright's `executablePath`, `headless: false`, and `--headless=chrome` for 108 or `--headless=new` for 115. Playwright's default headless mode cannot list a chosen folder in these builds. Import a project with PNG, JPEG, and SVG Mocks and one without Mocks, then use **Import files**. The model must open each time, and the first project must show its three images on the Canvas, in **Details**, and in a saved HTML reopened offline. On 2026-12-27, on Linux, emviz 0.26.0 stopped each import with `AbortSignal.any is not a function` in Chromium 108, Chrome 115, and Edge 115, and 0.26.2 passed in all three.
 
 ## Gotchas
 
