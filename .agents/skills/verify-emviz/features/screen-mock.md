@@ -5,9 +5,15 @@ loopback. Do not run the local file journey against an operator's project.
 
 ## Package journey
 
-Build the workspace from the commit under review. Pack `packages/cli` after the
-build and extract the archive in a disposable directory. Inspect the package
-manifest's `bin.emviz`, the Viewer, the two static helpers, and the SVG policy.
+Build the workspace from the commit under review. Use the release packer to assemble the archive in a disposable directory:
+
+```sh
+npm pack --offline --pack-destination "$SCRATCH" ./packages/cli
+```
+
+Check the manifest's `bin.emviz`, the Viewer, and the SVG policy. Check both
+native helpers are executable in the archive and in an offline npm install.
+`pnpm pack` is not equivalent: it loses executable bits on the native helpers.
 The package requires Node 20.19.0 or later; do not report testing the oldest
 version unless it ran on that version.
 

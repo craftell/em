@@ -19,7 +19,8 @@ The npm package keeps one `emviz` entry point on all platforms and Node 20.19.0
 or later. The Linux x64 package build compiles two static helpers, for directory
 selection and file reads. The helpers and SVG policy ship outside `dist/app`.
 Nothing compiles or downloads on npm install. The publisher should assemble the
-package on Linux x64; builds on other platforms omit these files.
+package with `npm pack` on Linux x64; builds on other platforms omit these files.
+The [release workflow](releasing.md) checks both helper file modes.
 
 Local retrieval requires Linux `openat2`, procfs, and the appropriate image
 validator. PNG and JPEG use `/usr/bin/ffmpeg`; SVG uses `/usr/bin/python3` and the

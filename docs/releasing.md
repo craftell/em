@@ -2,6 +2,11 @@
 
 `emviz` releases use npm trusted publishing, GitHub Actions, provenance, and npm staged publishing. CI can stage a package, but a maintainer must approve the staged package with npm 2FA before it becomes live.
 
+Use `pnpm release:pack` to create the archive with `npm pack`. Do not use
+`pnpm pack`: it removes the executable bits from the native Screen Mock
+helpers, which are not CLI bin entries. The publish workflow checks both
+executable files before staging the archive.
+
 ## Normal release from a versioned PR
 
 Each fix or feature PR includes the appropriate version bump, current CLI pins,
