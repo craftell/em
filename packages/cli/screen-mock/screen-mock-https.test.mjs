@@ -52,7 +52,7 @@ test('only global unicast IPv6 outside the special blocks is public', () => {
     const address = `${group.toString(16)}:4700::1`;
     // 2001:4700:: is allocated space, 2002::/16 is 6to4, and 3fff:4700:: lies outside 3fff::/20.
     const expected = group >= 0x2000 && group <= 0x3fff && group !== 0x2002;
-    if (isPublicAddress(address) !== expected) wrong.push(address);
+    if (isPublicAddress(address) !== expected && wrong.length < 8) wrong.push(address);
   }
   assert.deepEqual(wrong, []);
   for (const address of ['::', '::1', '::ffff:127.0.0.1', '::ffff:8.8.8.8', '64:ff9b::a00:1', 'fc00::1', 'fd00:ec2::254',
@@ -120,8 +120,10 @@ test('redirects, errors, encodings, cut bodies, size and time are refused', asyn
   assert.equal(await get('/missing.png'), 'url-failed');
   assert.equal(await get('/packed.png'), 'url-failed');
   assert.equal(await get('/cut.png'), 'url-failed');
-  assert.equal(await get('/declared-large.png'), 'file-limit');
-  assert.equal(await get('/streamed-large.png'), 'file-limit');
+  // A failing comparison with the megabytes themselves would exhaust memory while printing the difference.
+  const size = result => typeof result === 'string' ? result : `${result.byteLength} bytes`;
+  assert.equal(size(await get('/declared-large.png')), 'file-limit');
+  assert.equal(size(await get('/streamed-large.png')), 'file-limit');
   assert.equal(await get('/slow.png', local(), AbortSignal.timeout(200)), 'url-failed');
 });
 
