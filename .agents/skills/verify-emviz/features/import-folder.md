@@ -29,7 +29,7 @@ Chromium 149 on Linux reproduced `Missing events file: event-model/events.yaml` 
 
 On 2026-12-27 the **Import files** test failed on emviz 0.22.0 and passed on 0.22.1 in Chromium 149 on Linux. In a separate manual run, the native Linux file dialog selected all 11 model files in one flat folder, and the viewer opened 3 stories, 7 slices, and 11 events. Mac, Windows, and other browsers were not run.
 
-To compare **Import folder** with the CLI, keep Slices and a Feature file in `src/features`, write only `language: en` in the configuration, import the folder, and open the same project with `node packages/cli/dist/index.js serve <project>`. The Story and Slice counts in the toolbar must match. On 2026-12-27, in Chromium 149 on Linux, emviz 0.22.1 showed 0 stories and 0 slices with **Import folder** and 2 stories and 3 slices with `serve`. emviz 0.23.1 showed 2 stories and 3 slices with both.
+To compare **Import folder** with the CLI, keep Slices and a Feature file in `src/features`, write only `language: en` in the configuration, import the folder, and open the same project with `node packages/cli/dist/index.js serve <project>`. The Story and Slice counts in the toolbar must match. On 2026-12-27, in Chromium 149 on Linux, emviz 0.22.1 showed 0 stories and 0 slices with **Import folder** and 2 stories and 3 slices with `serve`. emviz 0.24.1 showed 2 stories and 3 slices with both.
 
 ## Gotchas
 
