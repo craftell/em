@@ -15,6 +15,10 @@ export function createScreenMockFeedback(
     unavailable: MockFailure;
   } | {
     projectRoot: string;
+    portable: true;
+    approvedDirectory: string;
+  } | {
+    projectRoot: string;
     approvedDirectory: string;
     handle: { fd: number; close: () => Promise<void> };
     executable: string;

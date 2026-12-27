@@ -111,7 +111,25 @@ export function useFeedbackSession(enabled: boolean, view: FeedbackView): Sessio
         }
         const next: unknown = await response.json();
         if (!isFeedbackSession(next)) throw new Error("The project server returned an invalid session snapshot.");
-        if (next.mocks) next.mocks = await checkServedMocks(next.mocks, checkBrowserImage, checkedMocks);
+        // Only here do served images enter the viewer, so nothing unchecked reaches the canvas or an export.
+        if (next.mocks) {
+          // Not AbortSignal.any: browsers without it must still open the model.
+          const deadline = new AbortController();
+          const expire = () => deadline.abort();
+          const expiry = setTimeout(expire, 2000);
+          controller.signal.addEventListener("abort", expire, { once: true });
+          if (controller.signal.aborted) expire();
+          const table = await checkServedMocks(next.mocks, checkBrowserImage, checkedMocks, deadline.signal);
+          clearTimeout(expiry);
+          next.mocks = table;
+          const unanswered = Object.keys(table.entries).filter((id) => {
+            const entry = table.entries[id]!;
+            return entry.status === "unavailable" && entry.reason === "check-timeout";
+          });
+          // An image cut short is checked again by the next poll. The viewer redraws by revision, which must
+          // therefore differ from the one of the finished table.
+          if (unanswered.length) next.mockRevision = `${next.mockRevision}:${unanswered.join()}`;
+        }
         if (disposed) return;
         if (sessionId.current && sessionId.current !== next.sessionId) {
           setChangedSession(true);

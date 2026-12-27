@@ -6,8 +6,8 @@ Use the complete URL and keep it private. The command accepts a project root
 and one operator-selected folder. A declaration alone gives no file permission.
 
 A user screen can declare one `mock` path. Relative names resolve from
-`paths.event_model_dir/mocks/`; absolute Linux paths are supported only in this
-explicit CLI mode. Both must resolve inside the approved folder. Use a grant folder without `..`
+`paths.event_model_dir/mocks/`; absolute Linux and macOS paths are supported only
+in this explicit CLI mode, and a Windows drive path is not a declaration. Both must resolve inside the approved folder. Use a grant folder without `..`
 components; the CLI refuses those before selecting a directory. The CLI reads
 PNG, JPEG and static SVG from regular files, up to 2 MiB per image and 8 MiB of
 unique encoded bytes. Duplicate references to one approved name share a copy.
@@ -17,30 +17,64 @@ A valid declaration that cannot supply a safe image shows a reason in Details.
 ## Runtime and packages
 
 The npm package keeps one `emviz` entry point on all platforms and Node 20.19.0
-or later. The Linux x64 package build compiles two static helpers, for directory
-selection and file reads. The helpers and SVG policy ship outside `dist/app`.
+or later. Images are read on Linux x64, macOS and Windows. Other platforms,
+including Linux on ARM64, open the model and give the reason.
+
+| Platform | Reader | Image check | Extra tools |
+| --- | --- | --- | --- |
+| Linux x64 | Two packaged static helpers using `openat2` | In the CLI | `/usr/bin/prlimit`, `/usr/bin/ffmpeg` (PNG, JPEG), `/usr/bin/python3` (SVG) |
+| macOS, Windows | Node file functions | In the browser that shows the image | None |
+
+The Linux x64 package build compiles the helpers, one for directory selection
+and one for file reads. The helpers and SVG policy ship outside `dist/app`.
 Nothing compiles or downloads on npm install. The publisher should assemble the
 package with `npm pack` on Linux x64; builds on other platforms omit these files.
 The [release workflow](releasing.md) checks both helper file modes.
 
-Local retrieval requires Linux `openat2`, procfs, and the appropriate image
-validator. PNG and JPEG use `/usr/bin/ffmpeg`; SVG uses `/usr/bin/python3` and the
-packaged policy. Both need `/usr/bin/prlimit`. The flag leaves the model usable
-when a reader or validator is missing and does not fall back to opening a file.
-The regular viewer and unflagged CLI do not require these components.
+On Linux x64 the flag leaves the model usable when a reader or validator is
+missing and does not fall back to another reader. The regular viewer and
+unflagged CLI do not require these components.
+
+## macOS and Windows
+
+The CLI reads only a regular file of at most 2 MiB inside the chosen folder,
+reached by its exact name through real folders. It refuses a symbolic link or
+Windows junction at any step, a name that differs from the file on disk only in
+letter case, and a file on another device. A file or folder name in another
+Unicode normalization form is accepted where the file system finds the same entry
+by it, as most macOS volumes do. The chosen folder's own path must hold no link
+either; on macOS, `/tmp` and `/var` are links, so give the `/private/...` path.
+Network share (UNC) folders are not supported.
+
+After it opens a file, the CLI compares the device and inode numbers with the
+ones it checked, then checks the path again. This is **weaker than the Linux
+x64 reader**. `openat2` resolves a name and refuses links in one kernel step.
+These checks are separate steps, so a program that replaces files or folders
+while they run can get a file outside the folder read. Hard links are not
+detected, as on Linux. Keep the approved folder under your control.
+
+The CLI checks only the type signature of a PNG or JPEG and sends SVG bytes as
+read. The viewer then applies the check it uses for imported folders: it decodes
+PNG and JPEG, and applies the static SVG rules of the Linux policy. It shows and
+exports only accepted images. The token-authorized local response can therefore
+hold bytes that the viewer refuses, and they count toward the 8 MiB limit. The
+browser accepts some damaged files that ffmpeg refuses. An image the browser has
+not checked within two seconds is neither shown nor saved. Details says the check
+did not finish in time, the model stays usable, the viewer checks again, and the
+image appears once a check answers.
 
 ## Authorization and visibility
 
-The launcher opens the chosen folder independently of YAML and passes its open
-descriptor. The reader resolves names beneath it without symlinks or mount
+On Linux x64 the launcher opens the chosen folder independently of YAML and
+passes its open descriptor. The reader resolves names beneath it without symlinks or mount
 crossings. It checks the inode is a regular file before reading through procfs.
 The model root does not prove that a file is in an approved folder. Keep the
 approved directory under an operator's control. This policy
 checks lookup and file type, not where a hard link's inode originated.
 
-The CLI validates image contents through bounded pipes. The SVG policy allows a
+On Linux x64 the CLI validates image contents through bounded pipes. The SVG policy allows a
 static self-contained subset and rejects external loads, embedded content, XML
-document types, and processing instructions. The viewer only renders validated
+document types, and processing instructions. The viewer only renders accepted
 bytes in an image element; it does not navigate to a source file or inject SVG
 markup. It keeps opaque image keys and an image revision separate from the
 model, YAML revision, and Agent context. Current exports embed the image bytes

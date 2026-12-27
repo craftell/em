@@ -15,10 +15,9 @@ import { consultationHandler } from "./consultationHttp.js";
 import { runConsultationAgent } from "./consultationAgent.js";
 import { apiRequestAuthorized, isLoopbackHost, parseHostArgs, serverOrigin, trustedRequest, validToken } from "./network.js";
 import { openProject, runAgentCommand } from "./agent-cli.js";
-import type { MockFailure } from "@emviz/parser/screen-mock-view";
 import { projectPrivateMockYaml } from "../screen-mock/screen-mock-projection.mjs";
 import type { ScreenMockConnection } from "../screen-mock/screen-mock-feedback.mjs";
-import { connectScreenMockServe, grantedServe, httpsFlag, launchScreenMockServer, parseScreenMockServe } from "./screenMockServe.js";
+import { connectScreenMockServe, grantedServe, httpsFlag, launchScreenMockServer, parseScreenMockServe, type ScreenMockGrant } from "./screenMockServe.js";
 
 function resolveTarget(value: string | undefined): string {
   return path.resolve(process.cwd(), value ?? ".");
@@ -221,10 +220,10 @@ function listenWithFallback(server: http.Server, port: number, host: string): Pr
   });
 }
 
-async function runMockServer(targetDir: string, https: boolean, unavailable?: MockFailure): Promise<void> {
+async function runMockServer(targetDir: string, https: boolean, grant?: ScreenMockGrant): Promise<void> {
   let connection: ScreenMockConnection | undefined;
   try {
-    connection = await connectScreenMockServe(targetDir, https, unavailable);
+    connection = await connectScreenMockServe(targetDir, https, grant);
     await runServer("127.0.0.1", targetDir, undefined, connection);
   } catch (error) {
     try { await connection?.close(); }
@@ -380,9 +379,9 @@ async function main(): Promise<void> {
     const mock = parseScreenMockServe(args.slice(1), host);
     if (mock) {
       // Without a folder there is no grant to launch, so URLs work on every platform.
-      const unavailable = mock.directory === undefined ? "folder-not-given"
+      const grant: ScreenMockGrant | undefined = mock.directory === undefined ? { unavailable: "folder-not-given" }
         : await launchScreenMockServer(mock.project, mock.directory, mock.https);
-      if (unavailable) await runMockServer(mock.project, mock.https, unavailable);
+      if (grant) await runMockServer(mock.project, mock.https, grant);
       return;
     }
     if (args.length > 2) throw new Error("Usage: emviz serve [project-dir] [--host <ip>]");
