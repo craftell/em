@@ -127,7 +127,8 @@ Processor produce L12. Omit the field if there is no mock.
 change graph connections or grant access. emviz 0.21.0 and later can read local
 mocks in a Linux x64 `serve --screen-mock-dir` session. That mode also accepts
 absolute Linux paths inside the operator's approved folder. Prefer portable
-relative paths when authoring. Do not add absolute paths or URLs when extracting
+relative paths when authoring; emviz 0.22.0 and later shows only relative ones
+for a folder imported in Chrome or Edge. Do not add absolute paths or URLs when extracting
 a model, and do not open images to lint their declarations.
 
 ### Commands

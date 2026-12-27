@@ -45,6 +45,24 @@ Keep the screenshots and redacted observation JSON. Remove the entire scratch
 directory and all processes when done. A successful test of missing helpers on
 Linux is not a test on Mac, Windows, or ARM64.
 
+## Browser folder journey
+
+```sh
+pnpm build
+EMVIZ_EVIDENCE_DIR=/path/outside/the/checkout pnpm --filter @emviz/app test:browser:folder-mocks
+```
+
+The check imports a disposable folder with PNG, JPEG, SVG, refused, damaged and
+missing Mocks, saves Current, removes the SVG and reopens the saved HTML
+offline. A second run with a Firefox user agent shows the reason and saves no
+image. It also gives 6,005 generated SVG files to the CLI policy and the browser
+check and requires the same answers; it needs `python3`.
+
+Playwright fills the folder input itself, so it does not show which entries a
+browser's folder dialog leaves out. To check that, choose a folder in the real
+dialog that holds a symbolic link to an image outside it, and confirm the Screen
+shows `File not found`. This was measured by hand on Linux Chromium 149 only.
+
 ## Focused checks
 
 ```sh

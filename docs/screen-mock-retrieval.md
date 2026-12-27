@@ -34,8 +34,8 @@ The regular viewer and unflagged CLI do not require these components.
 The launcher opens the chosen folder independently of YAML and passes its open
 descriptor. The reader resolves names beneath it without symlinks or mount
 crossings. It checks the inode is a regular file before reading through procfs.
-Neither the model root nor `FileList` proves that a file is in an approved
-folder. Keep the approved directory under an operator's control. This policy
+The model root does not prove that a file is in an approved folder. Keep the
+approved directory under an operator's control. This policy
 checks lookup and file type, not where a hard link's inode originated.
 
 The CLI validates image contents through bounded pipes. The SVG policy allows a
@@ -54,8 +54,31 @@ without the flag. For a YAML mistake in a model file, the error gives the file,
 the position, and the cause, but never quotes the file.
 In image mode, comparison responses do not return the launch
 token; the Viewer still sends it from the startup URL. Consultations,
-remote startup, detached `open`, browser import, and HTTPS acquisition are not
-part of this read mode. Existing unflagged startup keeps its behavior.
+remote startup, detached `open`, and HTTPS acquisition are not part of this
+read mode. Existing unflagged startup keeps its behavior.
+
+## Folders imported in the browser
+
+**Import folder** shows Screen Mocks without the CLI flag. The person's folder
+selection is the permission, and the viewer reads only the listed files at
+`paths.event_model_dir/mocks/<declared path>` inside the chosen folder.
+
+A file list does not prove where a file is stored. The viewer accepts it only
+from Chromium 108 and later, such as Chrome and Edge, which
+[leave symbolic links out of a folder selection](https://chromium.googlesource.com/chromium/src/+/refs/tags/149.0.7827.55/content/browser/web_contents/file_chooser_impl.cc).
+This is browser behavior, not a web standard. Other browsers read no image and
+show the reason. The check uses the user agent string.
+
+This guarantee is weaker than the CLI's. On Linux, Chromium 149's native folder
+dialog passed a hard link to a file outside the folder. A file replaced by a
+link after the selection was refused when its modification time differed, and
+read from outside when it matched. The viewer reads images as soon as the folder
+is chosen. Git cannot store hard links. Mac, Windows and Android dialogs have
+not been measured.
+
+Types, the static SVG subset and the size limits match the CLI's. PNG and JPEG
+are decoded by the browser, which accepts some damaged files that ffmpeg
+refuses. Absolute mock paths are never read.
 
 See the [Screen Mock verification journey](../.agents/skills/verify-emviz/features/screen-mock.md)
 for the checks and their limits.

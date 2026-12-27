@@ -25,4 +25,4 @@ Chromium 149 on Linux reproduced `Missing events file: event-model/events.yaml` 
 
 ## Gotchas
 
-The configured fixture moves the registry and stories rather than duplicating them. A run cannot pass by ignoring the config and opening the default files. This journey does not cover other browser engines or the **Import files** control.
+The configured fixture moves the registry and stories rather than duplicating them. A run cannot pass by ignoring the config and opening the default files. This journey does not cover other browser engines or the **Import files** control. Screen Mocks in an imported folder have their own [journey](screen-mock.md).

@@ -16,7 +16,8 @@ const failureMessages: Record<MockFailure, string> = {
   "total-limit": "Image exceeds the total size limit",
   "reader-unavailable": "Local image reading is not supported in this environment",
   "decoder-unavailable": "The required image validator is not available",
-  "folder-unavailable": "The approved image folder could not be opened"
+  "folder-unavailable": "The approved image folder could not be opened",
+  "browser-unsupported": "Images from an imported folder are shown only in Chrome and Edge"
 };
 
 export type MockView =

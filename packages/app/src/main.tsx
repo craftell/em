@@ -29,6 +29,8 @@ import { CanvasNavigation } from "./CanvasNavigation";
 import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM } from "./canvasViewport";
 import { ScreenLink } from "./ScreenLink";
 import { jsonForScript, standaloneMocks } from "./standalone";
+import { optionalScreenMocks } from "@emviz/parser/screen-mock-view";
+import { checkBrowserImage, folderSelection, prepareFolderMocks } from "./folderMocks";
 import { canvasMockSpace, mockForNode, ScreenMock, type CurrentMockTable, type MockView } from "./screenMock";
 import { browserImportRoot, canvasMembership, canvasStorageKey, readCollapsedStories, readLaneView, stableStoryId, writeCollapsedStories, writeLaneView } from "./canvasState";
 import { projectTimeline, timelineForView } from "./timeline";
@@ -1146,6 +1148,7 @@ function FlowWorkspace() {
     changeCollapsedStories(ids);
   }, [changeCollapsedStories, collapsedStoryIds]);
   const [sourceMode, setSourceMode] = useState<"remote" | "local">("remote");
+  const [importedMocks, setImportedMocks] = useState<CurrentMockTable>();
   const [laneViewByScope, setLaneViewByScope] = useState<Map<string, LaneView>>(() => new Map());
   const lanesAvailable = sourceMode === "remote" && !diff && !window.__EMVIZ_EXPORT__;
   const laneViewFor = useCallback((timeline: string | undefined): LaneView => {
@@ -1237,10 +1240,10 @@ function FlowWorkspace() {
   const mockView = useMemo<MockView>(() => {
     const savedView = window.__EMVIZ_EXPORT__;
     if (diff || savedView?.diff || view !== "current") return { kind: "diff" };
-    if (sourceMode === "local") return { kind: "current" };
+    if (sourceMode === "local") return { kind: "current", mocks: importedMocks };
     const liveMocks = mockRevision && project === appliedSnapshot.current?.project ? appliedSnapshot.current?.mocks : undefined;
     return { kind: "current", mocks: savedView ? (project === savedView.project ? savedView.mocks : undefined) : liveMocks };
-  }, [diff, mockRevision, project, sourceMode, view]);
+  }, [diff, importedMocks, mockRevision, project, sourceMode, view]);
   useEffect(() => {
     if (session.snapshot) setQueue((current) => reconcileFeedbackQueue(current, session.snapshot!));
   }, [session.snapshot, setQueue]);
@@ -1683,7 +1686,7 @@ function FlowWorkspace() {
     const controller = new AbortController();
     importController.current = controller;
     const { signal } = controller;
-    void filesFromFileList(fileList).then((files) => {
+    void filesFromFileList(fileList).then(async (files) => {
       if (signal.aborted) return;
       const sidecar = graphSidecarFromFiles(files);
       const parserProject = loadEventModelProjectFromFiles(files, { root: browserImportRoot(sidecar?.model?.id, crypto.getRandomValues(new Uint32Array(4)).join("-")) });
@@ -1694,6 +1697,11 @@ function FlowWorkspace() {
           name: "Browser Import"
         }
       };
+      // Read now: a file replaced after the selection can still be read through the old list.
+      const mocks = await optionalScreenMocks((mockSignal) => prepareFolderMocks(importedProject,
+        folderSelection(fileList, navigator.userAgent), checkBrowserImage, mockSignal), signal);
+      if (signal.aborted) return;
+      setImportedMocks(mocks);
       setTimelineId(undefined);
       setView("current");
       setSourceMode("local");

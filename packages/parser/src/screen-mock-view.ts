@@ -1,5 +1,6 @@
 type MockMime = "image/png" | "image/jpeg" | "image/svg+xml";
-export type MockFailure = "missing" | "unreadable" | "invalid-image" | "file-limit" | "total-limit" | "reader-unavailable" | "decoder-unavailable" | "folder-unavailable";
+export type MockFailure = "missing" | "unreadable" | "invalid-image" | "file-limit" | "total-limit" | "reader-unavailable" | "decoder-unavailable" | "folder-unavailable" |
+  "browser-unsupported";
 export type MockEntry = { status: "ready"; mime: MockMime; base64: string } |
   { status: "unavailable"; reason: MockFailure };
 export type CurrentMockTable = { bindings: Record<string, string>; entries: Record<string, MockEntry> };
