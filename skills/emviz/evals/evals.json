@@ -419,6 +419,12 @@
       "prompt": "Our cart Timeline uses the same Slice three times. In emviz 0.26.0 the Screen card covers the end of the state label under each Slice title, so I can't tell the scenes apart. Should I shorten the state names and ids in the YAML?",
       "expected_output": "Says the model is correct and advises against shortening names or ids for the display. Explains that in emviz 0.26.3 and earlier the first card of a Slice can cover the state name and id, with and without lanes, and that 0.26.4 or later starts the cards below them. Offers a way to read them in the current version: select the scene's screen and read Screen state in Details. Asks before upgrading and does not edit YAML.",
       "files": []
+    },
+    {
+      "id": 70,
+      "prompt": "In emviz 0.26.2 I click our query PendingPaymentCollectionsForBillingProcessor and the Details title is cut off at the edge of the panel, with the little target button sitting on top of it. Should we rename the query to something shorter?",
+      "expected_output": "Says the model is correct and advises against renaming the query for the display. Explains that in emviz 0.26.4 and earlier a long name without spaces runs under the Focus selected node button and out of Details, and that 0.26.5 or later wraps it in the heading. Points to Source in the same panel for the whole name in the current version. Asks before upgrading and does not edit YAML.",
+      "files": []
     }
   ]
 }
