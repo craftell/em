@@ -20,7 +20,7 @@ function project(state: number, screenType: "user" | "system") {
   return loadEventModelProjectFromFiles([
     { path: "event-model/events.yaml", content: `events:\n${events}` },
     {
-      path: "event-model/features/example.slice.yaml",
+      path: "src/features/example.slice.yaml",
       content: [
         "slice: Example",
         "screen:",
