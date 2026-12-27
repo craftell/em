@@ -72,6 +72,20 @@ are correct. Update emviz, or switch CLI Current to **展開**. Do not add a Sli
 a Story to work around the display: that changes the model. Suggest it only when
 the Slice belongs to that Story.
 
+## Find Events that no command produces
+
+The viewer shows every Event of the Event Registry, also one that no command
+lists in `produces`. In emviz 0.25.2 and later, these Events stand one under the
+other in a column left of the Stories in **レーンなし**, diff, offline export and
+manual import. In **集約** and **展開** they stand in an Event row, in the column
+of the first Slice. They do not belong to that Slice.
+
+In 0.25.1 and earlier, the layout without lanes draws all of these Events on a
+command card of the first Slice, so their names cannot be read. The model files
+load correctly. Update emviz, or switch CLI Current to **展開**. The validation
+panel still reports each of these Events as **G3**. Add an Event to `produces` only
+when that command really produces it, not to move the card.
+
 ## Open or resume
 
 For a new session, run once in the foreground:

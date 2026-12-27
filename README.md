@@ -366,6 +366,10 @@ Slices stand side by side in one row below the Stories in **レーンなし**, d
 saved HTML, and imported folders. In **集約** and **展開** each has its own lanes
 below the Stories.
 
+An Event that no command produces belongs to no Slice. From emviz 0.25.2, these
+Events stand one under the other in a column left of the Stories in
+**レーンなし**, diffs, saved HTML, and imported folders.
+
 In CLI Current, **Stories** opens an overview or a Story's slices. All stories
 has no specified order; a Timeline shows its declared order without creating
 connections. **Open producer** on an Event opens its producer in All stories
