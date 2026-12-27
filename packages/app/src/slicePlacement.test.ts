@@ -8,7 +8,7 @@ import { toFlow } from "./layout";
 // Intent: a reported bug. Slices that no Story lists were drawn on top of each other, so only one could be read.
 
 const VIEWS: LaneView[] = ["off", "compact", "expanded"];
-/** Rows a Slice keeps free above its first card, where its title is drawn. */
+/** Pixels above a Slice's first card, where its title is drawn. */
 const TITLE_HEIGHT = 42;
 
 type Kind = "plain" | "examples" | "wide";
