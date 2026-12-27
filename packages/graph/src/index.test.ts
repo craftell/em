@@ -18,7 +18,7 @@ describe("graph diff", () => {
     const files = [
       { path: "event-model/events.yaml", content: "events:\n  FirstSaved: {}\n  SecondSaved: {}\n" },
       ...["First", "Second"].map((name) => ({
-        path: `event-model/features/${name}.slice.yaml`,
+        path: `src/features/${name}.slice.yaml`,
         content: `slice: Same title\nscreen:\n  executes: [Save]\ncommands:\n  - name: Save\n    produces: [${name}Saved]\n`
       }))
     ];
@@ -41,12 +41,12 @@ describe("graph diff", () => {
   it("remaps connections correctly when adding a name collision changes an existing handle", () => {
     const files = [
       { path: "event-model/events.yaml", content: "events:\n  FirstSaved: {}\n  SecondSaved: {}\n" },
-      { path: "event-model/features/First.slice.yaml", content: "slice: Same title\ncommands:\n  - name: Save\n    produces: [FirstSaved]\n" }
+      { path: "src/features/First.slice.yaml", content: "slice: Same title\ncommands:\n  - name: Save\n    produces: [FirstSaved]\n" }
     ];
     const base = loadEventModelProjectFromFiles(files);
     const target = loadEventModelProjectFromFiles([
       ...files.map((file) => ({ ...file, content: file.content.replace("[FirstSaved]", "[]") })),
-      { path: "event-model/features/Second.slice.yaml", content: "slice: Same title\ncommands:\n  - name: Save\n    produces: [SecondSaved]\n" }
+      { path: "src/features/Second.slice.yaml", content: "slice: Same title\ncommands:\n  - name: Save\n    produces: [SecondSaved]\n" }
     ]);
     const firstCommand = target.nodes.find((node) => node.type === "command" && node.sourcePath?.endsWith("First.slice.yaml"))!;
     expect(firstCommand.id).not.toBe(base.nodes.find((node) => node.type === "command")!.id);
@@ -55,7 +55,7 @@ describe("graph diff", () => {
       for (const edge of result.project.edges.filter((edge) => edge.kind === "command-event")) {
         const source = result.project.nodes.find((node) => node.id === edge.source)!;
         const event = result.project.nodes.find((node) => node.id === edge.target)!;
-        expect(source.sourcePath).toBe(`event-model/features/${event.label.replace("Saved", "")}.slice.yaml`);
+        expect(source.sourcePath).toBe(`src/features/${event.label.replace("Saved", "")}.slice.yaml`);
       }
     }
   });
@@ -167,7 +167,7 @@ it("retains old content for every changed node and treats an edge label edit as 
 it.each(["url"] as const)("tracks screen %s additions, edits, removals and previous values", (field) => {
   const project = (value?: string) => loadEventModelProjectFromFiles([
     { path: "event-model/events.yaml", content: "events: {}\n" },
-    { path: "event-model/features/example.slice.yaml", content: `slice: Example\nscreen:\n  name: Checkout\n${value === undefined ? "" : `  ${field}: ${value}\n`}` }
+    { path: "src/features/example.slice.yaml", content: `slice: Example\nscreen:\n  name: Checkout\n${value === undefined ? "" : `  ${field}: ${value}\n`}` }
   ]);
   for (const [oldValue, newValue] of [
     [undefined, "https://example.com/first"],

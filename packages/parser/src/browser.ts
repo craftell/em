@@ -1,3 +1,4 @@
+import { normalizePath, parseConfig } from "./modelConfig.js";
 import { parseYamlSource } from "./yamlSource.js";
 import { parseEventsText } from "./eventRegistry.js";
 export { ModelSourceError } from "./yamlSource.js";
@@ -16,7 +17,6 @@ import type {
   CommandModel,
   EventModelProject,
   GwtScenario,
-  ModelConfig,
   QueryModel,
   ScreenModel,
   SliceModel,
@@ -56,13 +56,7 @@ type RawSlice = {
 };
 
 function normalizeRelativePath(filePath: string): string {
-  const parts: string[] = [];
-  for (const part of filePath.replaceAll("\\", "/").split("/")) {
-    if (!part || part === ".") continue;
-    if (part === ".." && parts.length > 0 && parts.at(-1) !== "..") parts.pop();
-    else parts.push(part);
-  }
-  return parts.join("/");
+  return normalizePath(filePath.replaceAll("\\", "/")).replace(/^\//, "");
 }
 
 function basename(filePath: string, extension = ""): string {
@@ -150,10 +144,8 @@ function parseSliceText(slicePath: string, content: string, storyBySlice: Map<st
   };
 }
 
-type RawConfig = { language?: string; paths?: Record<string, string> } | null;
-
 type ModelSources = {
-  config: ModelConfig & { paths: { actorsFile: string } };
+  config: ReturnType<typeof parseConfig>;
   events: string;
   actors?: string;
   features: InMemoryEventModelFile[];
@@ -164,18 +156,19 @@ type ModelSources = {
   slicePaths: string[];
 };
 
-function readConfig(file: InMemoryEventModelFile | undefined): ModelSources["config"] {
-  const raw = file?.content ? parseYamlSource(file.path, file.content) as RawConfig : null;
-  const eventModelDir = raw?.paths?.event_model_dir ?? "event-model";
+/** Files are found by comparing paths as text, so a configured path must have the one spelling that the files have. */
+function readConfig(content: string): ModelSources["config"] {
+  const config = parseConfig(content);
+  const { featuresDir, eventsFile, actorsFile, storiesDir } = config.paths;
+  const spell = (configured: string) => normalizePath(configured.replaceAll("\\", "/"));
   return {
-    language: raw?.language,
+    ...config,
     paths: {
-      eventModelDir,
-      featuresDir: raw?.paths?.features_dir ?? "event-model/features",
-      sliceExtension: raw?.paths?.slice_extension ?? ".slice.yaml",
-      eventsFile: raw?.paths?.events_file ?? `${eventModelDir}/events.yaml`,
-      actorsFile: normalizeRelativePath(raw?.paths?.actors_file ?? `${eventModelDir}/actors.yaml`),
-      storiesDir: raw?.paths?.stories_dir ?? `${eventModelDir}/stories`
+      ...config.paths,
+      featuresDir: spell(featuresDir),
+      eventsFile: spell(eventsFile),
+      actorsFile: spell(actorsFile),
+      storiesDir: spell(storiesDir)
     }
   };
 }
@@ -227,19 +220,20 @@ export function loadEventModelProjectFromFiles(files: InMemoryEventModelFile[], 
   const select = (matches: (filePath: string) => boolean) => [...normalizedFiles.entries()]
     .filter(([filePath]) => matches(filePath))
     .map(([path, content]) => ({ path, content }));
-  const configPath = ".event-modeling/config.yaml";
-  const config = readConfig({ path: configPath, content: normalizedFiles.get(configPath) ?? "" });
+  const config = readConfig(normalizedFiles.get(".event-modeling/config.yaml") ?? "");
   const { featuresDir, sliceExtension, eventsFile, actorsFile, storiesDir } = config.paths;
   const events = normalizedFiles.get(eventsFile);
   if (events === undefined) throw new Error(`Missing events file: ${eventsFile}`);
-  const inFeatures = (filePath: string) => featuresDir === "" || filePath.startsWith(`${featuresDir}/`);
+  // The CLI skips names that start with a dot, such as an editor's lock file or the ._ copies that macOS makes.
+  const hidden = /(^|\/)\./;
+  const inFeatures = (filePath: string) => (featuresDir === "" || filePath.startsWith(`${featuresDir}/`)) && !hidden.test(filePath.slice(featuresDir.length));
 
   return buildProject({
     config,
     events,
     actors: normalizedFiles.get(actorsFile),
     features: select((filePath) => inFeatures(filePath) && filePath.endsWith(".feature.yaml")),
-    stories: select((filePath) => filePath.split("/").slice(0, -1).join("/") === storiesDir && filePath.endsWith(".yaml")),
+    stories: select((filePath) => filePath.split("/").slice(0, -1).join("/") === storiesDir && filePath.endsWith(".yaml") && !hidden.test(basename(filePath))),
     files: normalizedFiles,
     slicePaths: [...normalizedFiles.keys()].filter((filePath) => inFeatures(filePath) && filePath.endsWith(sliceExtension))
   }, options);
@@ -270,7 +264,7 @@ export function loadEventModelProjectFromChosenFiles(files: InMemoryEventModelFi
   }
   const actors = only("actors", "Actor Registry");
   only("graph", "graph.json");
-  const config = readConfig(only("config", "configuration file"));
+  const config = readConfig(only("config", "configuration file")?.content ?? "");
 
   const declaredPaths = [...new Set(readStories({ features: chosen.feature, stories: chosen.story }).stories.flatMap((story) => story.slices))];
   const slices = new Map(chosen.slice.map((file) => {
