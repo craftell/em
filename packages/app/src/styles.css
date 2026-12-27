@@ -980,6 +980,11 @@ pre {
   color: #111827;
 }
 
+.event-producers,
+.field-list {
+  overflow-wrap: anywhere;
+}
+
 .field-panel {
   display: grid;
   gap: 10px;

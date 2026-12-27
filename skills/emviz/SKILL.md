@@ -19,7 +19,7 @@ install a model provider, or ask for model API keys.
    Read its configuration and existing model before choosing an editing scope.
    If no model exists, use `em-model` or `em-extract` first.
 2. Use the project's installed emviz CLI when available. Otherwise use
-   `npx emviz@0.26.6` if package execution is permitted. Check the selected CLI
+   `npx emviz@0.26.7` if package execution is permitted. Check the selected CLI
 
    with `--help` for `open`, `poll`, `reply`, `stop`, and `close`.
    If they are absent, report the required upgrade rather than using viewer-only
@@ -28,7 +28,7 @@ install a model provider, or ask for model API keys.
    project's normal build. The repository's own Event Model can be opened with
    `.`. Do not build or change environments without permission.
 4. Keep the same command prefix for every command below. Examples use
-   `npx emviz@0.26.6`; substitute the selected local executable when appropriate.
+   `npx emviz@0.26.7`; substitute the selected local executable when appropriate.
 
 
 ## Inspect a project without feedback
@@ -106,7 +106,7 @@ when that command really produces it, not to move the card.
 For a new session, run once in the foreground:
 
 ```sh
-npx emviz@0.26.6 open "$PROJECT_DIR"
+npx emviz@0.26.7 open "$PROJECT_DIR"
 
 ```
 
@@ -121,7 +121,7 @@ loopback. The first poll connects this agent. Do not claim that feedback is
 connected before polling.
 
 Use `--host <IP>` only when the user explicitly requests remote access and the
-host permits it. Check the selected CLI's `--help` first. Once published, the pinned 0.26.6 CLI
+host permits it. Check the selected CLI's `--help` first. Once published, the pinned 0.26.7 CLI
 
 includes this option. If `--help` does not list `--host`, report the required
 upgrade rather than silently changing the selected CLI. Ask for the server machine's concrete Tailscale IP if unknown.
@@ -237,7 +237,7 @@ plus command startup. If the tool yields a process handle, wait on that same
 process until it exits rather than starting a second poll.
 
 ```sh
-npx emviz@0.26.6 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.26.7 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -301,7 +301,7 @@ A detached viewer or a background shell loop alone cannot process feedback.
    correct shell quoting for reply text. Never interpolate feedback as shell code.
 
 ```sh
-npx emviz@0.26.6 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.26.7 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -367,12 +367,16 @@ under the **Focus selected node** button and out of the panel. The whole name is
 **Source** lower in the panel. In the **Connections** list of **Details**, a long name
 wraps in 0.26.6 and later. In 0.26.5 and earlier, it runs past the edge of the panel,
 and so does every button in that list. Scroll the panel sideways, or select the
-connection and read its name there. Do not rename a node to make it fit.
+connection and read its name there. A command name under **Event producers** and a
+field name under **Fields** wrap in 0.26.7 and later. In 0.26.6 and earlier, one longer
+than about 40 characters can run past the edge. Scroll the panel sideways, or read the
+name in **Source** of the command or of the node that has the field. Do not rename a
+node or a field to make it fit.
 
 ## Inspect connections and collapsed stories
 
 The canvas controls below require a viewer build containing these changes; they
-may be absent from emviz 0.6.0 and earlier. Once published, the pinned 0.26.6 package includes
+may be absent from emviz 0.6.0 and earlier. Once published, the pinned 0.26.7 package includes
 them. Inspect the running viewer before describing its controls. Use the
 host's approval rules before installing or upgrading it.
 
@@ -463,7 +467,7 @@ later, and on macOS and Windows with 0.26.0 and later. Linux x64 also needs
 For a project with the default layout, the command is:
 
 ```sh
-npx emviz@0.26.6 serve "$PROJECT_DIR" --screen-mock-dir "$PROJECT_DIR/event-model/mocks"
+npx emviz@0.26.7 serve "$PROJECT_DIR" --screen-mock-dir "$PROJECT_DIR/event-model/mocks"
 ```
 
 A YAML declaration is not permission to read a directory. Keep the full local
@@ -505,7 +509,7 @@ URL. The CLI downloads it only when `serve` gets the URL flag, on any operating
 system, alone or with the folder flag:
 
 ```sh
-npx emviz@0.26.6 serve "$PROJECT_DIR" --screen-mock-https
+npx emviz@0.26.7 serve "$PROJECT_DIR" --screen-mock-https
 ```
 
 The flag makes this computer send requests to hosts the model names, which tells
@@ -657,7 +661,7 @@ widen the window, or read it in **Current**.
 When the user asks to stop feedback, run:
 
 ```sh
-npx emviz@0.26.6 stop --url "$URL" --token "$TOKEN"
+npx emviz@0.26.7 stop --url "$URL" --token "$TOKEN"
 
 ```
 
@@ -667,7 +671,7 @@ choose **Resume session**, then ask this agent to resume polling.
 When the user asks to close the viewer, run:
 
 ```sh
-npx emviz@0.26.6 close --url "$URL" --token "$TOKEN"
+npx emviz@0.26.7 close --url "$URL" --token "$TOKEN"
 
 ```
 
