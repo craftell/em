@@ -32,10 +32,10 @@ let cleanupFailed = false;
 
 const tracedCalls = 'open,openat,openat2,creat,read,pread64,readv,execve,kill';
 async function startCli(args, traceFile = 'native.trace', extraTraceOptions = []) {
-  cli = spawn('/usr/bin/strace', ['-D', '-f', '-q', '-y', '-s', '0', '-e', `trace=${tracedCalls}`,
-    '-o', join(scratch, traceFile), ...extraTraceOptions, process.execPath, bin, ...args], {
-    cwd: project, stdio: ['ignore', 'pipe', 'ignore'], env: { PATH: '/usr/bin:/bin', HOME: home },
-  });
+  const target = [bin, ...args];
+  const [command, ...argv] = traceFile ? ['/usr/bin/strace', '-D', '-f', '-q', '-y', '-s', '0', '-e', `trace=${tracedCalls}`,
+    '-o', join(scratch, traceFile), ...extraTraceOptions, process.execPath, ...target] : [process.execPath, ...target];
+  cli = spawn(command, argv, { cwd: project, stdio: ['ignore', 'pipe', 'ignore'], env: { PATH: '/usr/bin:/bin', HOME: home } });
   closed = once(cli, 'close');
   void closed.catch(() => {});
   let timer;
@@ -64,6 +64,38 @@ async function stopCli() {
     shutdown = await closed;
     assert.deepEqual(shutdown, [0, null], 'owned CLI must exit without SIGKILL');
   } finally { clearTimeout(limit); }
+}
+
+async function childCommands(parent) {
+  const ids = (await readFile(`/proc/${parent}/task/${parent}/children`, 'utf8')).trim().split(/\s+/).filter(Boolean);
+  return (await Promise.all(ids.map(async id => {
+    try { return { pid: Number(id), argv: (await readFile(`/proc/${id}/cmdline`, 'utf8')).split('\0') }; }
+    catch (error) { if (error.code !== 'ENOENT' && error.code !== 'ESRCH') throw error; }
+  }))).filter(Boolean);
+}
+
+async function attachCancellationTrace(server, traceFile) {
+  const tracer = spawn('/usr/bin/strace', ['-f', '-y', '-s', '0', '-e', `trace=${tracedCalls}`,
+    '-e', 'inject=openat2:signal=SIGSTOP:when=1', '-o', join(scratch, traceFile), '-p', String(server)],
+    { stdio: ['ignore', 'ignore', 'pipe'] });
+  const exit = once(tracer, 'close');
+  void exit.catch(() => {});
+  const attached = deferred();
+  let buffer = '';
+  tracer.stderr.setEncoding('utf8').on('data', chunk => {
+    buffer += chunk;
+    if (buffer.includes(`Process ${server} attached`)) attached.release(true);
+  });
+  void exit.then(() => attached.release(false), () => attached.release(false));
+  const stop = async () => {
+    if (tracer.exitCode === null && tracer.signalCode === null) tracer.kill('SIGINT');
+    const limit = setTimeout(() => tracer.kill('SIGKILL'), 1500);
+    try { await exit; } finally { clearTimeout(limit); }
+  };
+  try {
+    assert.equal(await attached.wait('strace to attach to the running server', 2500), true, 'strace could not attach to the running server');
+    return stop;
+  } catch (error) { await stop(); throw error; }
 }
 
 async function openPage(href, offline) {
@@ -607,30 +639,51 @@ try {
   assert.deepEqual(noPolicyOperations.filter(line => /(?:receipt|risky)\.svg/.test(line)), []);
   observations.validatorUnavailable = { reason: 'decoder-unavailable', svgFileOperations: 0, readerAvailable: true };
   phase = 'cancel a native Reader before it reopens the image for bytes';
-  // SIGSTOP holds the Reader at its lookup boundary until the request cancels it.
-  const slowed = await startCli(['serve', project, '--screen-mock-dir', mocks], 'cancel.trace',
-    ['-e', 'inject=openat2:signal=SIGSTOP:when=1']);
+  const cancelTrace = 'cancel.trace';
+  const slowed = await startCli(['serve', project, '--screen-mock-dir', mocks], null);
+  const servers = (await childCommands(cli.pid)).filter(child =>
+    child.argv[1] === bin && child.argv[2] === '--internal-screen-mock-serve' && child.argv[3] === project);
+  assert.equal(servers.length, 1, 'locate the server child after the launcher has completed its grant');
+  const server = servers[0].pid;
+  // Attaching after the startup receipt excludes the launcher's own openat2 from injection.
+  const stopTrace = await attachCancellationTrace(server, cancelTrace);
   const slowedToken = new URLSearchParams(slowed.hash.slice(1)).get('token');
   const controller = new AbortController();
-  const completion = fetch(slowed.origin + '/api/session?view=current', { headers: { 'X-Emviz-Token': slowedToken }, signal: controller.signal });
-  const aborted = assert.rejects(completion, { name: 'AbortError' });
-  void aborted.catch(() => {});
   let cancelledReader;
+  let observedExit = false;
   try {
-    cancelledReader = await observeTrace('cancel.trace', text => {
+    const completion = fetch(slowed.origin + '/api/session?view=current',
+      { headers: { 'X-Emviz-Token': slowedToken }, signal: controller.signal });
+    const aborted = assert.rejects(completion, { name: 'AbortError' });
+    void aborted.catch(() => {});
+    cancelledReader = await observeTrace(cancelTrace, text => {
       const lookup = imageOperations(text).map(scopedLookup).find(value => value?.file === 'cart.jpg');
       return lookup && new RegExp(`^${lookup.pid}\\s+--- stopped by SIGSTOP ---$`, 'm').test(text) ? lookup.pid : undefined;
     }, AbortSignal.timeout(2500));
     controller.abort();
     await aborted;
-    await observeTrace('cancel.trace', text => new RegExp(`\\bkill\\(${cancelledReader}, SIGKILL\\)\\s+= 0`).test(text) &&
+    await observeTrace(cancelTrace, text => new RegExp(`\\bkill\\(${cancelledReader}, SIGKILL\\)\\s+= 0`).test(text) &&
       new RegExp(`^${cancelledReader}\\s+\\+\\+\\+ killed by SIGKILL \\+\\+\\+$`, 'm').test(text), AbortSignal.timeout(1000));
-  } finally { controller.abort(); await stopCli(); }
-  const cancelledOperations = imageOperations(await readFile(join(scratch, 'cancel.trace'), 'utf8'));
-  assert.deepEqual(cancelledOperations.map(scopedLookup), [{ pid: cancelledReader, file: 'cart.jpg' }],
+    observedExit = true;
+  } finally {
+    controller.abort();
+    try {
+      if (!observedExit) {
+        for (const child of await childCommands(server)) {
+          if (child.argv[0] === join(dirname(bin), 'screen-mock-local')) {
+            try { process.kill(child.pid, 'SIGKILL'); } catch (error) { if (error.code !== 'ESRCH') throw error; }
+          }
+        }
+      }
+    } finally { try { await stopCli(); } finally { await stopTrace(); } }
+  }
+  const cancelledTrace = await readFile(join(scratch, cancelTrace), 'utf8');
+  const stoppedPids = [...cancelledTrace.matchAll(/^(\d+)\s+--- stopped by SIGSTOP ---$/gm)].map(match => match[1]);
+  assert.deepEqual(stoppedPids, [cancelledReader]);
+  assert.deepEqual(imageOperations(cancelledTrace).map(scopedLookup), [{ pid: cancelledReader, file: 'cart.jpg' }],
     'after the Reader exits, only the scoped lookup may remain: no content reopen, read, or further lookup');
-  observations.readerCancellation = { scopedLookup: true, stoppedBeforeReopen: true, signal: 'SIGKILL', readerExited: true,
-    contentReopens: 0, imageReads: 0 };
+  observations.readerCancellation = { startupBeforeAttach: true, scopedLookup: true, stoppedBeforeReopen: true,
+    signal: 'SIGKILL', readerExited: true, contentReopens: 0, imageReads: 0 };
   phase = 'delete approved source and open the export offline';
   await rm(mocks, { recursive:true }); await assert.rejects(stat(mocks), { code:'ENOENT' });
   await rm(join(project,'supplies'), { recursive:true });

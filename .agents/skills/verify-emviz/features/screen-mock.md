@@ -31,10 +31,11 @@ formats, selects an occurrence Timeline, checks unreadable references, exports
 Current and both Session/Turn comparisons, and opens the existing Git-ref
 comparison. It holds a Current response while switching to Session, checks
 Export before and after attempting late delivery, and releases the same Session
-request to check the settled Viewer and Export. A separate cancellation stops
-the native reader at its granted-descriptor lookup. The completed trace checks
-all three resolution flags and confirms the cancelled reader did not reopen or
-read the file. Check one content open per readable name, including aliases, and
+request to check the settled Viewer and Export. For a separate cancellation,
+attach the tracer to the server after the launcher has granted the folder and
+reported its URL. Stop only the native reader at its granted-descriptor lookup.
+The completed trace checks all three resolution flags and confirms the reader
+did not reopen or read the file. Check one content open per readable name, including aliases, and
 no reads through alternate paths or Diff. The journey disables the launcher
 and then the SVG policy in separate runs of the disposable package. It saves
 both Viewer reasons and confirms no image file operations for the affected
