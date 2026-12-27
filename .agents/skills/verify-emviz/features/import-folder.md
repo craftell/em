@@ -6,6 +6,7 @@
 - Read a configured Event Registry and Story directory outside the default model directory.
 - Show the same Slices as the CLI when the configuration has no `paths.features_dir`.
 - Draw every Slice apart from the others, also Slices that no Story lists.
+- Show 0 events when the Event Registry has nothing under `events:`.
 - Preserve nested Slice paths even when the project root is also named `event-model`.
 - Open a model from individually chosen files, and explain a choice without an Event Registry.
 
@@ -33,6 +34,8 @@ On 2026-12-27 the **Import files** test failed on emviz 0.22.0 and passed on 0.2
 To compare **Import folder** with the CLI, keep Slices and a Feature file in `src/features`, write only `language: en` in the configuration, import the folder, and open the same project with `node packages/cli/dist/index.js serve <project>`. The Story and Slice counts in the toolbar must match. On 2026-12-27, in Chromium 149 on Linux, emviz 0.22.1 showed 0 stories and 0 slices with **Import folder** and 2 stories and 3 slices with `serve`. emviz 0.24.1 showed 2 stories and 3 slices with both.
 
 To check Slices that no Story lists, make a disposable project with three Slices and one Story that lists only the first. Give one of the other two a title of 30 characters or more. Import the folder and choose **Fit View**. The two Slices must stand in one row below the Story, with no title or card covering another. Repeat with no Story file, and in a saved HTML from **Export**. For a diff, run `emviz diff <before> <after>` where the Story lists all three before; afterwards delete one Slice file and take another out of `slices`. The deleted Slice must stay in the Story next to the listed one. Compare the positions of the `.react-flow__node` elements rather than only the picture. On 2026-12-27, in Chromium 149 on Linux, emviz 0.25.0 drew the three Slices on one spot in all of these views, and 0.25.1 drew them apart at 1440 and 680 pixels.
+
+To check a model without Events, make a disposable project with one Slice and an `events.yaml` that holds only the line `events:`. Open it with **Import folder**, with **Import files**, and with `node packages/cli/dist/index.js serve <project>`. Each must show **0 events**, no Event card, and the same validation findings as the project with `events: {}`. On 2026-12-27, in Chromium 149 on Linux, emviz 0.25.1 showed a card named `events` with **Import folder** and `serve`, and **Import files** did not recognize the file. emviz 0.25.2 showed 0 events with all three.
 
 ## Gotchas
 
