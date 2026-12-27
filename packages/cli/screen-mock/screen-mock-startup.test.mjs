@@ -133,6 +133,7 @@ async function boot({ mock = true, selected = project, argv = [mock ? '--interna
   return {
     receipt, error, request, log, env: proc.env, steps, closed,
     removeConfig: () => input.delete(configFile(selected)),
+    write: (name, text) => input.set(`${selected}/${name}`, text),
     updateCart(name, directoryChanges) {
       input.set(cartFile(selected), cart(name));
       Object.assign(identity, directoryChanges);
@@ -225,13 +226,56 @@ test('Screen Mock startup rejects an ungranted launch before reading a model or 
 });
 
 test('the Screen Mock CLI releases the grant when projection or listening fails', { timeout: 5000 }, async () => {
-  for (const options of [{ brokenModel: true }, { failListen: true }]) {
+  for (const [options, reason] of [
+    [{ brokenModel: true }, /^event-model\/features\/cart\.slice\.yaml: /],
+    [{ failListen: true }, /^The Screen Mock server could not start\. Use an event-modeling project directory and --screen-mock-dir\.$/],
+  ]) {
     const { receipt, error, steps } = await boot(options);
     assert.equal(receipt, undefined);
-    assert.equal(error, 'The Screen Mock server could not start. Use an event-modeling project directory and --screen-mock-dir.');
+    assert.match(error, reason);
+    assert.equal(error.includes(image), false);
     assert.deepEqual(steps.filter(([step]) => step === 'close'), [['close', 3], ['close', 17]]);
     assert.deepEqual(steps.filter(([step]) => step === 'read'), []);
   }
+});
+
+// emviz 0.20.8 named the file, line, and cause of a YAML mistake. 0.21.0 lost them when it began to withhold Mock locators.
+const cartPath = 'event-model/features/cart.slice.yaml';
+const misindented = `slice: Cart\nscreen:\n  type: user\n name: Cart\n  mock: '${image}'\n`;
+const mistake = `${cartPath}: All mapping items must start at the same column at line 4, column 1`;
+
+for (const [command, mock] of [['serve', false], ['serve --screen-mock-dir', true]]) {
+  test(`${command} names the file, line, and cause of a YAML mistake at startup`, { timeout: 5000 }, async () => {
+    const { receipt, error } = await boot({ mock, cartSource: misindented });
+    assert.equal(receipt, undefined);
+    assert.equal(error, mistake);
+  });
+
+  test(`${command} names the file, line, and cause of a YAML mistake made after startup`, { timeout: 5000 }, async () => {
+    const cli = await boot({ mock });
+    try {
+      cli.write(cartPath, misindented);
+      const { text } = await cli.request('/api/session?view=current');
+      const session = JSON.parse(text);
+      assert.equal(session.stale, true);
+      assert.equal(session.error, mistake);
+      assert.deepEqual(session.errorSource, { path: cartPath, line: 4, column: 1 });
+      assert.equal(text.includes(image), false);
+      cli.updateCart('Cart');
+      assert.equal(JSON.parse((await cli.request('/api/session?view=current')).text).error, undefined);
+    } finally { await cli.request('/api/feedback/close', { method: 'POST' }); }
+  });
+}
+
+test('Screen Mock serve names a YAML mistake in the configuration without publishing other failures', { timeout: 5000 }, async () => {
+  const cli = await boot();
+  const failure = async () => JSON.parse((await cli.request('/api/session?view=current')).text).error;
+  try {
+    cli.write('.event-modeling/config.yaml', `paths:\n  event_model_dir: event-model\n features_dir: '${project}'\n`);
+    assert.equal(await failure(), '.event-modeling/config.yaml: All mapping items must start at the same column at line 3, column 1');
+    cli.removeConfig();
+    assert.equal(await failure(), 'The model could not be projected safely.');
+  } finally { await closeCli(cli); }
 });
 
 // The launcher selects the project, not the nearest ancestor with a configuration.

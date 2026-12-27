@@ -35,8 +35,8 @@ export async function createScreenMockFeedback(FeedbackSession, approval, tools 
         return closing;
       },
     };
-  } catch {
+  } catch (error) {
     await reader?.close();
-    throw new Error('Could not prepare the private Screen Mock session.');
+    throw error;
   }
 }

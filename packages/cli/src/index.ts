@@ -10,7 +10,7 @@ import { loadEventModelProject } from "@emviz/parser";
 import { materializeGitRef } from "./gitSources.js";
 import { diffEventModelProjects, readGraphSidecar, writeGraphSidecar, type GraphDiff } from "@emviz/graph";
 import { validateEventModelProject } from "@emviz/validator";
-import { FeedbackSession, handleFeedback, readSnapshot } from "./feedback.js";
+import { FeedbackSession, handleFeedback, ProjectionError, readSnapshot } from "./feedback.js";
 import { consultationHandler } from "./consultationHttp.js";
 import { runConsultationAgent } from "./consultationAgent.js";
 import { apiRequestAuthorized, isLoopbackHost, parseHostArgs, serverOrigin, trustedRequest, validToken } from "./network.js";
@@ -226,9 +226,10 @@ async function runMockServer(targetDir: string, unavailable?: MockFailure): Prom
   try {
     connection = await connectScreenMockServe(targetDir, unavailable);
     await runServer("127.0.0.1", targetDir, undefined, connection);
-  } catch {
+  } catch (error) {
     try { await connection?.close(); }
     catch { throw new Error("The Screen Mock server could not release its folder after startup failed."); }
+    if (error instanceof ProjectionError) throw error;
     throw new Error("The Screen Mock server could not start. Use an event-modeling project directory and --screen-mock-dir.");
   }
 }

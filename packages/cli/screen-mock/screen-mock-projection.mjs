@@ -84,12 +84,26 @@ function matchLocators(locators) {
   };
 }
 
+// Messages for the other yaml codes can quote the source. UNEXPECTED_TOKEN quotes it only after a colon.
+const fixedMessages = new Set(['ALIAS_PROPS', 'BAD_ALIAS', 'BAD_INDENT', 'BAD_PROP_ORDER', 'BAD_SCALAR_START',
+  'BLOCK_AS_IMPLICIT_KEY', 'BLOCK_IN_FLOW', 'DUPLICATE_KEY', 'IMPOSSIBLE', 'KEY_OVER_1024_CHARS', 'MISSING_CHAR',
+  'MULTILINE_IMPLICIT_KEY', 'MULTIPLE_ANCHORS', 'MULTIPLE_DOCS', 'MULTIPLE_TAGS', 'NON_STRING_KEY', 'TAB_AS_INDENT']);
+const replacements = { BAD_DIRECTIVE: 'Invalid YAML directive', BAD_DQ_ESCAPE: 'Invalid escape sequence',
+  TAG_RESOLVE_FAILED: 'Invalid or unsupported tag' };
+
+const beforeQuote = message => message.split(/(?<=[\w)]): /u, 1)[0];
+
+function publicCause({ code, message }) {
+  if (fixedMessages.has(code)) return message;
+  return code === 'UNEXPECTED_TOKEN' ? beforeQuote(message) : replacements[code] ?? 'Invalid YAML';
+}
+
 export function projectPrivateMockYaml(text, allowAbsolute = true) {
   try {
     const lines = new LineCounter();
     const document = parseDocument(text, { prettyErrors: false, lineCounter: lines });
     const issue = document.errors[0];
-    if (issue) return { kind: 'blocked', reason: 'invalid-yaml', position: lines.linePos(issue.pos[0]) };
+    if (issue) return { kind: 'blocked', reason: 'invalid-yaml', cause: publicCause(issue), position: lines.linePos(issue.pos[0]) };
     const model = document.toJS();
     const screen = model?.screen;
     if (!screen || !Object.hasOwn(screen, 'mock')) return { kind: 'model', modelText: text };
@@ -117,8 +131,8 @@ export function projectPrivateMockYaml(text, allowAbsolute = true) {
       }
     }
     return { kind: 'model', modelText: stringify(visible), ...(absolute ? { privateReference: reference } : {}) };
-  } catch {
-    // A parser exception can quote the input. Do not expose it to the caller.
-    return { kind: 'blocked', reason: 'invalid-yaml' };
+  } catch (error) {
+    // A parser exception can quote the input. Do not expose it to the caller. yaml uses ReferenceError for alias mistakes.
+    return { kind: 'blocked', reason: 'invalid-yaml', cause: error instanceof ReferenceError ? beforeQuote(error.message) : 'Invalid YAML' };
   }
 }

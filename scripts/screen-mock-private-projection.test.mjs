@@ -62,9 +62,55 @@ test('private projection does not return model text when it cannot remove a prot
     [`screen: {type: user, mock: '${privateLocator}', mock: cart.jpg}\n`, 'invalid-yaml'],
   ];
   for (const [declaration, reason] of cases) {
-    const { position, ...publicResult } = projectPrivateMockYaml(source + declaration);
+    const { position, cause, ...publicResult } = projectPrivateMockYaml(source + declaration);
     assert.deepEqual(publicResult, { kind: 'blocked', reason });
+    assert.equal(Boolean(cause), reason === 'invalid-yaml');
     if (reason === 'invalid-yaml') assert.ok(position?.line > 0 && position.col > 0);
+  }
+});
+
+// A YAML mistake is reported with a fixed cause. The reader needs it to find the mistake, but the source can hold a protected locator.
+test('no one-character mistake puts model text into the reported cause', t => {
+  // Every authored value is non-ASCII, and the parser's own wording is ASCII. A quoted value is then visible in the cause.
+  const model = [
+    'slice: &名 "買\\u3044物"',
+    'screen:',
+    '  type: user',
+    '  name: *名',
+    "  mock: '/設計/買い物かご'",
+    '  url: "/設計/注文"',
+    '  notes: |-',
+    '    /設計/確認',
+    '  tags: [!!str 会計, {店: /設計/棚}]',
+    '',
+  ].join('\n');
+  t.mock.method(process, 'emitWarning', () => {}); // Each collection used as a key prints a warning.
+  const yaml = [...'-?:,[]{}#&*!|>\'"%@`\\~ \t\n'];
+  const reported = new Map();
+  let tried = 0;
+  const check = text => {
+    tried++;
+    const { kind, reason, cause } = projectPrivateMockYaml(text);
+    if (kind !== 'blocked' || reason !== 'invalid-yaml') return;
+    assert.match(cause ?? '', /^[\x20-\x7e]+$/, `Unsafe or missing cause for:\n${text}`);
+    reported.set(cause, (reported.get(cause) ?? 0) + 1);
+  };
+  assert.equal(projectPrivateMockYaml(model).kind, 'model');
+  for (let at = 0; at <= model.length; at++) {
+    const [before, after] = [model.slice(0, at), model.slice(at)];
+    check(before);
+    check(before + after.slice(1));
+    for (const mark of yaml) {
+      check(before + mark + after);
+      check(before + mark + after.slice(1));
+    }
+  }
+  check(`%YAML 設計\n---\n${model}`);
+  t.diagnostic(`${tried} mistakes, ${reported.size} causes: ${[...reported.keys()].join(' | ')}`);
+  // The parser quotes the source in these messages. Without them the check could pass without meeting a quoted value.
+  for (const cause of ['Invalid YAML directive', 'Invalid escape sequence', 'Invalid or unsupported tag', 'Not a YAML token', 'Block scalar header includes extra characters',
+    'Unresolved alias (the anchor must be set before the alias)']) {
+    assert.ok(reported.has(cause), `Not reached: ${cause}`);
   }
 });
 

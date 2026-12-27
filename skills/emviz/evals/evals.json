@@ -323,6 +323,12 @@
       "prompt": "I used emviz serve --screen-mock-dir and opened the plain loopback address. Can I get the Token from /api/session, and do saved HTML files need it?",
       "expected_output": "The Mock-mode API refuses missing or wrong Tokens and does not reveal the Token in an unauthorized response. Authenticated Session and Turn comparisons do not include the launch Token. Use the startup viewer URL privately. The normal unflagged CLI and saved HTML do not gain this requirement. Do not ask for the Token.",
       "files": []
+    },
+    {
+      "id": 55,
+      "prompt": "emviz says Model reload failed on event-model/features/cart.slice.yaml, but only adds \"The model source could not be projected safely.\" What is wrong with my file?",
+      "expected_output": "Checks the running emviz version. Recognizes the fixed sentence of emviz 0.21.0, which withholds the parser's cause for a YAML mistake, and does not blame Screen Mocks or a file permission. Finds the mistake in the named file, at the line when the banner shows one, or with em-lint. Says that emviz 0.21.1 and later give the cause with the line and column but do not quote the YAML. Asks before upgrading.",
+      "files": []
     }
   ]
 }
