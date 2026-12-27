@@ -31,8 +31,8 @@ async function settleCamera(page) {
   }));
 }
 
-async function openPage(model = project) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+async function openPage(model = project, width = 1440) {
+  const context = await browser.newContext({ viewport: { width, height: 900 } });
   const page = await context.newPage();
   await page.route("**/api/*", (route) => route.fulfill({ json: new URL(route.request().url()).pathname === "/api/model" ? model : { findings: [], errors: 0, warnings: 0 } }));
   await page.route("**/api/session?**", (route) => route.fulfill({ status: 404, body: "" }));
@@ -42,10 +42,51 @@ async function openPage(model = project) {
   return { page, context };
 }
 
+// The lane section of skills/emviz/SKILL.md promises this first view and that a choice is kept.
+test("a first visit shows every expanded lane by name beside the first Story, at each window width", async () => {
+  for (const width of [1440, 680, 390]) {
+    const { page, context } = await openPage(project, width);
+    try {
+      await settleCamera(page);
+      assert.equal(await page.getByRole("button", { name: "展開", exact: true }).getAttribute("aria-pressed"), "true");
+      assert.deepEqual(await page.locator(".lane-label").allTextContents(), ["Visitor", "Customer", "Operator", "Shared", "Processors", "Commands / Queries", "payments", "Unassigned domain", "Examples"], `lane names at ${width}px`);
+      const { card, pane, names } = await page.evaluate(() => {
+        const box = (element) => { const { left, right, top, bottom } = element.getBoundingClientRect(); return { left, right, top, bottom }; };
+        const cards = [...document.querySelectorAll(".react-flow__node")].filter((node) => node.querySelector(".em-node")).map(box);
+        return { card: cards.sort((a, b) => a.left - b.left)[0], pane: box(document.querySelector(".react-flow__pane")), names: Math.max(...[...document.querySelectorAll(".lane-label")].map((label) => box(label).right)) };
+      });
+      assert.ok(card.left >= names && card.right <= pane.right && card.top >= pane.top && card.bottom <= pane.bottom, `the first card at ${width}px: ${JSON.stringify({ card, pane, names })}`);
+    } finally { await context.close(); }
+  }
+});
+
+test("a Timeline without a chosen layout opens with every expanded lane named on a phone-width window", async () => {
+  const { page, context } = await openPage(loadEventModelProjectFromFiles(JSON.parse(readFileSync(resolve("src/layoutBaseline.inputs.json"), "utf8"))[1]), 390);
+  try {
+    const timeline = page.getByLabel("Timeline", { exact: true });
+    await timeline.selectOption(await timeline.locator("option").filter({ hasText: "Onboarding overview" }).getAttribute("value"));
+    await settleCamera(page);
+    assert.equal(await page.getByRole("button", { name: "展開", exact: true }).getAttribute("aria-pressed"), "true");
+    assert.deepEqual(await page.locator(".lane-label").allTextContents(), ["Visitor", "Processors", "Commands / Queries", "Unassigned domain", "Examples", "Customer", "Commands / Queries"]);
+  } finally { await context.close(); }
+});
+
+test("a chosen lane layout is kept over a reload, レーンなし included", async () => {
+  const { page, context } = await openPage();
+  try {
+    for (const [name, lanes] of [["レーンなし", false], ["集約", true], ["展開", true]]) {
+      await page.getByRole("button", { name, exact: true }).click();
+      await page.reload();
+      await page.locator(".react-flow__node").first().waitFor();
+      assert.equal(await page.getByRole("button", { name, exact: true }).getAttribute("aria-pressed"), "true", name);
+      assert.equal(await page.locator(".lane-band").count() > 0, lanes, `${name} draws lanes: ${lanes}`);
+    }
+  } finally { await context.close(); }
+});
+
 test("lane views preserve selection and camera and fit the repository model", async () => {
   const { page, context } = await openPage();
   try {
-    assert.equal(await page.getByRole("button", { name: "レーンなし", exact: true }).getAttribute("aria-pressed"), "true");
     assert.equal(await page.locator(".react-flow__controls-fitview").count(), 1, "a model without branches retains the standard Fit View control");
     const toolbarRow = await page.evaluate(() => {
       const search = document.querySelector(".search-box").getBoundingClientRect();
@@ -90,9 +131,9 @@ test("lane views preserve selection and camera and fit the repository model", as
     const restored = await page.evaluate(() => {
       const pane = document.querySelector(".react-flow__pane").getBoundingClientRect();
       const nodes = [...document.querySelectorAll(".react-flow__node")].map((node) => node.getBoundingClientRect()).filter((box) => box.width > 0);
-      return { left: Math.min(...nodes.map((box) => box.left)) - pane.left, right: Math.max(...nodes.map((box) => box.right)) - pane.left, width: pane.width };
+      return { left: Math.min(...nodes.map((box) => box.left)) - pane.left, width: pane.width };
     });
-    assert.ok(restored.left >= 160 && restored.right <= restored.width, JSON.stringify(restored));
+    assert.ok(restored.left >= 160 && restored.left < restored.width / 2, `a reload opens at the first Story, beside the lane names: ${JSON.stringify(restored)}`);
     for (const width of [1440, 680, 390]) {
       await page.setViewportSize({ width, height: 844 });
       await page.getByRole("button", { name: "Fit View", exact: true }).click();

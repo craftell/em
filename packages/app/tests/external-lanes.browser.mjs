@@ -89,6 +89,7 @@ test("approved external lanes keep Processor selection and existing graph separa
     await page.route("**/api/diff", (route) => route.fulfill({ status: 404, body: "" }));
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}`);
     await page.locator(".react-flow__node").first().waitFor();
+    await page.getByRole("button", { name: "レーンなし", exact: true }).click();
     assert.equal(await page.locator(".external-marker").count(), 0);
     await page.getByRole("button", { name: "集約", exact: true }).click();
     await page.locator(".external-marker").first().waitFor();
