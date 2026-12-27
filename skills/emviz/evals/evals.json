@@ -341,6 +341,12 @@
       "prompt": "My images show Mock unavailable after Import folder in Firefox. Can I fix it by changing the user agent?",
       "expected_output": "Explains that only Chrome and Edge are accepted for imported folders because of their symbolic link handling. Advises against spoofing the user agent and offers Chrome, Edge, or serve --screen-mock-dir on Linux x64.",
       "files": []
+    },
+    {
+      "id": 58,
+      "prompt": "A colleague sent me events.yaml, two story files and five slice files, all in my Downloads folder. In emviz 0.22.1 I chose them with Import files and it says view.slice.yaml could be any of two Slices. What now?",
+      "expected_output": "Explains that chosen files carry only their names, that the stories declare two paths ending in view.slice.yaml, and that emviz does not guess. Suggests recreating the declared folders and using Import folder, or asking for the project folder. Does not tell the user to rename the file, because the story path would no longer match, and does not say that Import files is broken in 0.22.1.",
+      "files": []
     }
   ]
 }

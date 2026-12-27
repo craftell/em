@@ -45,7 +45,7 @@ import { emptyFeedbackWorkspace, reconcileFeedbackQueue, restoreFeedbackWorkspac
 import { diffListEntries, nodeChangeSections } from "./diffReview";
 import { changedConnections, connectionsAfter, connectionsBefore, feedbackDraftKey, previousNodeFor, resolveSelection, selectionForNode, selectionForOccurrence, updateFeedbackDraft, type FeedbackView, type NodeSelection } from "./feedbackState";
 import type { EventModelProject, FieldFlow, GraphDiff, GraphDiffStatus, ProjectNode, ValidationFinding, ValidationReport } from "./types";
-import { loadEventModelProjectFromFiles, type InMemoryEventModelFile } from "@emviz/parser/browser";
+import { documentKind, loadEventModelProjectFromChosenFiles, loadEventModelProjectFromFiles, type InMemoryEventModelFile } from "@emviz/parser/browser";
 import { validateEventModelProject as validateImportedProject } from "@emviz/validator/browser";
 
 
@@ -544,8 +544,11 @@ async function filesFromFileList(fileList: FileList): Promise<InMemoryEventModel
   return files;
 }
 
-function graphSidecarFromFiles(files: InMemoryEventModelFile[]): EventModelProject["graphSidecar"] | undefined {
-  const graphFile = files.find((file) => file.path === ".event-modeling/graph.json" || file.path.endsWith("/.event-modeling/graph.json"));
+type ImportKind = "folder" | "files";
+
+function graphSidecarFromFiles(files: InMemoryEventModelFile[], kind: ImportKind): EventModelProject["graphSidecar"] | undefined {
+  const graphFile = files.find((file) => kind === "files" ? documentKind(file) === "graph"
+    : file.path === ".event-modeling/graph.json" || file.path.endsWith("/.event-modeling/graph.json"));
   if (!graphFile) return undefined;
 
   try {
@@ -604,7 +607,7 @@ function ImportPanel({
   onImport,
   error
 }: {
-  onImport: (files: FileList, kind: "folder" | "files") => void;
+  onImport: (files: FileList, kind: ImportKind) => void;
   error?: string;
 }) {
   return (
@@ -1681,15 +1684,16 @@ function FlowWorkspace() {
     }
   };
 
-  const importFiles = useCallback((fileList: FileList) => {
+  const importFiles = useCallback((fileList: FileList, kind: ImportKind) => {
     importController.current?.abort();
     const controller = new AbortController();
     importController.current = controller;
     const { signal } = controller;
     void filesFromFileList(fileList).then(async (files) => {
       if (signal.aborted) return;
-      const sidecar = graphSidecarFromFiles(files);
-      const parserProject = loadEventModelProjectFromFiles(files, { root: browserImportRoot(sidecar?.model?.id, crypto.getRandomValues(new Uint32Array(4)).join("-")) });
+      const sidecar = graphSidecarFromFiles(files, kind);
+      const load = kind === "files" ? loadEventModelProjectFromChosenFiles : loadEventModelProjectFromFiles;
+      const parserProject = load(files, { root: browserImportRoot(sidecar?.model?.id, crypto.getRandomValues(new Uint32Array(4)).join("-")) });
       const { sceneLinks: _sceneLinks, ...importedProject } = parserProject as EventModelProject;
       importedProject.graphSidecar = sidecar ?? {
         model: {
@@ -1699,7 +1703,7 @@ function FlowWorkspace() {
       };
       // Read now: a file replaced after the selection can still be read through the old list.
       const mocks = await optionalScreenMocks((mockSignal) => prepareFolderMocks(importedProject,
-        folderSelection(fileList, navigator.userAgent), checkBrowserImage, mockSignal), signal);
+        kind === "files" ? { unavailable: "folder-required" } : folderSelection(fileList, navigator.userAgent), checkBrowserImage, mockSignal), signal);
       if (signal.aborted) return;
       setImportedMocks(mocks);
       setTimelineId(undefined);
