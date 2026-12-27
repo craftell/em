@@ -112,7 +112,10 @@ export function useFeedbackSession(enabled: boolean, view: FeedbackView): Sessio
         const next: unknown = await response.json();
         if (!isFeedbackSession(next)) throw new Error("The project server returned an invalid session snapshot.");
         // Only here do served images enter the viewer, so nothing unchecked reaches the canvas or an export.
-        if (next.mocks) next.mocks = await checkServedMocks(next.mocks, checkBrowserImage, checkedMocks);
+        if (next.mocks) {
+          const deadline = AbortSignal.any([controller.signal, AbortSignal.timeout(2000)]);
+          next.mocks = await checkServedMocks(next.mocks, checkBrowserImage, checkedMocks, deadline);
+        }
         if (disposed) return;
         if (sessionId.current && sessionId.current !== next.sessionId) {
           setChangedSession(true);

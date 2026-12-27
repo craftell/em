@@ -181,19 +181,24 @@ export const checkBrowserImage: ImageCheck = async (name, bytes) => {
 
 const extensions: Record<MockMime, string> = { "image/png": "png", "image/jpeg": "jpg", "image/svg+xml": "svg" };
 
-/** Checks served bytes with the rules folder images get. The memo keeps a poll from decoding them again. */
+/**
+ * Checks served bytes with the rules folder images get. The memo keeps a poll from decoding them again.
+ * An image the check has not answered for when the signal ends is left out, so a stalled decode holds back
+ * neither the model nor the other images.
+ */
 export async function checkServedMocks(
   table: ServedMockTable,
   check: ImageCheck,
-  memo: Map<string, MockEntry>
+  memo: Map<string, MockEntry>,
+  signal?: AbortSignal
 ): Promise<CurrentMockTable> {
-  const entries: [string, MockEntry][] = [];
+  const stopped = new Promise<MockFailure>((resolve) => {
+    if (signal?.aborted) resolve("decoder-unavailable");
+    else signal?.addEventListener("abort", () => resolve("decoder-unavailable"), { once: true });
+  });
   const current = new Set<string>();
-  for (const [id, entry] of Object.entries(table.entries)) {
-    if (entry.status !== "unverified") {
-      entries.push([id, entry]);
-      continue;
-    }
+  const entries = await Promise.all(Object.entries(table.entries).map(async ([id, entry]): Promise<[string, MockEntry]> => {
+    if (entry.status !== "unverified") return [id, entry];
     const key = `${entry.mime ?? ""}:${entry.base64}`;
     current.add(key);
     let checked = memo.get(key);
@@ -203,14 +208,15 @@ export async function checkServedMocks(
       const name = entry.mime ? `mock.${extensions[entry.mime]}`
         : codecs.png.start.every((byte, at) => bytes[at] === byte) ? "mock.png"
           : codecs.jpeg.start.every((byte, at) => bytes[at] === byte) ? "mock.jpg" : "mock.svg";
-      const result = await check(name, bytes);
+      const result = await Promise.race([check(name, bytes), stopped]);
       checked = result.startsWith("image/") && (!entry.mime || result === entry.mime)
         ? { status: "ready", mime: result as MockMime, base64: entry.base64 }
         : { status: "unavailable", reason: result.startsWith("image/") ? "invalid-image" : result as MockFailure };
-      memo.set(key, checked);
+      // An answer cut off by the time limit says nothing about the image.
+      if (!signal?.aborted) memo.set(key, checked);
     }
-    entries.push([id, checked]);
-  }
+    return [id, checked];
+  }));
   for (const key of memo.keys()) if (!current.has(key)) memo.delete(key);
   return { bindings: table.bindings, entries: Object.fromEntries(entries) };
 }

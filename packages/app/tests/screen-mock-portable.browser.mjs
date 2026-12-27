@@ -180,6 +180,23 @@ try {
     assert.ok(!html.includes(bytes.toString('base64')), 'a refused image must not be saved');
   }
 
+  // A decode that never answers: the model and saving still work, and no unchecked image is saved.
+  if (servedStatus === 'unchecked') {
+    const stalled = await context.newPage();
+    await stalled.addInitScript(() => { HTMLImageElement.prototype.decode = () => new Promise(() => {}); });
+    await stalled.goto(url.href);
+    for (const name of ['Cart', 'Payment']) {
+      const details = await select(stalled, name);
+      await details.getByText('The required image validator is not available', { exact: false }).waitFor();
+      assert.equal(await details.locator('.screen-mock img').count(), 0, name);
+    }
+    await shot(stalled, 'stalled-check');
+    const incomplete = await downloadHtml(stalled, path.join(evidence, 'stalled.html'));
+    for (const name of ['Cart', 'Payment']) assert.ok(!incomplete.includes(known[name][1]), `${name} was not checked`);
+    assert.equal(incomplete.split(known.Receipt[1]).length - 1, 1, 'the checked SVG is saved');
+    await stalled.close();
+  }
+
   // One finished feedback turn that renames a slice gives both comparisons something to show.
   const model = JSON.parse(await current());
   const post = (action, value) => fetch(`${origin}/api/feedback/${action}`, {

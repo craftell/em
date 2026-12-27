@@ -40,8 +40,8 @@ unflagged CLI do not require these components.
 The CLI reads only a regular file of at most 2 MiB inside the chosen folder,
 reached by its exact name through real folders. It refuses a symbolic link or
 Windows junction at any step, a name that differs from the file on disk only in
-letter case, and a file on another device. A name that differs only in Unicode
-normalization is accepted. The chosen folder's own path must hold no link
+letter case, and a file on another device. On macOS a file or folder name that
+differs only in Unicode normalization is accepted. The chosen folder's own path must hold no link
 either; on macOS, `/tmp` and `/var` are links, so give the `/private/...` path.
 Network share (UNC) folders are not supported.
 
@@ -57,7 +57,9 @@ read. The viewer then applies the check it uses for imported folders: it decodes
 PNG and JPEG, and applies the static SVG rules of the Linux policy. It shows and
 exports only accepted images. The token-authorized local response can therefore
 hold bytes that the viewer refuses, and they count toward the 8 MiB limit. The
-browser accepts some damaged files that ffmpeg refuses.
+browser accepts some damaged files that ffmpeg refuses. An image the browser has
+not checked within two seconds is neither shown nor saved; Details says the
+validator is not available, the model stays usable, and the viewer checks again.
 
 ## Authorization and visibility
 

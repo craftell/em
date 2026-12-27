@@ -158,7 +158,7 @@ describe("images served without decoding", () => {
         a: sent("image/png", "png"), b: sent("image/jpeg", "jpg"), c: sent("image/png", "damaged"),
         d: sent("image/svg+xml", "svg"), e: ready, f: missing
       }
-    }, check, new Map());
+    }, check, new Map(), new AbortController().signal);
     expect(table.bindings).toEqual({ cart: "a", pay: "b", receipt: "c", done: "d", old: "e", gone: "f" });
     expect(table.entries).toEqual({
       a: { status: "ready", mime: "image/png", base64: "cG5n" },
@@ -168,6 +168,24 @@ describe("images served without decoding", () => {
       d: { status: "unavailable", reason: "invalid-image" },
       e: ready,
       f: missing
+    });
+  });
+
+  it("leaves out only the image whose check has not answered when the time is up", async () => {
+    const deadline = new AbortController();
+    const check: ImageCheck = (name) => name.endsWith(".png") ? new Promise(() => {}) : Promise.resolve("image/jpeg");
+    const pending = checkServedMocks({
+      bindings: { cart: "a", pay: "b" },
+      entries: {
+        a: { status: "unverified", mime: "image/png", base64: "cG5n" },
+        b: { status: "unverified", mime: "image/jpeg", base64: "anBn" }
+      }
+    }, check, new Map(), deadline.signal);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    deadline.abort();
+    expect((await pending).entries).toEqual({
+      a: { status: "unavailable", reason: "decoder-unavailable" },
+      b: { status: "ready", mime: "image/jpeg", base64: "anBn" }
     });
   });
 });
