@@ -10,6 +10,7 @@ Select a graph node to inspect its current reference, source file, and connected
 - `select-narrow` selects any search result with a normal click on a 320 pixel wide window.
 - `select-long-name` shows a whole long name in the **Details** heading, beside **Focus selected node**.
 - `select-long-connection` shows a whole long name in the **Connections** list of **Details**.
+- `select-long-producer-field` shows a whole long command name under **Event producers** and a whole long field name under **Fields**.
 - `select-copy` copies a captured node reference.
 - `select-without-moving` preserves the viewport across canvas, search, history,
   and connection selection; explicit **Focus selected node** centers the target.
@@ -33,6 +34,7 @@ Preconditions:
 - **Narrow search.** At 320 by 568 pixels, search for a word that gives eight results, such as `subscription` in the repository model. Click each result at the position where it shows, with `page.mouse.click`, and check the **Details** heading. No toolbar button, notice, or Validation button covers a result, and every result is inside the window. Repeat in **Session diff** and a saved HTML. `locator.click()` first scrolls clipped containers, so it can pass on a result that starts off screen.
 - **Long name.** In the repository model, search `ExistingCustomerForRegistration` and click the result. The heading wraps, every character is inside **Details**, and none is under **Focus selected node**. Repeat in **Session diff** and a saved HTML, at 320, 390, 768, and 1440 pixels wide. `pnpm --filter @emviz/app test:browser:chapter` checks this in **Current**.
 - **Long connection.** In the repository model at 320 pixels wide, search `CustomerRegistered` and click the event. Scroll **Details** down with the wheel to `PendingWelcomeEmailsForWelcomeEmailProcessor` under **Connections**. Every character is inside its button, and every button is inside the panel. Click it, and the heading shows that query. Repeat in **Session diff** and a saved HTML. `scrollIntoView` can also move the panel sideways and hide this fault. `pnpm --filter @emviz/app test:browser:chapter` checks this in **Current**.
+- **Long producer and field.** The repository model has no name that is long enough. In a disposable copy, rename `RegisterCustomer` to a command name of 66 characters, and give that command and `CustomerRegistered` a field name of 66 characters. At 320 and 1440 pixels wide, select the event and scroll **Details** down only. Every character under **Event producers** and **Fields** is inside its button, and every button is inside the panel. Click the field and check it again, because the selected field is bold and wider. Repeat **Fields** in **Session diff** and a saved HTML. **Event producers** exists only in **Current**. `pnpm --filter @emviz/app test:browser:chapter` checks this in **Current**.
 - **Canvas.** Click `page.locator('.react-flow__node[data-id="' + command.id + '"]')`. The same source and reference appear. Use the ID read from the real model, not an assumed slug.
 - **GWT.** Search `Duplicate order` and click the exact result `Duplicate order gwt`. Details show the description and Given, When, and Then. Open **All scenarios**, then click the exact scenario button in `page.getByRole("complementary", { name: "GWT scenarios" })`.
 - **Viewport.** Record the canvas pan/zoom transform before selecting by canvas, search, Back/Forward history, and incoming/outgoing connection. Assert each selection changes Details without moving the camera. Hovering a connection must also preserve the transform. Use **Focus selected node** for deliberate centering; if its story is collapsed, focus the story summary without expanding unrelated stories. An outside-timeline connection may switch to All stories without automatically fitting. See the [canvas navigation journey](canvas-navigation.md) for edge modes, collapse persistence, and gestures.
@@ -70,3 +72,11 @@ disposable copy of the repository model in which one command name has 66 charact
 It read all 2,100 names in the Connections of every node at 320, 390, 680, 768, 1024,
 and 1440 pixels. In 0.26.5, 57 of them were cut off. The click was checked in
 **Current** only. The other steps above were not rerun.
+
+On 2026-12-27 the **Long producer and field** step passed for emviz 0.26.7 with the
+built CLI and Chromium on Linux, in **Current**, **Session diff**, and a saved HTML. It
+read every button of both lists on every node, with no field selected and with each field
+selected in turn, at 320, 390, 680, 768, 1024, and 1440 pixels. No name was cut off. In
+0.26.6, 30 of 384 readings under **Event producers** and 252 of 13,176 under **Fields**
+were cut off. A mouse click was checked in **Current** at 320 pixels only. The other steps
+above were not rerun.
