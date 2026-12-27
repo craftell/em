@@ -105,7 +105,7 @@ reader, so it does not show how the macOS and Windows reader behaves. The
 `packages/cli/screen-mock/screen-mock-portable.test.mjs`, on macOS and Windows
 runners.
 
-For emviz 0.25.0 the journey passed on Linux x64 with Chromium.
+For emviz 0.26.0 the journey passed on Linux x64 with Chromium.
 
 ## Focused checks
 

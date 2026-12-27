@@ -97,7 +97,7 @@ The distributable skills live under `skills/`. Ask your running agent to use
 `emviz`, or invoke `/emviz` if your agent supports slash commands. Install all
 companion skills so modeling and validation references are available. Installing
 skills does not install the CLI. The launcher uses a project-local CLI or
-`npx emviz@0.25.0` when package execution is permitted.
+`npx emviz@0.26.0` when package execution is permitted.
 
 ### Display Screen Mocks
 
@@ -111,7 +111,7 @@ npx emviz serve . --screen-mock-dir event-model/mocks
 
 Open the complete URL printed by the CLI. Current displays validated PNG, JPEG,
 and SVG images on the Canvas and in Details, and Export embeds them in the saved
-HTML. macOS and Windows need emviz 0.25.0 or later; Linux x64 needs installed
+HTML. macOS and Windows need emviz 0.26.0 or later; Linux x64 needs installed
 image tools. Other platforms still open the model and explain why the image is
 unavailable when you use this option. `emviz open`, remote servers, and
 comparison views do not read Mock images.

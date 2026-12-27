@@ -5,7 +5,7 @@ Interactive visualizer for Event Modeling YAML projects.
 
 ## Show Screen Mocks
 
-With emviz 0.21.0 or later on Linux x64, or 0.25.0 or later on macOS and Windows,
+With emviz 0.21.0 or later on Linux x64, or 0.26.0 or later on macOS and Windows,
 grant a directory you manage:
 
 ```sh
