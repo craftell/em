@@ -341,6 +341,12 @@
       "prompt": "My images show Mock unavailable after Import folder in Firefox. Can I fix it by changing the user agent?",
       "expected_output": "Explains that only Chrome and Edge are accepted for imported folders because of their symbolic link handling. Advises against spoofing the user agent and offers Chrome, Edge, or serve --screen-mock-dir on Linux x64.",
       "files": []
+    },
+    {
+      "id": 58,
+      "prompt": "I upgraded emviz, and Current now opens with rows for people and domains and the last Stories run off the right edge. I want the old view back, and I don't want to pick it every time.",
+      "expected_output": "Checks the running version. Explains that emviz 0.23.0 and later open CLI Current in 展開 until a layout is picked, no smaller than 20%, starting at the first Story. Says to pick レーンなし once: the browser keeps it for that project and timeline, so each Timeline is picked separately, and another browser or a different port starts at 展開 again. Mentions Fit View for seeing the whole model with lanes. Does not edit the model or suggest a CLI option for it.",
+      "files": []
     }
   ]
 }
