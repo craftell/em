@@ -22,6 +22,12 @@ it("lists status changes by name without marking any item changed", () => {
   expect(diff.summary.nodes).toMatchObject({ added: 0, removed: 0, changed: 0 });
 });
 
+it("keeps the old version's status name for a Slice it no longer holds or a version without statuses", () => {
+  const removed = diffEventModelProjects(project({ [register]: "done", [welcome]: "doing" }), project({}));
+  expect(removed.diff.previousStatusNames).toMatchObject({ [register]: "done", [welcome]: "doing" });
+  expect(removed.project).not.toHaveProperty("sliceStatuses");
+});
+
 it("shows a removed last status, and nothing for models without statuses", () => {
   expect(diffEventModelProjects(project({ [register]: "done" }), project({})).diff.statusChanges)
     .toEqual([{ path: register, title: "Register Customer", before: "done", after: "未設定" }]);

@@ -17,14 +17,30 @@ const DEFAULT_SLICE_STATUSES: readonly SliceStatusDefinition[] = (
   [["external", "excluded"], ["todo", "not_started"], ["doing", "in_progress"], ["done", "done"]] as const
 ).map(([id, countsAs]) => ({ id, name: id, color: CATEGORY_COLORS[countsAs], countsAs }));
 
-/** The written value of a Slice file's `status` key. An empty key writes nothing. */
+/**
+ * The written value of a Slice file's `status` key. An empty key writes nothing. A value that is not text
+ * must never match a status, so it gets a leading space, which no configured key may have. A mapping or a
+ * list is not serialized because YAML anchors can make it circular.
+ */
 export function writtenSliceStatus(value: unknown): string | undefined {
   if (value === undefined || value === null) return undefined;
-  return typeof value === "object" ? JSON.stringify(value) : String(value);
+  if (typeof value === "string") return value;
+  return typeof value === "object" ? " (not text)" : ` (not text: ${String(value)})`;
 }
 
 function isMapping(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
+ * Keeps only what the check below reads, as text or `false` for a value of another type. The config is
+ * serialized for the viewer, and YAML anchors can make a written value circular.
+ */
+export function readableStatusConfig(raw: unknown): unknown {
+  if (!isMapping(raw)) return null;
+  const text = (value: unknown) => value === undefined || typeof value === "string" ? value : false;
+  return Object.fromEntries(Object.entries(raw).map(([id, entry]) =>
+    [id, isMapping(entry) ? { counts_as: text(entry.counts_as), name: text(entry.name), color: text(entry.color) } : null]));
 }
 
 /** A written `slice_statuses` replaces the default set. Without one usable entry, the defaults stay. */
@@ -132,12 +148,18 @@ export function tallySlices(
   return { done: sum((mark) => mark === "done"), total: sum((mark) => mark !== "excluded"), states };
 }
 
-/** White or the viewer's dark ink, whichever reads better on the color. */
-export function textColorOn(color: string): "#ffffff" | "#1f2933" {
+/**
+ * White or the viewer's dark ink, whichever reads better on the color. A mid-tone color can leave both under
+ * the 4.5:1 that small text needs; black reaches it there.
+ */
+export function textColorOn(color: string): "#ffffff" | "#1f2933" | "#000000" {
   const [red, green, blue] = [1, 3, 5].map((start) => {
     const value = parseInt(color.slice(start, start + 2), 16) / 255;
     return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
   });
   const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-  return 1.05 / (luminance + 0.05) >= (luminance + 0.05) / (0.0226 + 0.05) ? "#ffffff" : "#1f2933";
+  const white = 1.05 / (luminance + 0.05);
+  const ink = (luminance + 0.05) / (0.0226 + 0.05);
+  if (Math.max(white, ink) < 4.5) return "#000000";
+  return white >= ink ? "#ffffff" : "#1f2933";
 }

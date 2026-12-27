@@ -7,7 +7,7 @@ export type ActorIssue = { message: string; path: string };
 
 export type ModelConfig = {
   language?: string;
-  /** The written `slice_statuses`, unchecked. */
+  /** The written `slice_statuses`, safe to serialize but unchecked. */
   sliceStatuses?: unknown;
   paths: {
     eventModelDir: string;
@@ -111,7 +111,7 @@ export type SliceModel = {
   path: string;
   storyName?: string;
   storyId?: string;
-  /** The written `status`, which need not be a configured one. */
+  /** The written `status`, which need not be a configured one. See `writtenSliceStatus` for other types. */
   status?: string;
   screen: ScreenModel;
   commands: CommandModel[];

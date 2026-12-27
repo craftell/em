@@ -1,10 +1,10 @@
-// Intent: the user's ask that a Slice's status is shown as written. Loading through any path, and saving a
-// Slice file from a consultation, keeps the written status.
+// Intent: the user's ask that a Slice's status is shown as written. Loading from a folder, a snapshot or files
+// chosen one by one, and the Slice YAML a consultation writes, keep the written status.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { loadEventModelProject } from "@emviz/parser";
-import { loadEventModelProjectFromFiles } from "@emviz/parser/browser";
+import { loadEventModelProjectFromChosenFiles, loadEventModelProjectFromFiles } from "@emviz/parser/browser";
 import { afterAll, expect, it } from "vitest";
 import { parse, stringify } from "yaml";
 import { planConsultationYaml } from "./consultationApply.js";
@@ -35,14 +35,18 @@ function seeded(seed: number) {
   };
 }
 
-it("reads back every written status on each load path and after a consultation save", () => {
+it("reads back every written status on each load path and from the YAML a consultation writes", () => {
   const random = seeded(20260731);
   const pick = <T,>(values: readonly T[]) => values[Math.floor(random() * values.length)]!;
   for (const source of sources) fs.cpSync(repo + source, path.join(root, source), { recursive: true });
   const slices = loadEventModelProject(root).slices.map((slice) => slice.path);
   const originals = new Map(slices.map((slice) => [slice, fs.readFileSync(path.join(root, slice), "utf8")]));
   const config = fs.readFileSync(path.join(root, sources[0]!), "utf8");
-  const statuses = [undefined, "external", "todo", "doing", "done", "review", "レビュー 中", "done # kept", "true", "a: b", "dnoe"];
+  // A value that is not text reads back with a leading space, so that no status key matches it.
+  const notText = new Map<string, unknown>([[" (not text: false)", false], [" (not text: 5)", 5], [" (not text)", ["done"]]]);
+  const statuses = [undefined, "external", "todo", "doing", "done", "review", "レビュー 中", "done # kept", "true", "a: b", "dnoe", ...notText.keys()];
+  const stories = fs.readdirSync(path.join(root, "event-model"), { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".yaml") && !file.endsWith(".slice.yaml")).map((file) => `event-model/${file.replaceAll(path.sep, "/")}`);
 
   for (let index = 0; index < 60; index += 1) {
     const written = new Map(slices.map((slice) => [slice, pick(statuses)]));
@@ -50,7 +54,7 @@ it("reads back every written status on each load path and after a consultation s
     const eol = pick(["\n", "\r\n"]);
     fs.writeFileSync(path.join(root, sources[0]!), config + custom);
     for (const [slice, status] of written) {
-      const line = status === undefined ? "" : stringify({ status });
+      const line = status === undefined ? "" : stringify({ status: notText.has(status) ? notText.get(status) : status });
       const text = random() < 0.5 ? line + originals.get(slice)! : originals.get(slice)!.trimEnd() + "\n" + line;
       fs.writeFileSync(path.join(root, slice), text.replace(/\r?\n/g, eol));
     }
@@ -66,11 +70,13 @@ it("reads back every written status on each load path and after a consultation s
     expect(snapshot.project.sliceStatuses, label).toEqual(disk.sliceStatuses);
     const files = [sources[0]!, "event-model/events.yaml", ...slices].map((file) => ({ path: file, content: fs.readFileSync(path.join(root, file), "utf8") }));
     expect(readBack(loadEventModelProjectFromFiles(files)), label).toEqual(expected);
+    const chosen = [sources[0]!, ...stories, ...slices].map((file) => ({ path: path.basename(file), content: fs.readFileSync(path.join(root, file), "utf8") }));
+    expect(readBack(loadEventModelProjectFromChosenFiles(chosen)), label).toEqual(expected);
 
     const before = fs.readFileSync(path.join(root, statusSlice), "utf8");
     // The consultation only writes a Slice file without examples yet.
     const withoutExamples = stringify(Object.fromEntries(Object.entries(parse(before) as Record<string, unknown>).filter(([key]) => key !== "gwt"))).replace(/\n/g, eol);
-    const saved = planConsultationYaml(withoutExamples, draft).candidate;
-    expect((parse(saved) as { status?: string }).status, label).toBe(expected[statusSlice]);
+    fs.writeFileSync(path.join(root, statusSlice), planConsultationYaml(withoutExamples, draft).candidate);
+    expect(readBack(loadEventModelProject(root)), label).toEqual(expected);
   }
 }, 120_000);

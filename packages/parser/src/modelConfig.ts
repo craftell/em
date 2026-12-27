@@ -1,5 +1,6 @@
 // The viewer runs this module in the browser too, so it cannot use node:path.
 import { parseYamlSource } from "./yamlSource.js";
+import { readableStatusConfig } from "./sliceStatus.js";
 import type { ModelConfig } from "./types.js";
 
 type RawConfig = {
@@ -33,7 +34,7 @@ export function parseConfig(content: string): ModelConfig & { paths: { actorsFil
 
   return {
     language: raw?.language,
-    ...(raw?.slice_statuses === undefined ? {} : { sliceStatuses: raw.slice_statuses }),
+    ...(raw?.slice_statuses === undefined ? {} : { sliceStatuses: readableStatusConfig(raw.slice_statuses) }),
     paths: {
       eventModelDir,
       featuresDir: raw?.paths?.features_dir ?? "src/features",

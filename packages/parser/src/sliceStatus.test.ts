@@ -3,7 +3,7 @@
 // unchanged; an unknown status or a wrong configuration is a validation error.
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
-import { loadEventModelProjectFromFiles, type InMemoryEventModelFile } from "./browser.js";
+import { loadEventModelProjectFromChosenFiles, loadEventModelProjectFromFiles, type InMemoryEventModelFile } from "./browser.js";
 import { resolveSliceStatuses, tallySlices, textColorOn } from "./sliceStatus.js";
 
 const repo = new URL("../../..", import.meta.url).pathname;
@@ -49,10 +49,11 @@ describe("completion counting", () => {
     const { sliceStatuses } = resolveSliceStatuses({
       done: { counts_as: "in_progress" },
       released: { counts_as: "done" },
+      shipped: { counts_as: "done" },
       later: { counts_as: "excluded" }
     }, [{ path: "a", status: "done" }]);
-    const tally = tallySlices(sliceStatuses!, [{ path: "a", status: "done" }, { path: "b", status: "released" }, { path: "c", status: "later" }]);
-    expect({ done: tally.done, total: tally.total }).toEqual({ done: 1, total: 2 });
+    const tally = tallySlices(sliceStatuses!, ["done", "released", "shipped", "later"].map((status) => ({ path: status, status })));
+    expect({ done: tally.done, total: tally.total }).toEqual({ done: 2, total: 3 });
   });
 });
 
@@ -88,6 +89,39 @@ describe("statuses in a loaded model", () => {
     expect(loadEventModelProjectFromFiles(files).sliceStatuses?.[0]).toEqual({ id: "review", name: "レビュー中", color: "#7c3aed", countsAs: "in_progress" });
   });
 
+  it("never counts a value that is not text, even when a status is named like it", () => {
+    const config = 'slice_statuses:\n  "false": { counts_as: done }\n';
+    const files = sample({ [register]: "false" }, config);
+    const project = loadEventModelProjectFromFiles(files);
+    expect(tallySlices(project.sliceStatuses!, project.slices).done).toBe(0);
+    expect(issues(files).map((issue) => issue.check)).toEqual(["ST1"]);
+  });
+
+  it("opens a model whose anchors make a status or the status list circular", () => {
+    const config = "slice_statuses:\n  done: { counts_as: done, name: &name [*name] }\n";
+    const files = sample({ [register]: "&loop [*loop]" }, config);
+    const project = loadEventModelProjectFromFiles(files);
+    expect(() => JSON.stringify(project)).not.toThrow();
+    expect(issues(files).map((issue) => issue.check)).toEqual(["ST2", "ST1"]);
+  });
+
+  it("keeps an old registry whose only Event is named slice_statuses when its files are chosen one by one", () => {
+    const files = [
+      { path: "events.yaml", content: "slice_statuses:\n  fields: 'id: uuid'\n" },
+      { path: "a.slice.yaml", content: "slice: A\n" }
+    ];
+    expect(loadEventModelProjectFromChosenFiles(files).events.map((event) => event.name)).toEqual(["slice_statuses"]);
+  });
+
+  it("reads a config that holds only slice_statuses as the config when its files are chosen", () => {
+    const files = [
+      { path: "config.yaml", content: "slice_statuses:\n  review: { counts_as: done }\n" },
+      { path: "events.yaml", content: "events: {}\n" },
+      { path: "a.slice.yaml", content: "status: review\nslice: A\n" }
+    ];
+    expect(loadEventModelProjectFromChosenFiles(files).sliceStatuses?.map((status) => status.id)).toEqual(["review"]);
+  });
+
   it.each([
     ["slice_statuses:\n", "slice_statuses must be a mapping with at least one status."],
     ["slice_statuses:\n  review: {}\n", 'Status "review" counts_as must be one of: excluded, not_started, in_progress, done.'],
@@ -98,7 +132,20 @@ describe("statuses in a loaded model", () => {
 });
 
 describe("text on a status color", () => {
-  it.each([["#9ca3af", "#1f2933"], ["#2563eb", "#ffffff"], ["#facc15", "#1f2933"], ["#15752f", "#ffffff"]])("on %s is %s", (color, ink) => {
+  // Every color written as #RGB, the contrast computed here as WCAG 2 defines it.
+  it("reaches 4.5:1 on any configured color", () => {
+    const luminance = (color: string) => [1, 3, 5].reduce((sum, start, index) => {
+      const value = parseInt(color.slice(start, start + 2), 16) / 255;
+      return sum + [0.2126, 0.7152, 0.0722][index]! * (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+    }, 0);
+    for (let index = 0; index < 4096; index += 1) {
+      const color = "#" + [...index.toString(16).padStart(3, "0")].map((digit) => digit + digit).join("");
+      const [dark, light] = [luminance(color), luminance(textColorOn(color))].sort((a, b) => a - b) as [number, number];
+      expect((light + 0.05) / (dark + 0.05), color).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it.each([["#9ca3af", "#1f2933"], ["#2563eb", "#ffffff"], ["#facc15", "#1f2933"], ["#15752f", "#ffffff"], ["#808080", "#000000"]])("on %s is %s", (color, ink) => {
     expect(textColorOn(color)).toBe(ink);
   });
 });
