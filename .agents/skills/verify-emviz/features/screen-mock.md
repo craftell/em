@@ -101,4 +101,4 @@ This is distinct from inspecting the packaged CLI.
 
 CI does not run the package journey. Run it after a change to the accepted Mock
 declarations, the reasons in Details, or the packed files. It passed on Linux
-x64 with the 0.23.0 package built from `78b44e8`.
+x64 with the 0.24.0 package built from `2935c2e`.

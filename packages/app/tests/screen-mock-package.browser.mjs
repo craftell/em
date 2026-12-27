@@ -416,6 +416,8 @@ try {
     const cartEntry = changed.mocks.entries[changed.mocks.bindings[cartId]];
     assert.deepEqual(cartEntry, { status: 'unavailable', reason: 'invalid-image' });
     observations.imageRevision = { changed: true, yamlChanged: false };
+    // Without this wait, a poll that read the changed file can arrive after the restore and leave the image out of the saved HTML.
+    await page.getByRole('complementary', { name: 'Node details' }).getByText('Invalid image', { exact: false }).waitFor({ timeout: 6000 });
   } finally { await writeFile(join(mocks, 'cart.jpg'), Buffer.from(known.get('Cart')[1], 'base64')); }
   await page.waitForFunction(expected => document.querySelector('.screen-mock-detail img')?.getAttribute('src') === expected,
     `data:${known.get('Cart')[0]};base64,${known.get('Cart')[1]}`, { timeout: 6000 });
