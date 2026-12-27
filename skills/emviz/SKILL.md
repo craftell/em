@@ -392,9 +392,10 @@ original host and any required authentication.
 
 ## Inspect Screen Mocks
 
-Check the selected executable's `--help`. emviz 0.21.0 and later supports local
-Screen Mock acquisition through `serve` on supported Linux x64, when the
-operator explicitly grants a folder. Do not substitute `open` for this command.
+Check the selected executable's `--help`. `serve` reads local Screen Mocks when
+the operator explicitly grants a folder: on Linux x64 with emviz 0.21.0 and
+later, and on macOS and Windows with 0.25.0 and later. Linux x64 also needs
+`prlimit` and `ffmpeg` or `python3`; macOS and Windows need no extra tools. Do not substitute `open` for this command.
 For a project with the default layout, the command is:
 
 ```sh
@@ -415,6 +416,13 @@ server, or original images. An omitted declaration has no frame. If a file is
 missing, invalid, or out of scope, Details gives a reason for `Mock unavailable`.
 Unsupported platforms and missing image validators also leave the model usable
 without opening the affected image. Do not switch to an unrestricted reader.
+
+On macOS and Windows the CLI refuses links anywhere in the granted folder's path
+and below it, and a name that differs only in letter case. On macOS `/tmp` and
+`/var` are links, so grant the `/private/...` path. Network share folders are not
+supported. This reader is weaker than the Linux x64 one: a program that replaces
+files while they are read can get a file outside the folder read. Do not promise
+the Linux guarantee there.
 
 In emviz 0.22.0 and later, the viewer's **Import folder** control also shows
 Mocks, in Chrome or Edge 108 and later on any operating system. It reads only

@@ -131,9 +131,10 @@ Invalid values and declarations on a Processor produce L12. Omit the field if
 there is no mock.
 
 `screen.mock` is a visual reference, separate from `screen.url`. It does not
-change graph connections or grant access. emviz 0.21.0 and later can read local
-mocks in a Linux x64 `serve --screen-mock-dir` session. That mode also accepts
-absolute Linux paths inside the operator's approved folder. Prefer portable
+change graph connections or grant access. A `serve --screen-mock-dir` session can
+read local mocks on Linux x64 with emviz 0.21.0 and later, and on macOS and
+Windows with 0.25.0 and later. On Linux and macOS that mode also accepts absolute
+paths inside the operator's approved folder. Prefer portable
 relative paths when authoring; emviz 0.22.0 and later shows only relative ones
 for a folder imported in Chrome or Edge. A URL is downloaded only by emviz
 0.23.0 or later started with `serve --screen-mock-https`. Do not add absolute

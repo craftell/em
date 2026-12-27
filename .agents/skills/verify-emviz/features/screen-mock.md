@@ -84,6 +84,27 @@ It does not show that a real public host, its certificate chain or a real DNS
 resolver works. Check one real image by hand, with the user's permission for the
 request.
 
+## macOS and Windows journey
+
+```sh
+pnpm release:pack
+mkdir "$SCRATCH/runner"
+cp packages/app/tests/screen-mock-portable.browser.mjs "$SCRATCH/runner/"
+npm install --prefix "$SCRATCH/runner" playwright@1.61.0 ./artifacts/emviz-*.tgz
+node "$SCRATCH/runner/screen-mock-portable.browser.mjs" "$SCRATCH/runner/node_modules/emviz/dist/index.js" "$EVIDENCE"
+```
+
+The journey serves a disposable project and checks the token, the absence of
+absolute paths, the images and reasons on Canvas and in Details, one copy of each
+image in saved HTML, Session and Turn diff without images, and the saved HTML
+offline. It runs on Linux x64, macOS and Windows. On Linux it covers the native
+reader, so it does not show how the macOS and Windows reader behaves. The
+`screen-mock-platforms` workflow runs it, and
+`packages/cli/screen-mock/screen-mock-portable.test.mjs`, on macOS and Windows
+runners.
+
+For emviz 0.25.0 the journey passed on Linux x64 with Chromium.
+
 ## Focused checks
 
 ```sh
