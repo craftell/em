@@ -50,7 +50,9 @@ Only a fresh, token-authorized Current response can prepare a table. A late or
 cancelled result does not update the viewer or an export. Session, Turn, and
 Git-ref Diff neither acquire nor display images, and they do not embed them.
 Source and model responses omit protected Mock locators even when `serve` runs
-without the flag. In image mode, comparison responses do not return the launch
+without the flag. For a YAML mistake in a model file, the error gives the file,
+the position, and the cause, but never quotes the file.
+In image mode, comparison responses do not return the launch
 token; the Viewer still sends it from the startup URL. Consultations,
 remote startup, detached `open`, browser import, and HTTPS acquisition are not
 part of this read mode. Existing unflagged startup keeps its behavior.
