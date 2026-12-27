@@ -13,6 +13,10 @@
       "types": "./dist/browser.d.ts",
       "default": "./dist/browser.js"
     },
+    "./slice-status": {
+      "types": "./dist/sliceStatus.d.ts",
+      "default": "./dist/sliceStatus.js"
+    },
     "./screen-mock-view": {
       "types": "./dist/screen-mock-view.d.ts",
       "default": "./dist/screen-mock-view.js"

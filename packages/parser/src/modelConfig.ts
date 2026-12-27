@@ -4,6 +4,7 @@ import type { ModelConfig } from "./types.js";
 
 type RawConfig = {
   language?: string;
+  slice_statuses?: unknown;
   paths?: {
     event_model_dir?: string;
     features_dir?: string;
@@ -32,6 +33,7 @@ export function parseConfig(content: string): ModelConfig & { paths: { actorsFil
 
   return {
     language: raw?.language,
+    ...(raw?.slice_statuses === undefined ? {} : { sliceStatuses: raw.slice_statuses }),
     paths: {
       eventModelDir,
       featuresDir: raw?.paths?.features_dir ?? "src/features",

@@ -1,4 +1,5 @@
 import type { SceneDeclarations, SceneLinks } from "./sceneLinks.js";
+import type { SliceStatusDefinition } from "./sliceStatus.js";
 export type ScreenType = "user" | "system";
 
 export type ActorDefinition = { id: string; name: string; color: string };
@@ -6,6 +7,8 @@ export type ActorIssue = { message: string; path: string };
 
 export type ModelConfig = {
   language?: string;
+  /** The written `slice_statuses`, unchecked. */
+  sliceStatuses?: unknown;
   paths: {
     eventModelDir: string;
     featuresDir: string;
@@ -108,6 +111,8 @@ export type SliceModel = {
   path: string;
   storyName?: string;
   storyId?: string;
+  /** The written `status`, which need not be a configured one. */
+  status?: string;
   screen: ScreenModel;
   commands: CommandModel[];
   queries: QueryModel[];
@@ -132,6 +137,8 @@ export type GraphNode = {
   storyName?: string;
   storyId?: string;
   sliceTitle?: string;
+  /** On Slice nodes only. */
+  status?: string;
   sourcePath?: string;
   sourceName?: string;
   actors?: string[];
@@ -171,6 +178,8 @@ export type EventModelProject = {
   stories: StoryModel[];
   timelines?: TimelineModel[];
   modelIssues?: ModelIssue[];
+  /** Present only when some Slice writes a status. */
+  sliceStatuses?: SliceStatusDefinition[];
   slices: SliceModel[];
   nodes: GraphNode[];
   edges: GraphEdge[];

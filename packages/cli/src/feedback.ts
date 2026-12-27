@@ -145,7 +145,7 @@ function normalizedConfig(root: string, text: string): ModelConfig {
 
 function parseFiles(root: string, files: Map<string, string>, config: ModelConfig): EventModelProject {
   const paths = config.paths;
-  const normalized = JSON.stringify({ language: config.language, paths: {
+  const normalized = JSON.stringify({ language: config.language, slice_statuses: config.sliceStatuses, paths: {
     event_model_dir: paths.eventModelDir, features_dir: paths.featuresDir, events_file: paths.eventsFile,
     actors_file: paths.actorsFile,
     stories_dir: paths.storiesDir, slice_extension: paths.sliceExtension

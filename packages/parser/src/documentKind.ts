@@ -8,7 +8,7 @@ function isMapping(value: unknown): value is Mapping {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-const configKeys = ["language", "paths", "notes"];
+const configKeys = ["language", "paths", "notes", "slice_statuses"];
 
 // The first match decides. A Slice comes first because an old one may still have a top-level events key.
 const shapes: [DocumentKind, (raw: Mapping) => boolean][] = [

@@ -1,4 +1,5 @@
 import type { EventModelProject, GraphEdge, GraphNode, GraphNodeType } from "@emviz/parser";
+import { sliceState } from "@emviz/parser/slice-status";
 
 export type GraphDiffStatus = "added" | "removed" | "changed" | "unchanged";
 
@@ -9,7 +10,12 @@ export type GraphDiffSummary = {
   unchanged: number;
 };
 
+/** A Slice in both versions whose written status differs, by the names each version shows. */
+export type SliceStatusChange = { path: string; title: string; before: string; after: string };
+
 export type GraphDiff = {
+  /** Present when either version writes a status. Status is not part of node changes. */
+  statusChanges?: SliceStatusChange[];
   base: {
     label: string;
   };
@@ -252,6 +258,21 @@ function mergeRemovedModelContainers(merged: EventModelProject, base: EventModel
   }
 }
 
+function sliceStatusChanges(base: EventModelProject, target: EventModelProject): SliceStatusChange[] | undefined {
+  if (!base.sliceStatuses && !target.sliceStatuses) return undefined;
+  const previous = new Map(base.slices.map((slice) => [slice.path, slice]));
+  return target.slices.flatMap((slice) => {
+    const before = previous.get(slice.path);
+    if (!before || before.status === slice.status) return [];
+    return [{
+      path: slice.path,
+      title: slice.title,
+      before: sliceState(base.sliceStatuses ?? target.sliceStatuses!, before.status).name,
+      after: sliceState(target.sliceStatuses ?? base.sliceStatuses!, slice.status).name
+    }];
+  });
+}
+
 export function diffEventModelProjects(base: EventModelProject, target: EventModelProject, labels: { base?: string; target?: string } = {}): GraphDiffResult {
   const merged = cloneProject(target);
   const existingNodeIds = new Set(merged.nodes.map((node) => node.id));
@@ -340,9 +361,12 @@ export function diffEventModelProjects(base: EventModelProject, target: EventMod
     previousEdges[id] = structuredClone(baseEdge);
   }
 
+  const statusChanges = sliceStatusChanges(base, target);
+
   return {
     project: merged,
     diff: {
+      ...(statusChanges ? { statusChanges } : {}),
       base: { label: labels.base ?? "base" },
       target: { label: labels.target ?? "target" },
       previousTimelines: base.timelines ? structuredClone(base.timelines) : [],

@@ -12,6 +12,8 @@ import { documentIssues, parseFeatureFiles } from "./features.js";
 import { loadActors, parseActorReferences } from "./actors.js";
 export { actorColor } from "./actors.js";
 import { buildGraph } from "./graph.js";
+import { resolveSliceStatuses, writtenSliceStatus } from "./sliceStatus.js";
+export * from "./sliceStatus.js";
 import { resolveSceneLinks } from "./sceneLinks.js";
 import { findProjectRoot, readConfig } from "./config.js";
 import type {
@@ -37,6 +39,7 @@ type RawStory = {
 
 type RawSlice = {
   slice?: unknown;
+  status?: unknown;
   screen?: {
     type?: unknown;
     name?: unknown;
@@ -150,11 +153,13 @@ function parseScreen(raw: RawSlice["screen"]): ScreenModel {
 
 function parseSliceText(slicePath: string, content: string, storyBySlice: Map<string, StoryModel>): SliceModel {
   const raw = parseYamlSource(slicePath, content) as RawSlice | null;
+  const status = writtenSliceStatus(raw?.status);
   return {
     title: typeof raw?.slice === "string" ? raw.slice : path.basename(slicePath),
     path: slicePath,
     storyName: storyBySlice.get(slicePath)?.name,
     storyId: storyBySlice.get(slicePath)?.id,
+    ...(status === undefined ? {} : { status }),
     screen: parseScreen(raw?.screen),
     commands: parseCommands(raw?.commands),
     queries: parseQueries(raw?.queries),
@@ -245,12 +250,14 @@ export function loadEventModelProject(startDir: string): EventModelProject {
     ...slices.map((slice) => ({ path: slice.path, kind: "slice" })),
     ...(actorsContent === undefined ? [] : [{ path: actorsPath, kind: "actors" }])
   ];
+  const { sliceStatuses, issues: statusIssues } = resolveSliceStatuses(config.sliceStatuses, slices);
   const modelIssues = [
     ...featureIssues,
+    ...statusIssues,
     ...eventData.issues,
     ...sourceDocuments.flatMap((source) => documentIssues(fs.readFileSync(resolveProjectPath(root, source.path), "utf8"), source.path, source.kind))
   ];
-  const projectWithoutGraph = { root, config, events, stories, slices, timelines, modelIssues, ...actorData };
+  const projectWithoutGraph = { root, config, events, stories, slices, timelines, modelIssues, ...(sliceStatuses ? { sliceStatuses } : {}), ...actorData };
   const graph = buildGraph(projectWithoutGraph);
 
   const { sceneLinks, issues } = resolveSceneLinks({ ...projectWithoutGraph, ...graph });
