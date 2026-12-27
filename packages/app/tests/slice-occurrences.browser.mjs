@@ -84,6 +84,20 @@ after(async () => {
   await server?.close();
 });
 
+/** Waits until no card and no camera has moved for 20 frames. */
+async function settle(page) {
+  await page.evaluate(() => new Promise((done) => {
+    let last = "", stable = 0;
+    const frame = () => {
+      const current = [...document.querySelectorAll(".react-flow__viewport, .react-flow__node")].map((element) => element.style.transform).join();
+      stable = current === last ? stable + 1 : 0;
+      last = current;
+      if (stable >= 20) done(); else requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }));
+}
+
 async function openModel(page, model = project) {
   await page.route("**/api/*", (route) => route.fulfill({ json: new URL(route.request().url()).pathname === "/api/model" ? model : { findings: [], errors: 0, warnings: 0 } }));
   await page.route("**/api/session?**", (route) => route.fulfill({ status: 404, body: "" }));
@@ -101,7 +115,7 @@ for (const width of [1440, 390]) test(`slice occurrence comparison at ${width}px
     const lifecycle = await timeline.locator("option").filter({ hasText: "Cart lifecycle" }).getAttribute("value");
     await timeline.selectOption(lifecycle);
     await page.locator(".group-slice").nth(2).waitFor();
-    await page.waitForTimeout(600);
+    await settle(page);
     assert.equal(await page.locator(".group-slice").count(), 3);
     assert.deepEqual(await page.locator(".occurrence-state strong").allTextContents(), ["追加前", "削除後", "再追加後"]);
     if (width === 1440) {
@@ -185,6 +199,68 @@ for (const width of [1440, 390]) test(`slice occurrence comparison at ${width}px
   } finally {
     await context.close();
   }
+});
+
+// Intent: a reported bug. The Screen card and a lane name covered the scene state under the Slice title.
+const readableState = { id: "second_item_added_before_the_first_one_was_removed", name: "2 つ目の商品を追加したあと、最初の商品の数量を 0 にして、合計と送料がもう一度計算された" };
+for (const width of [1440, 390]) test(`every scene state can be read in full in each lane layout at ${width}px`, async () => {
+  const cart = "event-model/features/cart/update.slice.yaml", order = "event-model/features/cart/order.slice.yaml", payment = "event-model/features/cart/payment.slice.yaml";
+  const model = loadEventModelProjectFromFiles([
+    { path: ".event-modeling/config.yaml", content: "paths:\n  features_dir: event-model/features\n" },
+    { path: "event-model/events.yaml", content: "events:\n  CartUpdated: {}\n  OrderPlaced: {}\n  PaymentCollected: {}\n" },
+    { path: cart, content: "slice: Add item\nscreen: { name: Product, executes: [UpdateCart] }\ncommands:\n  - { name: UpdateCart, produces: [CartUpdated] }\n" },
+    { path: order, content: "slice: 注文内容を確かめてから、配送先と支払い方法を選んで注文を確定する\nscreen: { name: Checkout, executes: [PlaceOrder] }\ncommands:\n  - { name: PlaceOrder, produces: [OrderPlaced] }\n" },
+    { path: payment, content: "slice: Collect payment\nscreen: { type: system, name: Payment worker, executes: [CollectPayment] }\ncommands:\n  - { name: CollectPayment, produces: [PaymentCollected] }\n" },
+    { path: "event-model/features/cart/shop.feature.yaml", content: `kind: feature
+id: shop
+schema_version: 1
+name: Shop
+stories:
+  - { id: shopping, name: Shopping, slices: [${cart}, ${order}] }
+  - { id: payment, name: Payment, slices: [${payment}] }
+timelines:
+  - id: checkout
+    name: Checkout
+    steps:
+      - { id: first, story: shopping, slice: ${cart}, screen_state: { id: first-item, name: First item is added } }
+      - { id: second, story: shopping, slice: ${cart}, screen_state: { id: ${readableState.id}, name: ${readableState.name} }, after: [first] }
+      - { id: order, story: shopping, slice: ${order}, screen_state: { id: ready-to-order, name: 送料まで決まって注文できる }, after: [second] }
+      - { id: pay, story: payment, slice: ${payment}, after: [order] }
+      - { id: again, story: shopping, slice: ${cart}, screen_state: { id: cart-is-empty, name: カートが空になっている }, after: [order] }
+` }
+  ]);
+  const context = await browser.newContext({ viewport: { width, height: 900 } });
+  const page = await context.newPage();
+  try {
+    await openModel(page, model);
+    const timeline = page.getByLabel("Timeline", { exact: true });
+    await timeline.selectOption(await timeline.locator("option").filter({ hasText: "Checkout" }).getAttribute("value"));
+    for (const layout of ["展開", "集約", "レーンなし"]) {
+      await page.getByRole("button", { name: layout, exact: true }).click();
+      await settle(page);
+      await page.getByRole("button", { name: "Fit View", exact: true }).click();
+      await settle(page);
+      const { texts, covered } = await page.evaluate(() => {
+        const meets = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        const over = [...document.querySelectorAll(".em-node, .lane-label")];
+        const states = [...document.querySelectorAll(".occurrence-state strong, .occurrence-state code")];
+        return {
+          texts: states.map((state) => state.textContent),
+          covered: states.flatMap((state) => {
+            const range = document.createRange();
+            range.selectNodeContents(state);
+            const slice = state.closest(".group-slice").getBoundingClientRect();
+            return [...range.getClientRects()].flatMap((line) => [
+              ...over.filter((element) => meets(line, element.getBoundingClientRect())).map((element) => `${element.textContent} covers ${state.textContent}`),
+              ...(line.left < slice.left || line.right > slice.right ? [`${state.textContent} leaves its Slice`] : [])
+            ]);
+          })
+        };
+      });
+      assert.deepEqual(texts, ["First item is added", "first-item", readableState.name, readableState.id, "送料まで決まって注文できる", "ready-to-order", "カートが空になっている", "cart-is-empty"], layout);
+      assert.deepEqual(covered, [], layout);
+    }
+  } finally { await context.close(); }
 });
 
 test("scene navigation follows producer edges and preserves hidden selections", async () => {

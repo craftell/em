@@ -4,7 +4,7 @@ import { actorVisibility, type ActorFilter } from "./actors";
 import { MarkerType, type Edge, type Node, Position } from "@xyflow/react";
 import { laneResolver, rowPolicy, type LaneView } from "./lanes";
 import { CHIP_HEIGHT, CHIP_WIDTH, chipCards, eventFlows, OVERVIEW_STORY_WIDTH, type Chip } from "./overview";
-import { GWT_HEIGHT, NODE_HEIGHT, STORY_Y, type ExternalMarker, type LaneBand, type LayoutCell, type LayoutSlice, type LayoutStory } from "./rows";
+import { GWT_HEIGHT, NODE_HEIGHT, SLICE_HEADER_HEIGHT, STORY_Y, type ExternalMarker, type LaneBand, type LayoutCell, type LayoutSlice, type LayoutStory } from "./rows";
 import type { EventModelProject, FieldFlow, GraphDiffStatus, ProjectNode, TimelineModel } from "./types";
 
 const STORY_X = 180;
@@ -260,6 +260,8 @@ export function toFlow(
     actorFilter?: ActorFilter;
     previousNodes?: Record<string, ProjectNode>;
     screenHeights?: ReadonlyMap<string, number>;
+    /** Drawn header heights by Slice node ID. */
+    sliceHeaderHeights?: ReadonlyMap<string, number>;
     extraScreenHeight?: (node: ProjectNode) => number;
     laneView?: LaneView;
     selectedOccurrenceId?: string;
@@ -368,9 +370,13 @@ export function toFlow(
   }
   // Without lanes, Slices outside every Story share one row. Lanes keep them at one X, where each gets its own set.
   if (laneView === "off") placeRow(layoutProject.slices.filter((slice) => !sliceX.has(viewSliceKey(slice))), STORY_X);
-  const slices: LayoutSlice[] = layoutProject.slices.map((slice) => ({
-    key: viewSliceKey(slice), path: slice.path, storyId: membership.stableStoryBySlice.get(viewSliceKey(slice)), x: sliceX.get(viewSliceKey(slice)) ?? STORY_X, width: sliceMetrics.get(viewSliceKey(slice))!.width
-  }));
+  const sliceNodeIds = new Map(layoutProject.nodes.filter((node) => node.type === "slice").map((node) => [sliceKey(node), node.id]));
+  const slices: LayoutSlice[] = layoutProject.slices.map((slice) => {
+    const key = viewSliceKey(slice);
+    const storyId = membership.stableStoryBySlice.get(key);
+    const drawnHeader = storyId && collapsedStoryIds.has(storyId) ? 0 : options.sliceHeaderHeights?.get(sliceNodeIds.get(key) ?? "") ?? 0;
+    return { key, path: slice.path, storyId, x: sliceX.get(key) ?? STORY_X, width: sliceMetrics.get(key)!.width, headerHeight: Math.max(SLICE_HEADER_HEIGHT, drawnHeader) };
+  });
   const sliceByKey = new Map(slices.map((slice) => [slice.key, slice]));
 
   const cells: LayoutCell[] = [];

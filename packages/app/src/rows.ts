@@ -9,7 +9,8 @@ export const GWT_HEIGHT = 170;
 export const ROW_GAP = 18;
 const STORY_PADDING_BOTTOM = 38;
 const MIN_SLICE_HEIGHT = 390;
-const SCREEN_Y = 42;
+/** From a Slice's top to its first row, with a title on one line and no scene state. */
+export const SLICE_HEADER_HEIGHT = 42;
 const MAIN_ROW_Y = 154;
 const EVENT_ROW_Y = 278;
 const GWT_ROW_Y = 408;
@@ -39,7 +40,8 @@ export type ExternalMarker = {
   readonly height: number;
   readonly hidden: boolean;
 };
-export type LayoutSlice = { readonly key: string; readonly path: string; readonly storyId?: string; readonly x: number; readonly width: number };
+/** `headerHeight` runs from the Slice's top to its first row and is at least `SLICE_HEADER_HEIGHT`. */
+export type LayoutSlice = { readonly key: string; readonly path: string; readonly storyId?: string; readonly x: number; readonly width: number; readonly headerHeight: number };
 /** `summary` marks a collapsed Story that still shows its chips, so it stands as tall as its lanes. */
 export type LayoutStory = { readonly id: string; readonly x: number; readonly width: number; readonly collapsed: boolean; readonly summary?: boolean };
 
@@ -81,18 +83,20 @@ function sliceCells(columns: Columns): Map<string, LayoutCell[]> {
 }
 
 const storyRowY: Record<ProjectNode["type"], number> = {
-  story: 0, slice: 0, screen: SCREEN_Y, processor: SCREEN_Y, query: MAIN_ROW_Y, command: MAIN_ROW_Y, event: EVENT_ROW_Y, gwt: GWT_ROW_Y
+  story: 0, slice: 0, screen: SLICE_HEADER_HEIGHT, processor: SLICE_HEADER_HEIGHT, query: MAIN_ROW_Y, command: MAIN_ROW_Y, event: EVENT_ROW_Y, gwt: GWT_ROW_Y
 };
 
 export const storyRows: RowPolicy = (columns) => {
   const bySlice = sliceCells(columns);
+  const headerOffset = new Map<string, number>();
   const screenOffset = new Map<string, number>();
   const sliceHeight = new Map<string, number>();
   for (const slice of columns.slices) {
     const members = bySlice.get(slice.key) ?? [];
     const offset = Math.max(0, ...members.filter((cell) => cell.node.type === "screen").map((cell) => cell.height - NODE_HEIGHT));
+    headerOffset.set(slice.key, slice.headerHeight - SLICE_HEADER_HEIGHT);
     screenOffset.set(slice.key, offset);
-    sliceHeight.set(slice.key, (members.some((cell) => cell.node.type === "gwt") ? GWT_ROW_Y + GWT_HEIGHT + 36 : MIN_SLICE_HEIGHT) + offset);
+    sliceHeight.set(slice.key, (members.some((cell) => cell.node.type === "gwt") ? GWT_ROW_Y + GWT_HEIGHT + 36 : MIN_SLICE_HEIGHT) + headerOffset.get(slice.key)! + offset);
   }
 
   const stories = new Map<string, Extent>();
@@ -121,7 +125,7 @@ export const storyRows: RowPolicy = (columns) => {
     }
     const top = slices.get(cell.sliceKey ?? "")?.y ?? STORY_Y;
     const below = cell.node.type === "screen" || cell.node.type === "processor" ? 0 : screenOffset.get(cell.sliceKey ?? "") ?? 0;
-    return [cell, top + storyRowY[cell.node.type] + below] as const;
+    return [cell, top + (headerOffset.get(cell.sliceKey ?? "") ?? 0) + storyRowY[cell.node.type] + below] as const;
   }));
   return { cells, stories, slices, bands: [] };
 };
