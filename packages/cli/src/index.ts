@@ -15,6 +15,10 @@ import { consultationHandler } from "./consultationHttp.js";
 import { runConsultationAgent } from "./consultationAgent.js";
 import { apiRequestAuthorized, isLoopbackHost, parseHostArgs, serverOrigin, trustedRequest, validToken } from "./network.js";
 import { openProject, runAgentCommand } from "./agent-cli.js";
+import type { MockFailure } from "@emviz/parser/screen-mock-view";
+import { projectPrivateMockYaml } from "../screen-mock/screen-mock-projection.mjs";
+import type { ScreenMockConnection } from "../screen-mock/screen-mock-feedback.mjs";
+import { connectScreenMockServe, grantedServe, launchScreenMockServer, parseScreenMockServe } from "./screenMockServe.js";
 
 function resolveTarget(value: string | undefined): string {
   return path.resolve(process.cwd(), value ?? ".");
@@ -34,6 +38,7 @@ function sendText(res: http.ServerResponse, statusCode: number, body: string): v
 type DiffSource = {
   project: ReturnType<typeof loadEventModelProject>;
   label: string;
+  sidecar: ReturnType<typeof readGraphSidecar>;
 };
 
 type DiffServerState = {
@@ -54,6 +59,25 @@ function isGitRef(value: string): boolean {
   }
 }
 
+function publicDiffProject(project: ReturnType<typeof loadEventModelProject>) {
+  const projected = new Map<string, string>();
+  const slices = project.slices.map(slice => {
+    const projection = projectPrivateMockYaml(slice.raw, false);
+    if (projection.kind === "blocked") throw new Error("A model source could not be projected safely.");
+    projected.set(slice.path, projection.modelText);
+    return { ...slice, raw: projection.modelText };
+  });
+  const nodes = project.nodes.map(node => node.sourcePath && projected.has(node.sourcePath)
+    ? { ...node, raw: projected.get(node.sourcePath) }
+    : node);
+  return { ...project, slices, nodes };
+}
+
+function readDiffSource(root: string, label: string): DiffSource {
+  const parsed = loadEventModelProject(root);
+  return { project: publicDiffProject(parsed), label, sidecar: readGraphSidecar(parsed.root) };
+}
+
 function loadDiffSource(value: string | undefined, fallback: string): DiffSource {
   const raw = value ?? fallback;
   const resolved = path.resolve(process.cwd(), raw);
@@ -61,18 +85,13 @@ function loadDiffSource(value: string | undefined, fallback: string): DiffSource
     if (fs.statSync(resolved).isFile()) {
       throw new Error(`Diff source must be an event-modeling project directory, not a file: ${raw}`);
     }
-    return {
-      project: loadEventModelProject(resolved),
-      label: path.relative(process.cwd(), resolved) || "."
-    };
+    return readDiffSource(resolved, path.relative(process.cwd(), resolved) || ".");
   }
 
   if (isGitRef(raw)) {
     const root = materializeGitRef(raw);
-    return {
-      project: loadEventModelProject(root),
-      label: raw
-    };
+    try { return readDiffSource(root, raw); }
+    finally { fs.rmSync(root, { recursive: true, force: true }); }
   }
 
   throw new Error(`Diff source not found as a path or git ref: ${raw}`);
@@ -115,7 +134,7 @@ function loadDiffServerState(baseValue: string, targetValue: string): DiffServer
   return {
     model: {
       ...result.project,
-      graphSidecar: readGraphSidecar(target.project.root)
+      graphSidecar: target.sidecar
     },
     validation: validateEventModelProject(target.project),
     diff: result.diff
@@ -202,9 +221,21 @@ function listenWithFallback(server: http.Server, port: number, host: string): Pr
   });
 }
 
-async function runServer(host: string, targetDir?: string, diffState?: DiffServerState): Promise<void> {
-  if (targetDir) {
-    const initial = readSnapshot(targetDir);
+async function runMockServer(targetDir: string, unavailable?: MockFailure): Promise<void> {
+  let connection: ScreenMockConnection | undefined;
+  try {
+    connection = await connectScreenMockServe(targetDir, unavailable);
+    await runServer("127.0.0.1", targetDir, undefined, connection);
+  } catch {
+    try { await connection?.close(); }
+    catch { throw new Error("The Screen Mock server could not release its folder after startup failed."); }
+    throw new Error("The Screen Mock server could not start. Use an event-modeling project directory and --screen-mock-dir.");
+  }
+}
+
+async function runServer(host: string, targetDir?: string, diffState?: DiffServerState, connection?: ScreenMockConnection): Promise<void> {
+  if (targetDir && !connection) {
+    const initial = readSnapshot(targetDir, { mockProjection: "public" });
     if (!initial.graphSidecar) {
       console.log("Missing .event-modeling/graph.json; running initial sync...");
       printSyncResult(writeGraphSidecar(initial.project));
@@ -212,23 +243,29 @@ async function runServer(host: string, targetDir?: string, diffState?: DiffServe
   }
 
   const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "app");
-  const feedback = targetDir ? new FeedbackSession(targetDir) : undefined;
-  const consultation = targetDir && feedback ? consultationHandler(targetDir, feedback.token) : undefined;
+  const feedback = connection?.session ?? (targetDir ? new FeedbackSession(targetDir, { mockProjection: "public" }) : undefined);
+  // Consultation reads its own snapshots and must not run on unprojected YAML with a Screen Mock session.
+  const consultation = !connection && targetDir && feedback ? consultationHandler(targetDir, feedback.token) : undefined;
   const token = feedback?.token ?? randomUUID();
   let listeningPort = 0;
   const server = http.createServer((req, res) => {
     void respond(req, res).catch((error) => {
-      if (!res.headersSent) sendText(res, 500, error instanceof Error ? error.message : String(error));
+      if (!res.headersSent) sendText(res, 500, connection ? "The Screen Mock model request failed." : error instanceof Error ? error.message : String(error));
       else res.end();
     });
   });
   server.requestTimeout = 10000;
   const close = () => {
     feedback?.stop();
+    const cleanup = connection?.close();
     server.close();
     server.closeIdleConnections();
     const timer = setTimeout(() => server.closeAllConnections(), 1000);
     timer.unref();
+    return cleanup?.catch(() => {
+      console.error("The Screen Mock server could not release its directory.");
+      process.exitCode = 1;
+    });
   };
   const respond = async (req: http.IncomingMessage, res: http.ServerResponse): Promise<void> => {
     res.setHeader("cache-control", "no-store");
@@ -236,12 +273,12 @@ async function runServer(host: string, targetDir?: string, diffState?: DiffServe
     if (!trustedRequest(req, listeningPort, host)) { sendText(res, 403, "Forbidden Host or Origin"); return; }
     const url = new URL(req.url ?? "/", serverOrigin(host, listeningPort));
     const isolatedAgentRequest = url.pathname.startsWith("/api/consultation/agent/") && consultation && validToken(req, consultation.agentToken);
-    if (!isolatedAgentRequest && !apiRequestAuthorized(req, url.pathname, host, token)) {
+    if (!isolatedAgentRequest && !apiRequestAuthorized(req, url.pathname, host, token, Boolean(connection))) {
       res.statusCode = 403;
       sendJson(res, { error: "Invalid session token. Open the complete viewerUrl printed by emviz in this browser." });
       return;
     }
-    if (feedback && await handleFeedback(req, res, feedback, close)) return;
+    if (feedback && await handleFeedback(req, res, feedback, close, connection?.prepareCurrent)) return;
     if (consultation && await consultation(req, res)) return;
 
     if (req.method !== "GET" && req.method !== "HEAD") { sendText(res, 405, "Method not allowed"); return; }
@@ -265,7 +302,7 @@ async function runServer(host: string, targetDir?: string, diffState?: DiffServe
       try {
         const snapshot = feedback!.snapshot("current");
         if (snapshot.stale) res.statusCode = 422;
-        sendJson(res, snapshot.project);
+        sendJson(res, feedback!.publicProject(snapshot.project));
       } catch (error) {
         res.statusCode = 500;
         sendJson(res, { error: error instanceof Error ? error.message : String(error) });
@@ -292,7 +329,7 @@ async function runServer(host: string, targetDir?: string, diffState?: DiffServe
   const port = await listenWithFallback(server, 5173, host);
   listeningPort = port;
   const url = serverOrigin(host, port) + "/";
-  const viewerUrl = isLoopbackHost(host) ? url : url + "#token=" + encodeURIComponent(token);
+  const viewerUrl = isLoopbackHost(host) && !connection ? url : url + "#token=" + encodeURIComponent(token);
   if (feedback) {
     const ready = { url, viewerUrl, token, consultationToken: consultation?.agentToken, pid: process.pid, next_step: `Run emviz poll --url ${url} --token ${token} --agent <unique-agent-id> in your external agent.` };
     if (process.send) process.send(ready);
@@ -302,7 +339,9 @@ async function runServer(host: string, targetDir?: string, diffState?: DiffServe
   process.once("SIGINT", close);
   console.log(`  ➜  ${isLoopbackHost(host) ? "Local" : "Remote"}:   ${viewerUrl}`);
   if (!isLoopbackHost(host)) console.warn("Remote access requires the complete viewerUrl. Treat that link and the token as secrets. HTTP is unencrypted; use a trusted private network such as Tailscale.");
-  if (diffState) {
+  if (connection) {
+    console.log("Mode: local Screen Mock");
+  } else if (diffState) {
     console.log(`Diff: ${diffState.diff.base.label} -> ${diffState.diff.target.label}`);
   } else {
     console.log(targetDir ? `Project: ${targetDir}` : "Mode: manual import");
@@ -311,6 +350,11 @@ async function runServer(host: string, targetDir?: string, diffState?: DiffServe
 
 async function main(): Promise<void> {
   const rawArgs = process.argv.slice(2);
+  if (rawArgs[0] === grantedServe) {
+    if (rawArgs.length !== 2 || !path.isAbsolute(rawArgs[1])) throw new Error("Invalid Screen Mock launch.");
+    await runMockServer(rawArgs[1]);
+    return;
+  }
   if (rawArgs[0] === "consult-agent") {
     await runConsultationAgent(rawArgs.slice(1));
     return;
@@ -321,6 +365,7 @@ async function main(): Promise<void> {
   }
   const { host, args, provided } = parseHostArgs(rawArgs);
   const command = args[0];
+  if (command !== "serve" && args.includes("--screen-mock-dir")) throw new Error("--screen-mock-dir is supported only by emviz serve.");
   if (provided && ["sync", "init", "poll", "reply", "stop", "close"].includes(command)) throw new Error("--host is only supported by server commands.");
   if (command === "open") {
     if (args.length > 2) throw new Error("Usage: emviz open [project-dir] [--host <ip>]");
@@ -328,6 +373,12 @@ async function main(): Promise<void> {
     return;
   }
   if (command === "serve") {
+    const mock = parseScreenMockServe(args.slice(1), host);
+    if (mock) {
+      const unavailable = await launchScreenMockServer(mock.project, mock.directory);
+      if (unavailable) await runMockServer(mock.project, unavailable);
+      return;
+    }
     if (args.length > 2) throw new Error("Usage: emviz serve [project-dir] [--host <ip>]");
     await runServer(host, resolveTarget(args[1]));
     return;
@@ -354,6 +405,7 @@ async function main(): Promise<void> {
     console.log("Usage: emviz [project-dir] [--host <ip>]");
     console.log("       emviz open [project-dir] [--host <ip>]");
     console.log("       emviz serve [project-dir] [--host <ip>]");
+    console.log("       emviz serve [project-dir] --screen-mock-dir <directory>");
     console.log("       emviz consult-agent --url <url> --project <project> --agent <codex-executable>");
     console.log("       emviz poll --url <url> --token <token> --agent <id>");
     console.log("       emviz reply <request-id> <text> --url <url> --token <token> --agent <id>");

@@ -95,7 +95,10 @@ and edge fields are present.
    Preserve user-authored `screen.url` values. Propose new links only from
    explicit design references, never from guessed Figma URLs. Use an absolute
    HTTP or HTTPS URL on user screens only. Do not open destinations as part
-   of extraction.
+   of extraction. Preserve user-authored `screen.mock` values. Add a mock only
+   when the source explicitly supplies a user-screen image under the model’s
+   `mocks/` directory. Follow [Screen Mock path rules](references/yaml-format.md#screen-mocks);
+   extraction does not retrieve images.
 10. Mark uncertainty explicitly:
    - `confirmed`: directly evidenced by code/graph
    - `inferred`: likely but not directly named
@@ -171,3 +174,5 @@ names, GWT, or missing Events. See `references/yaml-format.md`.
 Use explicit scene references for value sources and branch bases; never infer them from `after`. Preserve confirmed declarations and example values. F2 reports malformed or broken references without removing the Timeline. `event_values` are examples, not records of actual events. See the shared YAML and checks references.
 
 Scene `examples` selects existing GWT names only within the step’s slice. Omission shows all; an empty list shows none. Preserve the written scenario content and report invalid or ambiguous references as F2. See the shared YAML and checks references.
+
+A Screen Mock declaration is not permission to read a file. Prefer portable `screen.mock` paths and keep `screen.url` independent.

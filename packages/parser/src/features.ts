@@ -1,5 +1,6 @@
 import YAML from "yaml";
 import { parseScreenLink } from "./screen-link.js";
+import { parseScreenMock } from "./screen-mock.js";
 import { parseExternalIO } from "./external-io.js";
 import { parseSceneDeclarations } from "./sceneLinks.js";
 import type { ModelIssue, ScreenState, ScreenStateValue, StoryModel, TimelineModel } from "./types.js";
@@ -61,7 +62,7 @@ export function documentIssues(content: string, path: string, kind: string): Mod
     return [{ check: "F1", path, message: `Invalid YAML: ${error instanceof Error ? error.message : String(error)}` }];
   }
   if (!record(raw)) return [];
-  const issues: ModelIssue[] = kind === "slice" ? [...parseScreenLink(raw.screen, path).issues, ...parseExternalIO(raw.screen, path).issues] : [];
+  const issues: ModelIssue[] = kind === "slice" ? [...parseScreenLink(raw.screen, path).issues, ...parseScreenMock(raw.screen, path).issues, ...parseExternalIO(raw.screen, path).issues] : [];
   if (raw.kind !== undefined && raw.kind !== kind) {
     issues.push({ check: "F1", path, message: `Expected kind "${kind}", received "${String(raw.kind)}".` });
   }

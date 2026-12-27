@@ -111,6 +111,12 @@ The [actor journey](features/actors.md) adds registry tags, multi-selection, bou
 
 That older suite uses intercepted API fixtures for many checks. Its pass does not replace the new real-server feedback journey.
 
+## Verify Screen Mock display
+
+Use the [Screen Mock journey](features/screen-mock.md) to check Current,
+comparison, and offline export against the local npm package. Keep the
+focused browser fixtures separate from proof of native file acquisition.
+
 ## Verify folder import
 
 Run the [folder import journey](features/import-folder.md) after changing the

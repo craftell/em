@@ -13,7 +13,7 @@ Severity legend: **E** = error, **W** = warning, **I** = info.
 - [Actors](#actors) - A1
 - [Feature documents](#feature-documents) - F1–F2
 - [Stories](#stories) — S1–S4
-- [Slice schema](#slice-schema) — L1–L11
+- [Slice schema](#slice-schema) — L1–L12
 - [Within-slice references](#within-slice-references) — W1–W2
 - [Cross-slice graph](#cross-slice-graph) — G1–G3, G4a, G4b, G5–G7
 - [Domain-event validity](#domain-event-validity) — D1–D5
@@ -222,6 +222,17 @@ Accept an omitted or empty `screen.external_io` array. Each entry has
 Report the owning file and entry index for malformed or duplicate tuples and
 report any declaration on a user screen. Do not infer external exchanges from
 GWT, names, or missing Event definitions. Do not edit the model while linting.
+
+### L12 — Screen Mock declarations are valid (E)
+
+An omitted `screen.mock` is valid. On a user screen, accept one string that
+matches the [Screen Mock path rules](yaml-format.md#screen-mocks). Report the
+slice path and field for malformed values or declarations on a Processor.
+Ignore the rejected declaration and keep the rest of the model available.
+Validate syntax without opening a file or making a network request. An
+unavailable image is distinct from an invalid declaration. The Linux CLI
+may privately bind an absolute path in its approved folder; that does not make
+an absolute path a portable declaration in the shared parser.
 
 ## Within-slice references
 

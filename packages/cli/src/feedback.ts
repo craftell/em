@@ -6,7 +6,9 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { loadEventModelProjectFromFiles, findProjectRoot, parseConfig, ModelSourceError, type EventModelProject, type ModelConfig } from "@emviz/parser";
 import { diffEventModelProjects, type GraphSidecar } from "@emviz/graph";
 import { validateEventModelProject } from "@emviz/validator";
+import { projectPrivateMockYaml } from "../screen-mock/screen-mock-projection.mjs";
 import { validToken } from "./network.js";
+import { optionalScreenMocks, type CurrentMockTable } from "@emviz/parser/screen-mock-view";
 export { trustedRequest, validToken } from "./network.js";
 
 export class FeedbackError extends Error {
@@ -17,9 +19,30 @@ type Snapshot = {
   project: EventModelProject;
   revision: string;
   files: Map<string, string>;
+  modelFiles?: Map<string, string>;
+  privateMockReferences?: Map<string, string>;
   graphSidecar: GraphSidecar | undefined;
   validation: ReturnType<typeof validateEventModelProject>;
 };
+
+type SnapshotPolicy = { mockProjection?: "public" | "granted" };
+
+function projectModelFiles(files: Map<string, string>, policy: SnapshotPolicy) {
+  if (!policy.mockProjection) return;
+  const modelFiles = new Map<string, string>();
+  const privateMockReferences = new Map<string, string>();
+  for (const [name, content] of files) {
+    if (name === ".event-modeling/config.yaml" || name === ".event-modeling/graph.json") {
+      modelFiles.set(name, content);
+      continue;
+    }
+    const projected = projectPrivateMockYaml(content, policy.mockProjection === "granted");
+    if (projected.kind === "blocked") throw new ModelSourceError(name, "The model source could not be projected safely.", projected.position);
+    modelFiles.set(name, projected.modelText);
+    if (projected.privateReference) privateMockReferences.set(name, projected.privateReference);
+  }
+  return { modelFiles, privateMockReferences };
+}
 
 export type FeedbackItem = Readonly<{
   id: string;
@@ -123,8 +146,10 @@ function parseFiles(root: string, files: Map<string, string>, config: ModelConfi
   })), { root });
 }
 
-export function readSnapshot(target: string): Snapshot {
-  const root = findProjectRoot(target);
+export function readSnapshot(target: string, policy: SnapshotPolicy = {}): Snapshot {
+  const pinned = policy.mockProjection === "granted";
+  const root = pinned ? target : findProjectRoot(target);
+  if (pinned && fs.realpathSync(root) !== root) throw new FeedbackError(422, "The private project path is not canonical.");
   const files = new Map<string, string>();
   let bytes = 0;
   const read = (source: string) => {
@@ -161,13 +186,14 @@ export function readSnapshot(target: string): Snapshot {
   walk(config.paths.storiesDir, false, ".yaml");
   walk(config.paths.featuresDir, true, config.paths.sliceExtension);
   walk(config.paths.featuresDir, true, ".feature.yaml");
-  const preliminary = parseFiles(root, files, config);
+  const preliminary = parseFiles(root, projectModelFiles(files, policy)?.modelFiles ?? files, config);
   for (const source of preliminary.stories.flatMap((story) => story.slices)) {
     const key = sourceKey(root, source);
     if (sourceExists(root, key)) read(key);
   }
   if (sourceExists(root, ".event-modeling/graph.json")) read(".event-modeling/graph.json");
-  const project = parseFiles(root, files, config);
+  const projected = projectModelFiles(files, policy);
+  const project = parseFiles(root, projected?.modelFiles ?? files, config);
   const sidecarText = files.get(".event-modeling/graph.json");
   const graphSidecar = sidecarText === undefined ? undefined : JSON.parse(sidecarText) as GraphSidecar;
   if (graphSidecar !== undefined && (
@@ -183,10 +209,10 @@ export function readSnapshot(target: string): Snapshot {
     if (fs.statSync(actual).size > 8 * 1024 * 1024 || fs.readFileSync(actual, "utf8") !== content) throw new FeedbackError(409, "Model changed while reading. Try again.");
     hash.update(JSON.stringify([source, content]));
   }
-  return { project, revision: hash.digest("hex"), files, graphSidecar, validation };
+  return { project, revision: hash.digest("hex"), files, ...projected, graphSidecar, validation };
 }
 
-function gitBaseline(snapshot: Snapshot): { project: EventModelProject; label: string; kind: "git" | "startup" } {
+function gitBaseline(snapshot: Snapshot, policy: SnapshotPolicy): { project: EventModelProject; label: string; kind: "git" | "startup" } {
   const root = snapshot.project.root;
   try {
     const git = (args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8", maxBuffer: 8 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
@@ -219,11 +245,13 @@ function gitBaseline(snapshot: Snapshot): { project: EventModelProject; label: s
       const isSlice = !ignored && (config.paths.featuresDir === "" || key.startsWith(config.paths.featuresDir + "/")) && (key.endsWith(config.paths.sliceExtension) || key.endsWith(".feature.yaml"));
       if (isStory || isSlice) read(key);
     }
-    const preliminary = parseFiles(root, files, config);
+    const preliminary = parseFiles(root, projectModelFiles(files, policy)?.modelFiles ?? files, config);
     for (const source of preliminary.stories.flatMap((story) => story.slices)) read(source);
-    return { project: parseFiles(root, files, config), label: commit, kind: "git" };
+    return { project: parseFiles(root, projectModelFiles(files, policy)?.modelFiles ?? files, config), label: commit, kind: "git" };
   } catch (error) {
-    return { project: structuredClone(snapshot.project), label: "Startup snapshot (Git baseline unavailable: " + (error instanceof Error ? error.message.split("\n")[0] : "unknown error") + ")", kind: "startup" };
+    const label = policy.mockProjection ? "Startup snapshot (Git baseline unavailable)" :
+      "Startup snapshot (Git baseline unavailable: " + (error instanceof Error ? error.message.split("\n")[0] : "unknown error") + ")";
+    return { project: structuredClone(snapshot.project), label, kind: "startup" };
   }
 }
 
@@ -275,7 +303,7 @@ function captureNode(snapshot: Snapshot, nodeId: string) {
   const node = snapshot.project.nodes.find((item) => item.id === nodeId);
   if (!node) throw new FeedbackError(409, "This element is no longer in the current model.");
   const reference = "em://" + (snapshot.graphSidecar?.model.id ?? "event_model") + "/" + nodeId;
-  const yaml = (node.sourcePath && snapshot.files.get(node.sourcePath)) || node.raw || node.fields || node.description || node.label;
+  const yaml = (node.sourcePath && (snapshot.modelFiles ?? snapshot.files).get(node.sourcePath)) || node.raw || node.fields || node.description || node.label;
   if (yaml.length > 64000) throw new FeedbackError(413, "Selected source exceeds 64000 characters.");
   const related = snapshot.project.edges.filter((edge) => edge.source === nodeId || edge.target === nodeId);
   const context = JSON.stringify({ node, validationFindings: snapshot.validation.findings.filter((finding) => finding.nodeId === nodeId || finding.path === node.sourcePath), connections: related.map((edge) => ({ ...edge, sourceNode: snapshot.project.nodes.find((item) => item.id === edge.source), targetNode: snapshot.project.nodes.find((item) => item.id === edge.target) })) });
@@ -293,11 +321,19 @@ function batchRequest(input: BatchInput, receipt: BatchReceipt): FeedbackRequest
   };
 }
 
+function privateDirectoryIdentity(root: string): string {
+  const directory = fs.lstatSync(root, { bigint: true });
+  if (!directory.isDirectory()) throw new FeedbackError(422, "The private project is not a directory.");
+  return `${directory.dev}:${directory.ino}:${directory.birthtimeNs}`;
+}
+
 export class FeedbackSession {
   readonly id = randomUUID();
   readonly token = randomUUID();
   private current: Snapshot;
   private baseline: ReturnType<typeof gitBaseline>;
+  private readonly privateProjectIdentity?: string;
+  private readonly privateProjectKey?: string;
   private state: RequestState = { status: "idle" };
   private history: FeedbackRequest[] = [];
   private batchReceipts = new Map<string, BatchReceipt>();
@@ -307,18 +343,34 @@ export class FeedbackSession {
   private polling = false;
   private generation = 0;
 
-  constructor(private target: string) {
-    this.current = readSnapshot(target);
-    this.baseline = gitBaseline(this.current);
+  constructor(private target: string, private policy: SnapshotPolicy = {}) {
+    if (policy.mockProjection === "granted") {
+      this.privateProjectIdentity = privateDirectoryIdentity(target);
+      // Keep the Viewer namespace stable across restarts without putting a host path into the model.
+      this.privateProjectKey = "private-project:" + createHash("sha256").update(this.privateProjectIdentity).digest("hex");
+    }
+    this.current = readSnapshot(target, policy);
+    this.baseline = gitBaseline(this.current, policy);
+  }
+
+  publicProject<T extends EventModelProject>(project: T): T {
+    return this.privateProjectKey ? { ...project, root: this.privateProjectKey } : project;
+  }
+
+  currentPrivateMockReferences(revision: string): ReadonlyMap<string, string> | undefined {
+    if (!this.error && this.current.revision === revision) return this.current.privateMockReferences;
   }
 
   refresh(): Snapshot {
     try {
-      this.current = readSnapshot(this.target);
+      if (this.privateProjectIdentity !== undefined && privateDirectoryIdentity(this.target) !== this.privateProjectIdentity) {
+        throw new FeedbackError(422, "The private project directory changed.");
+      }
+      this.current = readSnapshot(this.target, this.policy);
       this.error = undefined;
       return this.current;
     } catch (error) {
-      this.error = {
+      this.error = this.policy.mockProjection === "granted" ? { message: "The model could not be projected safely." } : {
         message: error instanceof Error ? error.message : String(error),
         source: error instanceof ModelSourceError ? { path: error.sourcePath, line: error.line, column: error.column } : undefined
       };
@@ -352,7 +404,9 @@ export class FeedbackSession {
       return id === undefined || diff?.nodeStatus[node.id] === "removed" ? [] : [[node.id, id]];
     }));
     return {
-      sessionId: this.id, token: this.token, revision: this.current.revision, displayedRevision: displayed.revision, currentNodeIds,
+      sessionId: this.id,
+      ...(this.policy.mockProjection === "granted" && view !== "current" ? {} : { token: this.token }),
+      revision: this.current.revision, displayedRevision: displayed.revision, currentNodeIds,
       project: { ...project, graphSidecar: displayed.graphSidecar },
       validation: displayed.validation, diff,
       baseline: { kind: this.baseline.kind, label: this.baseline.label },
@@ -523,7 +577,13 @@ export async function readJson(req: IncomingMessage, maxBytes = 32768): Promise<
   } catch { throw new FeedbackError(400, "Expected a JSON object."); }
 }
 
-export async function handleFeedback(req: IncomingMessage, res: ServerResponse, session: FeedbackSession, close: () => void): Promise<boolean> {
+export type CurrentMockProvider = (project: EventModelProject, revision: string, signal: AbortSignal) =>
+  CurrentMockTable | undefined | Promise<CurrentMockTable | undefined>;
+
+export async function handleFeedback(
+  req: IncomingMessage, res: ServerResponse, session: FeedbackSession, close: () => void | Promise<void>,
+  currentMocks?: CurrentMockProvider
+): Promise<boolean> {
   const url = new URL(req.url ?? "/", "http://localhost");
   if (url.pathname !== "/api/session" && !url.pathname.startsWith("/api/feedback/")) return false;
   const send = (value: unknown) => { res.setHeader("content-type", "application/json; charset=utf-8"); res.setHeader("cache-control", "no-store"); res.end(JSON.stringify(value)); };
@@ -531,7 +591,25 @@ export async function handleFeedback(req: IncomingMessage, res: ServerResponse, 
     if (url.pathname === "/api/session" && req.method === "GET") {
       const view = url.searchParams.get("view") ?? "current";
       if (!["current", "session", "turn"].includes(view)) throw new FeedbackError(400, "Unknown view.");
-      send(session.snapshot(view));
+      const snapshot = session.snapshot(view);
+      const visible = { ...snapshot, project: session.publicProject(snapshot.project) };
+      if (currentMocks && view === "current" && !snapshot.stale && validToken(req, session.token)) {
+        const controller = new AbortController();
+        const cancel = () => controller.abort();
+        res.once("close", cancel);
+        try {
+          const mocks = await optionalScreenMocks((signal) => currentMocks(snapshot.project, snapshot.displayedRevision, signal), controller.signal);
+          if (res.destroyed) return true;
+          if (mocks) {
+            const mockRevision = createHash("sha256").update(JSON.stringify(mocks)).digest("hex");
+            send({ ...visible, mocks, mockRevision });
+            return true;
+          }
+        } finally {
+          res.removeListener("close", cancel);
+        }
+      }
+      send(visible);
       return true;
     }
     if (!validToken(req, session.token)) throw new FeedbackError(403, "Invalid session token.");
@@ -550,7 +628,7 @@ export async function handleFeedback(req: IncomingMessage, res: ServerResponse, 
       case "/api/feedback/reply": send({ request: session.reply(body), next_step: "Run emviz poll with the same connection options." }); break;
       case "/api/feedback/stop": session.stop(); send({ status: "stopped" }); break;
       case "/api/feedback/start": session.start(); send({ status: "idle" }); break;
-      case "/api/feedback/close": session.stop(); send({ status: "closed" }); close(); break;
+      case "/api/feedback/close": session.stop(); send({ status: "closed" }); await close(); break;
       default: throw new FeedbackError(404, "Unknown feedback endpoint.");
     }
   } catch (error) {

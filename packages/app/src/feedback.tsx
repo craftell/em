@@ -152,7 +152,7 @@ export function useFeedbackSession(enabled: boolean, view: FeedbackView): Sessio
     try {
       const response = await apiFetch("/api/feedback/" + action, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Emviz-Token": snapshot.token },
+        headers: { "Content-Type": "application/json", ...(snapshot.token ? { "X-Emviz-Token": snapshot.token } : {}) },
         body: JSON.stringify(body),
         signal: controller.signal
       });

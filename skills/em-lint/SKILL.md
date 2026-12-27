@@ -47,7 +47,7 @@ Run the full check set from `references/checks.md`:
 - feature schema version, stable IDs, local references, story-only and explicit
   slice occurrence rules, screen-state shape, and layout cycle checks
 - slice schema checks, including optional user-only `screen.url` strings with
-  absolute HTTP or HTTPS URLs
+  absolute HTTP or HTTPS URLs, and user-only `screen.mock` path syntax (L12)
 - within-slice references
 - cross-slice graph checks
 - domain-event validity heuristics
@@ -122,3 +122,5 @@ names, GWT, or missing Events. See `references/yaml-format.md`.
 Use explicit scene references for value sources and branch bases; never infer them from `after`. Preserve confirmed declarations and example values. F2 reports malformed or broken references without removing the Timeline. `event_values` are examples, not records of actual events. See the shared YAML and checks references.
 
 Scene `examples` selects existing GWT names only within the step’s slice. Omission shows all; an empty list shows none. Preserve the written scenario content and report invalid or ambiguous references as F2. See the shared YAML and checks references.
+
+A Screen Mock declaration is not permission to read a file. Prefer portable `screen.mock` paths and keep `screen.url` independent.

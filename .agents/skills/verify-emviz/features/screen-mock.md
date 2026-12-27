@@ -1,0 +1,60 @@
+# Screen Mock display, read boundary, and export
+
+Use a new disposable project and a separate network namespace with only
+loopback. Do not run the local file journey against an operator's project.
+
+## Package journey
+
+Build the workspace from the commit under review. Use the release packer to assemble the archive in a disposable directory:
+
+```sh
+npm pack --offline --pack-destination "$SCRATCH" ./packages/cli
+```
+
+Check the manifest's `bin.emviz`, the Viewer, and the SVG policy. Check both
+native helpers are executable in the archive and in an offline npm install.
+`pnpm pack` is not equivalent: it loses executable bits on the native helpers.
+The package requires Node 20.19.0 or later; do not report testing the oldest
+version unless it ran on that version.
+
+Run the extracted CLI and the local Chromium journey in the existing isolated
+runner. Set `EMVIZ_HOST_NET_NS` to the outer network namespace, bring up loopback
+inside the new namespace, and pass three absolute paths to the journey:
+
+```sh
+node packages/app/tests/screen-mock-package.browser.mjs "$EXTRACTED_BIN" "$SCRATCH" "$EVIDENCE"
+```
+
+The script creates images and a baseline commit only inside the temporary
+Checkout. It opens the Viewer, checks the Current table and Viewer using three
+formats, selects an occurrence Timeline, checks unreadable references, exports
+Current and both Session/Turn comparisons, and opens the existing Git-ref
+comparison. It holds a Current response while switching to Session, checks
+Export before and after attempting late delivery, and releases the same Session
+request to check the settled Viewer and Export. For a separate cancellation,
+attach the tracer to the server after the launcher has granted the folder and
+reported its URL. Stop only the native reader at its granted-descriptor lookup.
+The completed trace checks all three resolution flags and confirms the reader
+did not reopen or read the file. Check one content open per readable name, including aliases, and
+no reads through alternate paths or Diff. The journey disables the launcher
+and then the SVG policy in separate runs of the disposable package. It saves
+both Viewer reasons and confirms no image file operations for the affected
+format. After shutting down the CLI and removing the source images, it checks
+the saved HTML in an offline Chromium context.
+Keep the screenshots and redacted observation JSON. Remove the entire scratch
+directory and all processes when done. A successful test of missing helpers on
+Linux is not a test on Mac, Windows, or ARM64.
+
+## Focused checks
+
+```sh
+node --test packages/cli/screen-mock/*.test.mjs scripts/screen-mock-private-*.test.mjs
+pnpm --filter @emviz/app test:browser:screen-mock
+```
+
+The bundle tests cover the token gate, descriptor lifetime, projection, Current
+budget and cancellation, and no-read behavior on unsupported targets or without
+a validator. They do not run a native launch. The browser regressions check
+rendering, one copy per image, and suppression before and after a Diff response.
+This is distinct from inspecting the packaged CLI. The previous private Linux
+journey passed on `f67086f`; it does not prove the new package.

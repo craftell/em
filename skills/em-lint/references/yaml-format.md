@@ -110,6 +110,26 @@ The viewer's top-right screen link and Details reference link open the URL in
 a new tab. Export preserves the URL without downloading the destination.
 The linked page still requires its host's availability and authentication.
 
+### Screen mocks
+
+Optional `screen.mock` is one path on a user screen, for example
+`checkout/desktop.svg`. Resolve the path from `paths.event_model_dir/mocks/`
+(`event-model/mocks/` by default), not from the slice's own directory. The
+suffix must be `.png`, `.jpg`, `.jpeg`, or `.svg` (case insensitive).
+Use `/` separators. Empty, current (`.`), and parent (`..`) segments, trailing
+periods or spaces in a segment, and Windows device names are invalid. The
+parser also rejects backslashes, colons, percent encoding, query/fragment
+characters, and control characters. The shared parser and lint contract accepts
+portable relative paths and rejects URLs. Invalid values and declarations on a
+Processor produce L12. Omit the field if there is no mock.
+
+`screen.mock` is a visual reference, separate from `screen.url`. It does not
+change graph connections or grant access. emviz 0.21.0 and later can read local
+mocks in a Linux x64 `serve --screen-mock-dir` session. That mode also accepts
+absolute Linux paths inside the operator's approved folder. Prefer portable
+relative paths when authoring. Do not add absolute paths or URLs when extracting
+a model, and do not open images to lint their declarations.
+
 ### Commands
 
 ```yaml

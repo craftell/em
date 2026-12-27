@@ -32,6 +32,14 @@ await build({
   }
 });
 
+if (process.platform === "linux" && process.arch === "x64") {
+  for (const helper of ["screen-mock-launch", "screen-mock-local"]) {
+    execFileSync("cc", ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-static",
+      path.join(packageRoot, "native", `${helper}.c`), "-o", path.join(outDir, helper)], { stdio: "inherit" });
+  }
+  fs.copyFileSync(path.join(packageRoot, "screen-mock", "screen-mock-svg.py"), path.join(outDir, "screen-mock-svg.py"));
+}
+
 fs.chmodSync(path.resolve(outDir, "index.js"), 0o755);
 fs.copyFileSync(path.resolve(packageRoot, "src/consultation-sandbox.py"), path.resolve(outDir, "consultation-sandbox.py"));
 fs.cpSync(appDist, path.resolve(outDir, "app"), { recursive: true });

@@ -97,8 +97,24 @@ The distributable skills live under `skills/`. Ask your running agent to use
 `emviz`, or invoke `/emviz` if your agent supports slash commands. Install all
 companion skills so modeling and validation references are available. Installing
 skills does not install the CLI. The launcher uses a project-local CLI or
-`npx emviz@0.20.8` when package execution is permitted.
+`npx emviz@0.21.0` when package execution is permitted.
 
+### Display local Screen Mocks
+
+In the CLI on supported Linux x64, put your image under `event-model/mocks/`
+and set `screen.mock: checkout.svg` on the user screen. Grant that directory
+when starting the viewer:
+
+```bash
+npx emviz serve . --screen-mock-dir event-model/mocks
+```
+
+Open the complete URL printed by the CLI. Current displays validated PNG, JPEG,
+and SVG images on the Canvas and in Details, and Export embeds them in the saved
+HTML. Other platforms still open the model and explain why the image is
+unavailable when you use this option. The browser folder picker, `emviz open`,
+remote servers, and comparison views do not read Mock images. See the
+[Screen Mock boundary](docs/screen-mock-retrieval.md) for runtime requirements.
 
 ## Usage
 

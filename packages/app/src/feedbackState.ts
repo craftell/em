@@ -1,3 +1,4 @@
+import type { CurrentMockTable } from "./screenMock";
 import { writtenConnections } from "@emviz/graph/browser";
 import type { EventModelProject, GraphDiff, ProjectEdge, ProjectNode, ValidationReport } from "./types";
 
@@ -30,9 +31,11 @@ export type FeedbackRequest = {
 
 export type FeedbackSession = {
   sessionId: string;
-  token: string;
+  token?: string;
   revision: string;
   displayedRevision?: string;
+  mocks?: CurrentMockTable;
+  mockRevision?: string;
   currentNodeIds?: Record<string, string>;
   project: EventModelProject;
   validation: ValidationReport;
@@ -172,7 +175,7 @@ export function changedConnections(project: EventModelProject, diff: GraphDiff, 
 export function isFeedbackSession(value: unknown): value is FeedbackSession {
   if (!value || typeof value !== "object") return false;
   const session = value as Partial<FeedbackSession>;
-  return typeof session.sessionId === "string" && typeof session.token === "string" &&
+  return typeof session.sessionId === "string" && (session.token === undefined || typeof session.token === "string") &&
     typeof session.revision === "string" && Array.isArray(session.project?.nodes) &&
     Array.isArray(session.project?.edges) && Array.isArray(session.validation?.findings) &&
     typeof session.stale === "boolean" && Boolean(session.baseline) &&

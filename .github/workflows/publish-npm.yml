@@ -40,8 +40,16 @@ jobs:
       - run: pnpm check
       - run: pnpm test
 
-      - run: mkdir -p artifacts
-      - run: pnpm --filter emviz pack --pack-destination ./artifacts
+      - run: pnpm release:pack
+
+      - name: Check packaged Screen Mock helpers
+        run: |
+          package_version="$(node -p "require('./packages/cli/package.json').version")"
+          unpacked="$(mktemp -d)"
+          trap 'rm -rf -- "$unpacked"' EXIT
+          tar -xzf "./artifacts/emviz-${package_version}.tgz" -C "$unpacked"
+          test -x "$unpacked/package/dist/screen-mock-launch"
+          test -x "$unpacked/package/dist/screen-mock-local"
 
       - run: npm stage publish ./artifacts/emviz-*.tgz --access public --provenance
 

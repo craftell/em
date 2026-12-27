@@ -28,6 +28,8 @@ import type { LaneView } from "./lanes";
 import { CanvasNavigation } from "./CanvasNavigation";
 import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM } from "./canvasViewport";
 import { ScreenLink } from "./ScreenLink";
+import { jsonForScript, standaloneMocks } from "./standalone";
+import { canvasMockSpace, mockForNode, ScreenMock, type CurrentMockTable, type MockView } from "./screenMock";
 import { browserImportRoot, canvasMembership, canvasStorageKey, readCollapsedStories, readLaneView, stableStoryId, writeCollapsedStories, writeLaneView } from "./canvasState";
 import { projectTimeline, timelineForView } from "./timeline";
 import { eventProducers, storySummaries, type EventProducer } from "./chapterNavigation";
@@ -44,13 +46,13 @@ import type { EventModelProject, FieldFlow, GraphDiff, GraphDiffStatus, ProjectN
 import { loadEventModelProjectFromFiles, type InMemoryEventModelFile } from "@emviz/parser/browser";
 import { validateEventModelProject as validateImportedProject } from "@emviz/validator/browser";
 
+
 type StandalonePayload = {
   project: EventModelProject;
   report?: ValidationReport;
-  diff?: GraphDiff;
   exportedAt: string;
   timelineId?: string;
-};
+} & ({ diff?: undefined; mocks?: CurrentMockTable } | { diff: GraphDiff; mocks?: never });
 
 declare global {
   interface Window {
@@ -71,6 +73,8 @@ type CustomNodeData = {
   collapsed?: boolean;
   sliceCount?: number;
 };
+
+const MockViewContext = React.createContext<MockView>({ kind: "current" });
 
 const StoryActions = React.createContext<(id: string) => void>(() => {});
 
@@ -168,6 +172,7 @@ function ActorChips({ node }: { node: ProjectNode }) {
 function EventModelNode({ data }: NodeProps) {
   const nodeData = data as CustomNodeData;
   const node = nodeData.projectNode;
+  const mock = mockForNode(React.useContext(MockViewContext), node);
   const diffBadge = nodeData.diffStatus && nodeData.diffStatus !== "unchanged" ? <div className={`diff-badge diff-badge-${nodeData.diffStatus}`}>{nodeData.diffStatus}</div> : null;
   if (node.type === "gwt") return <GwtSummary nodeData={nodeData} />;
 
@@ -178,6 +183,7 @@ function EventModelNode({ data }: NodeProps) {
       <div className="node-heading"><div className="node-type">{node.type}</div><ScreenLink node={node} compact /></div>
       <div className="node-label">{node.label}</div>
       <ActorChips node={node} />
+      {mock ? <ScreenMock mock={mock} /> : null}
     </div>
   );
 }
@@ -399,13 +405,6 @@ function isBehaviorConnection(edgeKind: string): boolean {
   return edgeKind === "query-screen" || edgeKind === "screen-command" || edgeKind === "command-event" || edgeKind === "event-query";
 }
 
-function jsonForScript(value: unknown): string {
-  return JSON.stringify(value)
-    .replace(/</g, "\\u003c")
-    .replace(/\u2028/g, "\\u2028")
-    .replace(/\u2029/g, "\\u2029");
-}
-
 function modelFileBaseName(project: EventModelProject): string {
   const name = project.graphSidecar?.model?.name ?? project.graphSidecar?.model?.id ?? "event-model";
   const cleanName = name.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
@@ -420,7 +419,7 @@ async function fetchAssetText(url: string): Promise<string> {
   return response.text();
 }
 
-async function createStandaloneHtml(project: EventModelProject, report?: ValidationReport, diff?: GraphDiff, timelineId?: string): Promise<string> {
+async function createStandaloneHtml(project: EventModelProject, mockView: MockView, report?: ValidationReport, diff?: GraphDiff, timelineId?: string): Promise<string> {
   const moduleScripts = Array.from(document.querySelectorAll<HTMLScriptElement>("script[type=\"module\"][src]"))
     .map((script) => new URL(script.src, window.location.href))
     .filter((url) => !url.pathname.includes("/@vite/") && !url.pathname.endsWith("/@react-refresh"));
@@ -439,9 +438,9 @@ async function createStandaloneHtml(project: EventModelProject, report?: Validat
   const payload: StandalonePayload = {
     project,
     report,
-    diff,
     timelineId,
-    exportedAt: new Date().toISOString()
+    exportedAt: new Date().toISOString(),
+    ...(diff ? { diff } : { mocks: standaloneMocks(mockView) })
   };
 
   return [
@@ -603,7 +602,7 @@ function ImportPanel({
   onImport,
   error
 }: {
-  onImport: (files: FileList) => void;
+  onImport: (files: FileList, kind: "folder" | "files") => void;
   error?: string;
 }) {
   return (
@@ -618,7 +617,7 @@ function ImportPanel({
               type="file"
               multiple
               {...{ webkitdirectory: "", directory: "" }}
-              onChange={(event) => event.currentTarget.files && onImport(event.currentTarget.files)}
+              onChange={(event) => event.currentTarget.files && onImport(event.currentTarget.files, "folder")}
             />
           </label>
           <label>
@@ -627,7 +626,7 @@ function ImportPanel({
               type="file"
               multiple
               accept=".yaml,.yml,.json"
-              onChange={(event) => event.currentTarget.files && onImport(event.currentTarget.files)}
+              onChange={(event) => event.currentTarget.files && onImport(event.currentTarget.files, "files")}
             />
           </label>
         </div>
@@ -782,6 +781,8 @@ function SourcePanel({
 }) {
   const previousNode = previousNodeFor(diff, currentNode);
   const selectedNode = currentNode && previousNode && oldVersionId === currentNode?.id ? { ...previousNode, id: currentNode.id } : currentNode;
+  const mockView = React.useContext(MockViewContext);
+  const mock = selectedNode ? mockForNode(mockView, selectedNode) : undefined;
   const selectionKey = JSON.stringify([currentNode?.id, occurrenceNode?.occurrenceId]);
   const [collapsedKey, setCollapsedKey] = useState<string>();
   // A fold belongs to one selection. Leaving it forgets the fold, so coming back opens Details.
@@ -928,6 +929,7 @@ function SourcePanel({
       {showExternal && occurrenceNode?.occurrenceId ? <SceneLinkDetails project={project} node={selectedNode} occurrenceId={occurrenceNode.occurrenceId} onScene={onScene} /> : null}
       <ActorChips node={selectedNode} />
       <ScreenLink node={selectedNode} />
+      {mock ? <ScreenMock mock={mock} detail /> : null}
       {showExternal && selectedNode.type === "processor" && project.slices.find((slice) => slice.path === selectedNode.sourcePath)?.screen?.externalIO?.length ? <section aria-label="External input and output">
         <h3>External input and output</h3>
         <ul>{project.slices.find((slice) => slice.path === selectedNode.sourcePath)?.screen?.externalIO?.map((entry) => <li key={JSON.stringify([entry.direction, entry.system, entry.signal])}>{entry.direction === "in" ? "Input from" : "Output to"} {entry.system}: {entry.signal}</li>)}</ul>
@@ -1226,12 +1228,27 @@ function FlowWorkspace() {
   const pendingViewport = useRef<CanvasPlace | undefined>(undefined);
   const [view, setView] = useState<FeedbackView>("current");
   const session = useFeedbackSession(!window.__EMVIZ_EXPORT__ && sourceMode === "remote" && loadState !== "import", view);
+  const currentMocks = sourceMode === "remote" && session.snapshotView === "current" && !session.snapshot?.stale
+    ? session.snapshot?.mocks : undefined;
+  const mockRevision = currentMocks && (session.snapshot?.mockRevision ?? true);
+  const appliedSnapshot = useRef<({ key: string; mocks?: CurrentMockTable } & DisplayedModel) | undefined>(undefined);
+  const importController = useRef<AbortController | undefined>(undefined);
+  useEffect(() => () => importController.current?.abort(), []);
+  const mockView = useMemo<MockView>(() => {
+    const savedView = window.__EMVIZ_EXPORT__;
+    if (diff || savedView?.diff || view !== "current") return { kind: "diff" };
+    if (sourceMode === "local") return { kind: "current" };
+    const liveMocks = mockRevision && project === appliedSnapshot.current?.project ? appliedSnapshot.current?.mocks : undefined;
+    return { kind: "current", mocks: savedView ? (project === savedView.project ? savedView.mocks : undefined) : liveMocks };
+  }, [diff, mockRevision, project, sourceMode, view]);
   useEffect(() => {
     if (session.snapshot) setQueue((current) => reconcileFeedbackQueue(current, session.snapshot!));
   }, [session.snapshot, setQueue]);
-  const appliedSnapshot = useRef<{ key: string } & DisplayedModel | undefined>(undefined);
   const [diskNotice, setDiskNotice] = useState<DiskUpdate>();
-  const snapshotKey = session.snapshot ? JSON.stringify([session.snapshot.sessionId, session.snapshot.revision, view, session.snapshot.feedback.request?.id, session.snapshot.feedback.status]) : undefined;
+  const snapshotKey = session.snapshot ? JSON.stringify([
+    session.snapshot.sessionId, session.snapshot.revision, view, session.snapshot.feedback.request?.id, session.snapshot.feedback.status,
+    mockRevision
+  ]) : undefined;
   const displayedSession: SessionController = {
     ...session,
     connection: sourceMode !== "remote" || window.__EMVIZ_EXPORT__ ? "unavailable" : session.connection === "live" && snapshotKey && appliedSnapshot.current?.key !== snapshotKey ? "checking" : session.connection
@@ -1286,7 +1303,7 @@ function FlowWorkspace() {
     const displayedModel: DisplayedModel = { sessionId: snapshot.sessionId, view, displayedRevision: snapshot.displayedRevision, project: snapshot.project, diff: snapshot.diff };
     const update = diskUpdate(appliedSnapshot.current, displayedModel);
     if (update) setDiskNotice(update);
-    appliedSnapshot.current = { key, ...displayedModel };
+    appliedSnapshot.current = { key, ...displayedModel, ...(view === "current" && currentMocks ? { mocks: currentMocks } : {}) };
     setProject(snapshot.project);
     setReport(snapshot.validation);
     setDiff(snapshot.diff);
@@ -1296,7 +1313,7 @@ function FlowWorkspace() {
       const restoredView = !snapshot.diff ? readLaneView(canvasStorageKey(snapshot.project, undefined, "lane-view")) : "off";
       window.setTimeout(() => void fitCanvas(fitOptions(restoredView)), 50);
     }
-  }, [fitCanvas, session.snapshot, session.snapshotView, snapshotKey, view]);
+  }, [fitCanvas, currentMocks, session.snapshot, session.snapshotView, snapshotKey, view]);
 
   useEffect(() => {
     if (!diskNotice) return;
@@ -1350,22 +1367,25 @@ function FlowWorkspace() {
     return new Set(projectedProject.edges.filter((edge) => isBehaviorConnection(edge.kind) &&
       (edge.source === selectedViewNode.id || edge.target === selectedViewNode.id)).map((edge) => edge.id));
   }, [fieldEdgeIds, hoveredEdgeId, projectedProject, selectedViewNode]);
-  const [screenHeights, setScreenHeights] = useState<ReadonlyMap<string, number>>(new Map());
+  const [nodeMeasurements, setNodeMeasurements] = useState<ReadonlyMap<string, { width: number; height: number }>>(new Map());
+  const screenHeights = useMemo(() => new Map([...nodeMeasurements].map(([id, size]) => [id, size.height])), [nodeMeasurements]);
   const onNodesChange = useCallback((changes: NodeChange[]) => {
-    const screenIds = new Set(projectedProject?.nodes.filter((node) => ["screen", "processor", "command", "query", "event"].includes(node.type)).map((node) => node.id));
-    setScreenHeights((current) => {
-      const next = new Map(current);
+    const measuredIds = new Set(projectedProject?.nodes.filter((node) => ["screen", "processor", "command", "query", "event"].includes(node.type)).map((node) => node.id));
+    setNodeMeasurements((current) => {
+      let next: Map<string, { width: number; height: number }> | undefined;
       for (const change of changes) {
-        if (change.type === "dimensions" && change.dimensions && screenIds.has(change.id)) {
-          next.set(change.id, change.dimensions.height);
-        }
+        if (change.type !== "dimensions" || !change.dimensions || !measuredIds.has(change.id)) continue;
+        const known = (next ?? current).get(change.id);
+        if (known?.width === change.dimensions.width && known.height === change.dimensions.height) continue;
+        (next ??= new Map(current)).set(change.id, change.dimensions);
       }
-      return next.size === current.size && [...next].every(([id, height]) => current.get(id) === height) ? current : next;
+      return next ?? current;
     });
   }, [projectedProject]);
   const flow = useMemo(
     () => project ? toFlow(project, selectedId, {
       screenHeights,
+      extraScreenHeight: (node) => mockForNode(mockView, node) ? canvasMockSpace : 0,
       timelineId: timelineForView(timelineId, Boolean(diff)),
       edgeVisibility,
       collapsedStoryIds,
@@ -1382,13 +1402,14 @@ function FlowWorkspace() {
       laneView,
       selectedOccurrenceId
     }) : { nodes: [], edges: [], bands: [], externalMarkers: [], counts: { stories: 0, slices: 0, events: 0 }, occurrences: 0 },
-    [laneView, screenHeights, timelineId, edgeVisibility, collapsedStoryIds, actorFilter, diff?.previousNodes, diff?.edgeStatus, diff?.nodeStatus, diffFilter, fieldFlows, focusedEdgeIds, focusCanonicalEdges, project, selectedFieldName, selectedId, selectedOccurrenceId]
+    [laneView, screenHeights, mockView, timelineId, edgeVisibility, collapsedStoryIds, actorFilter, diff?.previousNodes, diff?.edgeStatus, diff?.nodeStatus, diffFilter, fieldFlows, focusedEdgeIds, focusCanonicalEdges, project, selectedFieldName, selectedId, selectedOccurrenceId]
   );
   const flowNodes = useMemo(() => flow.nodes.map((node) => ({
     ...node,
-    measured: getInternalNode(node.id)?.measured,
+    // A layout update can render before React Flow commits its current measurements.
+    measured: nodeMeasurements.get(node.id) ?? getInternalNode(node.id)?.measured,
     ...(diskNotice?.nodeIds.has(node.data.projectNode.canonicalId ?? node.id) ? { className: "recently-updated" } : {})
-  })), [diskNotice, flow.nodes, getInternalNode]);
+  })), [diskNotice, flow.nodes, getInternalNode, nodeMeasurements]);
   const selectedOccurrenceNode = selectedOccurrenceId ? selectedViewNode : undefined;
   const occurrenceNodes = selectedOccurrenceNode
     ? projectedProject?.nodes.filter((node) => node.type === "slice" && node.sourcePath === selectedOccurrenceNode.sourcePath) ?? []
@@ -1494,7 +1515,10 @@ function FlowWorkspace() {
     setExportError(undefined);
     setMenuOpen(false);
     const { sceneLinks: _sceneLinks, ...exportProject } = project;
-    void createStandaloneHtml(exportProject, report, diff, timelineId)
+    if (mockView.kind === "current" && mockView.mocks) {
+      exportProject.root = ".";
+    }
+    void createStandaloneHtml(exportProject, mockView, report, diff, timelineId)
       .then((html) => {
         downloadTextFile(`${modelFileBaseName(project)}.emviz.html`, html);
       })
@@ -1502,7 +1526,7 @@ function FlowWorkspace() {
         setExportError(error instanceof Error ? error.message : String(error));
       })
       .finally(() => setExportState("idle"));
-  }, [diff, project, report, timelineId]);
+  }, [diff, mockView, project, report, timelineId]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -1655,7 +1679,12 @@ function FlowWorkspace() {
   };
 
   const importFiles = useCallback((fileList: FileList) => {
+    importController.current?.abort();
+    const controller = new AbortController();
+    importController.current = controller;
+    const { signal } = controller;
     void filesFromFileList(fileList).then((files) => {
+      if (signal.aborted) return;
       const sidecar = graphSidecarFromFiles(files);
       const parserProject = loadEventModelProjectFromFiles(files, { root: browserImportRoot(sidecar?.model?.id, crypto.getRandomValues(new Uint32Array(4)).join("-")) });
       const { sceneLinks: _sceneLinks, ...importedProject } = parserProject as EventModelProject;
@@ -1666,6 +1695,7 @@ function FlowWorkspace() {
         }
       };
       setTimelineId(undefined);
+      setView("current");
       setSourceMode("local");
       setProject(importedProject);
       const baseReport = validateImportedProject(parserProject);
@@ -1688,6 +1718,7 @@ function FlowWorkspace() {
       setImportError(undefined);
       window.setTimeout(() => void fitCanvas({ padding: 0.18, duration: 300 }), 50);
     }).catch((error) => {
+      if (signal.aborted) return;
       setImportError(error instanceof Error ? error.message : String(error));
       setLoadState("import");
     });
@@ -1709,6 +1740,7 @@ function FlowWorkspace() {
   }
 
   return (
+    <MockViewContext.Provider value={mockView}>
     <div className={`app-shell ${diff ? "diff-mode" : ""} ${laneView !== "off" ? "lanes-active" : ""}`} data-standalone={window.__EMVIZ_EXPORT__ ? "" : undefined}>
       <header className="toolbar">
         <div className="model-summary">
@@ -1956,6 +1988,7 @@ function FlowWorkspace() {
       </CanvasNavigation>
       </div>
     </div>
+    </MockViewContext.Provider>
   );
 }
 

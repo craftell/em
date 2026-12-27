@@ -2,6 +2,7 @@ import { parseYamlSource } from "./yamlSource.js";
 import { parseEventsText } from "./eventRegistry.js";
 export { ModelSourceError } from "./yamlSource.js";
 import { parseScreenLink } from "./screen-link.js";
+import { parseScreenMock } from "./screen-mock.js";
 import { parseExternalIO } from "./external-io.js";
 export { safeScreenUrl } from "./screen-link.js";
 import { documentIssues, parseFeatureFiles } from "./features.js";
@@ -40,6 +41,7 @@ type RawSlice = {
     type?: unknown;
     name?: unknown;
     url?: unknown;
+    mock?: unknown;
     external_io?: unknown;
     actors?: unknown;
     reads?: unknown;
@@ -123,6 +125,7 @@ function parseScreen(raw: RawSlice["screen"]): ScreenModel {
     name: typeof raw?.name === "string" ? raw.name : undefined,
     ...parseActorReferences(raw?.actors),
     ...parseScreenLink(raw).link,
+    ...parseScreenMock(raw).mock,
     ...(externalIO.length ? { externalIO } : {}),
     reads: asStringArray(raw?.reads),
     executes: asStringArray(raw?.executes)

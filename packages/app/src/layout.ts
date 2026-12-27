@@ -256,6 +256,7 @@ export function toFlow(
     actorFilter?: ActorFilter;
     previousNodes?: Record<string, ProjectNode>;
     screenHeights?: ReadonlyMap<string, number>;
+    extraScreenHeight?: (node: ProjectNode) => number;
     laneView?: LaneView;
     selectedOccurrenceId?: string;
   } = {}
@@ -366,11 +367,12 @@ export function toFlow(
   const addCell = (members: ProjectNode[], x: number, origin: LayoutCell["origin"], key?: string) => {
     const [node] = members;
     const storyId = membership.stableStoryByNode.get(node.id);
+    const minHeight = NODE_HEIGHT + (node.type === "screen" ? options.extraScreenHeight?.(node) ?? 0 : 0);
     cells.push({
       ids: members.map((member) => member.id) as [string, ...string[]], node, sliceKey: key, origin, x,
       hidden: Boolean(storyId && collapsedStoryIds.has(storyId)),
       width: node.type === "gwt" ? GWT_WIDTH : NODE_WIDTH,
-      height: node.type === "gwt" ? GWT_HEIGHT : node.type === "screen" || (laneView !== "off" && ["processor", "command", "query", "event"].includes(node.type)) ? Math.max(NODE_HEIGHT, options.screenHeights?.get(node.id) ?? NODE_HEIGHT) : NODE_HEIGHT
+      height: node.type === "gwt" ? GWT_HEIGHT : node.type === "screen" || (laneView !== "off" && ["processor", "command", "query", "event"].includes(node.type)) ? Math.max(minHeight, options.screenHeights?.get(node.id) ?? minHeight) : minHeight
     });
     for (const member of members) placed.add(member.id);
   };

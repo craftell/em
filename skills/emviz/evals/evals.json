@@ -305,6 +305,24 @@
       "prompt": "I opened a saved HTML of emviz Current at 390 pixels wide. The round ! still covers the last line under Source after I scroll Details to the end. Will upgrading emviz fix the file I already saved?",
       "expected_output": "Explains that upgrading does not change an existing HTML file because it includes its own viewer. Widen the window to read the existing file, or export Current again using emviz 0.20.8 or later. In a new export at widths up to 450 pixels, scroll Details and Source to the end to read the last line above the button. Does not apply the diff layout to Current or edit the model.",
       "files": []
+    },
+    {
+      "id": 52,
+      "prompt": "I added mock: checkout/cart.svg. Does npx emviz . display it, and does Export include it?",
+      "expected_output": "Uses the installed version and Linux x64 support to distinguish unflagged npx emviz . from serve --screen-mock-dir. Says the operator grants the folder. Only Current displays and exports validated image data. Saved HTML works offline. Diff and browser folder import never read it.",
+      "files": []
+    },
+    {
+      "id": 53,
+      "prompt": "I use emviz on macOS. Can it still open my project with the serve --screen-mock-dir option, and why does my image show Mock unavailable?",
+      "expected_output": "The same npm package opens the model on macOS, but does not read its local images. Details explains the unavailable reader. Do not suggest reading through a symlink or bypassing the reader. Saved Current HTML can display images previously bundled by a supported Linux session.",
+      "files": []
+    },
+    {
+      "id": 54,
+      "prompt": "I used emviz serve --screen-mock-dir and opened the plain loopback address. Can I get the Token from /api/session, and do saved HTML files need it?",
+      "expected_output": "The Mock-mode API refuses missing or wrong Tokens and does not reveal the Token in an unauthorized response. Authenticated Session and Turn comparisons do not include the launch Token. Use the startup viewer URL privately. The normal unflagged CLI and saved HTML do not gain this requirement. Do not ask for the Token.",
+      "files": []
     }
   ]
 }
