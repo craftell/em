@@ -37,15 +37,26 @@ not inject Canvas selection state.
    Confirm Details changes to 商品A and 商品B while the viewport transform stays
    unchanged. Confirm the sibling list still has all three scenes.
 5. Retain the 1440px and 390px screenshots outside the checkout.
-6. Choose **Legacy cart**. Confirm one story-level slice card, no occurrence-state
+6. At both widths, choose **展開**, **集約** and **レーンなし** in turn and run Fit
+   View. Confirm that the whole name and ID of every state can be read, also a long
+   name that wraps, and that no card or lane name covers them.
+7. Choose **Legacy cart**. Confirm one story-level slice card, no occurrence-state
    badges, and no scene count. Confirm the original model still loads.
 
 For the existing-operations journey, also check canonical-node navigation, GWT lists and search, collapsed stories, field highlighting, and Query links to nearest preceding Event producer scenes, including a branch join. Record these separately; the fixture above does not cover all of them.
 
 The screenshots and parser/app tests prove the fixture-driven browser behavior,
 not a real CLI server or a physical device. For a real-CLI check, open the same
-disposable model through the built CLI, repeat steps 1 through 6, and retain new
+disposable model through the built CLI, repeat steps 1 through 7, and retain new
 evidence. Do not describe that check as run unless it actually executes.
+
+For step 6, also use a model whose states wrap to two and three lines, with a Slice
+title that wraps and a Slice without a state beside them. Lengthen one state in the
+YAML while the viewer is open, collapse and expand Stories, filter by an Actor, and
+open a saved HTML offline. On 2026-12-27, on Linux with Chromium, the built 0.26.3
+CLI covered 3 to 5 of the 10 to 13 titles, names and IDs in each of these views,
+and 0.26.4 covered none.
+Steps 1 through 5 and 7 were not repeated against the real CLI.
 
 ## Gotchas
 

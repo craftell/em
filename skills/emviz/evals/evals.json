@@ -413,6 +413,12 @@
       "prompt": "I start npx emviz, choose Import folder, and get a red box: AbortSignal.any is not a function. My company laptop has Edge 114 and I can't update it. Is my event model broken?",
       "expected_output": "Explains that the model is not the cause: emviz 0.22.0 to 0.26.2 uses a browser function that Chrome and Edge have only from version 116, so Import folder and Import files both fail in Edge 114. Suggests emviz 0.26.3 or later, which opens the model and its Screen Mocks in that browser. Asks before upgrading. Does not edit YAML, does not suggest changing the user agent, and does not say that a newer browser is the only way.",
       "files": []
+    },
+    {
+      "id": 69,
+      "prompt": "Our cart Timeline uses the same Slice three times. In emviz 0.26.0 the Screen card covers the end of the state label under each Slice title, so I can't tell the scenes apart. Should I shorten the state names and ids in the YAML?",
+      "expected_output": "Says the model is correct and advises against shortening names or ids for the display. Explains that in emviz 0.26.3 and earlier the first card of a Slice can cover the state name and id, with and without lanes, and that 0.26.4 or later starts the cards below them. Offers a way to read them in the current version: select the scene's screen and read Screen state in Details. Asks before upgrading and does not edit YAML.",
+      "files": []
     }
   ]
 }

@@ -132,6 +132,10 @@ separately. A selected occurrence shows its screen state, occurrence and
 definition IDs, and a list of other occurrences of the same definition.
 Selecting an occurrence or moving through that list preserves the camera.
 
+The state name and ID stand under the slice title. A long name wraps, and the
+cards of the slice start below it. With lanes on, slices in the same row start
+their first lane at one height, below the tallest title and state among them.
+
 Story and timeline identity combines the feature ID with the local ID.
 Renaming a display name does not change that identity.
 Moving the feature file preserves those IDs if the feature ID and local IDs stay unchanged.
