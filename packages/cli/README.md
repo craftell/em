@@ -15,7 +15,10 @@ Use the complete local viewer URL. `screen.mock: checkout.svg` resolves below
 `paths.event_model_dir/mocks/`. The flag is required, and emviz does not read
 outside its argument. On an unsupported system or with a missing reader or image
 validator, the model opens without reading the affected images. Details gives the
-reason. The other CLI modes are unchanged. See the
+reason. The other CLI modes are unchanged.
+
+With emviz 0.22.0 or later, **Import folder** in Chrome or Edge also shows the
+chosen folder's Screen Mocks, without the flag. See the
 [Screen Mock boundary](https://github.com/craftell/em/blob/main/docs/screen-mock-retrieval.md)
 for OS and tool requirements.
 
