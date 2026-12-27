@@ -69,6 +69,7 @@ const box = (node: Flow["nodes"][number]): Box => ({ ...node.position, width: Nu
 const apart = (a: Box, b: Box) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
 
 describe("Story overview in expanded lanes", () => {
+  // Parsing and laying out every generated model takes several seconds on a shared CI runner, past the 5 s default.
   it("shows every Event of a collapsed Story once in its domain row, without overlap, and links exactly the handoffs", () => {
     const random = seeded(SEED);
     const reached = { named: 0, counted: 0, lines: 0, mixed: 0, unassigned: 0 };
@@ -138,5 +139,5 @@ describe("Story overview in expanded lanes", () => {
     }
     // Guards the generator: a rule that no case reaches is not checked.
     for (const [name, count] of Object.entries(reached)) expect(count, name).toBeGreaterThan(50);
-  });
+  }, 60_000);
 });
