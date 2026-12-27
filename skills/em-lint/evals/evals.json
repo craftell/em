@@ -59,6 +59,12 @@
       "prompt": "Review a Cart user screen with mock: checkout/cart.svg and a Payment Processor with mock: checkout/payment.png. No images are provided.",
       "expected_output": "Accept the Cart declaration on syntax alone. Report L12 for the Processor with its slice path and screen.mock. Do not read images or confuse missing images with L12.",
       "files": []
+    },
+    {
+      "id": 11,
+      "prompt": "Review two user screens: mock: https://cdn.example.com/render?id=7 and mock: http://example.com/cart.png. Check with --screen-mock-https in mind.",
+      "expected_output": "Accepts the https URL on syntax alone and reports L12 for the http URL with its slice path and screen.mock. Makes no network request.",
+      "files": []
     }
   ]
 }

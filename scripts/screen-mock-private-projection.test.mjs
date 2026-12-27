@@ -142,3 +142,23 @@ test('more protected locators do not increase visits to visible model data', t =
   t.diagnostic(`Visible model visits at 1, 32 and 256 protected locators: ${visitCounts.join(', ')}`);
   assert.deepEqual(visitCounts, [1, 1, 1]);
 });
+
+// A Mock URL can carry a signed query, so no published model holds it, and plain serve must not call it invalid.
+test('a Mock URL is withheld from both projections and kept only for the granted reader', () => {
+  const url = 'https://images.example/cart.png?signature=private';
+  for (const declaration of [
+    `screen: {type: user, name: Cart, mock: '${url}', url: ${designLink}}\n`,
+    `screen:\n  type: user\n  name: Cart\n  mock: &picture ${url}\n  url: ${designLink}\n`,
+  ]) {
+    for (const allowAbsolute of [true, false]) {
+      const result = projectPrivateMockYaml(source + declaration, allowAbsolute);
+      assert.equal(result.kind, 'model');
+      assert.equal(result.privateReference, allowAbsolute ? url : undefined);
+      assert.deepEqual(parse(result.modelText), expected);
+    }
+  }
+  // Writing the image as the design link too is the author's own publication of it.
+  const linked = projectPrivateMockYaml(`${source}screen: {type: user, name: Cart, mock: '${url}', url: '${url}'}\n`);
+  assert.equal(linked.kind, 'model');
+  assert.equal(parse(linked.modelText).screen.url, url);
+});

@@ -226,7 +226,8 @@ GWT, names, or missing Event definitions. Do not edit the model while linting.
 ### L12 — Screen Mock declarations are valid (E)
 
 An omitted `screen.mock` is valid. On a user screen, accept one string that
-matches the [Screen Mock path rules](yaml-format.md#screen-mocks). Report the
+matches the [Screen Mock rules](yaml-format.md#screen-mocks), either a relative
+path or an `https://` URL. Report the
 slice path and field for malformed values or declarations on a Processor.
 Ignore the rejected declaration and keep the rest of the model available.
 Validate syntax without opening a file or making a network request. An

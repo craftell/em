@@ -48,7 +48,7 @@ person must choose the Event Registry and at least one Slice, all in one
 selection. The import stops and names the files when one is not an Event Model
 file, when two of one kind share a name, or when a name fits more than one
 declared path. Suggest **Import folder** for those cases and for a whole project.
-Screen Mocks are shown only with **Import folder**.
+Of these two controls, only **Import folder** shows Screen Mocks.
 
 ## Open or resume
 
@@ -406,6 +406,26 @@ Those browsers leave symbolic links out of a folder selection, so a linked image
 shows `File not found`. They do not detect hard links, or a file that another
 program replaces during the import; the CLI flag is the stricter reader. Other
 browsers show the reason. Do not suggest changing the browser's user agent.
+
+In emviz 0.23.0 and later, `screen.mock` can also be a public `https://` image
+URL. The CLI downloads it only when `serve` gets the URL flag, on any operating
+system, alone or with the folder flag:
+
+```sh
+npx emviz@0.24.0 serve "$PROJECT_DIR" --screen-mock-https
+```
+
+The flag makes this computer send requests to hosts the model names, which tells
+them that the model was opened. Ask the user before adding it, and name the hosts
+if the model came from someone else. A declaration is not that permission. Do not
+download the URL yourself to check it.
+
+A host must resolve only to public addresses. Redirects, proxies, credentials,
+other ports, images over 2 MiB, and responses over 10 seconds are refused, and
+Details says why. Ask for the final image URL when it redirects. The server keeps
+a downloaded image until it stops, so restart it to fetch a changed one. The URL
+is left out of the served model and saved HTML; the images are included. An
+imported folder never downloads URLs.
 
 `open`, unflagged startup, and Diff do not retrieve Mock images from the server.
 Diff does not include them in exported HTML either.

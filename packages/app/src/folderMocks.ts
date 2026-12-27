@@ -1,6 +1,6 @@
 // Screen Mocks for a folder the person picked in the browser. The image rules repeat the CLI's
 // (packages/cli/screen-mock); only the reader and the decoder differ.
-import type { CurrentMockTable, MockEntry, MockFailure } from "@emviz/parser/screen-mock-view";
+import { isMockUrl, type CurrentMockTable, type MockEntry, type MockFailure, type ServedMockTable } from "@emviz/parser/screen-mock-view";
 import type { EventModelProject } from "./types";
 
 export const maxMockBytes = 2 * 1024 * 1024;
@@ -44,16 +44,21 @@ export async function prepareFolderMocks(
   const references = new Map(project.slices.flatMap(({ path, screen }) =>
     screen?.type === "user" && screen.mock ? [[path, screen.mock] as const] : []));
   const groups = new Map<string, string[]>();
-  const refused: string[] = [];
+  const refused: string[] = [], urls: string[] = [];
   for (const node of project.nodes) {
     const reference = node.type === "screen" && node.screenType === "user" && node.sourcePath
       ? references.get(node.sourcePath) : undefined;
     if (!reference) continue;
+    // A browser cannot tell whether a host is public, so only the CLI downloads.
+    if (isMockUrl(reference)) {
+      urls.push(node.id);
+      continue;
+    }
     const path = "files" in selection ? mockPath(project.config.paths.eventModelDir, reference) : undefined;
     if (path === undefined) refused.push(node.id);
     else groups.set(path, [...groups.get(path) ?? [], node.id]);
   }
-  if (!groups.size && !refused.length) return undefined;
+  if (!groups.size && !refused.length && !urls.length) return undefined;
 
   const bindings = new Map<string, string>(), entries = new Map<string, MockEntry>();
   const include = (screens: string[], entry: MockEntry) => {
@@ -83,6 +88,7 @@ export async function prepareFolderMocks(
     if (signal.aborted) return undefined;
     include(groups.get(path)!, await prepare(path, "files" in selection ? selection.files.get(path) : undefined));
   }
+  if (urls.length) include(urls, { status: "unavailable", reason: "https-not-enabled" });
   if (refused.length) {
     include(refused, { status: "unavailable", reason: "unavailable" in selection ? selection.unavailable : "folder-unavailable" });
   }
@@ -172,3 +178,34 @@ export const checkBrowserImage: ImageCheck = async (name, bytes) => {
   }
   return codec.mime;
 };
+
+/** Checks downloaded bytes with the rules folder images get. The memo keeps a poll from decoding them again. */
+export async function checkServedMocks(
+  table: ServedMockTable,
+  check: ImageCheck,
+  memo: Map<string, MockEntry>
+): Promise<CurrentMockTable> {
+  const entries: [string, MockEntry][] = [];
+  const current = new Set<string>();
+  for (const [id, entry] of Object.entries(table.entries)) {
+    if (entry.status !== "unverified") {
+      entries.push([id, entry]);
+      continue;
+    }
+    current.add(entry.base64);
+    let checked = memo.get(entry.base64);
+    if (!checked) {
+      const bytes = Uint8Array.from(atob(entry.base64), (character) => character.charCodeAt(0));
+      // The URL is not sent to the viewer and servers mislabel types, so the content names the format.
+      const name = codecs.png.start.every((byte, at) => bytes[at] === byte) ? "mock.png"
+        : codecs.jpeg.start.every((byte, at) => bytes[at] === byte) ? "mock.jpg" : "mock.svg";
+      const result = await check(name, bytes);
+      checked = result.startsWith("image/") ? { status: "ready", mime: result as MockMime, base64: entry.base64 }
+        : { status: "unavailable", reason: result as MockFailure };
+      memo.set(entry.base64, checked);
+    }
+    entries.push([id, checked]);
+  }
+  for (const key of memo.keys()) if (!current.has(key)) memo.delete(key);
+  return { bindings: table.bindings, entries: Object.fromEntries(entries) };
+}

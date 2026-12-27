@@ -1,4 +1,4 @@
-# Local Screen Mock retrieval
+# Screen Mock retrieval
 
 `emviz serve . --screen-mock-dir event-model/mocks` opens a regular emviz
 viewer. In this mode, the command prints a local viewer URL with a session token.
@@ -44,7 +44,8 @@ document types, and processing instructions. The viewer only renders validated
 bytes in an image element; it does not navigate to a source file or inject SVG
 markup. It keeps opaque image keys and an image revision separate from the
 model, YAML revision, and Agent context. Current exports embed the image bytes
-once without host absolute mock paths, credentials, or retrieval instructions.
+once without host absolute mock paths, Mock URLs, credentials, or retrieval
+instructions.
 
 Only a fresh, token-authorized Current response can prepare a table. A late or
 cancelled result does not update the viewer or an export. Session, Turn, and
@@ -54,8 +55,42 @@ without the flag. For a YAML mistake in a model file, the error gives the file,
 the position, and the cause, but never quotes the file.
 In image mode, comparison responses do not return the launch
 token; the Viewer still sends it from the startup URL. Consultations,
-remote startup, detached `open`, and HTTPS acquisition are not part of this
-read mode. Existing unflagged startup keeps its behavior.
+remote startup and detached `open` are not part of this read mode. Existing
+unflagged startup keeps its behavior.
+
+## Public HTTPS images
+
+`emviz serve . --screen-mock-https` lets the CLI download the `https://` URLs
+that user screens declare. A declaration alone gives no permission: a model can
+come from someone else, and a request tells the host that you opened it. The
+flag works on every platform, alone or with `--screen-mock-dir`, and keeps the
+same loopback address and token as folder reading.
+
+A URL must use `https`, have no user name, password, port or fragment, and hold
+no spaces or backslashes. Every address the host name resolves to must be public
+unicast, and the connection is made to the checked answers, so a second DNS
+answer cannot replace them. The CLI refuses the addresses in the IANA
+special-purpose registries (loopback, private, link-local and the like) and, for
+IPv6, everything outside global unicast. It does not use a proxy from the
+environment, send cookies or credentials, or follow redirects. The certificate
+must verify.
+
+Only status 200 without content encoding is accepted, up to 2 MiB per image,
+within 10 seconds, with four downloads at a time. URL images count toward the
+8 MiB total. A downloaded image is kept in memory until the server stops or the
+model no longer names it; a failed download is tried again after 30 seconds.
+Restart the server to fetch a changed image.
+
+The viewer checks the downloaded bytes with the rules for imported folders
+before showing or saving them, naming the format from the content rather than
+from the URL or the response headers. PNG and JPEG are decoded by the browser,
+so no extra tool is needed. The URL itself, which may carry a signed query, is
+left out of the served model, the Agent's view, comparisons and saved HTML.
+Session, Turn and Git-ref Diff download nothing.
+
+These checks limit where the CLI connects from this computer. A public host can
+still learn your address and when you opened the model, and a network that
+gives an internal service a public address is not protected.
 
 ## Folders imported in the browser
 
@@ -78,7 +113,8 @@ not been measured.
 
 Types, the static SVG subset and the size limits match the CLI's. PNG and JPEG
 are decoded by the browser, which accepts some damaged files that ffmpeg
-refuses. Absolute mock paths are never read.
+refuses. Absolute mock paths are never read, and URLs are never downloaded;
+Details names the CLI flag instead.
 
 **Import files** reads no image, because chosen files carry no folder path.
 Details shows the reason.

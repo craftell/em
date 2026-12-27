@@ -18,7 +18,7 @@ import { openProject, runAgentCommand } from "./agent-cli.js";
 import type { MockFailure } from "@emviz/parser/screen-mock-view";
 import { projectPrivateMockYaml } from "../screen-mock/screen-mock-projection.mjs";
 import type { ScreenMockConnection } from "../screen-mock/screen-mock-feedback.mjs";
-import { connectScreenMockServe, grantedServe, launchScreenMockServer, parseScreenMockServe } from "./screenMockServe.js";
+import { connectScreenMockServe, grantedServe, httpsFlag, launchScreenMockServer, parseScreenMockServe } from "./screenMockServe.js";
 
 function resolveTarget(value: string | undefined): string {
   return path.resolve(process.cwd(), value ?? ".");
@@ -221,16 +221,16 @@ function listenWithFallback(server: http.Server, port: number, host: string): Pr
   });
 }
 
-async function runMockServer(targetDir: string, unavailable?: MockFailure): Promise<void> {
+async function runMockServer(targetDir: string, https: boolean, unavailable?: MockFailure): Promise<void> {
   let connection: ScreenMockConnection | undefined;
   try {
-    connection = await connectScreenMockServe(targetDir, unavailable);
+    connection = await connectScreenMockServe(targetDir, https, unavailable);
     await runServer("127.0.0.1", targetDir, undefined, connection);
   } catch (error) {
     try { await connection?.close(); }
     catch { throw new Error("The Screen Mock server could not release its folder after startup failed."); }
     if (error instanceof ProjectionError) throw error;
-    throw new Error("The Screen Mock server could not start. Use an event-modeling project directory and --screen-mock-dir.");
+    throw new Error(`The Screen Mock server could not start. Use an event-modeling project directory${https ? "" : " and --screen-mock-dir"}.`);
   }
 }
 
@@ -352,8 +352,9 @@ async function runServer(host: string, targetDir?: string, diffState?: DiffServe
 async function main(): Promise<void> {
   const rawArgs = process.argv.slice(2);
   if (rawArgs[0] === grantedServe) {
-    if (rawArgs.length !== 2 || !path.isAbsolute(rawArgs[1])) throw new Error("Invalid Screen Mock launch.");
-    await runMockServer(rawArgs[1]);
+    const https = rawArgs.length === 3 && rawArgs[2] === httpsFlag;
+    if ((rawArgs.length !== 2 && !https) || !path.isAbsolute(rawArgs[1])) throw new Error("Invalid Screen Mock launch.");
+    await runMockServer(rawArgs[1], https);
     return;
   }
   if (rawArgs[0] === "consult-agent") {
@@ -366,7 +367,9 @@ async function main(): Promise<void> {
   }
   const { host, args, provided } = parseHostArgs(rawArgs);
   const command = args[0];
-  if (command !== "serve" && args.includes("--screen-mock-dir")) throw new Error("--screen-mock-dir is supported only by emviz serve.");
+  for (const flag of ["--screen-mock-dir", httpsFlag]) {
+    if (command !== "serve" && args.includes(flag)) throw new Error(`${flag} is supported only by emviz serve.`);
+  }
   if (provided && ["sync", "init", "poll", "reply", "stop", "close"].includes(command)) throw new Error("--host is only supported by server commands.");
   if (command === "open") {
     if (args.length > 2) throw new Error("Usage: emviz open [project-dir] [--host <ip>]");
@@ -376,8 +379,10 @@ async function main(): Promise<void> {
   if (command === "serve") {
     const mock = parseScreenMockServe(args.slice(1), host);
     if (mock) {
-      const unavailable = await launchScreenMockServer(mock.project, mock.directory);
-      if (unavailable) await runMockServer(mock.project, unavailable);
+      // Without a folder there is no grant to launch, so URLs work on every platform.
+      const unavailable = mock.directory === undefined ? "folder-not-given"
+        : await launchScreenMockServer(mock.project, mock.directory, mock.https);
+      if (unavailable) await runMockServer(mock.project, mock.https, unavailable);
       return;
     }
     if (args.length > 2) throw new Error("Usage: emviz serve [project-dir] [--host <ip>]");
@@ -406,7 +411,7 @@ async function main(): Promise<void> {
     console.log("Usage: emviz [project-dir] [--host <ip>]");
     console.log("       emviz open [project-dir] [--host <ip>]");
     console.log("       emviz serve [project-dir] [--host <ip>]");
-    console.log("       emviz serve [project-dir] --screen-mock-dir <directory>");
+    console.log("       emviz serve [project-dir] [--screen-mock-dir <directory>] [--screen-mock-https]");
     console.log("       emviz consult-agent --url <url> --project <project> --agent <codex-executable>");
     console.log("       emviz poll --url <url> --token <token> --agent <id>");
     console.log("       emviz reply <request-id> <text> --url <url> --token <token> --agent <id>");

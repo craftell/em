@@ -1,5 +1,6 @@
 import type { FeedbackSession, CurrentMockProvider } from "../src/feedback.js";
 import type { MockFailure } from "@emviz/parser/screen-mock-view";
+import type { RemoteMocks } from "./screen-mock-https.mjs";
 
 export type ScreenMockConnection = {
   session: FeedbackSession;
@@ -18,5 +19,6 @@ export function createScreenMockFeedback(
     handle: { fd: number; close: () => Promise<void> };
     executable: string;
   },
-  tools?: { ffmpeg?: string; python?: string; limitProcess?: string; svgPolicy?: string }
+  tools?: { ffmpeg?: string; python?: string; limitProcess?: string; svgPolicy?: string },
+  options?: { remote?: RemoteMocks }
 ): Promise<ScreenMockConnection>;

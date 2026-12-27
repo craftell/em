@@ -21,7 +21,7 @@ const { build } = require('esbuild');
 const bundle = build({ entryPoints: [fileURLToPath(new URL('../src/feedback.ts', import.meta.url))],
   bundle: true, platform: 'node', format: 'cjs', write: false, target: 'node20' });
 
-async function setup({ modelDir = 'event-model', mock = "'cart.svg'", verify, close = async () => {} } = {}) {
+async function setup({ modelDir = 'event-model', mock = "'cart.svg'", verify, close = async () => {}, remote } = {}) {
   const approvedDirectory = join(root, modelDir, 'mocks');
   const files = new Map([
     [join(root, '.event-modeling/config.yaml'), `paths: {event_model_dir: ${modelDir}, events_file: event-model/events.yaml, features_dir: event-model/features}\n`],
@@ -37,7 +37,7 @@ async function setup({ modelDir = 'event-model', mock = "'cart.svg'", verify, cl
   const read = [], requested = [];
   const connection = await createScreenMockFeedback(FeedbackSession, {
     projectRoot: root, approvedDirectory, executable: '/tools/private-reader', handle: { fd: 17, close },
-  }, tools, { platform: 'linux', verifyImage: verify, async transport(_binary, _fd, name) { read.push(name); return fixture; } });
+  }, tools, { platform: 'linux', verifyImage: verify, async transport(_binary, _fd, name) { read.push(name); return fixture; }, remote });
   const { session, prepareCurrent } = connection;
   const get = async (view = 'current', token = session.token) => {
     const response = new EventEmitter();
@@ -168,5 +168,44 @@ test('session close cancels pending verification and cannot publish its late ima
     finish();
     await connection.close();
     await pending;
+  }
+});
+
+// Intent: a URL Mock reaches only the authorized Current view; comparisons never ask for a download.
+test('only authorized Current downloads a URL Mock, and the URL stays out of the response', async () => {
+  const url = 'https://images.example/cart.png?signature=private';
+  const downloads = [];
+  const remote = { read(target) { downloads.push(target); return fixture; }, retain() {}, close() {} };
+  const connection = await setup({ mock: `'${url}'`, remote });
+  const { session, get, edit } = connection;
+  try {
+    edit(source('Cart review', `'${url}'`));
+    for (const [view, token] of [['session', session.token], ['turn', session.token], ['current', 'wrong-token']]) {
+      const comparison = await get(view, token);
+      assert.equal(comparison.mocks, undefined);
+      assert.equal(JSON.stringify(comparison).includes('images.example'), false);
+    }
+    assert.deepEqual(downloads, []);
+    const current = await get();
+    assert.deepEqual(current.mocks.entries[current.mocks.bindings[screen(current).id]],
+      { status: 'unverified', base64: fixture.toString('base64') });
+    assert.deepEqual(downloads, [url]);
+    assert.equal(JSON.stringify(current).includes('images.example'), false);
+    assert.deepEqual(current.validation.findings.filter(finding => finding.check === 'L12'), []);
+    assert.deepEqual(connection.read, []);
+  } finally {
+    await connection.close();
+  }
+});
+
+test('a URL Mock without the URL flag shows why and reads nothing', async () => {
+  const connection = await setup({ mock: "'https://images.example/cart.png'" });
+  try {
+    const current = await connection.get();
+    assert.deepEqual(current.mocks.entries[current.mocks.bindings[screen(current).id]],
+      { status: 'unavailable', reason: 'https-not-enabled' });
+    assert.deepEqual(connection.read, []);
+  } finally {
+    await connection.close();
   }
 });

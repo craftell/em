@@ -8,7 +8,7 @@ import { diffEventModelProjects, type GraphSidecar } from "@emviz/graph";
 import { validateEventModelProject } from "@emviz/validator";
 import { projectPrivateMockYaml } from "../screen-mock/screen-mock-projection.mjs";
 import { validToken } from "./network.js";
-import { optionalScreenMocks, type CurrentMockTable } from "@emviz/parser/screen-mock-view";
+import { optionalScreenMocks, type ServedMockTable } from "@emviz/parser/screen-mock-view";
 export { trustedRequest, validToken } from "./network.js";
 
 export class FeedbackError extends Error {
@@ -589,7 +589,7 @@ export async function readJson(req: IncomingMessage, maxBytes = 32768): Promise<
 }
 
 export type CurrentMockProvider = (project: EventModelProject, revision: string, signal: AbortSignal) =>
-  CurrentMockTable | undefined | Promise<CurrentMockTable | undefined>;
+  ServedMockTable | undefined | Promise<ServedMockTable | undefined>;
 
 export async function handleFeedback(
   req: IncomingMessage, res: ServerResponse, session: FeedbackSession, close: () => void | Promise<void>,

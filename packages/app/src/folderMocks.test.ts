@@ -3,7 +3,7 @@
 import { loadEventModelProjectFromFiles } from "@emviz/parser/browser";
 import { describe, expect, it } from "vitest";
 import { maxMockBytes } from "../../cli/screen-mock/screen-mock-reader.mjs";
-import { folderSelection, prepareFolderMocks, type ImageCheck } from "./folderMocks";
+import { checkServedMocks, folderSelection, prepareFolderMocks, type ImageCheck } from "./folderMocks";
 
 const chrome = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36";
 const png: ImageCheck = async () => "image/png";
@@ -103,5 +103,38 @@ describe("Screen Mocks from an opened folder", () => {
       names.map((name, index) => picked(`P/event-model/mocks/${name}`, new Uint8Array(sizes[index]!))));
     expect(results.map((result) => result.endsWith("limit") ? result : "shown"))
       .toEqual(["file-limit", "shown", "shown", "shown", "shown", "total-limit", "shown"]);
+  });
+});
+
+// A browser cannot tell whether a host is public, and a served image is shown only after the folder rules pass.
+describe("Screen Mocks from a URL", () => {
+  it("downloads nothing for an opened folder and names the CLI flag", async () => {
+    const project = projectFor(["https://images.example/cart.png", "cart.png"]);
+    expect(await shown(project, [picked("shop/event-model/mocks/cart.png", "local")])).toEqual(["https-not-enabled", "local"]);
+  });
+
+  it("publishes only bytes the image check accepted, naming the format from the content", async () => {
+    const names: string[] = [];
+    const check: ImageCheck = async (name) => {
+      names.push(name);
+      return name === "mock.svg" ? "invalid-image" : name === "mock.png" ? "image/png" : "image/jpeg";
+    };
+    const base64 = (bytes: number[]) => Buffer.from(bytes).toString("base64");
+    const png = base64([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), jpeg = base64([0xff, 0xd8, 0xff]), other = base64([0x3c]);
+    const served = {
+      bindings: { a: "1", b: "2", c: "3", d: "4" },
+      entries: {
+        1: { status: "unverified", base64: png }, 2: { status: "unverified", base64: jpeg },
+        3: { status: "unverified", base64: other }, 4: { status: "unavailable", reason: "url-pending" }
+      }
+    } as const;
+    const memo = new Map();
+    const checked = await checkServedMocks(served, check, memo);
+    expect(checked).toEqual({ bindings: served.bindings, entries: {
+      1: { status: "ready", mime: "image/png", base64: png }, 2: { status: "ready", mime: "image/jpeg", base64: jpeg },
+      3: { status: "unavailable", reason: "invalid-image" }, 4: { status: "unavailable", reason: "url-pending" }
+    } });
+    expect(await checkServedMocks(served, check, memo)).toEqual(checked);
+    expect(names).toEqual(["mock.png", "mock.jpg", "mock.svg"]);
   });
 });

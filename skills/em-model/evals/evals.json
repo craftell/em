@@ -59,6 +59,12 @@
       "prompt": "Add the supplied Cart SVG at event-model/mocks/checkout/cart.svg to the Cart user screen. Preserve its existing design link and leave the payment Processor unchanged.",
       "expected_output": "The Cart screen adds mock: checkout/cart.svg without changing screen.url or graph links. The Processor has no mock.",
       "files": []
+    },
+    {
+      "id": 11,
+      "prompt": "The Cart screen image is at https://cdn.example.com/cart.png and its Figma page is https://www.figma.com/design/abc. Add both.",
+      "expected_output": "Sets screen.mock to the image URL and screen.url to the Figma page on the user screen, without downloading either.",
+      "files": []
     }
   ]
 }

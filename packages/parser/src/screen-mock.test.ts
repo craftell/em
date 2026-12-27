@@ -37,6 +37,13 @@ describe("approved screen mock declaration", () => {
     }
   });
 
+  it.each(["https://example.com/checkout.png", "https://cdn.example.com/render?id=1&format=png"])("preserves a public https mock %s", (mock) => {
+    for (const project of parseBoth({ type: "user", name: "Checkout", mock })) {
+      expect(project.slices[0].screen.mock).toBe(mock);
+      expect(project.modelIssues).toEqual([]);
+    }
+  });
+
   it("leaves screens without a mock unchanged", () => {
     for (const project of parseBoth({ name: "Checkout" })) {
       expect(project.slices[0].screen).not.toHaveProperty("mock");
@@ -44,7 +51,7 @@ describe("approved screen mock declaration", () => {
     }
   });
 
-  it.each([null, 4, "", "/checkout.svg", "../checkout.svg", "a/../checkout.svg", "a//checkout.svg", "./checkout.svg", "a\\checkout.svg", "https://example.com/x.svg", "checkout%2esvg", "checkout.svg?x", "CON.svg", "a./checkout.svg", "checkout.html"])("rejects an invalid mock declaration %j", (mock) => {
+  it.each([null, 4, "", "/checkout.svg", "../checkout.svg", "a/../checkout.svg", "a//checkout.svg", "./checkout.svg", "a\\checkout.svg", "http://example.com/x.svg", "https://user:secret@example.com/x.svg", "https://example.com:8443/x.svg", "https://example.com/x.svg#part", "https://example.com/a b.svg", "https:example.com/x.svg", "//example.com/x.svg", "checkout%2esvg", "checkout.svg?x", "CON.svg", "a./checkout.svg", "checkout.html"])("rejects an invalid mock declaration %j", (mock) => {
     for (const project of parseBoth({ type: "user", name: "Checkout", mock })) {
       expect(project.slices[0].screen).not.toHaveProperty("mock");
       expect(project.modelIssues).toEqual([expect.objectContaining({ check: "L12", path: slicePath })]);

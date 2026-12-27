@@ -112,24 +112,33 @@ The linked page still requires its host's availability and authentication.
 
 ### Screen mocks
 
-Optional `screen.mock` is one path on a user screen, for example
-`checkout/desktop.svg`. Resolve the path from `paths.event_model_dir/mocks/`
+Optional `screen.mock` is one path or public `https://` URL on a user screen,
+for example `checkout/desktop.svg`. Resolve the path from `paths.event_model_dir/mocks/`
 (`event-model/mocks/` by default), not from the slice's own directory. The
 suffix must be `.png`, `.jpg`, `.jpeg`, or `.svg` (case insensitive).
 Use `/` separators. Empty, current (`.`), and parent (`..`) segments, trailing
 periods or spaces in a segment, and Windows device names are invalid. The
 parser also rejects backslashes, colons, percent encoding, query/fragment
-characters, and control characters. The shared parser and lint contract accepts
-portable relative paths and rejects URLs. Invalid values and declarations on a
-Processor produce L12. Omit the field if there is no mock.
+characters, and control characters. These rules apply to paths.
+
+emviz 0.23.0 and later also accepts an `https://` URL, with a query if needed
+and any file name. It must have no user name, password, port other than the
+default, fragment, whitespace, backslash, or control character. Other schemes
+are invalid. Whether the host is public is checked at download time, not by the
+parser. Earlier versions report L12 for any URL.
+
+Invalid values and declarations on a Processor produce L12. Omit the field if
+there is no mock.
 
 `screen.mock` is a visual reference, separate from `screen.url`. It does not
 change graph connections or grant access. emviz 0.21.0 and later can read local
 mocks in a Linux x64 `serve --screen-mock-dir` session. That mode also accepts
 absolute Linux paths inside the operator's approved folder. Prefer portable
 relative paths when authoring; emviz 0.22.0 and later shows only relative ones
-for a folder imported in Chrome or Edge. Do not add absolute paths or URLs when extracting
-a model, and do not open images to lint their declarations.
+for a folder imported in Chrome or Edge. A URL is downloaded only by emviz
+0.23.0 or later started with `serve --screen-mock-https`. Do not add absolute
+paths when extracting a model, do not add a URL the user or source did not give
+as the screen's image, and do not open images or URLs to lint declarations.
 
 ### Commands
 
