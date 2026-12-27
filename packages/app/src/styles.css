@@ -2464,6 +2464,8 @@ pre {
 
 .status-filter {
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .status-filter button {
@@ -2473,7 +2475,9 @@ pre {
   background: #fff;
   color: #334155;
   cursor: pointer;
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: left;
 }
 
 .status-filter button[aria-pressed="true"] {
@@ -2519,9 +2523,16 @@ pre {
 
 .slice-status-tag {
   margin-left: 8px;
+  max-width: 100%;
   font-size: 12px;
   vertical-align: bottom;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+/* A configured status name or an unknown value can be long and have no spaces. */
+.status-text,
+.slice-status-change {
+  overflow-wrap: anywhere;
 }
 
 .slice-status-change {

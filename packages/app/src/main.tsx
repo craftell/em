@@ -36,10 +36,10 @@ import { sliceState, tallySlices } from "@emviz/parser/slice-status";
 import { completionText, paintFor, SliceStatusTag, SliceStatusViewContext, StatusSummary, StoryCompletion, storyTallies } from "./sliceStatusView";
 import { canvasMockSpace, mockForNode, ScreenMock, type CurrentMockTable, type MockView } from "./screenMock";
 import { browserImportRoot, canvasMembership, canvasStorageKey, readCollapsedStories, readLaneView, stableStoryId, writeCollapsedStories, writeLaneView } from "./canvasState";
-import { projectTimeline, timelineForView, viewSliceKey } from "./timeline";
+import { projectTimeline, timelineForView, timelineSlicePaths, viewSliceKey } from "./timeline";
 import { eventProducers, storySummaries, type EventProducer } from "./chapterNavigation";
 import { traverseHistory, visiblePlaceSelection, type CanvasPlace, type HistoryEntry } from "./canvasHistory";
-import { actorOptions, pruneActorFilter, screenActors, type ActorFilter } from "./actors";
+import { actorOptions, actorVisibility, pruneActorFilter, screenActors, type ActorFilter } from "./actors";
 import { AgentPanel, useFeedbackSession, type SessionController } from "./feedback";
 import { ConsultationPanel } from "./consultation";
 import { ExampleConsultationPanel } from "./exampleConsultation";
@@ -510,13 +510,14 @@ async function createStandaloneHtml(project: EventModelProject, mockView: MockVi
 
 type DiffFilter = "all" | "added" | "removed" | "changed";
 
-function SliceStatusRow({ project, diff, path }: { project: EventModelProject; diff?: GraphDiff; path?: string }) {
+function SliceStatusRow({ project, diff, path, showingBefore }: { project: EventModelProject; diff?: GraphDiff; path?: string; showingBefore: boolean }) {
   const slice = project.slices.find((candidate) => candidate.path === path);
   if (!slice) return null;
   const change = diff?.statusChanges?.find((candidate) => candidate.path === path);
-  if (change) return <div className="meta-row"><span>状態</span><strong>{change.before} → {change.after}</strong></div>;
-  if (!project.sliceStatuses) return null;
-  return <div className="meta-row"><span>状態</span><strong>{sliceState(project.sliceStatuses, slice.status).name}</strong></div>;
+  if (change) return <div className="meta-row status-text"><span>状態</span><strong>{change.before} → {change.after}</strong></div>;
+  const name = showingBefore ? diff?.previousStatusNames?.[slice.path]
+    : project.sliceStatuses && sliceState(project.sliceStatuses, slice.status).name;
+  return name ? <div className="meta-row status-text"><span>状態</span><strong>{name}</strong></div> : null;
 }
 
 function DiffPanel({
@@ -561,7 +562,7 @@ function DiffPanel({
       {filter !== "all" ? (
         <button type="button" className="clear-diff-filter" onClick={() => onFilter("all")}>Show full graph</button>
       ) : null}
-      {diff.statusChanges?.length ? <section aria-label="Status changes">
+      {diff.statusChanges?.length ? <section className="status-text" aria-label="Status changes">
         <h3>状態の変更 {diff.statusChanges.length} 件</h3>
         <div className="diff-list">
           {diff.statusChanges.map((change) => <button type="button" className="diff-list-item" key={change.path} onClick={() => {
@@ -983,7 +984,7 @@ function SourcePanel({
         <p className="muted">YAML below is the source slice, not an individual scenario excerpt.</p>
       </section> : null}
       <div className="meta-row"><span>Type</span><strong>{selectedNode.type}</strong></div>
-      <SliceStatusRow project={project} diff={diff} path={selectedNode.sourcePath} />
+      <SliceStatusRow project={project} diff={diff} path={selectedNode.sourcePath} showingBefore={showingBefore} />
       {occurrenceNode ? <section className="occurrence-panel" aria-label="Slice occurrence">
         <h3>Screen state</h3>
         <p><strong>{occurrenceNode.screenState?.name ?? "No screen state"}</strong>{occurrenceNode.screenState ? <code>{occurrenceNode.screenState.id}</code> : null}</p>
@@ -1495,6 +1496,16 @@ function FlowWorkspace() {
   const viewTally = useMemo(() => statusDefinitions && projectedProject ? tallySlices(statusDefinitions, projectedProject.slices) : undefined, [statusDefinitions, projectedProject]);
   // A filter whose state left the view would dim everything with no pressed button to undo it.
   const activeStatusFilter = viewTally?.states.some(({ state }) => state.key === statusFilter) ? statusFilter : undefined;
+  // Under an Actor filter the state buttons and dimming speak of the Slices on screen; completion stays overall.
+  const actorSlices = useMemo(() => {
+    if (!statusDefinitions || !projectedProject || (actorFilter.actorIds.length === 0 && !actorFilter.includeUnassigned)) return undefined;
+    const { nodeIds } = actorVisibility(projectedProject, actorFilter, diff?.previousNodes);
+    const { sliceByNode } = canvasMembership(projectedProject);
+    const keys = new Set(projectedProject.nodes.filter((node) => node.type === "slice" && nodeIds.has(node.id)).map((node) => sliceByNode.get(node.id)));
+    return projectedProject.slices.filter((slice) => keys.has(viewSliceKey(slice)));
+  }, [statusDefinitions, projectedProject, actorFilter, diff?.previousNodes]);
+  const shownTally = useMemo(() => statusDefinitions && actorSlices ? tallySlices(statusDefinitions, actorSlices) : undefined, [statusDefinitions, actorSlices]);
+  const shownStoryTallies = useMemo(() => storyTallies(statusDefinitions, projectedProject?.stories.map((story) => ({ id: stableStoryId(story), slices: story.slices })) ?? [], actorSlices ?? []), [statusDefinitions, projectedProject, actorSlices]);
   const statusView = useMemo(() => ({
     definitions: statusDefinitions,
     storyTallies: storyTallies(statusDefinitions, projectedProject?.stories.map((story) => ({ id: stableStoryId(story), slices: story.slices })) ?? [], projectedProject?.slices ?? []),
@@ -1504,7 +1515,10 @@ function FlowWorkspace() {
     const labels = new Map<string, string>();
     if (!project || !statusDefinitions) return labels;
     labels.set("", " · " + completionText(tallySlices(statusDefinitions, project.slices)));
-    for (const timeline of project.timelines ?? []) labels.set(timeline.id, " · " + completionText(tallySlices(statusDefinitions, projectTimeline(project, timeline).slices)));
+    for (const timeline of project.timelines ?? []) {
+      const paths = timelineSlicePaths(project, timeline);
+      labels.set(timeline.id, " · " + completionText(tallySlices(statusDefinitions, project.slices.filter((slice) => paths.has(slice.path)))));
+    }
     return labels;
   }, [project, statusDefinitions]);
   const dimmedNodeIds = useMemo(() => {
@@ -1514,11 +1528,11 @@ function FlowWorkspace() {
     const { sliceByNode } = canvasMembership(projectedProject);
     for (const { id, data } of flow.nodes) {
       const slice = sliceByNode.get(data.projectNode.id);
-      const story = data.projectNode.type === "story" ? statusView.storyTallies.get(data.storyId ?? "") : undefined;
+      const story = data.projectNode.type === "story" ? (actorSlices ? shownStoryTallies : statusView.storyTallies).get(data.storyId ?? "") : undefined;
       if (story ? !story.states.some(({ state }) => state.key === activeStatusFilter) : slice && unmatched.has(slice)) dimmed.add(id);
     }
     return dimmed;
-  }, [activeStatusFilter, statusDefinitions, projectedProject, flow.nodes, statusView]);
+  }, [activeStatusFilter, statusDefinitions, projectedProject, flow.nodes, statusView, actorSlices, shownStoryTallies]);
   const flowEdges = useMemo(() => dimmedNodeIds.size === 0 ? flow.edges : flow.edges.map((edge) =>
     dimmedNodeIds.has(edge.source) && dimmedNodeIds.has(edge.target) ? { ...edge, className: `${edge.className ?? ""} status-dimmed` } : edge
   ), [dimmedNodeIds, flow.edges]);
@@ -1993,7 +2007,7 @@ function FlowWorkspace() {
             </div>
           ) : null}
         </div>
-        {viewTally ? <StatusSummary tally={viewTally} filter={activeStatusFilter} onFilter={setStatusFilter} /> : null}
+        {viewTally ? <StatusSummary tally={viewTally} shown={shownTally} filter={activeStatusFilter} onFilter={setStatusFilter} /> : null}
         {exportError ? <div className="toolbar-error" role="alert">{exportError}</div> : null}
       </header>
       <div className="workspace">

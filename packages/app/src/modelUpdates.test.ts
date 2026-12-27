@@ -50,6 +50,25 @@ describe("disk updates", () => {
     expect([...update.nodeIds].map((id) => next.nodes.find((node) => node.id === id)?.type)).toEqual(["slice"]);
   });
 
+  // Intent: in a diff view, a deleted Slice is announced as removed only, though the view keeps showing it.
+  it("counts no status change for a Slice that a diff view keeps after its deletion", () => {
+    const start = model("status: todo\nslice: Register\ncommands:\n  - name: Register\n    produces: [Registered]\n");
+    const done = model("status: done\nslice: Register\ncommands:\n  - name: Register\n    produces: [Registered]\n");
+    const deleted = loadEventModelProjectFromFiles([
+      { path: ".event-modeling/config.yaml", content: "paths:\n  features_dir: event-model/features\n" },
+      { path: "event-model/events.yaml", content: "events:\n  Registered:\n    fields: 'id: string'\n" }
+    ]) as EventModelProject;
+    const view = (target: EventModelProject, revision: string) => {
+      type Input = Parameters<typeof diffEventModelProjects>[0];
+      const { project, diff } = diffEventModelProjects(start as unknown as Input, target as unknown as Input);
+      return displayed(project as unknown as EventModelProject, revision, { view: "session", diff });
+    };
+    const update = diskUpdate(view(done, "r1"), view(deleted, "r2"))!;
+    expect(update.statusChanges).toBe(0);
+    expect(update.removed).toBeGreaterThan(0);
+    expect(update.nodeIds.size).toBe(0);
+  });
+
   it("stays quiet for the first snapshot, view switches, session restarts, and same-revision polls", () => {
     expect(diskUpdate(undefined, displayed(edited, "r2"))).toBeUndefined();
     expect(diskUpdate(displayed(original, "r1"), displayed(edited, "r2", { view: "session" }))).toBeUndefined();

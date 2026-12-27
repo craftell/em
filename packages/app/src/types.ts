@@ -178,6 +178,7 @@ export type GraphDiffSummary = {
 
 export type GraphDiff = {
   statusChanges?: SliceStatusChange[];
+  previousStatusNames?: Record<string, string>;
   previousTimelines?: TimelineModel[];
   timelinesChanged?: boolean;
   base: {

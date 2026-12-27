@@ -56,23 +56,31 @@ export function StoryCompletion({ tally }: { tally: SliceTally }) {
   </span>;
 }
 
-export function StatusSummary({ tally, filter, onFilter }: { tally: SliceTally; filter: string | undefined; onFilter: (key: string | undefined) => void }) {
+export function StatusSummary({ tally, shown, filter, onFilter }: {
+  tally: SliceTally;
+  /** The Slices an Actor filter leaves on screen; absent without one. */
+  shown?: SliceTally;
+  filter: string | undefined;
+  onFilter: (key: string | undefined) => void;
+}) {
   const count = (mark: SliceState["mark"]) => tally.states.reduce((sum, entry) => sum + (entry.state.mark === mark ? entry.count : 0), 0);
   const unset = count("unset");
   const excluded = count("excluded");
   return <div className="status-summary">
     <span className="status-completion">
+      {shown ? <span className="status-note">全体</span> : null}
       {tally.total === 0 ? <strong>対象外</strong> : <>完了 <strong>{tally.done}/{tally.total}</strong></>}
       {tally.total > 0 ? <CompletionMeter tally={tally} /> : null}
       {unset > 0 ? <span className="status-note">未設定 {unset}</span> : null}
       {excluded > 0 && tally.total > 0 ? <span className="status-note">対象外 {excluded}</span> : null}
     </span>
     <span className="status-filter" role="group" aria-label="Filter by status">
+      {shown ? <span className="status-note">Actor に合う件数</span> : null}
       <button type="button" aria-pressed={!filter} onClick={() => onFilter(undefined)}>すべて</button>
       {tally.states.map(({ state, count: number }) =>
         <button type="button" key={state.key} aria-pressed={filter === state.key} onClick={() => onFilter(filter === state.key ? undefined : state.key)}>
           <span className={`status-swatch ${state.color ? "" : "status-swatch-empty"}`} style={state.color ? paintFor(state.color) : undefined}><StatusMark mark={state.mark} /></span>
-          {state.key === "unknown" ? "不明" : state.name} <span className="status-count">{number}</span>
+          {state.key === "unknown" ? "不明" : state.name} <span className="status-count">{shown ? shown.states.find((entry) => entry.state.key === state.key)?.count ?? 0 : number}</span>
         </button>)}
     </span>
   </div>;

@@ -171,6 +171,8 @@ test("a user sees what is done in Current, Timelines, the filter, Details and a 
     await page.locator(".actor-filter > summary").click();
     await settle(page);
     assert.deepEqual(await litSlices(page), ["Register Customer"]);
+    assert.equal(await completion(page), "全体 完了 2/6 未設定 1 対象外 1");
+    assert.deepEqual((await statusFilter(page, /^(done|doing|todo)/).allInnerTexts()).map((text) => text.replace(/\s+/g, " ").trim()).sort(), ["doing 1", "done 1", "todo 0"]);
     await shot(page, "filter-done-and-actor");
     await page.locator(".actor-filter > summary").click();
     await page.getByRole("button", { name: "Clear actors" }).click();
@@ -231,6 +233,58 @@ test("a diff reads status changes as text and draws no status color", { timeout:
     child.kill("SIGINT");
     await page.close();
   }
+});
+
+test("a session diff shows old statuses and announces a deleted Slice as removed only", { timeout: 120_000 }, async () => {
+  const dir = await model("session", statuses);
+  const dense = "event-model/features/layout-stress-test/dense-slice/dense-slice.slice.yaml";
+  const { page, errors } = await newPage();
+  const rewrite = async (path, from, to) => writeFile(join(dir, path), (await readFile(join(dir, path), "utf8")).replace(from, to));
+  await opened(dir, page, async () => {
+    await page.getByRole("tab", { name: "Agent", exact: true }).click();
+    await page.getByRole("button", { name: "Session diff" }).click();
+    await rewrite(dense, "status: todo", "status: done");
+    await settle(page);
+    const notice = page.getByRole("status", { name: "Updated from disk" });
+    await rewrite(dense, "status: todo", "status: done");
+    await notice.filter({ hasText: "1 status change" }).waitFor();
+    await rm(join(dir, dense));
+    await rm(join(dir, "event-model/stories/layout-stress-test.yaml"));
+    await notice.filter({ hasText: "removed" }).waitFor();
+    assert.doesNotMatch(await notice.innerText(), /status change/);
+    await shot(page, "deleted-slice-notice");
+
+    await page.getByLabel("Search event model", { exact: true }).fill("Dense Slice");
+    await page.locator(".search-results").getByRole("button").first().click();
+    await page.getByRole("tab", { name: "Details", exact: true }).click();
+    const row = page.getByRole("complementary", { name: "Node details" }).locator(".meta-row", { hasText: "状態" });
+    assert.equal((await row.innerText()).replace(/\s+/g, " "), "状態 todo");
+    await shot(page, "removed-slice-details");
+  });
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("long status names wrap inside the header and the filter on a narrow window", { timeout: 120_000 }, async () => {
+  const long = "waiting-for-the-payment-provider-to-approve-our-production-account-application";
+  const dir = await model("long", { [register]: "review", [welcome]: long });
+  await writeFile(join(dir, ".event-modeling/config.yaml"), await readFile(join(dir, ".event-modeling/config.yaml"), "utf8") +
+    'slice_statuses:\n  review: { name: ReviewingTheAcceptanceCriteriaWithEveryStakeholderBeforeRelease, color: "#808080", counts_as: in_progress }\n');
+  const { page, errors } = await newPage();
+  await opened(dir, page, async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await settle(page);
+    const overflow = await page.locator(".status-filter button, .slice-status-tag").evaluateAll((items) => items.filter((item) => {
+      const box = item.getBoundingClientRect();
+      const owner = (item.closest(".slice-header") ?? item.closest(".status-summary")).getBoundingClientRect();
+      return box.right > owner.right + 1 || item.scrollWidth > item.clientWidth + 1 && item.clientWidth > 0;
+    }).map((item) => item.textContent));
+    assert.deepEqual(overflow, []);
+    assert.equal((await headers(page)).find((header) => header.title === "Register Customer").ink, "rgb(0, 0, 0)");
+    await shot(page, "narrow-long-names");
+  });
+  assert.deepEqual(errors, []);
+  await page.close();
 });
 
 test("a model without statuses shows none, and an unknown status shows as ? with a finding", { timeout: 120_000 }, async () => {

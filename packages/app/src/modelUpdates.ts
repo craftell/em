@@ -27,8 +27,10 @@ type DiffInput = Parameters<typeof diffEventModelProjects>[0];
 
 // A diff view's project keeps removed items on screen; the files no longer hold them.
 function onDisk({ project, diff }: DisplayedModel): DiffInput {
+  const removedSlices = new Set(project.nodes.filter((node) => node.type === "slice" && diff?.nodeStatus[node.id] === "removed").map((node) => node.sourcePath));
   return (diff ? {
     ...project,
+    slices: project.slices.filter((slice) => !removedSlices.has(slice.path)),
     nodes: project.nodes.filter((node) => diff.nodeStatus[node.id] !== "removed"),
     edges: project.edges.filter((edge) => diff.edgeStatus[edge.id] !== "removed")
   } : project) as unknown as DiffInput;
