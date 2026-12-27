@@ -454,7 +454,8 @@ other ports, images over 2 MiB, and responses over 10 seconds are refused, and
 Details says why. Ask for the final image URL when it redirects. The server keeps
 a downloaded image until it stops, so restart it to fetch a changed one. The URL
 is left out of the served model and saved HTML; the images are included. An
-imported folder never downloads URLs.
+imported folder never downloads URLs. From emviz 0.25.0, a downloaded image
+gets the same two-second browser check limit described above.
 
 `open`, unflagged startup, and Diff do not retrieve Mock images from the server.
 Diff does not include them in exported HTML either.
