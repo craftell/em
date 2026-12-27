@@ -44,20 +44,24 @@ function project() {
 
 // Lookups below `base` as macOS and Windows make them: names that are equal under `key` find the stored entry.
 function ignoring(base, key) {
-  const stored = async name => {
+  const stored = name => {
     if (!name.startsWith(base + path.sep)) return name;
     let at = base;
     for (const segment of path.relative(base, name).split(path.sep)) {
-      const names = await fs.promises.readdir(at).catch(() => []);
+      let names = [];
+      try { names = fs.readdirSync(at); } catch {}
       at = path.join(at, names.includes(segment) ? segment : names.find(found => key(found) === key(segment)) ?? segment);
     }
     return at;
   };
   return {
-    lstat: async (name, options) => fs.promises.lstat(await stored(name), options),
-    realpath: async name => fs.promises.realpath(await stored(name)),
-    open: async (name, flags) => fs.promises.open(await stored(name), flags),
-    readdir: async name => fs.promises.readdir(await stored(name)),
+    files: {
+      lstat: async (name, options) => fs.promises.lstat(stored(name), options),
+      realpath: async name => fs.promises.realpath(stored(name)),
+      open: async (name, flags) => fs.promises.open(stored(name), flags),
+      readdir: async name => fs.promises.readdir(stored(name)),
+    },
+    identify: name => fs.lstatSync(stored(name), { bigint: true }),
   };
 }
 
@@ -88,7 +92,7 @@ function expected(segments) {
 
 // Intent (serve shows mocks on macOS and Windows): only a regular file of at most 2 MiB inside the chosen folder, reached by its exact name
 // through real folders and no link, yields bytes. Every name of one to three of these segments is tried.
-for (const [lookup, files] of [['of the system', () => undefined], ['that ignores letter case', at => ignoring(at.root, name => name.toLowerCase())]]) {
+for (const [lookup, files] of [['of the system', () => ({})], ['that ignores letter case', at => ignoring(at.root, name => name.toLowerCase())]]) {
   test(`on a lookup ${lookup}, every name of up to three segments reads only a real image inside the folder`, async () => {
     const segments = ['file.png', 'File.png', 'limit.png', 'big.png', 'empty.png', 'folder.png', 'sub', 'Sub',
       'deep', 'link-in.png', 'link-out.png', 'dir-in', 'dir-out', 'secret.png', 'missing.png'];
@@ -99,7 +103,7 @@ for (const [lookup, files] of [['of the system', () => undefined], ['that ignore
       all.push(...names);
     }
     const at = project();
-    const { reader, read } = await open(at, { files: files(at) });
+    const { reader, read } = await open(at, files(at));
     let tried = 0;
     for (const name of all.filter(name => name.at(-1).endsWith('.png'))) {
       assert.equal(await read(name.join('/')), expected(name), name.join('/'));
@@ -208,13 +212,31 @@ test('a model folder stored in decomposed form is found by a composed spelling',
   const approved = path.join(root, stored, 'mocks');
   write(approved, folder({ 'file.png': file(11) }));
   const reader = await takePortableMockDirectory({ projectRoot: root, approvedDirectory: approved },
-    { files: ignoring(root, name => name.normalize('NFC')), platform: 'darwin' });
+    ignoring(root, name => name.normalize('NFC')));
   const names = ['file.png'];
   if (process.platform !== 'win32') names.push(path.join(root, spelled, 'mocks', 'file.png'));
   for (const name of names) {
     const bytes = await reader.authorize(root, spelled, name)?.read(new AbortController().signal);
     assert.equal(bytes?.length, 11, name);
   }
+  await reader.close();
+});
+
+// Intent (serve shows mocks on macOS and Windows): where the two Unicode forms name two folders, a mock is read
+// from the one the model names, by its exact name.
+test('two folders whose names differ only in Unicode form stay apart', { skip: process.platform === 'darwin' }, async () => {
+  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'emviz-mock-')));
+  scratch.push(root);
+  const stored = 'モデル'.normalize('NFD'), other = stored.normalize('NFC');
+  const name = `${stored}.png`;
+  write(path.join(root, stored, 'mocks'), folder({ [name]: file(11) }));
+  write(path.join(root, other, 'mocks'), folder({ [name]: file(22) }));
+  const reader = await takePortableMockDirectory(
+    { projectRoot: root, approvedDirectory: path.join(root, stored, 'mocks') }, { platform: 'darwin' });
+  const signal = new AbortController().signal;
+  assert.equal((await reader.authorize(root, stored, name)?.read(signal))?.length, 11);
+  assert.equal(reader.authorize(root, other, name), undefined);
+  if (process.platform !== 'win32') assert.equal(reader.authorize(root, stored, path.join(root, other, 'mocks', name)), undefined);
   await reader.close();
 });
 

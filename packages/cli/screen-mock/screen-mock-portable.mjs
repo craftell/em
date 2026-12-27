@@ -10,6 +10,32 @@ const slashed = value => path.sep === '\\' ? `/${value.replaceAll('\\', '/')}` :
 // macOS can store a name in another Unicode form than the model spells it.
 const form = value => typeof value === 'string' ? value.normalize('NFC') : value;
 const sameEntry = (a, b) => a.dev === b.dev && a.ino === b.ino;
+const native = value => path.sep === '\\' ? value.slice(1) : value;
+
+// Binds a declared mock to a name below the approved folder, keeping the declared spelling. A folder can be
+// spelled in two Unicode forms, and only the filesystem knows whether both name it (macOS volumes differ),
+// so another form counts only when the declared folder path finds the very folder that was approved.
+function binder(root, project, identify) {
+  const projectRoot = slashed(project), approvedDirectory = slashed(root.path);
+  return (eventModelDir, reference) => {
+    const bind = spell => bindMockScope({
+      projectRoot: spell(projectRoot), eventModelDir: spell(eventModelDir), approvedDirectory: spell(approvedDirectory),
+    })?.(spell(reference));
+    const exact = bind(value => value);
+    if (exact !== undefined) return exact;
+    const composed = bind(form);
+    if (composed === undefined) return;
+    const declared = reference.startsWith('/') ? reference : path.posix.join(projectRoot, eventModelDir, 'mocks', reference);
+    const parts = declared.split('/');
+    const depth = composed.split('/').length;
+    try {
+      if (!sameEntry(identify(native(parts.slice(0, -depth).join('/'))), root)) return;
+    } catch {
+      return;
+    }
+    return parts.slice(-depth).join('/');
+  };
+}
 
 async function grant(directory, files) {
   try {
@@ -74,21 +100,16 @@ async function readImage(root, name, signal, files) {
 }
 
 export async function takePortableMockDirectory({ projectRoot, approvedDirectory }, {
-  files = fs.promises, platform = process.platform,
+  files = fs.promises, platform = process.platform, identify = name => fs.lstatSync(name, { bigint: true }),
 } = {}) {
   // Looking up a network share path contacts the server, so it is refused before any file call.
   if (platform === 'win32' && /^[\\/]{2}/.test(approvedDirectory)) return;
-  // macOS treats both Unicode forms of a folder name as one folder, so the containment comparison must too.
-  const spelled = platform === 'darwin' ? form : value => value;
   const root = await grant(approvedDirectory, files);
   if (!root) return;
   const project = await files.realpath(projectRoot);
   return mockDirectory({
     projectRoot,
-    bind: (eventModelDir, reference) => bindMockScope({
-      projectRoot: spelled(slashed(project)), eventModelDir: spelled(eventModelDir),
-      approvedDirectory: spelled(slashed(root.path)),
-    })?.(spelled(reference)),
+    bind: binder(root, project, identify),
     read: (name, signal) => readImage(root, name, signal, files),
   });
 }
