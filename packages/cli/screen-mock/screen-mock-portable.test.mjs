@@ -44,7 +44,9 @@ function project() {
 
 // Lookups below `base` as macOS and Windows make them: names that are equal under `key` find the stored entry.
 function ignoring(base, key) {
-  const stored = name => {
+  const stored = asked => {
+    // Windows takes either separator, and the reader's folder walk asks with forward slashes.
+    const name = path.normalize(asked);
     if (!name.startsWith(base + path.sep)) return name;
     let at = base;
     for (const segment of path.relative(base, name).split(path.sep)) {
@@ -253,7 +255,7 @@ test('another Unicode form of a folder does not count when it is a link', { skip
   linkFolder(path.join(root, stored), path.join(root, other));
   const looked = [];
   const reader = await takePortableMockDirectory({ projectRoot: root, approvedDirectory: path.join(root, stored, 'mocks') },
-    { identify: name => { looked.push(name); return fs.lstatSync(name, { bigint: true }); } });
+    { identify: name => { looked.push(path.normalize(name)); return fs.lstatSync(name, { bigint: true }); } });
   assert.equal(reader.authorize(root, other, 'file.png'), undefined);
   assert.deepEqual(looked.filter(name => name.startsWith(path.join(root, other) + path.sep)), []);
   await reader.close();
