@@ -62,7 +62,9 @@ test('private projection does not return model text when it cannot remove a prot
     [`screen: {type: user, mock: '${privateLocator}', mock: cart.jpg}\n`, 'invalid-yaml'],
   ];
   for (const [declaration, reason] of cases) {
-    assert.deepEqual(projectPrivateMockYaml(source + declaration), { kind: 'blocked', reason });
+    const { position, ...publicResult } = projectPrivateMockYaml(source + declaration);
+    assert.deepEqual(publicResult, { kind: 'blocked', reason });
+    if (reason === 'invalid-yaml') assert.ok(position?.line > 0 && position.col > 0);
   }
 });
 

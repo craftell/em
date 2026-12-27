@@ -62,7 +62,7 @@ function isGitRef(value: string): boolean {
 function publicDiffProject(project: ReturnType<typeof loadEventModelProject>) {
   const projected = new Map<string, string>();
   const slices = project.slices.map(slice => {
-    const projection = projectPrivateMockYaml(slice.raw);
+    const projection = projectPrivateMockYaml(slice.raw, false);
     if (projection.kind === "blocked") throw new Error("A model source could not be projected safely.");
     projected.set(slice.path, projection.modelText);
     return { ...slice, raw: projection.modelText };
@@ -235,7 +235,7 @@ async function runMockServer(targetDir: string, unavailable?: MockFailure): Prom
 
 async function runServer(host: string, targetDir?: string, diffState?: DiffServerState, connection?: ScreenMockConnection): Promise<void> {
   if (targetDir && !connection) {
-    const initial = readSnapshot(targetDir);
+    const initial = readSnapshot(targetDir, { mockProjection: "public" });
     if (!initial.graphSidecar) {
       console.log("Missing .event-modeling/graph.json; running initial sync...");
       printSyncResult(writeGraphSidecar(initial.project));
@@ -243,7 +243,7 @@ async function runServer(host: string, targetDir?: string, diffState?: DiffServe
   }
 
   const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "app");
-  const feedback = connection?.session ?? (targetDir ? new FeedbackSession(targetDir) : undefined);
+  const feedback = connection?.session ?? (targetDir ? new FeedbackSession(targetDir, { mockProjection: "public" }) : undefined);
   // Consultation reads its own snapshots and must not run on unprojected YAML with a Screen Mock session.
   const consultation = !connection && targetDir && feedback ? consultationHandler(targetDir, feedback.token) : undefined;
   const token = feedback?.token ?? randomUUID();

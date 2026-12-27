@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { setTimeout as waitForTracePoll } from 'node:timers/promises';
 import { mkdir, readFile, readlink, rename, rm, stat, symlink, truncate, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { dirname, join } from 'node:path';
@@ -29,9 +30,11 @@ let passed = false;
 let failure;
 let cleanupFailed = false;
 
-async function startCli(args, traceFile = 'native.trace', syscalls = 'openat2') {
-  cli = spawn('/usr/bin/strace', ['-D', '-f', '-qq', '-e', `trace=${syscalls}`, '-o', join(scratch, traceFile), process.execPath, bin, ...args], {
-    cwd: project, stdio: ['ignore', 'pipe', 'ignore'], env: { PATH: '/usr/bin:/bin' },
+const tracedCalls = 'open,openat,openat2,creat,read,pread64,readv,execve,kill';
+async function startCli(args, traceFile = 'native.trace', extraTraceOptions = []) {
+  cli = spawn('/usr/bin/strace', ['-D', '-f', '-q', '-y', '-s', '0', '-e', `trace=${tracedCalls}`,
+    '-o', join(scratch, traceFile), ...extraTraceOptions, process.execPath, bin, ...args], {
+    cwd: project, stdio: ['ignore', 'pipe', 'ignore'], env: { PATH: '/usr/bin:/bin', HOME: home },
   });
   closed = once(cli, 'close');
   void closed.catch(() => {});
@@ -87,6 +90,31 @@ const observations = {};
 const known = new Map();
 const names = ['Cart', 'Payment', 'Receipt', 'Delivery', 'Missing', 'Damaged', 'Oversize', 'Shortcut', 'Outside', 'Unspecified', 'Invalid', 'Remote', 'Risky', 'Processor'];
 const files = ['cart.jpg', 'payment.png', 'receipt.svg', join(mocks, 'cart.jpg'), 'missing.png', 'damaged.png', 'oversize.png', 'shortcut.png', join(project, 'supplies/outside.png'), undefined, ['cart.jpg'], 'https://image.invalid/mock.svg', 'risky.svg', 'cart.jpg'];
+const imageNames = /(?:["<\/])(?:cart\.jpg|payment\.png|receipt\.svg|damaged\.png|oversize\.png|missing\.png|shortcut\.png|outside\.png|risky\.svg)[">]/;
+function imageOperations(text) {
+  const interrupted = new Map();
+  return text.split('\n').flatMap(line => {
+    const incomplete = /^(\d+)\s+(.*?) <unfinished \.\.\.>$/.exec(line);
+    if (incomplete) { interrupted.set(incomplete[1], incomplete[2]); return []; }
+    const resumed = /^(\d+)\s+<\.\.\. \w+ resumed>(.*)$/.exec(line);
+    const complete = resumed ? (interrupted.get(resumed[1]) ?? '') + resumed[2] : line;
+    return /\b(?:open|openat|openat2|creat|read|pread64|readv)\(/.test(complete) && imageNames.test(complete) ? [complete] : [];
+  });
+}
+async function observeTrace(name, predicate, signal) {
+  for (;;) {
+    signal.throwIfAborted();
+    const hit = predicate(await readFile(join(scratch, name), 'utf8'));
+    if (hit) return hit;
+    await waitForTracePoll(20, undefined, { signal });
+  }
+}
+function deferred() {
+  let release;
+  const ready = new Promise(resolve => { release = resolve; });
+  return { ready, release };
+}
+
 const problems = {
   Missing: ['missing', 'File not found'], Damaged: ['invalid-image', 'Invalid image'],
   Oversize: ['file-limit', 'Image exceeds the file size limit'], Shortcut: ['unreadable', 'File could not be read'],
@@ -151,6 +179,9 @@ timelines:
   }
   await truncate(join(mocks, 'oversize.png'), 2 * 1024 * 1024 + 1);
   await symlink('../mocks/payment.png', join(mocks, 'shortcut.png'));
+  await mkdir(join(project, 'supplies/archive'));
+  await mkdir(join(project, 'supplies/event-model/mocks'), { recursive: true });
+  await symlink('supplies/archive', join(project, 'linked archive'));
   const { GIT_AUTHOR_NAME, GIT_AUTHOR_EMAIL, GIT_COMMITTER_NAME, GIT_COMMITTER_EMAIL, ...env } = process.env;
   const git = (...args) => execFileSync('git', args, { cwd: project, env, stdio: 'ignore' });
   git('init');
@@ -195,9 +226,11 @@ try {
   browser = await chromium.launch({ timeout: 10000, args: ['--disable-background-networking','--disable-sync','--no-proxy-server'], env: { PATH: '/usr/bin:/bin', HOME: home, XDG_CACHE_HOME: join(home,'cache'), XDG_CONFIG_HOME: join(home,'config'), XDG_DATA_HOME: join(home,'data'), TMPDIR: scratch, LANG: 'C.UTF-8' } });
   phase = 'seed disposable checkout'; await seed();
   phase = 'start the packed CLI with the operator folder';
-  const url = await startCli(['serve', project, '--screen-mock-dir', mocks]);
+  const url = await startCli(['serve', project, '--screen-mock-dir', './event-model/mocks/']);
   assert.throws(() => execFileSync(process.execPath, [bin, 'serve', project, '--screen-mock-dir', mocks, '--host', '192.0.2.1'],
     { cwd: project, timeout: 2000, stdio: 'pipe' }), error => error.status === 1 && /requires --host 127\.0\.0\.1/.test(String(error.stderr)));
+  assert.throws(() => execFileSync(process.execPath, [bin, 'serve', project, '--screen-mock-dir', './linked archive/../event-model/mocks'],
+    { cwd: project, timeout: 2000, stdio: 'pipe' }), error => error.status === 1 && /must not contain parent components/.test(String(error.stderr)));
   const token = new URLSearchParams(url.hash.slice(1)).get('token');
   assert.ok(token && /^[0-9a-f-]{36}$/i.test(token), 'the packed viewer URL must carry its session token');
   assert.equal(url.hostname, '127.0.0.1'); origin = url.origin;
@@ -225,9 +258,22 @@ try {
   assert.ok(reasons.includes('unreadable') && reasons.includes('missing') && reasons.includes('file-limit') && reasons.includes('invalid-image'));
   phase = 'raw Session, Turn and model response exclude image bytes and acquisition';
   const trace = () => readFile(join(scratch,'native.trace'), 'utf8');
-  // Ignore the launcher's directory lookup; all later native calls use one of these generated filenames.
-  const imageLookups = text => text.split('\n').filter(line => /openat2\(.*"(?:cart\.jpg|payment\.png|receipt\.svg|damaged\.png|oversize\.png|missing\.png|shortcut\.png|outside\.png|risky\.svg)"/.test(line));
-  const before = imageLookups(await trace());
+  const before = imageOperations(await trace());
+  const attempts = before.filter(line => /openat2\(/.test(line));
+  assert.equal(attempts.length, 8, 'the first Current resolves each in-scope name exactly once');
+  for (const file of ['cart.jpg','payment.png','receipt.svg','damaged.png','oversize.png','risky.svg']) {
+    const contentOpens = before.filter(line => /(?:open|openat)\(/.test(line) && line.includes('O_RDONLY') && line.includes(`/mocks/${file}>`));
+    assert.equal(contentOpens.length, 1, `${file}: one opened content descriptor`);
+    assert.match(contentOpens[0], /openat\(\d+<\/proc\/(?:self|\d+)\/fd>, "\d+", O_RDONLY/);
+    assert.ok(before.some(line => /(?:read|pread64|readv)\(/.test(line) && line.includes(`/mocks/${file}>`)));
+  }
+  for (const line of before.filter(line => /\b(?:open|openat|openat2|creat)\(/.test(line))) {
+    assert.ok(/openat2\(.*O_PATH|openat\(\d+<\/proc\/(?:self|\d+)\/fd>, "\d+", O_RDONLY/.test(line), 'image opens must stay on the scoped descriptor path');
+  }
+  assert.ok(!before.some(line => line.includes('outside.png')));
+  assert.ok(before.some(line => line.includes('shortcut.png') && / = -1 ELOOP /.test(line)));
+  assert.ok(before.some(line => line.includes('missing.png') && / = -1 ENOENT /.test(line)));
+  assert.ok(!before.some(line => /(?:read|pread64|readv)\(/.test(line) && /(?:shortcut|missing)\.png/.test(line)));
   const cartId = Object.keys(table.bindings).find(id => currentModel.project.nodes.some(node => node.id === id && node.label === 'Cart'));
   assert.ok(cartId);
   const request = await fetch(origin + '/api/feedback/request', {
@@ -257,7 +303,7 @@ try {
     const response = await fetch(origin + endpoint, { headers });
     assert.equal(response.status, 200);
     phase = `${label} response`;
-    const body = await response.text(); safe(body);
+    const body = await response.text(); safe(body, true);
     for (const [, bytes] of known.values()) assert.ok(!body.includes(bytes), `${label} must not contain image bytes`);
     const snapshot = JSON.parse(body);
     assert.ok(!Object.hasOwn(snapshot, 'mocks'), `${label} must omit image table`);
@@ -265,13 +311,10 @@ try {
     observations.api[label] = response.status;
   }
   phase = 'compare the native trace before opening Chromium';
-  const after = imageLookups(await trace());
-  assert.equal(after.length - before.length, 0, 'comparison and model endpoints must not call the native Reader');
-  const namesSeen = new Set(before.map(line => /"([^"/]+)"/.exec(line)?.[1]));
-  for (const name of ['cart.jpg','payment.png','receipt.svg','damaged.png','oversize.png','missing.png','shortcut.png']) assert.ok(namesSeen.has(name), `native lookup missing: ${name}`);
-  assert.ok(!namesSeen.has('outside.png'), 'unapproved reference must not open native Reader');
-  assert.ok(before.some(line => line.includes('"shortcut.png"') && / = -1 ELOOP /.test(line)), 'kernel must refuse the shortcut');
-  observations.reader = { names: [...namesSeen].sort(), outsideLookup: false, shortcutRefused: true, extraLookupsForDiffAndModel: 0 };
+  const after = imageOperations(await trace());
+  assert.deepEqual(after, before, 'comparison, model and Agent requests must not open or read the image files');
+  observations.reader = { firstCurrentNames: attempts.length, oneContentOpenPerReadableName: true,
+    outsideLookup: false, shortcutRefused: true, extraImageFileOperationsForDiffAndModel: 0 };
   const current = await openPage(url.href, false); currentContext = current.context;
   const page = current.page;
   observations.current = {};
@@ -333,6 +376,51 @@ try {
   assert.deepEqual(sources, Array(2).fill(`data:${known.get('Cart')[0]};base64,${known.get('Cart')[1]}`));
   observations.timelineOccurrences = sources.length;
   await timeline.selectOption('');
+  phase = 'switch while a real Current response is held';
+  const heldCurrent = deferred(), releaseCurrent = deferred(), attemptedDelivery = deferred(), releaseSession = deferred();
+  await page.getByRole('tab', { name: 'Agent', exact: true }).click();
+  await page.route(url => url.pathname === '/api/session' && url.searchParams.get('view') === 'current', async route => {
+    try {
+      const response = await route.fetch({ maxRedirects: 0 });
+      heldCurrent.release({ request: route.request(), payload: await response.json() });
+      await releaseCurrent.ready;
+      await route.fulfill({ response });
+      attemptedDelivery.release(true);
+    } catch (error) {
+      heldCurrent.release({ error });
+      attemptedDelivery.release(false);
+    }
+  }, { times: 1 });
+  await page.route(url => url.pathname === '/api/session' && url.searchParams.get('view') === 'session', async route => {
+    await releaseSession.ready;
+    await route.continue();
+  }, { times: 1 });
+  try {
+    const held = await heldCurrent.ready;
+    assert.ifError(held.error);
+    const failed = page.waitForEvent('requestfailed', { predicate: item => item === held.request, timeout: 6000 });
+    void failed.catch(() => {});
+    assert.ok(held.payload.mocks);
+    const sessionRequest = page.waitForRequest(item => new URL(item.url()).searchParams.get('view') === 'session');
+    await page.getByRole('button', { name: 'Session diff', exact: true }).click();
+    await sessionRequest;
+    assert.equal(await page.locator('.diff-panel').count(), 0);
+    assert.equal(await page.locator('.screen-mock').count(), 0);
+    const pending = await downloadHtml(page, join(scratch, 'session-pending.html'));
+    for (const [, bytes] of known.values()) assert.ok(!pending.includes(bytes));
+    releaseCurrent.release();
+    const lateResponseDelivered = await attemptedDelivery.ready;
+    const cancelled = await failed;
+    assert.match(cancelled.failure()?.errorText ?? '', /ABORTED/);
+    assert.equal(await page.locator('.screen-mock').count(), 0);
+    observations.delayedCurrent = { aborted: true, pendingFrames: 0, pendingExportImages: 0, lateResponseDelivered, afterLateResponseFrames: 0 };
+    await page.screenshot({ path: join(evidence, 'session-pending.png'), animations: 'disabled', timeout: 5000 });
+  } catch (error) {
+    releaseSession.release();
+    throw error;
+  } finally {
+    releaseCurrent.release();
+  }
   for (const [view, label] of [['session', 'Session diff'], ['turn', 'Turn diff']]) {
     phase = `Viewer and HTML in ${label}`;
     const modeRequest = page.waitForResponse(response => new URL(response.url()).searchParams.get('view') === view);
@@ -391,7 +479,8 @@ try {
   }
   await stopCli();
   phase = 'Git-ref Diff excludes the image bytes and locator';
-  const gitUrl = await startCli(['diff', '--from', 'HEAD', '--to', project], 'git-ref.trace', 'openat2,execve');
+  const gitUrl = await startCli(['diff', '--from', 'HEAD', '--to', project], 'git-ref.trace',
+    ['-s', '512', '-e', 'trace=open,openat,openat2,creat,execve']);
   origin = gitUrl.origin;
   const gitModel = await fetch(origin + '/api/model');
   assert.equal(gitModel.status, 200);
@@ -404,7 +493,7 @@ try {
   assert.ok(Object.values(JSON.parse(diffBody).previousNodes).length > 0);
   assert.ok(!diffBody.includes(mocks));
   const traceText = await readFile(join(scratch, 'git-ref.trace'), 'utf8');
-  assert.deepEqual(imageLookups(traceText), []);
+  assert.deepEqual(imageOperations(traceText), []);
   assert.match(traceText, /"show", "HEAD:[^"]+\.yaml"/);
   assert.doesNotMatch(traceText, /"show", "HEAD:[^"]+\.(?:png|jpe?g|svg)"/i);
   const gitView = await openPage(gitUrl.href, false);
@@ -423,8 +512,10 @@ try {
   assert.equal(ordinaryUrl.hash, '');
   const ordinary = await fetch(ordinaryUrl.origin + '/api/session?view=current');
   assert.equal(ordinary.status, 200);
-  assert.ok(!Object.hasOwn(await ordinary.json(), 'mocks'));
-  assert.deepEqual(imageLookups(await readFile(join(scratch, 'ordinary.trace'), 'utf8')), []);
+  const ordinaryBody = await ordinary.text();
+  assert.ok(!ordinaryBody.includes(mocks));
+  assert.ok(!Object.hasOwn(JSON.parse(ordinaryBody), 'mocks'));
+  assert.deepEqual(imageOperations(await readFile(join(scratch, 'ordinary.trace'), 'utf8')), []);
   await stopCli();
   phase = 'missing Reader reports unavailable without access';
   const helper = join(dirname(bin), 'screen-mock-launch');
@@ -437,12 +528,29 @@ try {
       const details = await select(unavailable.page, 'Cart');
       await details.getByText('Local image reading is not supported in this environment', { exact: false }).waitFor();
       assert.equal(await unavailable.page.locator('.screen-mock img').count(), 0);
-      assert.deepEqual(imageLookups(await readFile(join(scratch, 'unavailable.trace'), 'utf8')), []);
+      assert.deepEqual(imageOperations(await readFile(join(scratch, 'unavailable.trace'), 'utf8')), []);
       await unavailable.page.screenshot({ path: join(evidence, 'unavailable.png'), animations: 'disabled', timeout: 5000 });
       observations.unavailable = { reason: 'reader-unavailable', lookups: 0 };
     } finally { await unavailable.context.close(); }
     await stopCli();
   } finally { await rename(helper + '.disabled', helper); }
+  phase = 'cancel a native Reader before it reopens the image for bytes';
+  const slowed = await startCli(['serve', project, '--screen-mock-dir', mocks], 'cancel.trace',
+    ['-e', 'inject=openat2:delay_exit=1800ms:when=1']);
+  const slowedToken = new URLSearchParams(slowed.hash.slice(1)).get('token');
+  const controller = new AbortController();
+  const completion = fetch(slowed.origin + '/api/session?view=current', { headers: { 'X-Emviz-Token': slowedToken }, signal: controller.signal });
+  const aborted = assert.rejects(completion, { name: 'AbortError' });
+  void aborted.catch(() => {});
+  try {
+    const pid = await observeTrace('cancel.trace', text => /^(\d+)\s+execve\("[^"\n]*\/screen-mock-local"/m.exec(text)?.[1], AbortSignal.timeout(2500));
+    controller.abort();
+    await aborted;
+    await observeTrace('cancel.trace', text => new RegExp(`\\bkill\\(${pid}, SIGKILL\\)\\s+= 0`).test(text), AbortSignal.timeout(1000));
+    const cancelledTrace = await readFile(join(scratch, 'cancel.trace'), 'utf8');
+    assert.equal(imageOperations(cancelledTrace).filter(line => /(?:read|pread64|readv)\(/.test(line)).length, 0);
+    observations.readerCancellation = { inFlight: true, signal: 'SIGKILL', readBytes: false };
+  } finally { controller.abort(); await stopCli(); }
   phase = 'delete approved source and open the export offline';
   await rm(mocks, { recursive:true }); await assert.rejects(stat(mocks), { code:'ENOENT' });
   await rm(join(project,'supplies'), { recursive:true });

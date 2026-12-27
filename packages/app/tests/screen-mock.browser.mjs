@@ -76,7 +76,7 @@ async function capture(page, label) {
   await mkdir(output, { recursive: true });
   await page.screenshot({ path: join(output, `${label}.png`) });
 }
-async function open(browser, payload, { app = shipped, api } = {}) {
+async function open(browser, payload, { app = shipped, api, token } = {}) {
   const context = await browser.newContext({ viewport, acceptDownloads: true, offline: true, serviceWorkers: 'block' });
   await context.route('**/*', async (route) => {
     const url = new URL(route.request().url());
@@ -93,7 +93,7 @@ async function open(browser, payload, { app = shipped, api } = {}) {
   if (payload) await context.addInitScript((data) => { window.__EMVIZ_EXPORT__ = data; }, payload);
   const page = await context.newPage();
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto(origin);
+  await page.goto(token ? `${origin}/#token=${token}` : origin);
   await page.locator('.react-flow__node:has(.em-node-screen)').first().waitFor();
   return { page, context };
 }
@@ -212,20 +212,27 @@ test('choosing Session diff hides the same prepared Current image before the dif
   const browser = await chromium.launch({ args: ['--disable-background-networking'] });
   t.after(() => browser.close());
   const reply = gate();
+  const token = 'a55d1c25-7d54-4b11-8fd0-48b7ad33e8a9';
+  let stopped = false;
   const snapshot = {
-    sessionId: 'checkout-session', token: 'checkout-test-token', revision: 'cart-v2', displayedRevision: 'cart-v2',
+    sessionId: 'checkout-session', revision: 'cart-v2', displayedRevision: 'cart-v2',
     project, validation: { findings: [], errors: 0, warnings: 0 },
     currentNodeIds: Object.fromEntries(project.nodes.map(({ id }) => [id, id])),
     feedback: { status: 'idle', history: [], agent: { connected: true } },
     baseline: { kind: 'startup', label: 'Startup snapshot' }, stale: false
   };
   const { page, context } = await open(browser, undefined, {
-    app: await assets(bundle),
+    app: await assets(bundle), token,
     async api(route, url) {
+      if (url.pathname === '/api/feedback/stop' && route.request().headers()['x-emviz-token'] === token) {
+        stopped = true;
+        return route.fulfill({ json: { status: 'stopped' } });
+      }
       if (url.pathname === '/api/session') {
+        if (route.request().headers()['x-emviz-token'] !== token) return route.fulfill({ status: 403 });
         if (url.searchParams.get('view') === 'session') {
           await reply.promise;
-          return route.fulfill({ json: { ...snapshot, diff } });
+          return route.fulfill({ json: { ...snapshot, diff, feedback: { ...snapshot.feedback, status: stopped ? 'stopped' : 'idle' } } });
         }
         return route.fulfill({ json: { ...snapshot, mocks } });
       }
@@ -259,6 +266,9 @@ test('choosing Session diff hides the same prepared Current image before the dif
     assert.equal(Object.hasOwn(settled.payload, 'mocks'), false);
     assert.equal(settled.saved.includes(base64), false);
     await capture(page, 'screen-mock-diff-loaded');
+    await page.getByRole('tab', { name: 'Agent', exact: true }).click();
+    await page.getByRole('button', { name: 'Stop session', exact: true }).click();
+    await page.getByRole('button', { name: 'Resume session', exact: true }).waitFor({ timeout: 5000 });
     assert.deepEqual(attempts, []);
     assert.deepEqual(errors, []);
     const evidence = { current: { canvas: 1, details: 1 }, pending: { visibleMocks: 0, bundledMocks: 0 }, settled: { visibleMocks: 0, bundledMocks: 0 }, outboundAttempts: attempts.length };

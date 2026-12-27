@@ -374,7 +374,9 @@ npx emviz@0.21.0 serve "$PROJECT_DIR" --screen-mock-dir "$PROJECT_DIR/event-mode
 
 A YAML declaration is not permission to read a directory. Keep the full local
 viewer URL private: it contains the Session Token. Do not ask for the Token or
-copy it into chat or logs. In this mode the CLI does not run Consultation or
+copy it into chat or logs. Use a grant folder without `..` components. The
+comparison response does not return the launch Token. In this mode the CLI does
+not run Consultation or
 accept a remote host. Do not change an existing launch to this mode without
 permission.
 

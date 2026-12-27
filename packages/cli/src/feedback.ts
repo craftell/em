@@ -6,6 +6,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { loadEventModelProjectFromFiles, findProjectRoot, parseConfig, ModelSourceError, type EventModelProject, type ModelConfig } from "@emviz/parser";
 import { diffEventModelProjects, type GraphSidecar } from "@emviz/graph";
 import { validateEventModelProject } from "@emviz/validator";
+import { projectPrivateMockYaml } from "../screen-mock/screen-mock-projection.mjs";
 import { validToken } from "./network.js";
 import { optionalScreenMocks, type CurrentMockTable } from "@emviz/parser/screen-mock-view";
 export { trustedRequest, validToken } from "./network.js";
@@ -24,11 +25,10 @@ type Snapshot = {
   validation: ReturnType<typeof validateEventModelProject>;
 };
 
-type YamlProjection = (content: string) =>
-  { kind: "model"; modelText: string; privateReference?: string } | { kind: "blocked" };
+type SnapshotPolicy = { mockProjection?: "public" | "granted" };
 
-function projectModelFiles(files: Map<string, string>, projection?: YamlProjection) {
-  if (!projection) return;
+function projectModelFiles(files: Map<string, string>, policy: SnapshotPolicy) {
+  if (!policy.mockProjection) return;
   const modelFiles = new Map<string, string>();
   const privateMockReferences = new Map<string, string>();
   for (const [name, content] of files) {
@@ -36,8 +36,8 @@ function projectModelFiles(files: Map<string, string>, projection?: YamlProjecti
       modelFiles.set(name, content);
       continue;
     }
-    const projected = projection(content);
-    if (projected.kind === "blocked") throw new FeedbackError(422, "A model source could not be projected safely.");
+    const projected = projectPrivateMockYaml(content, policy.mockProjection === "granted");
+    if (projected.kind === "blocked") throw new ModelSourceError(name, "The model source could not be projected safely.", projected.position);
     modelFiles.set(name, projected.modelText);
     if (projected.privateReference) privateMockReferences.set(name, projected.privateReference);
   }
@@ -146,9 +146,10 @@ function parseFiles(root: string, files: Map<string, string>, config: ModelConfi
   })), { root });
 }
 
-export function readSnapshot(target: string, projection?: YamlProjection): Snapshot {
-  const root = projection ? target : findProjectRoot(target);
-  if (projection && fs.realpathSync(root) !== root) throw new FeedbackError(422, "The private project path is not canonical.");
+export function readSnapshot(target: string, policy: SnapshotPolicy = {}): Snapshot {
+  const pinned = policy.mockProjection === "granted";
+  const root = pinned ? target : findProjectRoot(target);
+  if (pinned && fs.realpathSync(root) !== root) throw new FeedbackError(422, "The private project path is not canonical.");
   const files = new Map<string, string>();
   let bytes = 0;
   const read = (source: string) => {
@@ -185,13 +186,13 @@ export function readSnapshot(target: string, projection?: YamlProjection): Snaps
   walk(config.paths.storiesDir, false, ".yaml");
   walk(config.paths.featuresDir, true, config.paths.sliceExtension);
   walk(config.paths.featuresDir, true, ".feature.yaml");
-  const preliminary = parseFiles(root, projectModelFiles(files, projection)?.modelFiles ?? files, config);
+  const preliminary = parseFiles(root, projectModelFiles(files, policy)?.modelFiles ?? files, config);
   for (const source of preliminary.stories.flatMap((story) => story.slices)) {
     const key = sourceKey(root, source);
     if (sourceExists(root, key)) read(key);
   }
   if (sourceExists(root, ".event-modeling/graph.json")) read(".event-modeling/graph.json");
-  const projected = projectModelFiles(files, projection);
+  const projected = projectModelFiles(files, policy);
   const project = parseFiles(root, projected?.modelFiles ?? files, config);
   const sidecarText = files.get(".event-modeling/graph.json");
   const graphSidecar = sidecarText === undefined ? undefined : JSON.parse(sidecarText) as GraphSidecar;
@@ -211,7 +212,7 @@ export function readSnapshot(target: string, projection?: YamlProjection): Snaps
   return { project, revision: hash.digest("hex"), files, ...projected, graphSidecar, validation };
 }
 
-function gitBaseline(snapshot: Snapshot, projection?: YamlProjection): { project: EventModelProject; label: string; kind: "git" | "startup" } {
+function gitBaseline(snapshot: Snapshot, policy: SnapshotPolicy): { project: EventModelProject; label: string; kind: "git" | "startup" } {
   const root = snapshot.project.root;
   try {
     const git = (args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8", maxBuffer: 8 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
@@ -244,11 +245,11 @@ function gitBaseline(snapshot: Snapshot, projection?: YamlProjection): { project
       const isSlice = !ignored && (config.paths.featuresDir === "" || key.startsWith(config.paths.featuresDir + "/")) && (key.endsWith(config.paths.sliceExtension) || key.endsWith(".feature.yaml"));
       if (isStory || isSlice) read(key);
     }
-    const preliminary = parseFiles(root, projectModelFiles(files, projection)?.modelFiles ?? files, config);
+    const preliminary = parseFiles(root, projectModelFiles(files, policy)?.modelFiles ?? files, config);
     for (const source of preliminary.stories.flatMap((story) => story.slices)) read(source);
-    return { project: parseFiles(root, projectModelFiles(files, projection)?.modelFiles ?? files, config), label: commit, kind: "git" };
+    return { project: parseFiles(root, projectModelFiles(files, policy)?.modelFiles ?? files, config), label: commit, kind: "git" };
   } catch (error) {
-    const label = projection ? "Startup snapshot (Git baseline unavailable)" :
+    const label = policy.mockProjection ? "Startup snapshot (Git baseline unavailable)" :
       "Startup snapshot (Git baseline unavailable: " + (error instanceof Error ? error.message.split("\n")[0] : "unknown error") + ")";
     return { project: structuredClone(snapshot.project), label, kind: "startup" };
   }
@@ -342,14 +343,14 @@ export class FeedbackSession {
   private polling = false;
   private generation = 0;
 
-  constructor(private target: string, private projection?: YamlProjection) {
-    if (projection) {
+  constructor(private target: string, private policy: SnapshotPolicy = {}) {
+    if (policy.mockProjection === "granted") {
       this.privateProjectIdentity = privateDirectoryIdentity(target);
       // Keep the Viewer namespace stable across restarts without putting a host path into the model.
       this.privateProjectKey = "private-project:" + createHash("sha256").update(this.privateProjectIdentity).digest("hex");
     }
-    this.current = readSnapshot(target, projection);
-    this.baseline = gitBaseline(this.current, projection);
+    this.current = readSnapshot(target, policy);
+    this.baseline = gitBaseline(this.current, policy);
   }
 
   publicProject<T extends EventModelProject>(project: T): T {
@@ -365,11 +366,11 @@ export class FeedbackSession {
       if (this.privateProjectIdentity !== undefined && privateDirectoryIdentity(this.target) !== this.privateProjectIdentity) {
         throw new FeedbackError(422, "The private project directory changed.");
       }
-      this.current = readSnapshot(this.target, this.projection);
+      this.current = readSnapshot(this.target, this.policy);
       this.error = undefined;
       return this.current;
     } catch (error) {
-      this.error = this.projection ? { message: "The model could not be projected safely." } : {
+      this.error = this.policy.mockProjection === "granted" ? { message: "The model could not be projected safely." } : {
         message: error instanceof Error ? error.message : String(error),
         source: error instanceof ModelSourceError ? { path: error.sourcePath, line: error.line, column: error.column } : undefined
       };
@@ -403,7 +404,9 @@ export class FeedbackSession {
       return id === undefined || diff?.nodeStatus[node.id] === "removed" ? [] : [[node.id, id]];
     }));
     return {
-      sessionId: this.id, token: this.token, revision: this.current.revision, displayedRevision: displayed.revision, currentNodeIds,
+      sessionId: this.id,
+      ...(this.policy.mockProjection === "granted" && view !== "current" ? {} : { token: this.token }),
+      revision: this.current.revision, displayedRevision: displayed.revision, currentNodeIds,
       project: { ...project, graphSidecar: displayed.graphSidecar },
       validation: displayed.validation, diff,
       baseline: { kind: this.baseline.kind, label: this.baseline.label },

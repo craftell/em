@@ -119,8 +119,8 @@ async function boot({ mock = true, selected = project, argv = [mock ? '--interna
   new Function('require', 'module', 'exports', 'process', 'console', await bundle)(
     memoryRequire, module, module.exports, proc, console);
   const { receipt, error } = await ready;
-  const request = (url, { token = receipt?.token, host = '127.0.0.1:5173', method = 'GET' } = {}) => new Promise(resolve => {
-    const req = Object.assign(Readable.from([Buffer.from('{}')]), {
+  const request = (url, { token = receipt?.token, host = '127.0.0.1:5173', method = 'GET', body = {} } = {}) => new Promise(resolve => {
+    const req = Object.assign(Readable.from([Buffer.from(JSON.stringify(body))]), {
       method, url, headers: { host, ...(token == null ? {} : { 'x-emviz-token': token }), 'content-type': 'application/json' },
     });
     const res = new EventEmitter();
@@ -162,6 +162,7 @@ test('packaged CLI serve starts the projected Current with the launcher grant', 
       assert.equal(text.includes(image), false);
       assert.equal(text.includes(project), false);
       assert.equal(JSON.parse(text).mocks, undefined);
+      assert.equal(text.includes(receipt.token), false);
     }
     assert.equal((await request('/api/session?view=current', { host: 'invalid.example' })).status, 403);
     assert.deepEqual(steps.filter(([step]) => step === 'read'), []);
@@ -329,6 +330,61 @@ test('normal serve still discovers a parent project from a subdirectory', { time
   } finally {
     assert.equal(JSON.parse((await cli.request('/api/feedback/close', { method: 'POST' })).text).status, 'closed');
   }
+});
+
+// DOTF-353: a model declaration does not grant access, even on ordinary serve or its Agent routes.
+test('ordinary serve withholds absolute Mock locators without changing feedback auth or the editing root', { timeout: 5000 }, async () => {
+  const cli = await boot({ mock: false });
+  assert.equal(cli.error, undefined);
+  const post = (action, body, token) => cli.request(`/api/feedback/${action}`, { method: 'POST', body, token });
+  const read = async (route, token = null) => {
+    const { status, text } = await cli.request(route, { token });
+    assert.equal(status, 200, route);
+    assert.ok(!text.includes(image), route);
+    return JSON.parse(text);
+  };
+  try {
+    const startup = await read('/api/session?view=current');
+    const cart = startup.project.nodes.find(node => node.label === 'Cart' && node.type === 'screen');
+    assert.equal(startup.token, cli.receipt.token);
+    assert.ok(startup.validation.findings.some(finding => finding.check === 'L12'));
+    assert.equal(startup.mocks, undefined);
+    assert.equal((await post('request', {}, null)).status, 403);
+    const item = { id: 'cart-item', nodeId: cart.id, revision: startup.revision, reference: `em://checkout/${cart.id}`, message: 'Check the cart wording.' };
+    assert.equal((await post('request', { clientRequestId: 'cart-review', ...item })).status, 200);
+    const single = await read('/api/feedback/poll?agent=checkout-review', startup.token);
+    assert.equal(single.status, 'request');
+    assert.equal(single.request.projectRoot, project);
+    assert.match(single.request.yaml, /name: Cart/);
+    assert.equal(JSON.parse(single.request.context).node.label, 'Cart');
+    cli.updateCart('Shopping cart');
+    assert.equal((await post('reply', { id: single.request.id, agent: 'checkout-review', reply: 'Updated the cart wording.' })).status, 200);
+    for (const view of ['session', 'turn']) {
+      const comparison = await read(`/api/session?view=${view}`);
+      assert.ok(comparison.diff);
+      assert.equal(comparison.mocks, undefined);
+      assert.equal(comparison.token, startup.token);
+      assert.ok(Object.values(comparison.diff.previousNodes).some(node => node.label === 'Cart'));
+    }
+    const after = await read('/api/session?view=current');
+    const updated = after.project.nodes.find(node => node.label === 'Shopping cart');
+    assert.ok((await read('/api/model')).nodes.some(node => node.label === updated.label));
+    assert.equal((await post('batch', { clientBatchId: 'checkout-batch', items: [
+      { ...item, revision: after.revision, nodeId: updated.id, reference: `em://checkout/${updated.id}` },
+    ] })).status, 200);
+    const batch = await read('/api/feedback/poll?agent=checkout-review', startup.token);
+    assert.equal(batch.request.projectRoot, project);
+    assert.match(batch.request.items[0].yaml, /name: Shopping cart/);
+    assert.equal(JSON.parse(batch.request.items[0].context).node.label, 'Shopping cart');
+    assert.deepEqual(cli.steps.filter(([step]) => ['pin','read','verify'].includes(step)), []);
+  } finally { assert.equal(JSON.parse((await post('close', {})).text).status, 'closed'); }
+});
+
+test('an ambiguous operator folder is rejected before authorizing a directory', { timeout: 5000 }, async () => {
+  const cli = await boot({ argv: ['serve', project, '--screen-mock-dir', '/work/Design/Linked archive/../Checkout mocks'] });
+  assert.equal(cli.receipt, undefined);
+  assert.match(cli.error, /must not contain parent components/);
+  assert.deepEqual(cli.steps, []);
 });
 
 test('standard CLI help does not activate an inherited marker without the launcher command', { timeout: 5000 }, async () => {

@@ -1,4 +1,4 @@
-import { isCollection, isMap, isScalar, parseDocument, stringify } from 'yaml';
+import { isCollection, isMap, isScalar, LineCounter, parseDocument, stringify } from 'yaml';
 import { isLinuxAbsoluteMock } from './screen-mock-scope.mjs';
 
 const isProtectedLocator = text => /^\s*(?:[/\\]|[A-Za-z][A-Za-z\d+.-]*:)/u.test(text);
@@ -84,10 +84,12 @@ function matchLocators(locators) {
   };
 }
 
-export function projectPrivateMockYaml(text) {
+export function projectPrivateMockYaml(text, allowAbsolute = true) {
   try {
-    const document = parseDocument(text, { prettyErrors: false });
-    if (document.errors.length || document.warnings.length) return { kind: 'blocked', reason: 'invalid-yaml' };
+    const lines = new LineCounter();
+    const document = parseDocument(text, { prettyErrors: false, lineCounter: lines });
+    const issue = document.errors[0] ?? document.warnings[0];
+    if (issue) return { kind: 'blocked', reason: 'invalid-yaml', position: lines.linePos(issue.pos[0]) };
     const model = document.toJS();
     const screen = model?.screen;
     if (!screen || !Object.hasOwn(screen, 'mock')) return { kind: 'model', modelText: text };
@@ -95,7 +97,7 @@ export function projectPrivateMockYaml(text) {
     if (typeof reference === 'string' && !isProtectedLocator(reference)) {
       return { kind: 'model', modelText: text };
     }
-    const absolute = screen.type !== 'system' && isLinuxAbsoluteMock(reference);
+    const absolute = allowAbsolute && screen.type !== 'system' && isLinuxAbsoluteMock(reference);
     const { mock: _locator, ...visibleScreen } = screen;
     const visible = { ...model, screen: absolute ? visibleScreen : { ...visibleScreen, mock: null } };
     const locators = new Set();
@@ -103,6 +105,7 @@ export function projectPrivateMockYaml(text) {
       if (isProtectedLocator(value)) locators.add(value);
       return false;
     });
+    if (!allowAbsolute && !locators.size) return { kind: 'model', modelText: text };
     if (locators.size) {
       const authoredScreen = document.get('screen', true);
       const authoredMock = isMap(authoredScreen) && authoredScreen.get('mock', true);

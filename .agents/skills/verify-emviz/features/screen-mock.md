@@ -29,7 +29,10 @@ The script creates images and a baseline commit only inside the temporary
 Checkout. It opens the Viewer, checks the Current table and Viewer using three
 formats, selects an occurrence Timeline, checks unreadable references, exports
 Current and both Session/Turn comparisons, and opens the existing Git-ref
-comparison. It also disables the helper in the extracted package to see the
+comparison. It pauses a real Current response in Chromium before changing views
+and traces a separate cancellation while the native reader holds a lookup. The
+trace covers scoped name lookup, reopening by descriptor and file reads. Check
+one read-open per approved name and no reads through alternate paths or Diff. It also disables the helper in the extracted package to see the
 reason without requesting image bytes. After shutting down the CLI and removing
 the source images, it checks the saved HTML in an offline Chromium context.
 Keep the screenshots and redacted observation JSON. Remove the entire scratch

@@ -18,6 +18,10 @@ export function parseScreenMockServe(args: string[], host: string) {
   if (rest.length > 1 || folder === undefined || !folder || folder.startsWith("-") || rest[0]?.startsWith("-")) {
     throw new Error("Usage: emviz serve [project-dir] --screen-mock-dir <directory>");
   }
+  // Resolve only after rejecting components that could hide a symlink from the kernel's lookup.
+  if (folder.split(/[\\/]/u).includes("..") || /[\u0000-\u001f\u007f]/u.test(folder)) {
+    throw new Error("--screen-mock-dir must not contain parent components or control characters.");
+  }
   if (host !== "127.0.0.1") throw new Error("Screen Mock reading requires --host 127.0.0.1.");
   return { project: path.resolve(rest[0] ?? "."), directory: path.resolve(folder) };
 }

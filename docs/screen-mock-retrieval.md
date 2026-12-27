@@ -7,7 +7,8 @@ and one operator-selected folder. A declaration alone gives no file permission.
 
 A user screen can declare one `mock` path. Relative names resolve from
 `paths.event_model_dir/mocks/`; absolute Linux paths are supported only in this
-explicit CLI mode. Both must resolve inside the approved folder. The CLI reads
+explicit CLI mode. Both must resolve inside the approved folder. Use a grant folder without `..`
+components; the CLI refuses those before selecting a directory. The CLI reads
 PNG, JPEG and static SVG from regular files, up to 2 MiB per image and 8 MiB of
 unique encoded bytes. Duplicate references to one approved name share a copy.
 An omitted declaration needs no frame. An invalid declaration reports L12.
@@ -48,7 +49,9 @@ once without host absolute mock paths, credentials, or retrieval instructions.
 Only a fresh, token-authorized Current response can prepare a table. A late or
 cancelled result does not update the viewer or an export. Session, Turn, and
 Git-ref Diff neither acquire nor display images, and they do not embed them.
-Their source and model responses omit protected Mock locators. Consultations,
+Source and model responses omit protected Mock locators even when `serve` runs
+without the flag. In image mode, comparison responses do not return the launch
+token; the Viewer still sends it from the startup URL. Consultations,
 remote startup, detached `open`, browser import, and HTTPS acquisition are not
 part of this read mode. Existing unflagged startup keeps its behavior.
 

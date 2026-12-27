@@ -1,13 +1,12 @@
 import { preparePrivateCurrentMocks } from './screen-mock-current.mjs';
 import { createImageVerifier } from './screen-mock-image.mjs';
-import { projectPrivateMockYaml } from './screen-mock-projection.mjs';
 import { takeLinuxMockDirectory } from './screen-mock-reader.mjs';
 
 export async function createScreenMockFeedback(FeedbackSession, approval, tools = {}, { verifyImage, ...readerOptions } = {}) {
   const reader = approval.unavailable ? undefined : takeLinuxMockDirectory(approval, readerOptions);
   if (!reader && !approval.unavailable) throw new Error("The Screen Mock directory grant could not be used.");
   try {
-    const session = new FeedbackSession(approval.projectRoot, projectPrivateMockYaml);
+    const session = new FeedbackSession(approval.projectRoot, { mockProjection: "granted" });
     const verify = verifyImage ?? createImageVerifier(tools);
     const lifetime = new AbortController();
     const pending = new Set();
