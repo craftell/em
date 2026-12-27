@@ -177,14 +177,13 @@ function ActorChips({ node }: { node: ProjectNode }) {
 function ChipNode({ nodeData, chip }: { nodeData: CustomNodeData; chip: Chip }) {
   const toggleStory = React.useContext(StoryActions);
   const node = nodeData.projectNode;
-  const storyId = chip.kind === "more" ? chip.storyId : undefined;
   return (
     <div className={`em-chip em-chip-${chip.kind} ${nodeData.selected ? "selected" : ""} ${nodeData.connected ? "connected" : ""}`}>
       <NodeHandles />
       {chip.kind === "actors" ? <span className="em-chip-label">
         {chip.actors.length === 0 ? "Unassigned actor" : chip.actors.map((actor) => <span key={actor.id} data-actor-id={actor.id}><i className="actor-swatch" aria-hidden="true" style={{ backgroundColor: actor.color }} /> {actor.name} </span>)}
-      </span> : chip.kind === "more" && storyId ? <button type="button" className="nodrag nopan" title="Open this Story" onClick={(event) => { event.stopPropagation(); toggleStory(storyId); }}>+{chip.count} more events</button>
-        : <span className="em-chip-label" title={chip.kind === "more" ? undefined : node.label}>{chip.kind === "more" ? `+${chip.count} more events` : node.label}</span>}
+      </span> : chip.kind === "more" ? <button type="button" className="nodrag nopan" title="Open this Story" onClick={(event) => { event.stopPropagation(); toggleStory(chip.storyId); }}>+{chip.count} more events</button>
+        : <span className="em-chip-label" title={node.label}>{node.label}</span>}
     </div>
   );
 }

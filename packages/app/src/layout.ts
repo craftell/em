@@ -409,7 +409,7 @@ export function toFlow(
   for (const event of layoutProject.nodes.filter((node) => node.type === "event" && !placed.has(node.id))) {
     const producerEdge = layoutProject.edges.find((edge) => edge.kind === "command-event" && edge.target === event.id);
     const producer = producerEdge ? layoutNodesById.get(producerEdge.source) : undefined;
-    if ((timeline || actorFiltered || laneView === "off") && !producer) {
+    if ((timeline || actorFiltered || laneView === "off" || overview) && !producer) {
       addCell([event], STORY_X - NODE_WIDTH - SLICE_GAP_X, "boundary");
       continue;
     }
@@ -420,20 +420,18 @@ export function toFlow(
   const chipByNode = new Map<string, Chip>();
   const chipOwner = new Map<string, string>();
   if (summarized.size > 0) {
-    const storyOf = (node: ProjectNode) => membership.stableStoryByNode.get(node.id);
-    // With every Story collapsed, an Event no Story produces is a chip too, so no full card is left among them.
-    const chipped = layoutProject.nodes.filter((node) => baseVisibleIds.has(node.id) && (node.type === "event" || node.type === "screen") &&
-      (storyOf(node) ? summarized.has(storyOf(node)!) : overview && node.type === "event"));
+    const storyOf = (node: ProjectNode) => membership.stableStoryByNode.get(node.id) ?? "";
+    const chipped = layoutProject.nodes.filter((node) => baseVisibleIds.has(node.id) && (node.type === "event" || node.type === "screen") && summarized.has(storyOf(node)));
     const laneOf = laneResolver(project, "expanded", overview);
     const cellById = new Map(cells.flatMap((cell) => cell.ids.map((id) => [id, cell] as const)));
     const chips = chipCards(chipped, storyOf, (node) => laneOf(node).id, selectedViewId).map(({ ids, chip }): LayoutCell => {
       const [first] = ids;
       const cell = cellById.get(first)!;
-      const story = storyLayouts.get(membership.stableStoryByNode.get(first) ?? "");
+      const story = storyLayouts.get(storyOf(cell.node))!;
       chipByNode.set(first, chip);
       for (const id of ids) chipOwner.set(id, first);
       // The Story container starts 20 left of its layout position.
-      const x = story ? story.x - 20 + (story.width - CHIP_WIDTH) / 2 : STORY_X - CHIP_WIDTH - SLICE_GAP_X;
+      const x = story.x - 20 + (story.width - CHIP_WIDTH) / 2;
       return { ids, chip, node: cell.node, sliceKey: cell.sliceKey, origin: cell.origin, x, width: CHIP_WIDTH, height: CHIP_HEIGHT, hidden: false };
     });
     cells.splice(0, cells.length, ...cells.filter((cell) => !cell.ids.some((id) => chipOwner.has(id))), ...chips);
@@ -553,10 +551,14 @@ export function toFlow(
     const storyId = membership.stableStoryByNode.get(id);
     return storyId && summarized.has(storyId) ? storyId : undefined;
   };
-  const flows = options.edgeVisibility === "intra-slice" ? [] : eventFlows(layoutProject.edges)
-    .filter(([from, to]) => chipOwner.has(from) && chipOwner.has(to) && chipOwner.get(from) !== chipOwner.get(to));
+  // With every Story collapsed, the lines also reach the Events outside a Story, which keep their cards.
+  const flowEnd = (id: string): string | undefined => chipOwner.get(id) ?? (overview && baseVisibleIds.has(id) ? id : undefined);
+  const flows = new Map((options.edgeVisibility === "intra-slice" ? [] : eventFlows(layoutProject.edges)).flatMap(([from, to]) => {
+    const [source, target] = [flowEnd(from), flowEnd(to)];
+    return source && target && source !== target ? [[JSON.stringify([source, target]), { source, target }] as const] : [];
+  }));
   // A line into a Story's Event already says that Story reads it, so the read itself is not drawn twice.
-  const flowedInto = new Set(flows.map(([from, to]) => JSON.stringify([chipOwner.get(from), summaryOf(to)])));
+  const flowedInto = new Set([...flows.values()].flatMap(({ source, target }) => summaryOf(target) ? [JSON.stringify([source, summaryOf(target)])] : []));
   const visibleEdges = project.edges
     .filter((edge) => visibleEdgeKinds.has(edge.kind))
     .filter((edge) => visibleDomainEdge(edge, options.edgeVisibility ?? "auto", selected, membership))
@@ -616,14 +618,14 @@ export function toFlow(
     };
   });
 
-  const flowPairs = new Map(flows.map(([from, to]) => [JSON.stringify([chipOwner.get(from), chipOwner.get(to)]), [from, to] as const]));
-  for (const [key, [from, to]] of flowPairs) {
-    const [source, target] = [chipOwner.get(from)!, chipOwner.get(to)!];
+  for (const [key, { source, target }] of flows) {
     const a = rects.get(source)!, b = rects.get(target)!;
-    const sameColumn = a.x === b.x;
-    // Within one Story the line bows out beside the chips, so it never runs behind one.
-    const [sourceSide, targetSide] = sameColumn ? ["left", "left"] : b.x > a.x ? ["right", "left"] : ["left", "right"];
-    const active = Boolean(selectedViewId && (chipOwner.get(selectedViewId) === source || chipOwner.get(selectedViewId) === target));
+    const rightward = b.x + b.width / 2 > a.x + a.width / 2;
+    const beside = a.x + a.width <= b.x || b.x + b.width <= a.x;
+    // When one end stands above the other, the line bows out beside them, so it never runs behind either.
+    const sourceSide = rightward ? "right" : "left";
+    const targetSide = !beside ? sourceSide : rightward ? "left" : "right";
+    const active = Boolean(selectedViewId && [source, target].includes(flowEnd(selectedViewId) ?? ""));
     edges.push({
       id: "flow:" + key, source, target, type: "eventModelEdge", sourceHandle: `${sourceSide}-source`, targetHandle: `${targetSide}-target`,
       data: { kind: "event-flow", route: "event-read", active },

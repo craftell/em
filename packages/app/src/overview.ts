@@ -16,14 +16,14 @@ export const MAX_CHIPS = 4;
 export type Chip =
   | { readonly kind: "event" }
   | { readonly kind: "actors"; readonly actors: readonly ActorDefinition[] }
-  | { readonly kind: "more"; readonly count: number; readonly storyId?: string };
+  | { readonly kind: "more"; readonly count: number; readonly storyId: string };
 
 /** One drawn chip. Like a GWT summary card, its first node draws it and the other nodes stay hidden. */
 export type ChipCard = { readonly ids: readonly [string, ...string[]]; readonly chip: Chip };
 
 export function chipCards(
   nodes: readonly ProjectNode[],
-  storyOf: (node: ProjectNode) => string | undefined,
+  storyOf: (node: ProjectNode) => string,
   laneOf: (node: ProjectNode) => string,
   selectedId?: string
 ): ChipCard[] {
@@ -32,7 +32,7 @@ export function chipCards(
   for (const node of nodes) {
     if (node.type !== "event" && node.type !== "screen") continue;
     const groups = node.type === "event" ? events : users;
-    const key = JSON.stringify([storyOf(node) ?? null, node.type === "event" ? laneOf(node) : [...new Set(node.actors)].sort()]);
+    const key = JSON.stringify([storyOf(node), node.type === "event" ? laneOf(node) : [...new Set(node.actors)].sort()]);
     const group = groups.get(key);
     if (group) group.push(node);
     else groups.set(key, [node]);
