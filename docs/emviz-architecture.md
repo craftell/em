@@ -263,6 +263,8 @@ Each story is a horizontal lane. Slices in a story are arranged left to right us
 
 As of 0.25.1, Slices that no Story lists form one row below the Stories. With lanes on, each of them has its own lanes there instead. In a diff, a deleted Slice stays in its Story, after the Slices the Story still lists.
 
+As of 0.25.2, Events that no Command produces form a column left of the Stories in the layout without lanes, as they already did in a Timeline and under an Actor filter. The column leaves room for the measured height of each card. With lanes on, All stories keeps these Events in their Event lane.
+
 Unrelated stories do not need strict left-to-right semantic alignment with each other.
 
 Inside each slice, use this visual order:
