@@ -1,0 +1,44 @@
+// The viewer runs this module in the browser too, so it cannot use node:path.
+import { parseYamlSource } from "./yamlSource.js";
+import type { ModelConfig } from "./types.js";
+
+type RawConfig = {
+  language?: string;
+  paths?: {
+    event_model_dir?: string;
+    features_dir?: string;
+    slice_extension?: string;
+    events_file?: string;
+    actors_file?: string;
+    stories_dir?: string;
+  };
+};
+
+/** Keeps a leading slash, so that an absolute path never matches a file of an imported folder. */
+export function normalizePath(filePath: string): string {
+  const parts: string[] = [];
+  for (const part of filePath.split("/")) {
+    if (!part || part === ".") continue;
+    if (part === ".." && parts.length > 0 && parts.at(-1) !== "..") parts.pop();
+    else parts.push(part);
+  }
+  return (filePath.startsWith("/") ? "/" : "") + parts.join("/");
+}
+
+export function parseConfig(content: string): ModelConfig & { paths: { actorsFile: string } } {
+  const raw = parseYamlSource(".event-modeling/config.yaml", content) as RawConfig | null;
+  const eventModelDir = raw?.paths?.event_model_dir ?? "event-model";
+  const inModelDir = (name: string) => normalizePath([eventModelDir, name].filter(Boolean).join("/"));
+
+  return {
+    language: raw?.language,
+    paths: {
+      eventModelDir,
+      featuresDir: raw?.paths?.features_dir ?? "src/features",
+      sliceExtension: raw?.paths?.slice_extension ?? ".slice.yaml",
+      eventsFile: raw?.paths?.events_file ?? inModelDir("events.yaml"),
+      actorsFile: normalizePath(raw?.paths?.actors_file ?? inModelDir("actors.yaml")),
+      storiesDir: raw?.paths?.stories_dir ?? inModelDir("stories")
+    }
+  };
+}

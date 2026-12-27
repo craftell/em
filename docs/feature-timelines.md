@@ -5,8 +5,9 @@ Slice files keep commands, events, queries, and screens separate.
 
 ## File structure
 
-emviz discovers `**/*.feature.yaml` under `paths.features_dir`.
-For example, place this file at
+emviz discovers `**/*.feature.yaml` under `paths.features_dir`. The default is
+`src/features`. The examples on this page use a project that sets
+`paths.features_dir: event-model/features`. In such a project, place this file at
 `event-model/features/customer-onboarding/customer-onboarding.feature.yaml`:
 
 ```yaml

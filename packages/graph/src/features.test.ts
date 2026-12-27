@@ -5,7 +5,7 @@ import { buildGraphSidecar, diffEventModelProjects, resolveSidecarNode } from ".
 function project(after: string[] = []) {
   return loadEventModelProjectFromFiles([
     { path: "event-model/events.yaml", content: "events: {}" },
-    { path: "event-model/features/account.feature.yaml", content: JSON.stringify({
+    { path: "src/features/account.feature.yaml", content: JSON.stringify({
       kind: "feature", id: "account", schema_version: 1, name: "Account",
       stories: [{ id: "a", name: "Story", slices: [] }, { id: "b", name: "Story", slices: [] }],
       timelines: [{ id: "main", name: "Main", steps: [{ id: "a", story: "a" }, { id: "b", story: "b", after }] }]
@@ -20,7 +20,7 @@ describe("feature timeline diff and sidecar", () => {
     const stories = Object.values(sidecar.nodes).filter((node) => node.type === "story");
     expect(stories).toHaveLength(2);
     for (const story of stories) expect(resolveSidecarNode(model, story)).toHaveLength(1);
-    expect(sidecar.sources.features).toEqual(["event-model/features/**/*.feature.yaml"]);
+    expect(sidecar.sources.features).toEqual(["src/features/**/*.feature.yaml"]);
   });
 
   it("retains timeline-only edits and their previous version without inventing edges", () => {

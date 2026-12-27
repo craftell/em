@@ -37,6 +37,11 @@ For browser-only inspection in Chromium, start `emviz` without a project
 argument. Choose **Import folder** and select the project root that contains
 the model and, if present, `.event-modeling/config.yaml`. Starting with emviz
 0.11.1, the viewer resolves configured and default model paths from that root.
+From 0.24.1, **Import folder** applies the same defaults as the CLI. Without
+`paths.features_dir` it reads Slices and Feature files from `src/features`. In
+0.24.0 and earlier it read `event-model/features` instead and showed no error.
+If the model is in `event-model/features`, set
+`paths.features_dir: event-model/features`.
 Manual import remains read-only. Use **Open or resume** when the user needs
 feedback.
 

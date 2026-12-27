@@ -156,7 +156,7 @@ operating system and without a flag. Other browsers show a reason. See the
    npx emviz
    ```
 
-   Opens the browser app for read-only inspection. In Chromium, choose **Import folder** and select the project root, not the `event-model` subfolder. The viewer resolves `.event-modeling/config.yaml` and the model paths from the selected root.
+   Opens the browser app for read-only inspection. In Chromium, choose **Import folder** and select the project root, not the `event-model` subfolder. The viewer resolves `.event-modeling/config.yaml` and the model paths from the selected root. From emviz 0.24.1, it finds the same Slices as `npx emviz .`, including those in `src/features` when the configuration has no `paths.features_dir`.
 
    **Import files** opens a model whose files are together in one folder, such as a download. Choose all of them at once, including the Event Registry (`events.yaml`). From emviz 0.22.1, the viewer tells what each file is from its contents. It stops and names the file when it cannot tell. It does not show Screen Mocks.
 
