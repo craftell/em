@@ -91,15 +91,29 @@ const known = new Map();
 const names = ['Cart', 'Payment', 'Receipt', 'Delivery', 'Missing', 'Damaged', 'Oversize', 'Shortcut', 'Outside', 'Unspecified', 'Invalid', 'Remote', 'Risky', 'Processor'];
 const files = ['cart.jpg', 'payment.png', 'receipt.svg', join(mocks, 'cart.jpg'), 'missing.png', 'damaged.png', 'oversize.png', 'shortcut.png', join(project, 'supplies/outside.png'), undefined, ['cart.jpg'], 'https://image.invalid/mock.svg', 'risky.svg', 'cart.jpg'];
 const imageNames = /(?:["<\/])(?:cart\.jpg|payment\.png|receipt\.svg|damaged\.png|oversize\.png|missing\.png|shortcut\.png|outside\.png|risky\.svg)[">]/;
-function imageOperations(text) {
+function traceLines(text) {
   const interrupted = new Map();
-  return text.split('\n').flatMap(line => {
+  return text.trimEnd().split('\n').flatMap(line => {
     const incomplete = /^(\d+)\s+(.*?) <unfinished \.\.\.>$/.exec(line);
     if (incomplete) { interrupted.set(incomplete[1], incomplete[2]); return []; }
     const resumed = /^(\d+)\s+<\.\.\. \w+ resumed>(.*)$/.exec(line);
-    const complete = resumed ? (interrupted.get(resumed[1]) ?? '') + resumed[2] : line;
-    return /\b(?:open|openat|openat2|creat|read|pread64|readv)\(/.test(complete) && imageNames.test(complete) ? [complete] : [];
+    if (!resumed) return [line];
+    const call = interrupted.get(resumed[1]);
+    interrupted.delete(resumed[1]);
+    return call ? [`${resumed[1]} ${call}${resumed[2]}`] : [];
   });
+}
+const openCall = /\b(?:open|openat|openat2|creat)\(/;
+const readCall = /\b(?:read|pread64|readv)\(/;
+const contentOpen = /\bopenat\(\d+<\/proc\/(?:self|\d+)\/fd>, "\d+", O_RDONLY/;
+function imageOperations(text) {
+  return traceLines(text).filter(line => (openCall.test(line) || readCall.test(line)) && imageNames.test(line));
+}
+function scopedLookup(line) {
+  const call = /^(\d+)\s+openat2\(3<([^>]+)>, "([^"]+)", \{flags=([^,]+), resolve=([^}]+)\},/.exec(line);
+  if (!call || call[2] !== mocks || !call[4].split('|').includes('O_PATH')) return;
+  if (!['RESOLVE_BENEATH', 'RESOLVE_NO_SYMLINKS', 'RESOLVE_NO_XDEV'].every(flag => call[5].split('|').includes(flag))) return;
+  return { pid: call[1], file: call[3] };
 }
 async function observeTrace(name, predicate, signal) {
   for (;;) {
@@ -112,7 +126,14 @@ async function observeTrace(name, predicate, signal) {
 function deferred() {
   let release;
   const ready = new Promise(resolve => { release = resolve; });
-  return { ready, release };
+  return { ready, release, async wait(label, ms) {
+    let timer;
+    try {
+      return await Promise.race([ready, new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`Timed out waiting for ${label}.`)), ms);
+      })]);
+    } finally { clearTimeout(timer); }
+  } };
 }
 
 const problems = {
@@ -260,20 +281,22 @@ try {
   const trace = () => readFile(join(scratch,'native.trace'), 'utf8');
   const before = imageOperations(await trace());
   const attempts = before.filter(line => /openat2\(/.test(line));
-  assert.equal(attempts.length, 8, 'the first Current resolves each in-scope name exactly once');
+  assert.deepEqual(attempts.map(line => scopedLookup(line)?.file ?? 'unscoped lookup').sort(),
+    ['cart.jpg','damaged.png','missing.png','oversize.png','payment.png','receipt.svg','risky.svg','shortcut.png'],
+    'the first Current resolves each in-scope name exactly once using the granted descriptor and all resolution flags');
   for (const file of ['cart.jpg','payment.png','receipt.svg','damaged.png','oversize.png','risky.svg']) {
-    const contentOpens = before.filter(line => /(?:open|openat)\(/.test(line) && line.includes('O_RDONLY') && line.includes(`/mocks/${file}>`));
+    const contentOpens = before.filter(line => contentOpen.test(line) && line.includes(`/mocks/${file}>`));
     assert.equal(contentOpens.length, 1, `${file}: one opened content descriptor`);
-    assert.match(contentOpens[0], /openat\(\d+<\/proc\/(?:self|\d+)\/fd>, "\d+", O_RDONLY/);
-    assert.ok(before.some(line => /(?:read|pread64|readv)\(/.test(line) && line.includes(`/mocks/${file}>`)));
+    assert.ok(before.some(line => readCall.test(line) && line.includes(`/mocks/${file}>`) && / = [1-9]\d*$/.test(line)),
+      `${file}: bytes read from the opened file`);
   }
-  for (const line of before.filter(line => /\b(?:open|openat|openat2|creat)\(/.test(line))) {
-    assert.ok(/openat2\(.*O_PATH|openat\(\d+<\/proc\/(?:self|\d+)\/fd>, "\d+", O_RDONLY/.test(line), 'image opens must stay on the scoped descriptor path');
+  for (const line of before.filter(line => openCall.test(line))) {
+    assert.ok(scopedLookup(line) || contentOpen.test(line), 'image opens must stay on the scoped descriptor path');
   }
   assert.ok(!before.some(line => line.includes('outside.png')));
   assert.ok(before.some(line => line.includes('shortcut.png') && / = -1 ELOOP /.test(line)));
   assert.ok(before.some(line => line.includes('missing.png') && / = -1 ENOENT /.test(line)));
-  assert.ok(!before.some(line => /(?:read|pread64|readv)\(/.test(line) && /(?:shortcut|missing)\.png/.test(line)));
+  assert.ok(!before.some(line => !scopedLookup(line) && /(?:shortcut|missing)\.png/.test(line)));
   const cartId = Object.keys(table.bindings).find(id => currentModel.project.nodes.some(node => node.id === id && node.label === 'Cart'));
   assert.ok(cartId);
   const request = await fetch(origin + '/api/feedback/request', {
@@ -377,12 +400,24 @@ try {
   observations.timelineOccurrences = sources.length;
   await timeline.selectOption('');
   phase = 'switch while a real Current response is held';
-  const heldCurrent = deferred(), releaseCurrent = deferred(), attemptedDelivery = deferred(), releaseSession = deferred();
+  const heldCurrent = deferred(), releaseCurrent = deferred(), attemptedDelivery = deferred();
+  const heldSession = deferred(), releaseSession = deferred(), continuedSession = deferred();
+  let currentIntercepted = false, sessionIntercepted = false;
+  const isView = (request, view) => {
+    const url = new URL(request.url());
+    return url.origin === origin && url.pathname === '/api/session' && url.searchParams.get('view') === view;
+  };
+  const holdView = view => url => url.origin === origin && url.pathname === '/api/session' && url.searchParams.get('view') === view;
   await page.getByRole('tab', { name: 'Agent', exact: true }).click();
-  await page.route(url => url.pathname === '/api/session' && url.searchParams.get('view') === 'current', async route => {
+  // Removing a one-shot Playwright route while another is held can continue the held request early.
+  await page.route(holdView('current'), async route => {
+    if (currentIntercepted) return route.fallback();
+    currentIntercepted = true;
     try {
-      const response = await route.fetch({ maxRedirects: 0 });
-      heldCurrent.release({ request: route.request(), payload: await response.json() });
+      const response = await route.fetch({ maxRedirects: 0, timeout: 3500 });
+      assert.equal(response.status(), 200);
+      assert.ok((await response.json()).mocks);
+      heldCurrent.release({ request: route.request() });
       await releaseCurrent.ready;
       await route.fulfill({ response });
       attemptedDelivery.release(true);
@@ -390,51 +425,68 @@ try {
       heldCurrent.release({ error });
       attemptedDelivery.release(false);
     }
-  }, { times: 1 });
-  await page.route(url => url.pathname === '/api/session' && url.searchParams.get('view') === 'session', async route => {
+  });
+  await page.route(holdView('session'), async route => {
+    if (sessionIntercepted) return route.fallback();
+    sessionIntercepted = true;
+    heldSession.release(route.request());
     await releaseSession.ready;
-    await route.continue();
-  }, { times: 1 });
-  try {
-    const held = await heldCurrent.ready;
-    assert.ifError(held.error);
-    const failed = page.waitForEvent('requestfailed', { predicate: item => item === held.request, timeout: 6000 });
-    void failed.catch(() => {});
-    assert.ok(held.payload.mocks);
-    const sessionRequest = page.waitForRequest(item => new URL(item.url()).searchParams.get('view') === 'session');
-    await page.getByRole('button', { name: 'Session diff', exact: true }).click();
-    await sessionRequest;
-    assert.equal(await page.locator('.diff-panel').count(), 0);
+    try {
+      await route.continue();
+      continuedSession.release(null);
+    } catch (error) { continuedSession.release(error); }
+  });
+  async function noImageExport(label) {
     assert.equal(await page.locator('.screen-mock').count(), 0);
-    const pending = await downloadHtml(page, join(scratch, 'session-pending.html'));
-    for (const [, bytes] of known.values()) assert.ok(!pending.includes(bytes));
-    releaseCurrent.release();
-    const lateResponseDelivered = await attemptedDelivery.ready;
-    const cancelled = await failed;
-    assert.match(cancelled.failure()?.errorText ?? '', /ABORTED/);
-    assert.equal(await page.locator('.screen-mock').count(), 0);
-    observations.delayedCurrent = { aborted: true, pendingFrames: 0, pendingExportImages: 0, lateResponseDelivered, afterLateResponseFrames: 0 };
-    await page.screenshot({ path: join(evidence, 'session-pending.png'), animations: 'disabled', timeout: 5000 });
-  } catch (error) {
-    releaseSession.release();
-    throw error;
-  } finally {
-    releaseCurrent.release();
+    const exportText = await downloadHtml(page, join(scratch, `${label}.html`));
+    safe(exportText, true);
+    for (const [, bytes] of known.values()) assert.ok(!exportText.includes(bytes));
   }
-  for (const [view, label] of [['session', 'Session diff'], ['turn', 'Turn diff']]) {
-    phase = `Viewer and HTML in ${label}`;
-    const modeRequest = page.waitForResponse(response => new URL(response.url()).searchParams.get('view') === view);
-    await page.getByRole('tab', { name: 'Agent', exact: true }).click();
-    await page.getByRole('button', { name: label, exact: true }).click();
-      assert.equal((await modeRequest).status(), 200);
+  async function checkComparison(response, view) {
+    assert.equal(response.status(), 200);
+    const body = await response.text();
+    safe(body, true);
+    const snapshot = JSON.parse(body);
+    assert.ok(snapshot.diff);
+    assert.ok(!Object.hasOwn(snapshot, 'mocks'));
+    for (const [, bytes] of known.values()) assert.ok(!body.includes(bytes));
     await page.locator('.diff-panel').waitFor({ timeout: 6000 });
-    assert.equal(await page.locator('.screen-mock').count(), 0);
-    const diffHtml = await downloadHtml(page, join(scratch, `${view}.html`));
-    safe(diffHtml, true);
-    for (const [, bytes] of known.values()) assert.ok(!diffHtml.includes(bytes));
-    observations[view + 'Viewer'] = { frames: 0, embeddedImages: 0 };
+    await noImageExport(view);
+    observations[view + 'Viewer'] = { frames: 0, embeddedImages: 0, responseToken: false };
     await page.screenshot({ path: join(evidence, `${view}.png`), animations: 'disabled', timeout: 5000 });
   }
+  try {
+    const held = await heldCurrent.wait('an installed CLI Current response', 6000);
+    assert.ifError(held.error);
+    const failed = page.waitForEvent('requestfailed', { predicate: item => item === held.request, timeout: 6500 });
+    void failed.catch(() => {});
+    await page.getByRole('button', { name: 'Session diff', exact: true }).click({ timeout: 5000 });
+    const sessionRequest = await heldSession.wait('the intercepted Session request', 5000);
+    assert.equal(await page.locator('.diff-panel').count(), 0);
+    await noImageExport('session-pending');
+    releaseCurrent.release();
+    const lateResponseDelivered = await attemptedDelivery.wait('the delayed Current delivery attempt', 2500);
+    assert.match((await failed).failure()?.errorText ?? '', /ABORTED/);
+    assert.equal(await page.locator('.diff-panel').count(), 0);
+    await noImageExport('session-after-late-current');
+    observations.delayedCurrent = { aborted: true, pendingFrames: 0, pendingExportImages: 0,
+      lateResponseDelivered, afterLateResponseFrames: 0, afterLateResponseExportImages: 0 };
+    await page.screenshot({ path: join(evidence, 'session-pending.png'), animations: 'disabled', timeout: 5000 });
+    const sessionResponse = page.waitForResponse(response => response.request() === sessionRequest, { timeout: 5000 });
+    void sessionResponse.catch(() => {});
+    releaseSession.release();
+    assert.ifError(await continuedSession.wait('Session request continuation', 5000));
+    await checkComparison(await sessionResponse, 'session');
+  } finally {
+    releaseCurrent.release();
+    releaseSession.release();
+  }
+  phase = 'Viewer and HTML in Turn diff';
+  await page.getByRole('tab', { name: 'Agent', exact: true }).click({ timeout: 5000 });
+  const turnResponse = page.waitForResponse(response => isView(response.request(), 'turn'), { timeout: 5000 });
+  void turnResponse.catch(() => {});
+  await page.getByRole('button', { name: 'Turn diff', exact: true }).click({ timeout: 5000 });
+  await checkComparison(await turnResponse, 'turn');
   phase = 'encoded image table stays within 8 MiB';
   await current.context.close(); currentContext = undefined;
   const pixels = Buffer.alloc(800 * 800 * 3);
@@ -534,23 +586,51 @@ try {
     } finally { await unavailable.context.close(); }
     await stopCli();
   } finally { await rename(helper + '.disabled', helper); }
+  phase = 'missing SVG validator reports unavailable and does not open the SVG';
+  const policy = join(dirname(bin), 'screen-mock-svg.py');
+  await rename(policy, policy + '.disabled');
+  try {
+    const noPolicyUrl = await startCli(['serve', project, '--screen-mock-dir', mocks], 'no-svg-policy.trace');
+    origin = noPolicyUrl.origin;
+    const noPolicy = await openPage(noPolicyUrl.href, false);
+    try {
+      const details = await select(noPolicy.page, 'Receipt');
+      await details.getByText('The required image validator is not available', { exact: false }).waitFor({ timeout: 5000 });
+      assert.equal(await details.locator('.screen-mock img').count(), 0);
+      await noPolicy.page.screenshot({ path: join(evidence, 'validator-unavailable.png'), animations: 'disabled', timeout: 5000 });
+    } finally { await noPolicy.context.close(); }
+  } finally {
+    try { await stopCli(); } finally { await rename(policy + '.disabled', policy); }
+  }
+  const noPolicyOperations = imageOperations(await readFile(join(scratch, 'no-svg-policy.trace'), 'utf8'));
+  assert.ok(noPolicyOperations.some(line => scopedLookup(line)?.file === 'cart.jpg'), 'the Reader is still available');
+  assert.deepEqual(noPolicyOperations.filter(line => /(?:receipt|risky)\.svg/.test(line)), []);
+  observations.validatorUnavailable = { reason: 'decoder-unavailable', svgFileOperations: 0, readerAvailable: true };
   phase = 'cancel a native Reader before it reopens the image for bytes';
+  // SIGSTOP holds the Reader at its lookup boundary until the request cancels it.
   const slowed = await startCli(['serve', project, '--screen-mock-dir', mocks], 'cancel.trace',
-    ['-e', 'inject=openat2:delay_exit=1800ms:when=1']);
+    ['-e', 'inject=openat2:signal=SIGSTOP:when=1']);
   const slowedToken = new URLSearchParams(slowed.hash.slice(1)).get('token');
   const controller = new AbortController();
   const completion = fetch(slowed.origin + '/api/session?view=current', { headers: { 'X-Emviz-Token': slowedToken }, signal: controller.signal });
   const aborted = assert.rejects(completion, { name: 'AbortError' });
   void aborted.catch(() => {});
+  let cancelledReader;
   try {
-    const pid = await observeTrace('cancel.trace', text => /^(\d+)\s+execve\("[^"\n]*\/screen-mock-local"/m.exec(text)?.[1], AbortSignal.timeout(2500));
+    cancelledReader = await observeTrace('cancel.trace', text => {
+      const lookup = imageOperations(text).map(scopedLookup).find(value => value?.file === 'cart.jpg');
+      return lookup && new RegExp(`^${lookup.pid}\\s+--- stopped by SIGSTOP ---$`, 'm').test(text) ? lookup.pid : undefined;
+    }, AbortSignal.timeout(2500));
     controller.abort();
     await aborted;
-    await observeTrace('cancel.trace', text => new RegExp(`\\bkill\\(${pid}, SIGKILL\\)\\s+= 0`).test(text), AbortSignal.timeout(1000));
-    const cancelledTrace = await readFile(join(scratch, 'cancel.trace'), 'utf8');
-    assert.equal(imageOperations(cancelledTrace).filter(line => /(?:read|pread64|readv)\(/.test(line)).length, 0);
-    observations.readerCancellation = { inFlight: true, signal: 'SIGKILL', readBytes: false };
+    await observeTrace('cancel.trace', text => new RegExp(`\\bkill\\(${cancelledReader}, SIGKILL\\)\\s+= 0`).test(text) &&
+      new RegExp(`^${cancelledReader}\\s+\\+\\+\\+ killed by SIGKILL \\+\\+\\+$`, 'm').test(text), AbortSignal.timeout(1000));
   } finally { controller.abort(); await stopCli(); }
+  const cancelledOperations = imageOperations(await readFile(join(scratch, 'cancel.trace'), 'utf8'));
+  assert.deepEqual(cancelledOperations.map(scopedLookup), [{ pid: cancelledReader, file: 'cart.jpg' }],
+    'after the Reader exits, only the scoped lookup may remain: no content reopen, read, or further lookup');
+  observations.readerCancellation = { scopedLookup: true, stoppedBeforeReopen: true, signal: 'SIGKILL', readerExited: true,
+    contentReopens: 0, imageReads: 0 };
   phase = 'delete approved source and open the export offline';
   await rm(mocks, { recursive:true }); await assert.rejects(stat(mocks), { code:'ENOENT' });
   await rm(join(project,'supplies'), { recursive:true });

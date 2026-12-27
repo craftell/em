@@ -28,7 +28,7 @@ async function canvasCode() {
 
 async function boot({ mock = true, selected = project, argv = [mock ? '--internal-screen-mock-serve' : 'serve', selected],
   grant = mock ? approved : undefined, descriptor = approved, platform = 'linux', arch = 'x64', missingExecutables = [],
-  cloneInode = 52n, projectInode = 103n, modelPresent = true, failListen = false, brokenModel = false, before = undefined } = {}) {
+  cloneInode = 52n, projectInode = 103n, modelPresent = true, failListen = false, brokenModel = false, cartSource, before = undefined } = {}) {
   const steps = [];
   let released;
   const closed = new Promise(resolve => { released = resolve; });
@@ -39,7 +39,7 @@ async function boot({ mock = true, selected = project, argv = [mock ? '--interna
   const model = (path, screen = 'Cart') => [
     [configFile(path), 'paths: {event_model_dir: event-model, features_dir: event-model/features}\n'],
     [`${path}/event-model/events.yaml`, 'events: {CartUpdated: {}}\n'],
-    [cartFile(path), brokenModel ? `screen: {mock: '${image}'\n` : cart(screen)],
+    [cartFile(path), brokenModel ? `screen: {mock: '${image}'\n` : cartSource ?? cart(screen)],
   ];
   const input = new Map([...model(project), [`${selected}/README.md`, 'Checkout review notes']]);
   if (modelPresent) for (const [path, content] of model(selected)) input.set(path, content);
@@ -378,6 +378,24 @@ test('ordinary serve withholds absolute Mock locators without changing feedback 
     assert.equal(JSON.parse(batch.request.items[0].context).node.label, 'Shopping cart');
     assert.deepEqual(cli.steps.filter(([step]) => ['pin','read','verify'].includes(step)), []);
   } finally { assert.equal(JSON.parse((await post('close', {})).text).status, 'closed'); }
+});
+
+// DOTF-353: ordinary serve should keep models that the existing YAML reader opens with warnings.
+test('ordinary serve opens warning-only YAML without publishing a tagged Mock locator', { timeout: 5000 }, async () => {
+  for (const mockDeclaration of ['', `  mock: !asset '${image}'\n`]) {
+    const cli = await boot({ mock: false, cartSource: `slice: Review order\nscreen:\n  type: user\n  name: !translation Cart\n${mockDeclaration}commands: [{name: UpdateCart, produces: [CartUpdated]}]\n` });
+    assert.equal(cli.error, undefined);
+    try {
+      const { status, text } = await cli.request('/api/session?view=current');
+      assert.equal(status, 200);
+      const session = JSON.parse(text);
+      assert.ok(session.project.nodes.some(node => node.type === 'screen' && node.label === 'Cart'));
+      assert.equal(session.validation.findings.some(finding => finding.check === 'L12'), Boolean(mockDeclaration));
+      assert.ok(!text.includes(image));
+      assert.equal(session.mocks, undefined);
+      assert.deepEqual(cli.steps.filter(([step]) => ['pin','read','verify'].includes(step)), []);
+    } finally { await cli.request('/api/feedback/close', { method: 'POST' }); }
+  }
 });
 
 test('an ambiguous operator folder is rejected before authorizing a directory', { timeout: 5000 }, async () => {

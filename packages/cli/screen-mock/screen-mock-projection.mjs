@@ -88,7 +88,7 @@ export function projectPrivateMockYaml(text, allowAbsolute = true) {
   try {
     const lines = new LineCounter();
     const document = parseDocument(text, { prettyErrors: false, lineCounter: lines });
-    const issue = document.errors[0] ?? document.warnings[0];
+    const issue = document.errors[0];
     if (issue) return { kind: 'blocked', reason: 'invalid-yaml', position: lines.linePos(issue.pos[0]) };
     const model = document.toJS();
     const screen = model?.screen;

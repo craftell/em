@@ -29,12 +29,17 @@ The script creates images and a baseline commit only inside the temporary
 Checkout. It opens the Viewer, checks the Current table and Viewer using three
 formats, selects an occurrence Timeline, checks unreadable references, exports
 Current and both Session/Turn comparisons, and opens the existing Git-ref
-comparison. It pauses a real Current response in Chromium before changing views
-and traces a separate cancellation while the native reader holds a lookup. The
-trace covers scoped name lookup, reopening by descriptor and file reads. Check
-one read-open per approved name and no reads through alternate paths or Diff. It also disables the helper in the extracted package to see the
-reason without requesting image bytes. After shutting down the CLI and removing
-the source images, it checks the saved HTML in an offline Chromium context.
+comparison. It holds a Current response while switching to Session, checks
+Export before and after attempting late delivery, and releases the same Session
+request to check the settled Viewer and Export. A separate cancellation stops
+the native reader at its granted-descriptor lookup. The completed trace checks
+all three resolution flags and confirms the cancelled reader did not reopen or
+read the file. Check one content open per readable name, including aliases, and
+no reads through alternate paths or Diff. The journey disables the launcher
+and then the SVG policy in separate runs of the disposable package. It saves
+both Viewer reasons and confirms no image file operations for the affected
+format. After shutting down the CLI and removing the source images, it checks
+the saved HTML in an offline Chromium context.
 Keep the screenshots and redacted observation JSON. Remove the entire scratch
 directory and all processes when done. A successful test of missing helpers on
 Linux is not a test on Mac, Windows, or ARM64.
