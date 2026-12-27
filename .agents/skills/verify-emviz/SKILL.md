@@ -113,7 +113,9 @@ That older suite uses intercepted API fixtures for many checks. Its pass does no
 
 ## Verify Screen Mock display
 
-Run the [Screen Mock journey](features/screen-mock.md) after changing fixed-image rendering, export, or simulated CLI HTTPS acquisition. This journey uses fixed images in an offline browser and cannot validate a live transport. The same feature map describes the isolated regular CLI journey for Current, the three Diff views, and offline export.
+Use the [Screen Mock journey](features/screen-mock.md) to check Current,
+comparison, and offline export against the local npm package. Keep the
+focused browser fixtures separate from proof of native file acquisition.
 
 ## Verify folder import
 

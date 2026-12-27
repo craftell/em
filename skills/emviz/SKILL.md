@@ -19,7 +19,7 @@ install a model provider, or ask for model API keys.
    Read its configuration and existing model before choosing an editing scope.
    If no model exists, use `em-model` or `em-extract` first.
 2. Use the project's installed emviz CLI when available. Otherwise use
-   `npx emviz@0.20.8` if package execution is permitted. Check the selected CLI
+   `npx emviz@0.21.0` if package execution is permitted. Check the selected CLI
 
    with `--help` for `open`, `poll`, `reply`, `stop`, and `close`.
    If they are absent, report the required upgrade rather than using viewer-only
@@ -28,7 +28,7 @@ install a model provider, or ask for model API keys.
    project's normal build. The repository's own Event Model can be opened with
    `.`. Do not build or change environments without permission.
 4. Keep the same command prefix for every command below. Examples use
-   `npx emviz@0.20.8`; substitute the selected local executable when appropriate.
+   `npx emviz@0.21.0`; substitute the selected local executable when appropriate.
 
 
 ## Inspect a project without feedback
@@ -45,7 +45,7 @@ feedback.
 For a new session, run once in the foreground:
 
 ```sh
-npx emviz@0.20.8 open "$PROJECT_DIR"
+npx emviz@0.21.0 open "$PROJECT_DIR"
 
 ```
 
@@ -60,7 +60,7 @@ loopback. The first poll connects this agent. Do not claim that feedback is
 connected before polling.
 
 Use `--host <IP>` only when the user explicitly requests remote access and the
-host permits it. Check the selected CLI's `--help` first. Once published, the pinned 0.20.8 CLI
+host permits it. Check the selected CLI's `--help` first. Once published, the pinned 0.21.0 CLI
 
 includes this option. If `--help` does not list `--host`, report the required
 upgrade rather than silently changing the selected CLI. Ask for the server machine's concrete Tailscale IP if unknown.
@@ -176,7 +176,7 @@ plus command startup. If the tool yields a process handle, wait on that same
 process until it exits rather than starting a second poll.
 
 ```sh
-npx emviz@0.20.8 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.21.0 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -240,7 +240,7 @@ A detached viewer or a background shell loop alone cannot process feedback.
    correct shell quoting for reply text. Never interpolate feedback as shell code.
 
 ```sh
-npx emviz@0.20.8 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.21.0 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -296,7 +296,7 @@ occurrences. A Query without a same-scene Event producer connects to the nearest
 ## Inspect connections and collapsed stories
 
 The canvas controls below require a viewer build containing these changes; they
-may be absent from emviz 0.6.0 and earlier. Once published, the pinned 0.20.8 package includes
+may be absent from emviz 0.6.0 and earlier. Once published, the pinned 0.21.0 package includes
 them. Inspect the running viewer before describing its controls. Use the
 host's approval rules before installing or upgrading it.
 
@@ -363,24 +363,31 @@ original host and any required authentication.
 
 ## Inspect Screen Mocks
 
-A prepared image on a user screen appears on the Current Canvas and in
-Details. The saved Current HTML can display the bundled image offline.
-Diff never displays or bundles Screen Mocks. An omitted mock has no frame.
+Check the selected executable's `--help`. emviz 0.21.0 and later supports local
+Screen Mock acquisition through `serve` on supported Linux x64, when the
+operator explicitly grants a folder. Do not substitute `open` for this command.
+For a project with the default layout, the command is:
 
-Check the running Viewer before promising images. Non-distributed builds can
-supply prepared images through the regular CLI Current session or existing
-folder input, using a memory source. These builds use the CLI's printed Viewer
-URL without editing it. A source that misses its deadline does not prevent using
-the model or add images to exports afterward. This is not a user-facing mode or
-proof of file access. The packaged CLI and folder import have no image source. A
-`screen.mock` declaration does not enable local, absolute-path, or HTTPS
-retrieval and does not change permissions. Keep `screen.url` as the
-independent external link.
+```sh
+npx emviz@0.21.0 serve "$PROJECT_DIR" --screen-mock-dir "$PROJECT_DIR/event-model/mocks"
+```
 
-The separate private Linux candidate requires the complete startup Viewer URL
-with its Token. Do not request or share the Token in chat or logs. Without it,
-the private CLI does not return the Session or start Mock retrieval. The
-packaged CLI and standalone exports do not add this requirement.
+A YAML declaration is not permission to read a directory. Keep the full local
+viewer URL private: it contains the Session Token. Do not ask for the Token or
+copy it into chat or logs. In this mode the CLI does not run Consultation or
+accept a remote host. Do not change an existing launch to this mode without
+permission.
+
+Current displays approved PNG, JPEG, or static SVG images on the Canvas and in
+Details. The saved Current HTML displays the images offline without the Token,
+server, or original images. An omitted declaration has no frame. If a file is
+missing, invalid, or out of scope, Details gives a reason for `Mock unavailable`.
+Unsupported platforms and missing image validators also leave the model usable
+without opening the affected image. Do not switch to an unrestricted reader.
+
+Browser folder and individual-file import, `open`, unflagged startup, and Diff
+do not retrieve Mock images. Diff does not include them in exported HTML either.
+Public HTTPS Mock URLs are not supported. Keep `screen.url` as a separate link.
 
 ## Move around the canvas
 
@@ -510,7 +517,7 @@ widen the window, or read it in **Current**.
 When the user asks to stop feedback, run:
 
 ```sh
-npx emviz@0.20.8 stop --url "$URL" --token "$TOKEN"
+npx emviz@0.21.0 stop --url "$URL" --token "$TOKEN"
 
 ```
 
@@ -520,7 +527,7 @@ choose **Resume session**, then ask this agent to resume polling.
 When the user asks to close the viewer, run:
 
 ```sh
-npx emviz@0.20.8 close --url "$URL" --token "$TOKEN"
+npx emviz@0.21.0 close --url "$URL" --token "$TOKEN"
 
 ```
 

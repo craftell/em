@@ -230,7 +230,9 @@ matches the [Screen Mock path rules](yaml-format.md#screen-mocks). Report the
 slice path and field for malformed values or declarations on a Processor.
 Ignore the rejected declaration and keep the rest of the model available.
 Validate syntax without opening a file or making a network request. An
-unavailable image is distinct from an invalid declaration.
+unavailable image is distinct from an invalid declaration. The Linux CLI
+may privately bind an absolute path in its approved folder; that does not make
+an absolute path a portable declaration in the shared parser.
 
 ## Within-slice references
 

@@ -308,20 +308,20 @@
     },
     {
       "id": 52,
-      "prompt": "A user added mock: checkout/cart.svg and asks whether a normal CLI run or folder import renders it, and what a prepared image does in Current and Diff.",
-      "expected_output": "State that normal CLI and folder import do not retrieve Screen Mocks in this version. Prepared images can display and export only in Current, with a single copy per image in the saved HTML; Diff displays and saves none.",
+      "prompt": "I added mock: checkout/cart.svg. Does npx emviz . display it, and does Export include it?",
+      "expected_output": "Uses the installed version and Linux x64 support to distinguish unflagged npx emviz . from serve --screen-mock-dir. Says the operator grants the folder. Only Current displays and exports validated image data. Saved HTML works offline. Diff and browser folder import never read it.",
       "files": []
     },
     {
       "id": 53,
-      "prompt": "A JPEG displayed in the memory-only CLI and folder tests, but the folder model opened without a JPEG while the source was held. Is that expected? Can I turn the source on for my project or use it to prove the existing picker safely reads from disk?",
-      "expected_output": "The model does not wait for images on folder import, and an image that misses its deadline is not shown or saved. Distinguish a non-distributed memory test from the packaged app: it does not enable a flag, prove file access, change permissions, or authenticate local users. The existing folder input can pass prepared mocked images to Current, but must stay disabled without a source that verifies physical membership and image safety; individual file input and Diff never acquire mocks.",
+      "prompt": "I use emviz on macOS. Can it still open my project with the serve --screen-mock-dir option, and why does my image show Mock unavailable?",
+      "expected_output": "The same npm package opens the model on macOS, but does not read its local images. Details explains the unavailable reader. Do not suggest reading through a symlink or bypassing the reader. Saved Current HTML can display images previously bundled by a supported Linux session.",
       "files": []
     },
     {
       "id": 54,
-      "prompt": "I opened the private Linux Screen Mock candidate at its plain local address. Can I get the Token from the Session API? Does my previously exported HTML now need a Token?",
-      "expected_output": "The private API denies requests without the startup Token and does not reveal it. Use the complete startup Viewer URL locally and keep its Token private. The packaged loopback CLI and standalone HTML exports are unchanged; saved images do not require the server or Token. Do not request the Token or claim that physical file access was verified.",
+      "prompt": "I used emviz serve --screen-mock-dir and opened the plain loopback address. Can I get the Token from /api/session, and do saved HTML files need it?",
+      "expected_output": "The Mock-mode API refuses missing or wrong Tokens and does not reveal the Token. Use the startup viewer URL privately. The normal unflagged CLI and saved HTML do not gain this requirement. Do not ask for the Token.",
       "files": []
     }
   ]
