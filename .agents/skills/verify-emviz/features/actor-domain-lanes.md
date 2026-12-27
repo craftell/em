@@ -10,6 +10,9 @@ On 2026-12-27, step 7 passed for emviz 0.25.0 on Linux x64 with the real CLI and
 Chromium, on a three-Story shop at 1440, 680, and 390 pixels and a 40-Story model
 with one full and unassigned domain rows.
 
+On 2026-12-27, step 8 passed for emviz 0.25.1 on Linux x64 with the real CLI and
+Chromium 149, at 1440 and 680 pixels.
+
 ## Sub-features
 
 CLI Current offers the layout without lanes, compact lanes, and expanded lanes. Expanded lanes separate single-actor, shared, and unassigned screens, and explicitly registered Event domains from unassigned Events. Shared screens remain one node. Compact and expanded preserve selection and camera; preferences are scoped by project and timeline. Diff, offline export, and manual import keep the layout without lanes.
@@ -28,6 +31,8 @@ Open an isolated Event Modeling project with the built CLI as described in the m
 6. In a Timeline consultation, use Return to source for a node outside the Timeline with the preceding All stories Story collapsed. Confirm selection and camera target the displayed destination. Exercise connections, GWT, consultation, and application using their existing journeys. Record screenshots and node geometry outside the checkout.
 
 7. In 展開, choose **Stories** → **Story overview**. Confirm one **Actors** row, each Event once in its domain row or **Unassigned domain**, lines only between Events the model connects, no overlapping chips, and a zoom of at least 50% starting at the first Story. Select a chip and check Details; search for an Event counted in **+N more events** and confirm it is named; press that button and confirm the Story opens. Expand one Story and confirm its cards return while the others keep chips. Confirm **レーンなし** and **集約** show headers only.
+
+8. Open a disposable project with three Slices and one Story that lists only the first. Give one of the other two a title of 30 characters or more. In 展開, 集約, and **Story overview**, confirm that each Slice outside the Story has its own lanes below it and that no card covers a Slice title. In レーンなし, with the Story open and collapsed, confirm that these Slices stand in one row below it. Repeat with one actor selected under **Actors**. In 0.25.0 the title was partly covered in the lanes, and all three Slices shared one spot in レーンなし.
 
 For the filtered collapsed-story regression, include the feature file from
 `docs/examples/customer-onboarding.feature.yaml` in the disposable model. In
