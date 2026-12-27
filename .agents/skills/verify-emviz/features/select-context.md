@@ -8,6 +8,7 @@ Select a graph node to inspect its current reference, source file, and connected
 - `select-gwt` opens the actual GWT scenario rather than its summary card.
 - `select-source` shows the source path and canonical slice YAML.
 - `select-narrow` selects any search result with a normal click on a 320 pixel wide window.
+- `select-long-name` shows a whole long name in the **Details** heading, beside **Focus selected node**.
 - `select-copy` copies a captured node reference.
 - `select-without-moving` preserves the viewport across canvas, search, history,
   and connection selection; explicit **Focus selected node** centers the target.
@@ -29,6 +30,7 @@ Preconditions:
 
 - **Search.** Fill `page.getByLabel("Search event model", { exact: true })` with `PlaceOrder`. Click `page.locator(".search-results").getByRole("button", { name: "PlaceOrder command", exact: true })`. The complementary region named **Node details** contains `event-model/features/orders/place-order.slice.yaml`.
 - **Narrow search.** At 320 by 568 pixels, search for a word that gives eight results, such as `subscription` in the repository model. Click each result at the position where it shows, with `page.mouse.click`, and check the **Details** heading. No toolbar button, notice, or Validation button covers a result, and every result is inside the window. Repeat in **Session diff** and a saved HTML. `locator.click()` first scrolls clipped containers, so it can pass on a result that starts off screen.
+- **Long name.** In the repository model, search `ExistingCustomerForRegistration` and click the result. The heading wraps, every character is inside **Details**, and none is under **Focus selected node**. Repeat in **Session diff** and a saved HTML, at 320, 390, 768, and 1440 pixels wide. `pnpm --filter @emviz/app test:browser:chapter` checks this in **Current**.
 - **Canvas.** Click `page.locator('.react-flow__node[data-id="' + command.id + '"]')`. The same source and reference appear. Use the ID read from the real model, not an assumed slug.
 - **GWT.** Search `Duplicate order` and click the exact result `Duplicate order gwt`. Details show the description and Given, When, and Then. Open **All scenarios**, then click the exact scenario button in `page.getByRole("complementary", { name: "GWT scenarios" })`.
 - **Viewport.** Record the canvas pan/zoom transform before selecting by canvas, search, Back/Forward history, and incoming/outgoing connection. Assert each selection changes Details without moving the camera. Hovering a connection must also preserve the transform. Use **Focus selected node** for deliberate centering; if its story is collapsed, focus the story summary without expanding unrelated stories. An outside-timeline connection may switch to All stories without automatically fitting. See the [canvas navigation journey](canvas-navigation.md) for edge modes, collapse persistence, and gestures.
@@ -53,3 +55,9 @@ and Chromium on Linux, in **Current**, **Session diff**, and a saved HTML, with 
 disposable copy of the repository model. A mouse click selected each of eight
 results at 320, 390, 768, and 1440 pixels. With an update notice showing, it did so
 in **Current** at the same widths. The other steps above were not rerun.
+
+On 2026-12-27 the **Long name** step passed for emviz 0.26.5 with the built CLI and
+Chromium on Linux, in **Current**, **Session diff**, and a saved HTML, with a
+disposable copy of the repository model. It covered that name and one of 66
+characters at 320, 390, 680, 768, 1024, and 1440 pixels. In 0.26.4 both names were
+cut off in all 36 cases. The other steps above were not rerun.

@@ -662,6 +662,7 @@ button[aria-pressed="true"] {
 .panel-heading h2 {
   margin: 0;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .icon-button,

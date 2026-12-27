@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { loadEventModelProject } from "@emviz/parser";
+import { clickWhereShown } from "./pointer.mjs";
 
 const project = loadEventModelProject(resolve("../.."));
 let server, browser, url;
@@ -90,6 +91,29 @@ for (const width of [390, 768, 1024]) test(`the whole Stories list is inside a $
     const list = await page.locator(".story-navigation-menu").boundingBox();
     assert.ok(list.x >= 0 && list.x + list.width <= width, `the list runs from ${list.x} to ${list.x + list.width}px`);
     assert.ok(list.y >= 0 && list.y + list.height <= 900, `the list runs from ${list.y} to ${list.y + list.height}px down`);
+  } finally { await page.close(); }
+});
+
+// Intent: the report that a long node name without spaces runs out of Details and under the Focus selected node button.
+for (const width of [1440, 390, 320]) test(`Details shows a whole long node name beside its button in a ${width}px window`, async () => {
+  const page = await openCurrent(width);
+  try {
+    const name = "ExistingCustomerForRegistration";
+    await page.getByLabel("Search event model").fill(name);
+    await page.locator(".search-results button").filter({ hasText: name }).click();
+    const details = page.getByRole("complementary", { name: "Node details" });
+    const shown = await details.getByRole("heading", { name, exact: true }).evaluate((heading) => {
+      const text = heading.firstChild;
+      const range = document.createRange();
+      return [...text.data].filter((_, index) => {
+        range.setStart(text, index);
+        range.setEnd(text, index + 1);
+        const { left, right, top, bottom } = range.getBoundingClientRect();
+        return [left + 1, right - 1].every((x) => document.elementFromPoint(x, (top + bottom) / 2) === heading);
+      }).join("");
+    });
+    assert.equal(shown, name, "the characters of the name that nothing covers or cuts off");
+    await clickWhereShown(page, details.getByRole("button", { name: "Focus selected node", exact: true }));
   } finally { await page.close(); }
 });
 
