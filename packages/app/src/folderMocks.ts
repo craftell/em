@@ -179,7 +179,9 @@ export const checkBrowserImage: ImageCheck = async (name, bytes) => {
   return codec.mime;
 };
 
-/** Checks downloaded bytes with the rules folder images get. The memo keeps a poll from decoding them again. */
+const extensions: Record<MockMime, string> = { "image/png": "png", "image/jpeg": "jpg", "image/svg+xml": "svg" };
+
+/** Checks served bytes with the rules folder images get. The memo keeps a poll from decoding them again. */
 export async function checkServedMocks(
   table: ServedMockTable,
   check: ImageCheck,
@@ -192,20 +194,24 @@ export async function checkServedMocks(
       entries.push([id, entry]);
       continue;
     }
-    current.add(entry.base64);
-    let checked = memo.get(entry.base64);
+    const key = `${entry.mime ?? ""}:${entry.base64}`;
+    current.add(key);
+    let checked = memo.get(key);
     if (!checked) {
       const bytes = Uint8Array.from(atob(entry.base64), (character) => character.charCodeAt(0));
-      // The URL is not sent to the viewer and servers mislabel types, so the content names the format.
-      const name = codecs.png.start.every((byte, at) => bytes[at] === byte) ? "mock.png"
-        : codecs.jpeg.start.every((byte, at) => bytes[at] === byte) ? "mock.jpg" : "mock.svg";
+      // A URL is not sent to the viewer and servers mislabel types, so the content names a download's format.
+      const name = entry.mime ? `mock.${extensions[entry.mime]}`
+        : codecs.png.start.every((byte, at) => bytes[at] === byte) ? "mock.png"
+          : codecs.jpeg.start.every((byte, at) => bytes[at] === byte) ? "mock.jpg" : "mock.svg";
       const result = await check(name, bytes);
-      checked = result.startsWith("image/") ? { status: "ready", mime: result as MockMime, base64: entry.base64 }
-        : { status: "unavailable", reason: result as MockFailure };
-      memo.set(entry.base64, checked);
+      checked = result.startsWith("image/") && (!entry.mime || result === entry.mime)
+        ? { status: "ready", mime: result as MockMime, base64: entry.base64 }
+        : { status: "unavailable", reason: result.startsWith("image/") ? "invalid-image" : result as MockFailure };
+      memo.set(key, checked);
     }
     entries.push([id, checked]);
   }
   for (const key of memo.keys()) if (!current.has(key)) memo.delete(key);
   return { bindings: table.bindings, entries: Object.fromEntries(entries) };
+}
 }

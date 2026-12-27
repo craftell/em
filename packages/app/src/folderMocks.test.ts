@@ -138,3 +138,36 @@ describe("Screen Mocks from a URL", () => {
     expect(names).toEqual(["mock.png", "mock.jpg", "mock.svg"]);
   });
 });
+
+// Intent: serve on macOS and Windows sends PNG, JPEG and SVG files without decoding them, so the viewer
+// shows only those its own image check accepts.
+describe("images served without decoding", () => {
+  it("shows what the check accepts as that type, gives a reason for the rest and keeps other entries", async () => {
+    const sent = (mime: "image/png" | "image/jpeg" | "image/svg+xml", content: string) =>
+      ({ status: "unverified" as const, mime, base64: Buffer.from(content).toString("base64") });
+    const ready = { status: "ready" as const, mime: "image/png" as const, base64: "AA==" };
+    const missing = { status: "unavailable" as const, reason: "missing" as const };
+    // Stands for the browser's decoder: the file's text names what it decodes as.
+    const check: ImageCheck = async (name, bytes) => {
+      const decoded = Buffer.from(bytes).toString();
+      return decoded === name.slice(name.lastIndexOf(".") + 1) ? `image/${decoded === "jpg" ? "jpeg" : "png"}` : "invalid-image";
+    };
+    const table = await checkServedMocks({
+      bindings: { cart: "a", pay: "b", receipt: "c", done: "d", old: "e", gone: "f" },
+      entries: {
+        a: sent("image/png", "png"), b: sent("image/jpeg", "jpg"), c: sent("image/png", "damaged"),
+        d: sent("image/svg+xml", "svg"), e: ready, f: missing
+      }
+    }, check, new Map());
+    expect(table.bindings).toEqual({ cart: "a", pay: "b", receipt: "c", done: "d", old: "e", gone: "f" });
+    expect(table.entries).toEqual({
+      a: { status: "ready", mime: "image/png", base64: "cG5n" },
+      b: { status: "ready", mime: "image/jpeg", base64: "anBn" },
+      c: { status: "unavailable", reason: "invalid-image" },
+      // Decoded as another type than the server named.
+      d: { status: "unavailable", reason: "invalid-image" },
+      e: ready,
+      f: missing
+    });
+  });
+});

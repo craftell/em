@@ -5,8 +5,11 @@ export type MockFailure = "missing" | "unreadable" | "invalid-image" | "file-lim
 export type MockEntry = { status: "ready"; mime: MockMime; base64: string } |
   { status: "unavailable"; reason: MockFailure };
 export type CurrentMockTable = { bindings: Record<string, string>; entries: Record<string, MockEntry> };
-/** What the server sends. Bytes downloaded from a URL are not checked until the viewer has decoded them. */
-export type ServedMockEntry = MockEntry | { status: "unverified"; base64: string };
+/**
+ * What serve sends. The viewer must check an "unverified" image before it shows or saves it: bytes downloaded from a URL,
+ * or read on macOS and Windows. A local file names its type; a download does not, so its content does.
+ */
+export type ServedMockEntry = MockEntry | { status: "unverified"; mime?: MockMime; base64: string };
 export type ServedMockTable = { bindings: Record<string, string>; entries: Record<string, ServedMockEntry> };
 
 /** A Screen Mock URL. Whether its host is public is decided at connection time. */
