@@ -8,7 +8,7 @@ import { bindMockScope } from './screen-mock-scope.mjs';
 // The name binding works on slash paths; a Windows drive path becomes "/C:/...".
 const slashed = value => path.sep === '\\' ? `/${value.replaceAll('\\', '/')}` : value;
 // macOS can store a name in another Unicode form than the model spells it.
-const form = value => value.normalize('NFC');
+const form = value => typeof value === 'string' ? value.normalize('NFC') : value;
 const sameEntry = (a, b) => a.dev === b.dev && a.ino === b.ino;
 
 async function grant(directory, files) {
@@ -23,8 +23,8 @@ async function grant(directory, files) {
   } catch {}
 }
 
-// Returns the entry only when every step from the approved folder is a real folder on its volume and
-// the last one is a regular file spelled exactly as named.
+// Returns the entry only when every step from the approved folder is spelled as named, is a real folder
+// on its volume, and the last one is a regular file.
 async function select(root, name, files) {
   const folder = await files.lstat(root.path, { bigint: true });
   if (!folder.isDirectory() || !sameEntry(folder, root)) return 'unreadable';
@@ -32,16 +32,16 @@ async function select(root, name, files) {
   let file = root.path;
   let entry;
   for (const [index, segment] of segments.entries()) {
-    file = path.join(file, segment);
+    const parent = file;
+    file = path.join(parent, segment);
     entry = await files.lstat(file, { bigint: true });
+    // A filesystem that ignores letter case finds "Sub" for "sub". That names no file on Linux, so it names
+    // none here, and it must be settled before the entry's type can decide the reason.
+    if (!(await files.readdir(parent)).some(stored => form(stored) === form(segment))) return 'missing';
     if (entry.isSymbolicLink() || entry.dev !== root.dev) return 'unreadable';
     if (index < segments.length - 1 ? !entry.isDirectory() : !entry.isFile()) return 'unreadable';
   }
-  const real = form(await files.realpath(file));
-  if (real !== form(file)) {
-    // Another letter case names no file on Linux, so it names none here.
-    return real.toLowerCase() === form(file).toLowerCase() ? 'missing' : 'unreadable';
-  }
+  if (form(await files.realpath(file)) !== form(file)) return 'unreadable';
   return { file, entry };
 }
 
@@ -73,15 +73,22 @@ async function readImage(root, name, signal, files) {
   }
 }
 
-export async function takePortableMockDirectory({ projectRoot, approvedDirectory }, { files = fs.promises } = {}) {
+export async function takePortableMockDirectory({ projectRoot, approvedDirectory }, {
+  files = fs.promises, platform = process.platform,
+} = {}) {
+  // Looking up a network share path contacts the server, so it is refused before any file call.
+  if (platform === 'win32' && /^[\\/]{2}/.test(approvedDirectory)) return;
+  // macOS treats both Unicode forms of a folder name as one folder, so the containment comparison must too.
+  const spelled = platform === 'darwin' ? form : value => value;
   const root = await grant(approvedDirectory, files);
   if (!root) return;
   const project = await files.realpath(projectRoot);
   return mockDirectory({
     projectRoot,
     bind: (eventModelDir, reference) => bindMockScope({
-      projectRoot: slashed(project), eventModelDir, approvedDirectory: slashed(root.path),
-    })?.(reference),
+      projectRoot: spelled(slashed(project)), eventModelDir: spelled(eventModelDir),
+      approvedDirectory: spelled(slashed(root.path)),
+    })?.(spelled(reference)),
     read: (name, signal) => readImage(root, name, signal, files),
   });
 }

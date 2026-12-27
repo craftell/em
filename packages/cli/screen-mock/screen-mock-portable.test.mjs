@@ -42,6 +42,25 @@ function project() {
   return { root, approved, projectRoot: path.join(root, 'project') };
 }
 
+// Lookups below `base` as macOS and Windows make them: names that are equal under `key` find the stored entry.
+function ignoring(base, key) {
+  const stored = async name => {
+    if (!name.startsWith(base + path.sep)) return name;
+    let at = base;
+    for (const segment of path.relative(base, name).split(path.sep)) {
+      const names = await fs.promises.readdir(at).catch(() => []);
+      at = path.join(at, names.includes(segment) ? segment : names.find(found => key(found) === key(segment)) ?? segment);
+    }
+    return at;
+  };
+  return {
+    lstat: async (name, options) => fs.promises.lstat(await stored(name), options),
+    realpath: async name => fs.promises.realpath(await stored(name)),
+    open: async (name, flags) => fs.promises.open(await stored(name), flags),
+    readdir: async name => fs.promises.readdir(await stored(name)),
+  };
+}
+
 async function open(at, options) {
   const reader = await takePortableMockDirectory({ projectRoot: at.projectRoot, approvedDirectory: at.approved }, options);
   assert.ok(reader, 'the folder is granted');
@@ -69,24 +88,27 @@ function expected(segments) {
 
 // Intent (serve shows mocks on macOS and Windows): only a regular file of at most 2 MiB inside the chosen folder, reached by its exact name
 // through real folders and no link, yields bytes. Every name of one to three of these segments is tried.
-test('every name of up to three segments reads only a real image inside the folder', async () => {
-  const segments = ['file.png', 'File.png', 'limit.png', 'big.png', 'empty.png', 'folder.png', 'sub', 'Sub',
-    'deep', 'link-in.png', 'link-out.png', 'dir-in', 'dir-out', 'secret.png', 'missing.png'];
-  let names = [[]];
-  const all = [];
-  for (let length = 1; length <= 3; length++) {
-    names = names.flatMap(name => segments.map(segment => [...name, segment]));
-    all.push(...names);
-  }
-  const { reader, read } = await open(project());
-  let tried = 0;
-  for (const name of all.filter(name => name.at(-1).endsWith('.png'))) {
-    assert.equal(await read(name.join('/')), expected(name), name.join('/'));
-    tried++;
-  }
-  assert.equal(tried, 2410);
-  await reader.close();
-});
+for (const [lookup, files] of [['of the system', () => undefined], ['that ignores letter case', at => ignoring(at.root, name => name.toLowerCase())]]) {
+  test(`on a lookup ${lookup}, every name of up to three segments reads only a real image inside the folder`, async () => {
+    const segments = ['file.png', 'File.png', 'limit.png', 'big.png', 'empty.png', 'folder.png', 'sub', 'Sub',
+      'deep', 'link-in.png', 'link-out.png', 'dir-in', 'dir-out', 'secret.png', 'missing.png'];
+    let names = [[]];
+    const all = [];
+    for (let length = 1; length <= 3; length++) {
+      names = names.flatMap(name => segments.map(segment => [...name, segment]));
+      all.push(...names);
+    }
+    const at = project();
+    const { reader, read } = await open(at, { files: files(at) });
+    let tried = 0;
+    for (const name of all.filter(name => name.at(-1).endsWith('.png'))) {
+      assert.equal(await read(name.join('/')), expected(name), name.join('/'));
+      tried++;
+    }
+    assert.equal(tried, 2410);
+    await reader.close();
+  });
+}
 
 // Intent (serve shows mocks on macOS and Windows): parent segments and outside absolute paths are never bound to the folder.
 test('a name that leaves the folder is not authorized', async () => {
@@ -176,4 +198,32 @@ test('a name stored in decomposed Unicode form is read', { skip: process.platfor
   const { reader, read } = await open(at);
   assert.equal(await read('ガート.png'), 4);
   await reader.close();
+});
+
+// Intent (serve shows mocks on macOS and Windows): macOS takes both Unicode forms of a folder name as one folder.
+test('a model folder stored in decomposed form is found by a composed spelling', async () => {
+  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'emviz-mock-')));
+  scratch.push(root);
+  const stored = 'モデル'.normalize('NFD'), spelled = stored.normalize('NFC');
+  const approved = path.join(root, stored, 'mocks');
+  write(approved, folder({ 'file.png': file(11) }));
+  const reader = await takePortableMockDirectory({ projectRoot: root, approvedDirectory: approved },
+    { files: ignoring(root, name => name.normalize('NFC')), platform: 'darwin' });
+  const names = ['file.png'];
+  if (process.platform !== 'win32') names.push(path.join(root, spelled, 'mocks', 'file.png'));
+  for (const name of names) {
+    const bytes = await reader.authorize(root, spelled, name)?.read(new AbortController().signal);
+    assert.equal(bytes?.length, 11, name);
+  }
+  await reader.close();
+});
+
+// Intent (serve shows mocks on macOS and Windows): a network share is not supported and is not contacted.
+test('a Windows network share folder is refused before any file call', async () => {
+  const calls = [];
+  const files = new Proxy({}, { get: (_, call) => call === 'then' ? undefined : async name => { calls.push(`${String(call)} ${name}`); throw new Error('unreachable'); } });
+  for (const approvedDirectory of ['\\\\server\\share\\mocks', '//server/share/mocks']) {
+    assert.equal(await takePortableMockDirectory({ projectRoot: 'C:\\project', approvedDirectory }, { files, platform: 'win32' }), undefined);
+  }
+  assert.deepEqual(calls, []);
 });
