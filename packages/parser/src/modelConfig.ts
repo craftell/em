@@ -16,6 +16,11 @@ type RawConfig = {
   };
 };
 
+/** A plain object lists number-like keys such as "2" first, so the written order is read into a Map. */
+function writtenStatuses(content: string): unknown {
+  return (parseYamlSource(".event-modeling/config.yaml", content, { mapAsMap: true }) as Map<unknown, unknown>).get("slice_statuses");
+}
+
 /** Keeps a leading slash, so that an absolute path never matches a file of an imported folder. */
 export function normalizePath(filePath: string): string {
   const parts: string[] = [];
@@ -34,7 +39,7 @@ export function parseConfig(content: string): ModelConfig & { paths: { actorsFil
 
   return {
     language: raw?.language,
-    ...(raw?.slice_statuses === undefined ? {} : { sliceStatuses: readableStatusConfig(raw.slice_statuses) }),
+    ...(raw?.slice_statuses === undefined ? {} : { sliceStatuses: readableStatusConfig(writtenStatuses(content)) }),
     paths: {
       eventModelDir,
       featuresDir: raw?.paths?.features_dir ?? "src/features",

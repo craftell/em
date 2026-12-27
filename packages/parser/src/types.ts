@@ -8,7 +8,7 @@ export type ActorIssue = { message: string; path: string };
 export type ModelConfig = {
   language?: string;
   /** The written `slice_statuses`, safe to serialize but unchecked. */
-  sliceStatuses?: unknown;
+  sliceStatuses?: [string, unknown][] | null;
   paths: {
     eventModelDir: string;
     featuresDir: string;

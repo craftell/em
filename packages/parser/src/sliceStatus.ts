@@ -34,13 +34,15 @@ function isMapping(value: unknown): value is Record<string, unknown> {
 
 /**
  * Keeps only what the check below reads, as text or `false` for a value of another type. The config is
- * serialized for the viewer, and YAML anchors can make a written value circular.
+ * serialized for the viewer, and YAML anchors can make a written value circular. The pairs keep the written
+ * order, which is the order the statuses are listed in.
  */
-export function readableStatusConfig(raw: unknown): unknown {
-  if (!isMapping(raw)) return null;
+export function readableStatusConfig(raw: unknown): [string, unknown][] | null {
+  if (!(raw instanceof Map)) return null;
   const text = (value: unknown) => value === undefined || typeof value === "string" ? value : false;
-  return Object.fromEntries(Object.entries(raw).map(([id, entry]) =>
-    [id, isMapping(entry) ? { counts_as: text(entry.counts_as), name: text(entry.name), color: text(entry.color) } : null]));
+  return [...new Map([...raw].map(([id, entry]) => [String(id), entry instanceof Map
+    ? { counts_as: text(entry.get("counts_as")), name: text(entry.get("name")), color: text(entry.get("color")) }
+    : null]))];
 }
 
 /** A written `slice_statuses` replaces the default set. Without one usable entry, the defaults stay. */
@@ -48,10 +50,10 @@ function configuredStatuses(raw: unknown): { definitions: readonly SliceStatusDe
   if (raw === undefined) return { definitions: DEFAULT_SLICE_STATUSES, problems: [] };
   const problems: string[] = [];
   const definitions: SliceStatusDefinition[] = [];
-  if (!isMapping(raw) || Object.keys(raw).length === 0) {
+  if (!Array.isArray(raw) || raw.length === 0) {
     problems.push("slice_statuses must be a mapping with at least one status.");
   } else {
-    for (const [id, entry] of Object.entries(raw)) {
+    for (const [id, entry] of raw as [string, unknown][]) {
       if (!id.trim() || id !== id.trim()) {
         problems.push("slice_statuses keys must be nonempty strings without surrounding whitespace.");
         continue;

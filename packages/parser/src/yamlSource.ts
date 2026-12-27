@@ -14,9 +14,9 @@ export class ModelSourceError extends Error {
   }
 }
 
-export function parseYamlSource(sourcePath: string, content: string): unknown {
+export function parseYamlSource(sourcePath: string, content: string, options?: { mapAsMap: boolean }): unknown {
   try {
-    return YAML.parse(content);
+    return YAML.parse(content, options);
   } catch (error) {
     if (error instanceof YAMLError) throw new ModelSourceError(sourcePath, error.message, error.linePos?.[0]);
     throw error;

@@ -46,12 +46,12 @@ describe("completion counting", () => {
   });
 
   it("counts by the configured category, not by the status name", () => {
-    const { sliceStatuses } = resolveSliceStatuses({
-      done: { counts_as: "in_progress" },
-      released: { counts_as: "done" },
-      shipped: { counts_as: "done" },
-      later: { counts_as: "excluded" }
-    }, [{ path: "a", status: "done" }]);
+    const { sliceStatuses } = resolveSliceStatuses([
+      ["done", { counts_as: "in_progress" }],
+      ["released", { counts_as: "done" }],
+      ["shipped", { counts_as: "done" }],
+      ["later", { counts_as: "excluded" }]
+    ], [{ path: "a", status: "done" }]);
     const tally = tallySlices(sliceStatuses!, ["done", "released", "shipped", "later"].map((status) => ({ path: status, status })));
     expect({ done: tally.done, total: tally.total }).toEqual({ done: 2, total: 3 });
   });
@@ -87,6 +87,13 @@ describe("statuses in a loaded model", () => {
     const files = sample({ [register]: "review", [welcome]: "todo" }, config);
     expect(issues(files).map((issue) => issue.message)).toEqual(['Unknown status "todo". Use one of: review, done.']);
     expect(loadEventModelProjectFromFiles(files).sliceStatuses?.[0]).toEqual({ id: "review", name: "レビュー中", color: "#7c3aed", countsAs: "in_progress" });
+  });
+
+  it("lists number-like status keys in the written order", () => {
+    const config = 'slice_statuses:\n  "10": { counts_as: in_progress }\n  2: { counts_as: done }\n';
+    const files = sample({ [register]: '"2"', [welcome]: '"10"' }, config);
+    const project = JSON.parse(JSON.stringify(loadEventModelProjectFromFiles(files))) as ReturnType<typeof loadEventModelProjectFromFiles>;
+    expect(tallySlices(project.sliceStatuses!, project.slices).states.map(({ state }) => state.name)).toEqual(["10", "2"]);
   });
 
   it("never counts a value that is not text, even when a status is named like it", () => {
@@ -132,8 +139,8 @@ describe("statuses in a loaded model", () => {
 });
 
 describe("text on a status color", () => {
-  // Every color written as #RGB, the contrast computed here as WCAG 2 defines it.
-  it("reaches 4.5:1 on any configured color", () => {
+  // The 4,096 #RRGGBB values that repeat each digit, the contrast computed here as WCAG 2 defines it.
+  it("reaches 4.5:1 on each color that #RGB can write", () => {
     const luminance = (color: string) => [1, 3, 5].reduce((sum, start, index) => {
       const value = parseInt(color.slice(start, start + 2), 16) / 255;
       return sum + [0.2126, 0.7152, 0.0722][index]! * (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);

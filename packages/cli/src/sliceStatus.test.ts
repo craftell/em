@@ -50,7 +50,9 @@ it("reads back every written status on each load path and from the YAML a consul
 
   for (let index = 0; index < 60; index += 1) {
     const written = new Map(slices.map((slice) => [slice, pick(statuses)]));
-    const custom = random() < 0.5 ? stringify({ slice_statuses: { review: { counts_as: "in_progress" }, done: { counts_as: "done" } } }) : "";
+    // "10" before "2": a plain object would list them the other way round.
+    const counts = (counts_as: string) => ({ counts_as });
+    const custom = random() < 0.5 ? stringify({ slice_statuses: new Map([["review", counts("in_progress")], ["10", counts("in_progress")], ["2", counts("in_progress")], ["done", counts("done")]]) }) : "";
     const eol = pick(["\n", "\r\n"]);
     fs.writeFileSync(path.join(root, sources[0]!), config + custom);
     for (const [slice, status] of written) {
