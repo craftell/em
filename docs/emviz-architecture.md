@@ -213,7 +213,9 @@ The UI should provide copy actions:
 A Slice file may write a `status`. `packages/parser/src/sliceStatus.ts` is the
 one place that reads the configured set, names a Slice's state, and counts
 completion; the disk loader, the in-memory loader, the Diff, and the viewer use
-it. Both loaders carry the written value unchanged, also when it is unknown.
+it. Both loaders carry written text unchanged, also when it is unknown. A value
+that is not text becomes a marker that no status key can match, so that it shows
+as unknown and reports ST1.
 
 - A project has `sliceStatuses` only when some Slice writes a status. Its
   absence keeps a model without statuses unchanged on screen and in output.
