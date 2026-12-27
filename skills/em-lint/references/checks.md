@@ -39,6 +39,10 @@ unreliable.
 **Finding**: `<events_file>` does not parse / is not a map of event names.
 Expected shape: `{ EventName: { fields: "...", description?: "..." } }`.
 
+**Not a finding**: `events:` with nothing under it. Like `events: {}`, it is a
+registry without events. emviz 0.25.1 and earlier read it as an event named
+`events` and report C4 for that name. Upgrade emviz, or write `events: {}`.
+
 ### C3 — event names are PascalCase past-tense (W by default, E when unambiguous)
 
 **Why**: Domain events name a fact that *happened*. Present tense or
