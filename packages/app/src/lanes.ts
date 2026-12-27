@@ -110,7 +110,8 @@ export function laneRows(laneOf: (node: ProjectNode) => Lane, mode: LaneMode): R
         lanes.set(lane.id, entry);
       }
       // A track of summaries has no slice titles, and its bands end with its Story containers so the lane names keep their room.
-      const summaries = columns.stories.every((story) => trackOfStory.get(story.id) !== track || story.summary);
+      const summaries = columns.stories.every((story) => trackOfStory.get(story.id) !== track || story.summary) &&
+        orphanSlices.every((slice) => trackOfSlice.get(slice.key) !== track);
       const bandPadding = summaries ? SUMMARY_BAND_PADDING_X : BAND_PADDING_X;
       const sliceY = trackY + STORY_HEADER_HEIGHT;
       let y = sliceY + (summaries ? 0 : SLICE_TITLE_HEIGHT);
