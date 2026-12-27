@@ -49,6 +49,9 @@ function journey() {
     ['Script', `https://${host}/script.svg`, 'Invalid image'],
     ['Missing', `https://${host}/missing.png`, 'The image could not be downloaded']
   ];
+  // A folder image beside the downloads, so that both flags are used in one model.
+  screens.push(['Receipt', 'receipt.svg']);
+  const receipt = svg('<rect width="320" height="168" fill="#e8f5ef"/><text x="24" y="52" font-size="22" fill="#143531">Receipt</text>');
   const shown = screens.filter(([, , reason]) => !reason);
 
   // Chromium encodes the raster fixtures, so the viewer decodes real PNG and JPEG files.
@@ -82,6 +85,7 @@ function journey() {
     // One story keeps the slices side by side on the canvas.
     files['event-model/features/shop.feature.yaml'] = 'kind: feature\nid: shop\nschema_version: 1\nname: Shop\nstories:\n' +
       `  - id: checkout\n    name: Checkout\n    slices: [${screens.map(([name]) => `event-model/features/${name.toLowerCase()}.slice.yaml`).join(', ')}]\n`;
+    files['event-model/mocks/receipt.svg'] = receipt;
     for (const [name, content] of Object.entries(files)) {
       await mkdir(dirname(join(root, name)), { recursive: true });
       await writeFile(join(root, name), content);
@@ -194,7 +198,7 @@ function journey() {
     });
 
     await t.test('with the flag Current shows, saves and explains each declaration', async () => {
-      const server = await serve(root, certificate, ['--screen-mock-https']);
+      const server = await serve(root, certificate, ['--screen-mock-https', '--screen-mock-dir', join(root, 'event-model', 'mocks')]);
       const { page, context } = await view(browser, server.ready.viewerUrl, outside);
       try {
         await page.locator('.react-flow__node .screen-mock img').nth(shown.length - 1).waitFor();
@@ -231,7 +235,9 @@ function journey() {
         for (const [path, [, bytes]] of Object.entries(images)) {
           assert.equal(saved.includes(bytes.toString('base64')), path !== '/script.svg', `saved HTML and ${path}`);
         }
+        assert.ok(saved.includes(receipt.toString('base64')), 'saved HTML and the folder image');
         assert.ok(!saved.includes(host) && !saved.includes('private-signature'), 'saved HTML withholds the image URL');
+        assert.ok(!saved.includes(root), 'saved HTML withholds the folder path');
 
         const offline = await browser.newContext({ viewport, offline: true, serviceWorkers: 'block' });
         try {
