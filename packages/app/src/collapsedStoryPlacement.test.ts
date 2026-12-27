@@ -52,4 +52,5 @@ it("keeps collapsed Story headers separate under Actor filtering", () => {
       }
     }
   }
-});
+// Laying out every combination nearly fills the 5 s default on a shared CI runner.
+}, 30_000);
