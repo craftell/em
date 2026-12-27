@@ -60,6 +60,39 @@ test("a first visit shows every expanded lane by name beside the first Story, at
   }
 });
 
+// Intent: every Event name can be read in Story overview, and the lane name beside it says its domain.
+test("Story overview opens with every Event outside a Story in its lane and every lane named beside it, at each window width", async () => {
+  const names = ["Order", "Pick", "Pack", "Ship", "Deliver", "Restock"];
+  const path = (name) => `event-model/features/${name.toLowerCase()}.slice.yaml`;
+  const model = loadEventModelProjectFromFiles([
+    { path: ".event-modeling/config.yaml", content: "paths:\n  features_dir: event-model/features\n" },
+    { path: "event-model/actors.yaml", content: "actors:\n  - { id: clerk, name: Clerk }\n" },
+    { path: "event-model/events.yaml", content: "events:\n" + names.map((name) => `  ${name}Done: { domain: ${name === "Order" ? "ordering" : "fulfillment"}, fields: 'id: uuid' }\n`).join("") },
+    { path: "event-model/stories/buy.yaml", content: `name: Buy\nslices: [${path("Order")}]\n` },
+    ...names.map((name) => ({ path: path(name), content: `slice: ${name}\nscreen: { name: ${name} form, type: user, actors: [clerk], executes: [Do${name}] }\ncommands:\n  - { name: Do${name}, fields: 'id: uuid', produces: [${name}Done] }\n` }))
+  ]);
+  for (const width of [1440, 1024, 680, 390]) {
+    const { page, context } = await openPage(model, width);
+    try {
+      await settleCamera(page);
+      await page.locator(".story-navigation summary").click();
+      await page.getByRole("button", { name: "Story overview" }).click();
+      await page.locator(".em-chip").first().waitFor();
+      await settleCamera(page);
+      const cards = await page.locator('.react-flow__node:not(.react-flow__node-groupNode)', { hasText: "Done" }).allInnerTexts();
+      assert.deepEqual(cards.map((text) => text.match(/\w+Done/)[0]).sort(), names.map((name) => `${name}Done`).sort(), `Event names at ${width}px`);
+      const lanes = await page.evaluate(() => {
+        const pane = document.querySelector(".react-flow__pane").getBoundingClientRect();
+        const labels = [...document.querySelectorAll(".lane-label")].map((label) => label.getBoundingClientRect());
+        return [...document.querySelectorAll(".lane-band")].map((band) => band.getBoundingClientRect())
+          .filter((band) => Math.min(band.bottom, pane.bottom) - Math.max(band.top, pane.top) >= 30)
+          .map((band) => labels.some((label) => label.top >= band.top && label.bottom <= band.bottom && label.right <= band.left));
+      });
+      assert.ok(lanes.length >= 5 && lanes.every(Boolean), `each lane on screen has its name beside it at ${width}px: ${lanes}`);
+    } finally { await context.close(); }
+  }
+});
+
 test("a Timeline without a chosen layout opens with every expanded lane named on a phone-width window", async () => {
   const { page, context } = await openPage(loadEventModelProjectFromFiles(JSON.parse(readFileSync(resolve("src/layoutBaseline.inputs.json"), "utf8"))[1]), 390);
   try {
