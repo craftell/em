@@ -261,6 +261,8 @@ All stories should be visible on the canvas.
 
 Each story is a horizontal lane. Slices in a story are arranged left to right using the story file order.
 
+As of 0.25.1, Slices that no Story lists form one row below the Stories. With lanes on, each of them has its own lanes there instead. In a diff, a deleted Slice stays in its Story, after the Slices the Story still lists.
+
 Unrelated stories do not need strict left-to-right semantic alignment with each other.
 
 Inside each slice, use this visual order:

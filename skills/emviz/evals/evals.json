@@ -377,6 +377,12 @@
       "prompt": "I want to see the whole workflow zoomed out by business domain in emviz: who does what, which Events, and where one Story hands off to the next. How do I get that, and do I need to change my YAML?",
       "expected_output": "Checks the running version. Explains that in emviz 0.25.0 and later, CLI Current in 展開 lanes shows this with Stories → Story overview or Collapse all stories: actor chips, Event chips in Registry domain rows or Unassigned domain, and lines between Events the model connects through a Query and a command. Mentions +N more events in a full row, opening a Story for detail, and that other layouts, diff, export and import are unchanged. Says domain comes only from the Event Registry, never guesses it from feature names, and edits YAML only if asked to assign domains.",
       "files": []
+    },
+    {
+      "id": 64,
+      "prompt": "I opened my project in emviz with Import folder. The toolbar says 3 slices, but I can only read one, and its title looks like two titles printed on top of each other. Only one of the Slices is in a Story so far. Should I add the other two to a Story?",
+      "expected_output": "Checks the running version. Explains that emviz 0.25.0 and earlier draw Slices that no Story lists on the same spot in the layout without lanes, which Import folder, diff and offline export use, and that the model files are correct. Suggests emviz 0.25.1 or later, where they stand in one row below the Stories, or opening the project with the CLI in 展開 lanes. Advises adding the Slices to a Story only if they belong to it, not to work around the display, and does not edit YAML unasked.",
+      "files": []
     }
   ]
 }
