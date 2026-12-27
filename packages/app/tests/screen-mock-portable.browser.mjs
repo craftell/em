@@ -180,6 +180,13 @@ try {
     assert.ok(!html.includes(bytes.toString('base64')), 'a refused image must not be saved');
   }
 
+  // A browser without the newer AbortSignal helpers, such as Chrome 108, still opens the model and its images.
+  const older = await context.newPage();
+  await older.addInitScript(() => { AbortSignal.any = undefined; });
+  await older.goto(url.href);
+  for (const name of Object.keys(good)) await expectImage(older, name);
+  await older.close();
+
   // A decode that never answers: the model and saving still work, no unchecked image is saved, and the images
   // come back once it answers, with the model and the files unchanged.
   if (servedStatus === 'unverified') {
