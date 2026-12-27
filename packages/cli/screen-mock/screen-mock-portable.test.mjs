@@ -183,7 +183,10 @@ test('a folder that is a link, or is replaced after startup, reads nothing', asy
   linkFolder(path.join(at.root, 'project'), linked);
   for (const approvedDirectory of [linked, path.join(linked, 'event-model', 'mocks'), path.join(at.approved, 'file.png'),
     path.join(at.root, 'absent')]) {
-    assert.equal(await takePortableMockDirectory({ projectRoot: at.projectRoot, approvedDirectory }), undefined, approvedDirectory);
+    const looked = [];
+    const files = { ...fs.promises, lstat: async (name, options) => { looked.push(name); return fs.promises.lstat(name, options); } };
+    assert.equal(await takePortableMockDirectory({ projectRoot: at.projectRoot, approvedDirectory }, { files }), undefined, approvedDirectory);
+    assert.deepEqual(looked.filter(name => name.startsWith(linked + path.sep)), [], 'nothing behind a link is looked up');
   }
   const { reader, read } = await open(at);
   fs.renameSync(at.approved, `${at.approved}-kept`);
@@ -237,6 +240,22 @@ test('two folders whose names differ only in Unicode form stay apart', { skip: p
   assert.equal((await reader.authorize(root, stored, name)?.read(signal))?.length, 11);
   assert.equal(reader.authorize(root, other, name), undefined);
   if (process.platform !== 'win32') assert.equal(reader.authorize(root, stored, path.join(root, other, 'mocks', name)), undefined);
+  await reader.close();
+});
+
+// Intent (serve shows mocks on macOS and Windows): a link is refused at every step, also while another Unicode
+// form of the approved folder is being checked.
+test('another Unicode form of a folder does not count when it is a link', { skip: process.platform === 'darwin' }, async () => {
+  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'emviz-mock-')));
+  scratch.push(root);
+  const stored = 'モデル'.normalize('NFD'), other = stored.normalize('NFC');
+  write(path.join(root, stored, 'mocks'), folder({ 'file.png': file(11) }));
+  linkFolder(path.join(root, stored), path.join(root, other));
+  const looked = [];
+  const reader = await takePortableMockDirectory({ projectRoot: root, approvedDirectory: path.join(root, stored, 'mocks') },
+    { identify: name => { looked.push(name); return fs.lstatSync(name, { bigint: true }); } });
+  assert.equal(reader.authorize(root, other, 'file.png'), undefined);
+  assert.deepEqual(looked.filter(name => name.startsWith(path.join(root, other) + path.sep)), []);
   await reader.close();
 });
 

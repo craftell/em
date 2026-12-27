@@ -12,6 +12,14 @@ const form = value => typeof value === 'string' ? value.normalize('NFC') : value
 const sameEntry = (a, b) => a.dev === b.dev && a.ino === b.ino;
 const native = value => path.sep === '\\' ? value.slice(1) : value;
 
+// Every folder on the way to `folder`, outermost first. lstat follows links in all but the last name, so a
+// link must be refused at its own step, before anything below it is looked up.
+function steps(folder) {
+  const found = [];
+  for (let part = folder; part !== path.dirname(part); part = path.dirname(part)) found.unshift(part);
+  return found;
+}
+
 // Binds a declared mock to a name below the approved folder, keeping the declared spelling. A folder can be
 // spelled in two Unicode forms, and only the filesystem knows whether both name it (macOS volumes differ),
 // so another form counts only when the declared folder path finds the very folder that was approved.
@@ -29,7 +37,12 @@ function binder(root, project, identify) {
     const parts = declared.split('/');
     const depth = composed.split('/').length;
     try {
-      if (!sameEntry(identify(native(parts.slice(0, -depth).join('/'))), root)) return;
+      let folder;
+      for (const step of steps(native(parts.slice(0, -depth).join('/')))) {
+        folder = identify(step);
+        if (folder.isSymbolicLink()) return;
+      }
+      if (!folder || !sameEntry(folder, root)) return;
     } catch {
       return;
     }
@@ -40,8 +53,8 @@ function binder(root, project, identify) {
 async function grant(directory, files) {
   try {
     // The Linux launcher refuses a link anywhere in the chosen folder's path.
-    for (let part = directory; part !== path.dirname(part); part = path.dirname(part)) {
-      if ((await files.lstat(part)).isSymbolicLink()) return;
+    for (const step of steps(directory)) {
+      if ((await files.lstat(step)).isSymbolicLink()) return;
     }
     const real = await files.realpath(directory);
     const stat = await files.lstat(real, { bigint: true });
