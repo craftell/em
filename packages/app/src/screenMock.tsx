@@ -17,7 +17,8 @@ const failureMessages: Record<MockFailure, string> = {
   "reader-unavailable": "Local image reading is not supported in this environment",
   "decoder-unavailable": "The required image validator is not available",
   "folder-unavailable": "The approved image folder could not be opened",
-  "browser-unsupported": "Images from an imported folder are shown only in Chrome and Edge"
+  "browser-unsupported": "Images from an imported folder are shown only in Chrome and Edge",
+  "folder-required": "Images are shown only for a model opened with Import folder"
 };
 
 export type MockView =

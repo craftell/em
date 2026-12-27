@@ -40,6 +40,16 @@ the model and, if present, `.event-modeling/config.yaml`. Starting with emviz
 Manual import remains read-only. Use **Open or resume** when the user needs
 feedback.
 
+**Import files** suits model files that are together in one folder, without the
+project layout. In emviz 0.22.0 and earlier it always ends in
+`Missing events file`. From 0.22.1, the viewer tells what each file is from its
+contents, and a Story's `slices` paths place each Slice by its file name. The
+person must choose the Event Registry and at least one Slice, all in one
+selection. The import stops and names the files when one is not an Event Model
+file, when two of one kind share a name, or when a name fits more than one
+declared path. Suggest **Import folder** for those cases and for a whole project.
+Screen Mocks are shown only with **Import folder**.
+
 ## Open or resume
 
 For a new session, run once in the foreground:

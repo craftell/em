@@ -80,5 +80,8 @@ Types, the static SVG subset and the size limits match the CLI's. PNG and JPEG
 are decoded by the browser, which accepts some damaged files that ffmpeg
 refuses. Absolute mock paths are never read.
 
+**Import files** reads no image, because chosen files carry no folder path.
+Details shows the reason.
+
 See the [Screen Mock verification journey](../.agents/skills/verify-emviz/features/screen-mock.md)
 for the checks and their limits.
