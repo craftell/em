@@ -97,7 +97,8 @@ and edge fields are present.
    HTTP or HTTPS URL on user screens only. Do not open destinations as part
    of extraction. Preserve user-authored `screen.mock` values. Add a mock only
    when the source explicitly supplies a user-screen image under the model’s
-   `mocks/` directory. Follow [Screen Mock path rules](references/yaml-format.md#screen-mocks);
+   `mocks/` directory, or an `https://` URL the source explicitly gives as that
+   screen's image. Follow [Screen Mock rules](references/yaml-format.md#screen-mocks);
    extraction does not retrieve images.
 10. Mark uncertainty explicitly:
    - `confirmed`: directly evidenced by code/graph

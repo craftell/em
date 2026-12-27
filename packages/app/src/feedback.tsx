@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { GraphDiff, ProjectNode } from "./types";
 import { apiFetch, createClientRequestId } from "./api";
+import { checkBrowserImage, checkServedMocks } from "./folderMocks";
+import type { MockEntry } from "@emviz/parser/screen-mock-view";
 import {
   feedbackTargetUnavailableReason,
   feedbackDraftKey,
@@ -86,6 +88,7 @@ export function useFeedbackSession(enabled: boolean, view: FeedbackView): Sessio
     let disposed = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let activeController: AbortController | undefined;
+    const checkedMocks = new Map<string, MockEntry>();
     setConnection("checking");
 
     const poll = async () => {
@@ -108,6 +111,7 @@ export function useFeedbackSession(enabled: boolean, view: FeedbackView): Sessio
         }
         const next: unknown = await response.json();
         if (!isFeedbackSession(next)) throw new Error("The project server returned an invalid session snapshot.");
+        if (next.mocks) next.mocks = await checkServedMocks(next.mocks, checkBrowserImage, checkedMocks);
         if (disposed) return;
         if (sessionId.current && sessionId.current !== next.sessionId) {
           setChangedSession(true);

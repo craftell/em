@@ -3,7 +3,7 @@
 Interactive visualizer for Event Modeling YAML projects.
 
 
-## Show local Screen Mocks
+## Show Screen Mocks
 
 With emviz 0.21.0 or later on Linux x64, grant a directory you manage:
 
@@ -16,6 +16,13 @@ Use the complete local viewer URL. `screen.mock: checkout.svg` resolves below
 outside its argument. On an unsupported system or with a missing reader or image
 validator, the model opens without reading the affected images. Details gives the
 reason. The other CLI modes are unchanged.
+
+With emviz 0.23.0 or later, `screen.mock` can be a public `https://` image URL.
+It is downloaded only when you allow it, on any operating system:
+
+```sh
+npx emviz serve . --screen-mock-https
+```
 
 With emviz 0.22.0 or later, **Import folder** in Chrome or Edge also shows the
 chosen folder's Screen Mocks, without the flag. See the

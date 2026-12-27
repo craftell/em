@@ -63,6 +63,26 @@ browser's folder dialog leaves out. To check that, choose a folder in the real
 dialog that holds a symbolic link to an image outside it, and confirm the Screen
 shows `File not found`. This was measured by hand on Linux Chromium 149 only.
 
+## Public HTTPS journey
+
+```sh
+pnpm build
+EMVIZ_EVIDENCE_DIR=/path/outside/the/checkout pnpm --filter @emviz/app test:browser:screen-mock-https
+```
+
+Linux only. The test re-runs itself in new user, network and mount namespaces,
+gives loopback a public and a private address, and maps test host names to them.
+Nothing leaves the computer; it is skipped where the namespaces cannot be made.
+The built CLI serves a project with PNG, JPEG, SVG, internal, redirecting,
+missing and script-bearing URLs. It checks each Details reason, that the model
+responses and saved HTML omit the URLs, offline reopening, that Session diff
+downloads nothing, that nothing is downloaded without the flag, and that the
+private server receives no connection.
+
+It does not show that a real public host, its certificate chain or a real DNS
+resolver works. Check one real image by hand, with the user's permission for the
+request.
+
 ## Focused checks
 
 ```sh

@@ -1,3 +1,4 @@
+import { isMockUrl } from '@emviz/parser/screen-mock-view';
 import { isCollection, isMap, isScalar, LineCounter, parseDocument, stringify } from 'yaml';
 import { isLinuxAbsoluteMock } from './screen-mock-scope.mjs';
 
@@ -108,6 +109,12 @@ export function projectPrivateMockYaml(text, allowAbsolute = true) {
     const screen = model?.screen;
     if (!screen || !Object.hasOwn(screen, 'mock')) return { kind: 'model', modelText: text };
     const reference = screen.mock;
+    if (screen.type !== 'system' && isMockUrl(reference)) {
+      // A URL can carry a signed query. The model and Agent never need it, and another field may repeat it on purpose.
+      const { mock: _url, ...urlScreen } = screen;
+      return { kind: 'model', modelText: stringify({ ...model, screen: urlScreen }),
+        ...(allowAbsolute ? { privateReference: reference } : {}) };
+    }
     if (typeof reference === 'string' && !isProtectedLocator(reference)) {
       return { kind: 'model', modelText: text };
     }
