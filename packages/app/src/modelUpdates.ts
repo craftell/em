@@ -14,6 +14,7 @@ export type DiskUpdate = {
   added: number;
   changed: number;
   removed: number;
+  statusChanges: number;
   nodeIds: ReadonlySet<string>;
 };
 
@@ -39,13 +40,18 @@ export function diskUpdate(previous: DisplayedModel | undefined, next: Displayed
   const { diff } = diffEventModelProjects(onDisk(previous), onDisk(next));
   const nodeIds = new Set(Object.entries(diff.nodeStatus).filter(([, status]) => status === "added" || status === "changed").map(([id]) => id));
   const { added, changed, removed } = diff.summary.nodes;
-  return { added, changed, removed, nodeIds };
+  const statusPaths = new Set(diff.statusChanges?.map((change) => change.path));
+  for (const node of next.project.nodes) {
+    if (node.type === "slice" && statusPaths.has(node.sourcePath ?? "")) nodeIds.add(node.id);
+  }
+  return { added, changed, removed, statusChanges: diff.statusChanges?.length ?? 0, nodeIds };
 }
 
 export function diskUpdateSummary(update: DiskUpdate): string {
   const parts = ([["changed", update.changed], ["added", update.added], ["removed", update.removed]] as const)
     .filter(([, count]) => count > 0)
     .map(([label, count]) => count + " " + label);
+  if (update.statusChanges > 0) parts.push(update.statusChanges + (update.statusChanges === 1 ? " status change" : " status changes"));
   return parts.length ? parts.join(", ") : "no node changes";
 }
 

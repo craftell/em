@@ -32,9 +32,11 @@ import { ScreenLink } from "./ScreenLink";
 import { jsonForScript, standaloneMocks } from "./standalone";
 import { optionalScreenMocks } from "@emviz/parser/screen-mock-view";
 import { checkBrowserImage, folderSelection, prepareFolderMocks } from "./folderMocks";
+import { sliceState, tallySlices } from "@emviz/parser/slice-status";
+import { completionText, paintFor, SliceStatusTag, SliceStatusViewContext, StatusSummary, StoryCompletion, storyTallies } from "./sliceStatusView";
 import { canvasMockSpace, mockForNode, ScreenMock, type CurrentMockTable, type MockView } from "./screenMock";
 import { browserImportRoot, canvasMembership, canvasStorageKey, readCollapsedStories, readLaneView, stableStoryId, writeCollapsedStories, writeLaneView } from "./canvasState";
-import { projectTimeline, timelineForView } from "./timeline";
+import { projectTimeline, timelineForView, viewSliceKey } from "./timeline";
 import { eventProducers, storySummaries, type EventProducer } from "./chapterNavigation";
 import { traverseHistory, visiblePlaceSelection, type CanvasPlace, type HistoryEntry } from "./canvasHistory";
 import { actorOptions, pruneActorFilter, screenActors, type ActorFilter } from "./actors";
@@ -211,7 +213,7 @@ function EventModelNode({ data }: NodeProps) {
 const SliceHeaderContext = React.createContext<(id: string, height: number) => void>(() => {});
 
 /** Reports how far the header reaches below the Slice's top, because titles and scene states wrap. */
-function SliceHeader({ id, children }: { id: string; children: React.ReactNode }) {
+function SliceHeader({ id, color, children }: { id: string; color?: string; children: React.ReactNode }) {
   const report = React.useContext(SliceHeaderContext);
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -220,13 +222,17 @@ function SliceHeader({ id, children }: { id: string; children: React.ReactNode }
     observer.observe(header);
     return () => observer.disconnect();
   }, [id, report]);
-  return <div className="slice-header" ref={ref}>{children}</div>;
+  return <div className={`slice-header ${color ? "slice-header-painted" : ""}`} style={color ? paintFor(color) : undefined} ref={ref}>{children}</div>;
 }
 
 function GroupNode({ id, data }: NodeProps) {
   const toggleStory = React.useContext(StoryActions);
   const nodeData = data as CustomNodeData;
   const node = nodeData.projectNode;
+  const statusView = React.useContext(SliceStatusViewContext);
+  const state = node.type === "slice" && statusView.definitions ? sliceState(statusView.definitions, node.status) : undefined;
+  const statusChange = node.type === "slice" ? statusView.changes.get(node.sourcePath ?? "") : undefined;
+  const storyTally = node.type === "story" ? statusView.storyTallies.get(nodeData.storyId ?? "") : undefined;
   const header = <>
     <div className="group-title">
       {node.type === "story" && nodeData.storyId ? <button type="button" className="story-toggle nodrag nopan" aria-label={`${nodeData.collapsed ? "Expand" : "Collapse"} ${node.label}`} aria-expanded={!nodeData.collapsed} onClick={(event) => { event.stopPropagation(); toggleStory(nodeData.storyId!); }}>
@@ -234,6 +240,9 @@ function GroupNode({ id, data }: NodeProps) {
         <span className="story-slice-count">{nodeData.sliceCount ?? 0} slices</span>
       </button> : node.label}
       {node.type === "slice" && nodeData.actorRelated ? <span className="actor-related-badge">Related</span> : null}
+      {state ? <SliceStatusTag definitions={statusView.definitions!} status={node.status} /> : null}
+      {statusChange ? <span className="slice-status-change">{statusChange.before} → {statusChange.after}</span> : null}
+      {storyTally && storyTally.states.length > 0 ? <StoryCompletion tally={storyTally} /> : null}
     </div>
     {node.description && !nodeData.collapsed ? <div className="group-description">{node.description}</div> : null}
     {node.type === "slice" && node.screenState ? <div className="occurrence-state" aria-label={`Screen state ${node.screenState.name}`}>
@@ -242,10 +251,10 @@ function GroupNode({ id, data }: NodeProps) {
     </div> : null}
   </>;
   return (
-    <div className={`group-node group-${node.type} ${nodeData.summary ? "group-summary" : ""} ${nodeData.selected ? "selected" : ""} ${nodeData.diffStatus ? `diff-node-${nodeData.diffStatus}` : ""}`}>
+    <div className={`group-node group-${node.type} ${nodeData.summary ? "group-summary" : ""} ${nodeData.selected ? "selected" : ""} ${nodeData.diffStatus ? `diff-node-${nodeData.diffStatus}` : ""} ${state ? (state.color ? "slice-status-colored" : "slice-status-open") : ""}`} style={state?.color ? { "--slice-status": state.color } as React.CSSProperties : undefined}>
       {nodeData.diffStatus && nodeData.diffStatus !== "unchanged" ? <div className={`diff-badge diff-badge-${nodeData.diffStatus}`}>{nodeData.diffStatus}</div> : null}
       {node.type === "story" ? <NodeHandles /> : null}
-      {node.type === "slice" ? <SliceHeader id={id}>{header}</SliceHeader> : header}
+      {node.type === "slice" ? <SliceHeader id={id} color={state?.color}>{header}</SliceHeader> : header}
     </div>
   );
 }
@@ -501,6 +510,15 @@ async function createStandaloneHtml(project: EventModelProject, mockView: MockVi
 
 type DiffFilter = "all" | "added" | "removed" | "changed";
 
+function SliceStatusRow({ project, diff, path }: { project: EventModelProject; diff?: GraphDiff; path?: string }) {
+  const slice = project.slices.find((candidate) => candidate.path === path);
+  if (!slice) return null;
+  const change = diff?.statusChanges?.find((candidate) => candidate.path === path);
+  if (change) return <div className="meta-row"><span>状態</span><strong>{change.before} → {change.after}</strong></div>;
+  if (!project.sliceStatuses) return null;
+  return <div className="meta-row"><span>状態</span><strong>{sliceState(project.sliceStatuses, slice.status).name}</strong></div>;
+}
+
 function DiffPanel({
   diff,
   nodes,
@@ -543,6 +561,18 @@ function DiffPanel({
       {filter !== "all" ? (
         <button type="button" className="clear-diff-filter" onClick={() => onFilter("all")}>Show full graph</button>
       ) : null}
+      {diff.statusChanges?.length ? <section aria-label="Status changes">
+        <h3>状態の変更 {diff.statusChanges.length} 件</h3>
+        <div className="diff-list">
+          {diff.statusChanges.map((change) => <button type="button" className="diff-list-item" key={change.path} onClick={() => {
+            const slice = nodes.find((node) => node.type === "slice" && node.sourcePath === change.path);
+            if (slice) onSelect(slice.id);
+          }}>
+            <span className="diff-list-name">{change.title}</span>
+            <small className="diff-list-meta">{change.before} → {change.after}</small>
+          </button>)}
+        </div>
+      </section> : null}
       <h3>Changed Nodes</h3>
       <div className="diff-list">
         {changedNodeEntries.length === 0 ? <p className="muted">No node changes.</p> : changedNodeEntries.map((entry) => (
@@ -953,6 +983,7 @@ function SourcePanel({
         <p className="muted">YAML below is the source slice, not an individual scenario excerpt.</p>
       </section> : null}
       <div className="meta-row"><span>Type</span><strong>{selectedNode.type}</strong></div>
+      <SliceStatusRow project={project} diff={diff} path={selectedNode.sourcePath} />
       {occurrenceNode ? <section className="occurrence-panel" aria-label="Slice occurrence">
         <h3>Screen state</h3>
         <p><strong>{occurrenceNode.screenState?.name ?? "No screen state"}</strong>{occurrenceNode.screenState ? <code>{occurrenceNode.screenState.id}</code> : null}</p>
@@ -1458,12 +1489,47 @@ function FlowWorkspace() {
     }) : { nodes: [], edges: [], bands: [], externalMarkers: [], counts: { stories: 0, slices: 0, events: 0 }, occurrences: 0 },
     [laneView, screenHeights, sliceHeaderHeights, mockView, timelineId, edgeVisibility, collapsedStoryIds, actorFilter, diff?.previousNodes, diff?.edgeStatus, diff?.nodeStatus, diffFilter, fieldFlows, focusedEdgeIds, focusCanonicalEdges, project, selectedFieldName, selectedId, selectedOccurrenceId]
   );
+  const [statusFilter, setStatusFilter] = useState<string>();
+  // A diff draws no status color or count, only the changes.
+  const statusDefinitions = diff ? undefined : project?.sliceStatuses;
+  const viewTally = useMemo(() => statusDefinitions && projectedProject ? tallySlices(statusDefinitions, projectedProject.slices) : undefined, [statusDefinitions, projectedProject]);
+  // A filter whose state left the view would dim everything with no pressed button to undo it.
+  const activeStatusFilter = viewTally?.states.some(({ state }) => state.key === statusFilter) ? statusFilter : undefined;
+  const statusView = useMemo(() => ({
+    definitions: statusDefinitions,
+    storyTallies: storyTallies(statusDefinitions, projectedProject?.stories.map((story) => ({ id: stableStoryId(story), slices: story.slices })) ?? [], projectedProject?.slices ?? []),
+    changes: new Map((diff?.statusChanges ?? []).map((change) => [change.path, change]))
+  }), [statusDefinitions, projectedProject, diff?.statusChanges]);
+  const timelineCompletion = useMemo(() => {
+    const labels = new Map<string, string>();
+    if (!project || !statusDefinitions) return labels;
+    labels.set("", " · " + completionText(tallySlices(statusDefinitions, project.slices)));
+    for (const timeline of project.timelines ?? []) labels.set(timeline.id, " · " + completionText(tallySlices(statusDefinitions, projectTimeline(project, timeline).slices)));
+    return labels;
+  }, [project, statusDefinitions]);
+  const dimmedNodeIds = useMemo(() => {
+    const dimmed = new Set<string>();
+    if (!activeStatusFilter || !statusDefinitions || !projectedProject) return dimmed;
+    const unmatched = new Set(projectedProject.slices.filter((slice) => sliceState(statusDefinitions, slice.status).key !== activeStatusFilter).map(viewSliceKey));
+    const { sliceByNode } = canvasMembership(projectedProject);
+    for (const { id, data } of flow.nodes) {
+      const slice = sliceByNode.get(data.projectNode.id);
+      const story = data.projectNode.type === "story" ? statusView.storyTallies.get(data.storyId ?? "") : undefined;
+      if (story ? !story.states.some(({ state }) => state.key === activeStatusFilter) : slice && unmatched.has(slice)) dimmed.add(id);
+    }
+    return dimmed;
+  }, [activeStatusFilter, statusDefinitions, projectedProject, flow.nodes, statusView]);
+  const flowEdges = useMemo(() => dimmedNodeIds.size === 0 ? flow.edges : flow.edges.map((edge) =>
+    dimmedNodeIds.has(edge.source) && dimmedNodeIds.has(edge.target) ? { ...edge, className: `${edge.className ?? ""} status-dimmed` } : edge
+  ), [dimmedNodeIds, flow.edges]);
   const flowNodes = useMemo(() => flow.nodes.map((node) => ({
     ...node,
     // A layout update can render before React Flow commits its current measurements.
     measured: nodeMeasurements.get(node.id) ?? getInternalNode(node.id)?.measured,
-    ...(diskNotice?.nodeIds.has(node.data.projectNode.canonicalId ?? node.id) ? { className: "recently-updated" } : {})
-  })), [diskNotice, flow.nodes, getInternalNode, nodeMeasurements]);
+    ...(diskNotice?.nodeIds.has(node.data.projectNode.canonicalId ?? node.id) ? { className: "recently-updated" } : {}),
+    // The layout sets opacity inline, so a class cannot dim a node.
+    ...(dimmedNodeIds.has(node.id) ? { style: { ...node.style, opacity: 0.22 } } : {})
+  })), [dimmedNodeIds, diskNotice, flow.nodes, getInternalNode, nodeMeasurements]);
   const selectedOccurrenceNode = selectedOccurrenceId ? selectedViewNode : undefined;
   const occurrenceNodes = selectedOccurrenceNode
     ? projectedProject?.nodes.filter((node) => node.type === "slice" && node.sourcePath === selectedOccurrenceNode.sourcePath) ?? []
@@ -1825,8 +1891,8 @@ function FlowWorkspace() {
             setSelectedFieldName(undefined);
             window.setTimeout(() => void fitCanvas(fitOptions(laneViewFor(event.target.value || undefined)), true), 50);
           }}>
-            <option value="">All stories</option>
-            {project.timelines?.map((timeline) => <option key={timeline.id} value={timeline.id}>{timeline.name} · {timeline.path}</option>)}
+            <option value="">All stories{timelineCompletion.get("")}</option>
+            {project.timelines?.map((timeline) => <option key={timeline.id} value={timeline.id}>{timeline.name}{timelineCompletion.get(timeline.id)} · {timeline.path}</option>)}
           </select>
         </label> : null}
         <label className="edge-visibility-picker">
@@ -1927,6 +1993,7 @@ function FlowWorkspace() {
             </div>
           ) : null}
         </div>
+        {viewTally ? <StatusSummary tally={viewTally} filter={activeStatusFilter} onFilter={setStatusFilter} /> : null}
         {exportError ? <div className="toolbar-error" role="alert">{exportError}</div> : null}
       </header>
       <div className="workspace">
@@ -2014,12 +2081,13 @@ function FlowWorkspace() {
       <CanvasNavigation minZoom={minZoom} inDiff={Boolean(diff)}>
         {travelNotice ? <div role="status" className="actor-empty">{travelNotice}</div> : null}
         {(actorFilter.actorIds.length > 0 || actorFilter.includeUnassigned) && !flow.nodes.some((node) => !node.hidden && ((node.data.projectNode.type !== "story" && node.data.projectNode.type !== "slice") || (node.data.collapsed && (node.data.sliceCount ?? 0) > 0))) ? <div className="actor-empty" role="status">No screens match the selected actors and current filters.</div> : null}
+        <SliceStatusViewContext.Provider value={statusView}>
         <StoryActions.Provider value={toggleStory}>
         <GwtActions.Provider value={gwtActions}>
         <SliceHeaderContext.Provider value={reportSliceHeader}>
         <ReactFlow
           nodes={flowNodes}
-          edges={flow.edges}
+          edges={flowEdges}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           onNodesChange={onNodesChange}
@@ -2040,7 +2108,7 @@ function FlowWorkspace() {
         >
           <Background gap={18} size={1} />
           <LaneBands bands={flow.bands} markers={flow.externalMarkers} compact={laneView === "compact"} />
-          <ExternalMarkers markers={flow.externalMarkers} />
+          <ExternalMarkers markers={flow.externalMarkers} dimmedNodeIds={dimmedNodeIds} />
           {flow.edges.some((edge) => edge.type === "sceneBranchEdge" && !edge.hidden && !edge.data?.dashed) ? <Controls showFitView={false}>
             <ControlButton aria-label="Fit View" title="Fit View" onClick={() => void fitCanvas(fitOptions(laneView))}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5v2H6v3H4zm11-5h5v5h-2V6h-3V4zM4 15h2v3h3v2H4v-5zm14 0h2v5h-5v-2h3v-3z" /></svg>
@@ -2050,6 +2118,7 @@ function FlowWorkspace() {
         </SliceHeaderContext.Provider>
         </GwtActions.Provider>
         </StoryActions.Provider>
+        </SliceStatusViewContext.Provider>
       </CanvasNavigation>
       </div>
     </div>

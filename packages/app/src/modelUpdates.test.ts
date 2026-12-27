@@ -41,6 +41,15 @@ describe("disk updates", () => {
     expect(diskUpdateSummary(update)).toBe("1 changed, 1 added");
   });
 
+  // Intent: a status edit on disk is a change the user should be told about.
+  it("counts a status edit and marks its Slice, without a node change", () => {
+    const slice = (status: string) => model(`status: ${status}\nslice: Register\ncommands:\n  - name: Register\n    produces: [Registered]\n`);
+    const next = slice("done");
+    const update = diskUpdate(displayed(slice("doing"), "r1"), displayed(next, "r2"))!;
+    expect(diskUpdateSummary(update)).toBe("1 status change");
+    expect([...update.nodeIds].map((id) => next.nodes.find((node) => node.id === id)?.type)).toEqual(["slice"]);
+  });
+
   it("stays quiet for the first snapshot, view switches, session restarts, and same-revision polls", () => {
     expect(diskUpdate(undefined, displayed(edited, "r2"))).toBeUndefined();
     expect(diskUpdate(displayed(original, "r1"), displayed(edited, "r2", { view: "session" }))).toBeUndefined();

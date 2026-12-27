@@ -1,3 +1,8 @@
+import type { SliceStatusDefinition } from "@emviz/parser/slice-status";
+import type { SliceStatusChange } from "@emviz/graph/browser";
+
+export type { SliceStatusChange };
+
 export type ActorDefinition = { id: string; name: string; color: string };
 
 export type GraphNodeType = "story" | "slice" | "screen" | "processor" | "command" | "event" | "query" | "gwt";
@@ -19,6 +24,7 @@ export type ProjectNode = {
   storyName?: string;
   storyId?: string;
   sliceTitle?: string;
+  status?: string;
   sourcePath?: string;
   sourceName?: string;
   actors?: string[];
@@ -92,6 +98,7 @@ export type ProjectSlice = {
   screen?: { type?: "user" | "system"; mock?: string; externalIO?: ExternalIO[] };
   storyId?: string;
   occurrenceId?: string;
+  status?: string;
   title: string;
   path: string;
   storyName?: string;
@@ -127,6 +134,7 @@ export type EventModelProject = {
   sceneLinks?: Record<string, SceneLinks>;
   timelines?: TimelineModel[];
   modelIssues?: { check: string; message: string; path: string }[];
+  sliceStatuses?: SliceStatusDefinition[];
   root: string;
   config: ProjectConfig;
   events: ProjectEvent[];
@@ -169,6 +177,7 @@ export type GraphDiffSummary = {
 };
 
 export type GraphDiff = {
+  statusChanges?: SliceStatusChange[];
   previousTimelines?: TimelineModel[];
   timelinesChanged?: boolean;
   base: {

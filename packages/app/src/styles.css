@@ -2412,3 +2412,148 @@ pre {
 .em-chip button { width: 100%; height: 100%; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
 .group-summary .story-toggle { font-size: 18px; }
 .react-flow__node:has(.em-chip) .react-flow__handle, .react-flow__node:has(.group-summary) .react-flow__handle { opacity: 0; pointer-events: none; }
+
+/* Slice status */
+.status-summary {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  font-size: 13px;
+}
+
+.status-completion,
+.story-completion,
+.slice-status-tag,
+.status-filter,
+.status-filter button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.status-completion strong {
+  font-size: 18px;
+}
+
+.status-note {
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.completion-meter {
+  display: inline-flex;
+  gap: 1px;
+  width: 120px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.completion-meter span {
+  flex-basis: 0;
+  background: #cbd5e1;
+}
+
+/* Hatching keeps "no state" apart from every status color, also without color. */
+.completion-meter [data-mark="unset"],
+.completion-meter [data-mark="unknown"] {
+  background: repeating-linear-gradient(45deg, #94a3b8 0 2px, #e2e8f0 2px 4px);
+}
+
+.status-filter {
+  flex-wrap: wrap;
+}
+
+.status-filter button {
+  padding: 4px 8px;
+  border: 1px solid #d8dee8;
+  border-radius: 7px;
+  background: #fff;
+  color: #334155;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.status-filter button[aria-pressed="true"] {
+  border-color: #1f2933;
+  box-shadow: inset 0 0 0 1px #1f2933;
+  font-weight: 700;
+}
+
+.status-swatch {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 4px;
+}
+
+.status-swatch-empty {
+  border: 1px dashed #64748b;
+}
+
+.status-mark {
+  flex-shrink: 0;
+}
+
+.status-count {
+  color: #64748b;
+}
+
+.story-completion {
+  margin-left: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.story-completion .completion-meter {
+  width: 80px;
+}
+
+.slice-header-painted {
+  margin: -14px -14px 0;
+  padding: 10px 14px 8px;
+  border-radius: 6px 6px 0 0;
+}
+
+.slice-status-tag {
+  margin-left: 8px;
+  font-size: 12px;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
+.slice-status-change {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 6px;
+  border: 1px solid #475569;
+  border-radius: 4px;
+  background: #fff;
+  font-size: 12px;
+}
+
+.group-node.slice-status-colored {
+  border: 2px solid color-mix(in srgb, var(--slice-status) 66%, #000000);
+}
+
+.group-node.slice-status-open {
+  border: 2px dashed #64748b;
+}
+
+.group-node.slice-status-colored.selected,
+.group-node.slice-status-open.selected {
+  border-color: #0f62fe;
+}
+
+.group-node.slice-status-colored.diff-node-removed,
+.group-node.slice-status-open.diff-node-removed {
+  border-color: #b91c1c;
+}
+
+.react-flow__edge.status-dimmed,
+.external-marker.status-dimmed,
+.external-connections path.status-dimmed {
+  opacity: 0.22;
+}
