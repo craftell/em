@@ -1248,8 +1248,10 @@ function FlowWorkspace() {
     if (!canvas) return fitView(options);
     const viewport = getViewportForBounds({ x: left, y: top, width: right - left, height: bottom - top }, canvas.clientWidth, canvas.clientHeight, openingLanes || typeof options.padding === "number" ? floor : 0.01, CANVAS_MAX_ZOOM, options.padding);
     if (openingLanes) {
+      // The lanes of an open Slice start left of every node, and a name with no room beside its lane may not be drawn.
+      const lanesLeft = Math.min(left, ...[...document.querySelectorAll(".lane-band")].map((band) => screenToFlowPosition({ x: band.getBoundingClientRect().left, y: 0 }).x));
       // Below CANVAS_MIN_ZOOM a lane one card high is too short to show its name, so a wider model opens at its first Story.
-      viewport.x = Math.max(viewport.x, LANE_LABEL_GUTTER + 8 - left * viewport.zoom);
+      viewport.x = Math.max(viewport.x, LANE_LABEL_GUTTER + 8 - lanesLeft * viewport.zoom);
       viewport.y = Math.max(viewport.y, 24 - top * viewport.zoom);
     }
     return setViewport(viewport, { duration: options.duration });
