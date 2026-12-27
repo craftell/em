@@ -16,10 +16,15 @@ It checks:
   unset Slice, the overall and Story completion, and a collapsed Story.
 - **Timeline**: completion in each option, and the repeated Slice counted once.
 - The status filter: unmatched Slices dim, nothing moves, and it combines with
-  the Actor filter.
+  the Actor filter. Under an Actor filter, completion stays overall and the
+  status buttons count the Slices on screen.
 - **Details** shows the status.
 - A saved HTML keeps colors, counts, and the filter with the network off.
 - `emviz diff` shows `before → after` and the change count, with no status color.
+- A session diff does not announce a status change for a deleted Slice, and
+  **Details** keeps its old status.
+- At 390 pixels wide, a long status name and a long unknown value wrap inside the
+  filter and the Slice header.
 - A model without statuses shows none. An unknown status shows `?` and an ST1
   finding, and a configured status set replaces the default one.
 

@@ -248,7 +248,9 @@ Compare each Slice's `status` with the `slice_statuses` keys, or with
 `external`, `todo`, `doing`, and `done` when the config has none. Report the
 written value, the Slice path, and the keys to use:
 `Unknown status "dnoe". Use one of: external, todo, doing, done.` An omitted or
-empty `status` is not a finding, also when other Slices write one.
+empty `status` is not a finding, also when other Slices write one. A value that
+is not text, such as `false` or a list, is never a configured status, even when
+a key is spelled like it; report it as `" (not text: false)"` or `" (not text)"`.
 
 ### ST2 — `slice_statuses` is well formed (E)
 

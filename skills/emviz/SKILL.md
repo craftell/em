@@ -324,14 +324,15 @@ In CLI Current on a window up to 700 pixels wide, the lower panel is only the **
 
 Slice status needs emviz 0.27.0 or later. A Slice file may write `status:`. When any does, the Current view paints each
 Slice header with the status color, mark, and name, shows `完了 done/total`
-with a bar overall, on each Story (also collapsed), and in the Timeline list,
-and lists the statuses as filter buttons. Excluded statuses such as `external`
+with a bar overall and on each Story (also collapsed), shows the count without a
+bar in each Timeline option, and lists the statuses as filter buttons. Excluded statuses such as `external`
 are not part of the total. A Slice used in several places counts once. A Slice
 without a status shows as 未設定 and counts as not done. An unknown value shows
 `?` and is an ST1 validation error.
 
 Choosing a status button dims the other Slices without moving anything; it
-combines with the Actor filter. Details shows 状態 for items of a Slice.
+combines with the Actor filter, under which the button counts cover only the
+Slices on screen and the completion stays overall (全体). Details shows 状態 for items of a Slice.
 
 A diff shows no status colors or counts. A changed status reads `todo → done`
 on the Slice and under 状態の変更 N 件, apart from changed items. A saved HTML
