@@ -10,6 +10,9 @@ On 2026-12-25 the journey passed for emviz 0.20.4 with 9 checks, including the
 320 pixel search in step 4. That check fails when the results open under the
 alert.
 
+On 2026-12-27 it passed for emviz 0.21.1 with 9 checks. Step 4 now also checks the
+parser's cause in the alert, and that check fails on emviz 0.21.0.
+
 Read the [verification skill](../SKILL.md). Use an isolated project and a
 dedicated browser profile. Do not attach to an existing user session.
 

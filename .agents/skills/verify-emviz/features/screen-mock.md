@@ -54,7 +54,9 @@ pnpm --filter @emviz/app test:browser:screen-mock
 
 The bundle tests cover the token gate, descriptor lifetime, projection, Current
 budget and cancellation, and no-read behavior on unsupported targets or without
-a validator. They do not run a native launch. The browser regressions check
+a validator. They also check that a YAML mistake is reported with its file, line,
+and cause, and without model text. They do not run a native launch.
+The browser regressions check
 rendering, one copy per image, and suppression before and after a Diff response.
 This is distinct from inspecting the packaged CLI. The previous private Linux
 journey passed on `f67086f`; it does not prove the new package.

@@ -196,6 +196,7 @@ try {
   const location = await failureBanner.locator(".canvas-notice-location").textContent();
   assert.match(location, new RegExp("^" + slicePath.replaceAll(".", "\\.") + ":\\d+:\\d+$"), "banner shows file:line:column");
   assert.ok(bannerText.includes("last valid model"));
+  assert.ok(bannerText.includes("Flow sequence in block collection must be sufficiently indented and end with a ]"), "banner shows the parser's cause");
   const stale = await snapshot();
   assert.equal(stale.stale, true);
   assert.equal(stale.errorSource.path, slicePath);
