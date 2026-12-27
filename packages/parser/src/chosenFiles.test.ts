@@ -37,7 +37,7 @@ function generateProject(random: () => number) {
   const entry = (event: string) => `${event}:\n    fields: "id: uuid"\n`;
   files.push({
     path: dirs.events,
-    content: chance(0.3) ? events.map((event) => entry(event)).join("") : `${header("events")}events:\n${events.map((event) => `  ${entry(event)}`).join("")}`
+    content: chance(0.3) ? events.map((event) => entry(event)).join("") : `${header("events")}events:\n${(chance(0.2) ? [] : events).map((event) => `  ${entry(event)}`).join("")}`
   });
   if (chance(0.5)) files.push({ path: dirs.actors, content: `${header("actors")}actors:\n  Buyer:\n    name: Shopper\n` });
 
