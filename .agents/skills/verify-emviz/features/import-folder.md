@@ -1,14 +1,17 @@
-# Import a project folder
+# Import a project folder or individual files
 
 ## Sub-features
 
 - Open the repository's sample model without a feedback session.
 - Read a configured Event Registry and Story directory outside the default model directory.
 - Preserve nested Slice paths even when the project root is also named `event-model`.
+- Open a model from individually chosen files, and explain a choice without an Event Registry.
 
 ## How to get to it (user POV)
 
 Start `emviz` without a project argument. In Chromium, choose **Import folder** and select the project root. In the canvas, use **Search event model** to open an Event, a Story, and a Slice. **Source** in **Details** shows each file's path relative to the selected root.
+
+For **Import files**, put the model's YAML files in one folder and choose them all. **Source** shows a Slice's path as its Story declares it, and only the file name for the other files.
 
 ## Driving it with Playwright
 
@@ -19,10 +22,12 @@ pnpm build
 EMVIZ_EVIDENCE_DIR=/path/outside/the/checkout pnpm --filter @emviz/app test:browser:import
 ```
 
-The check serves the built viewer on loopback and clicks **Import folder** before selecting a disposable copy of the repository model. It runs each layout with two project names and checks the three source paths in **Details**. It closes Chromium and the server and removes the model copies. Set `EMVIZ_EVIDENCE_DIR` to save a screenshot per case and Chromium's file paths on an import error.
+The check serves the built viewer on loopback and clicks **Import folder** before selecting a disposable copy of the repository model. It runs each layout with two project names and checks the three source paths in **Details**. A second test clicks **Import files**, chooses the model without `events.yaml`, reads the error, chooses every file, and checks the counts, a Slice's declared path, and the Screen Mock reason. It closes Chromium and the server and removes the model copies. Set `EMVIZ_EVIDENCE_DIR` to save a screenshot per case and Chromium's file paths on an import error.
 
 Chromium 149 on Linux reproduced `Missing events file: event-model/events.yaml` in all four cases before the fix and read the expected sources in all four after the fix.
 
+On 2026-12-27 the **Import files** test failed on emviz 0.22.0 and passed on 0.22.1 in Chromium 149 on Linux. In a separate manual run, the native Linux file dialog selected all 11 model files in one flat folder, and the viewer opened 3 stories, 7 slices, and 11 events. Mac, Windows, and other browsers were not run.
+
 ## Gotchas
 
-The configured fixture moves the registry and stories rather than duplicating them. A run cannot pass by ignoring the config and opening the default files. This journey does not cover other browser engines or the **Import files** control. Screen Mocks in an imported folder have their own [journey](screen-mock.md).
+The configured fixture moves the registry and stories rather than duplicating them. A run cannot pass by ignoring the config and opening the default files. This journey does not cover other browser engines. Playwright can choose files from several folders at once, which a person's file dialog normally cannot, so its pass does not show that a nested project can be chosen with **Import files**. `packages/parser/src/chosenFiles.test.ts` compares chosen files with the same files in a folder. Screen Mocks in an imported folder have their own [journey](screen-mock.md).
