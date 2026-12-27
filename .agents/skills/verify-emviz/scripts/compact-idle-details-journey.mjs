@@ -511,7 +511,7 @@ try {
     const lanes = page.getByRole("group", { name: "Lanes" }).getByRole("button");
     const names = await lanes.allInnerTexts();
     if (!recordOnly) assert.deepEqual(names, ["レーンなし", "集約", "展開"]);
-    assert.equal(await lanes.first().getAttribute("aria-pressed"), "true", "no-lane view is the default");
+    if (!recordOnly) assert.equal(await lanes.nth(2).getAttribute("aria-pressed"), "true", "the first view of a new browser is 展開");
     const stored = () => page.evaluate(() => Object.entries(localStorage).filter(([key]) => key.includes("lane-view")).map(([, value]) => value));
     await lanes.nth(1).click();
     await page.reload();
@@ -525,7 +525,7 @@ try {
     assert.deepEqual(await stored(), ["off"]);
     record.lanes = { names, stored: await stored() };
     await context.close();
-    pass(`lane buttons ${names.join(" / ")}: default and stored values unchanged`);
+    pass(`lane buttons ${names.join(" / ")}: the first view, and choices kept over a reload`);
   }
 
   const model = await open(modelRoot);

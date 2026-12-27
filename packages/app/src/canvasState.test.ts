@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { browserImportRoot, canvasMembership, canvasStorageKey, readCollapsedStories, stableStoryId, visibleDomainEdge, writeCollapsedStories } from "./canvasState";
+import { browserImportRoot, canvasMembership, canvasStorageKey, readCollapsedStories, readLaneView, stableStoryId, visibleDomainEdge, writeCollapsedStories, writeLaneView } from "./canvasState";
 import type { EventModelProject } from "./types";
 
 function project(root = "/project"): EventModelProject {
@@ -104,6 +104,24 @@ describe("collapsed story preferences", () => {
     }
     expect(readCollapsedStories("key", undefined, { getItem: () => { throw new Error("denied"); } }).size).toBe(0);
     expect(writeCollapsedStories("key", new Set(["first"]), { setItem: () => { throw new Error("quota"); } })).toBe(false);
+  });
+});
+
+// The lane section of skills/emviz/SKILL.md promises both rules to readers.
+describe("lane layout preference", () => {
+  it("is 展開 until someone chooses, also where the browser refuses storage", () => {
+    expect(readLaneView("key", { getItem: () => null })).toBe("expanded");
+    expect(readLaneView("key", { getItem: () => { throw new Error("denied"); } })).toBe("expanded");
+  });
+
+  it("reads back every choice as it was made, for that project and timeline alone", () => {
+    for (const choice of ["off", "compact", "expanded"] as const) {
+      const values = new Map<string, string>();
+      const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
+      expect(writeLaneView("chosen", choice, storage)).toBe(true);
+      expect(readLaneView("chosen", storage)).toBe(choice);
+      expect(readLaneView("other", storage)).toBe("expanded");
+    }
   });
 });
 

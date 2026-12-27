@@ -141,12 +141,13 @@ export function writeCollapsedStories(key: string, ids: ReadonlySet<string>, sto
   }
 }
 
+/** Only an explicit choice is stored, so a missing value means nobody chose a layout for this project and timeline. */
 export function readLaneView(key: string, storage?: ReadStorage): LaneView {
   try {
     const raw = (storage ?? window.localStorage).getItem(key);
-    return raw === "compact" || raw === "expanded" ? raw : "off";
+    return raw === "off" || raw === "compact" ? raw : "expanded";
   } catch {
-    return "off";
+    return "expanded";
   }
 }
 

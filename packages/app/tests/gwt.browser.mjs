@@ -984,6 +984,8 @@ test("actor chips and OR filters retain one neighboring system flow in live and 
   const live = await open(4, () => project);
   const saved = await openSaved(await savedHtml(project));
   try {
+    // Lanes drop the rows of hidden actors, which moves cards. A saved view has no lanes, so both views are compared without them.
+    await live.page.getByRole("button", { name: "レーンなし", exact: true }).click();
     for (const page of [live.page, saved.page]) {
       const screen = page.locator('[data-id="screen-0"]');
       assert.deepEqual(await screen.locator(".actor-name").allTextContents(), ["Customer", "Auditor"]);

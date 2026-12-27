@@ -184,6 +184,7 @@ try {
     return state;
   };
 
+  await noLanes();
   await page.locator(".react-flow__node .em-node-command").first().click();
   await settle(page);
   // Fit with the command selected, so the drawing fits the canvas above the open panel.

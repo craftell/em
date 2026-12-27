@@ -357,7 +357,7 @@ test('Screen Mock project identity preserves Canvas settings across restarts wit
   assert.deepEqual([...readCollapsedStories(restarted[0], undefined, storage)], ['Place order']);
   assert.equal(readLaneView(restarted[1], storage), 'compact');
   assert.deepEqual([...readCollapsedStories(separate[0], undefined, storage)], []);
-  assert.equal(readLaneView(separate[1], storage), 'off');
+  assert.equal(readLaneView(separate[1], storage), 'expanded');
 });
 
 test('normal serve still discovers a parent project from a subdirectory', { timeout: 5000 }, async () => {
