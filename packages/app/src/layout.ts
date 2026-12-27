@@ -383,7 +383,7 @@ export function toFlow(
       ids: members.map((member) => member.id) as [string, ...string[]], node, sliceKey: key, origin, x,
       hidden: Boolean(storyId && collapsedStoryIds.has(storyId)),
       width: node.type === "gwt" ? GWT_WIDTH : NODE_WIDTH,
-      height: node.type === "gwt" ? GWT_HEIGHT : node.type === "screen" || (laneView !== "off" && ["processor", "command", "query", "event"].includes(node.type)) ? Math.max(minHeight, options.screenHeights?.get(node.id) ?? minHeight) : minHeight
+      height: node.type === "gwt" ? GWT_HEIGHT : node.type === "screen" || origin === "boundary" || (laneView !== "off" && ["processor", "command", "query", "event"].includes(node.type)) ? Math.max(minHeight, options.screenHeights?.get(node.id) ?? minHeight) : minHeight
     });
     for (const member of members) placed.add(member.id);
   };
@@ -409,7 +409,7 @@ export function toFlow(
   for (const event of layoutProject.nodes.filter((node) => node.type === "event" && !placed.has(node.id))) {
     const producerEdge = layoutProject.edges.find((edge) => edge.kind === "command-event" && edge.target === event.id);
     const producer = producerEdge ? layoutNodesById.get(producerEdge.source) : undefined;
-    if ((timeline || actorFiltered) && !producer) {
+    if ((timeline || actorFiltered || laneView === "off") && !producer) {
       addCell([event], STORY_X - NODE_WIDTH - SLICE_GAP_X, "boundary");
       continue;
     }
