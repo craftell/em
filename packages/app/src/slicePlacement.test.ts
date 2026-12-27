@@ -25,9 +25,9 @@ function sliceYaml(index: number, kind: Kind) {
     (kind === "examples" ? `gwt:\n  - name: Case\n    given: []\n    when:\n      - type: command\n        name: ${commands[0]}\n    then: []\n` : "");
 }
 
-function load(slices: readonly (SliceSpec | undefined)[], stories: readonly string[] = ["Buy", "Return"]) {
+function load(slices: readonly (SliceSpec | undefined)[], stories: readonly string[] = ["Buy", "Return"], unproduced: readonly string[] = []) {
   const present = slices.flatMap((slice, index) => slice ? [{ ...slice, index }] : []);
-  const events = present.flatMap(({ index, kind }) => commandNames(index, kind).map((name) => `${name}Done`));
+  const events = [...present.flatMap(({ index, kind }) => commandNames(index, kind).map((name) => `${name}Done`)), ...unproduced];
   return loadEventModelProjectFromFiles([
     { path: ".event-modeling/config.yaml", content: "language: en\n" },
     { path: "event-model/events.yaml", content: JSON.stringify({ events: Object.fromEntries(events.map((name) => [name, { fields: "id: uuid" }])) }) },
@@ -72,8 +72,9 @@ function problems({ stories, slices, cards }: ReturnType<typeof drawn>): string[
   ];
 }
 
+const specs: SliceSpec[] = [undefined, "Buy" as const, "Return" as const].flatMap((story) => (["plain", "examples", "wide"] as const).map((kind) => ({ story, kind })));
+
 it("keeps every Slice, card and title apart for up to three Slices, listed by a Story or not", () => {
-  const specs: SliceSpec[] = [undefined, "Buy" as const, "Return" as const].flatMap((story) => (["plain", "examples", "wide"] as const).map((kind) => ({ story, kind })));
   let outside = 0;
   for (const slices of [1, 2, 3].flatMap((length) => sequences(specs, length))) {
     const project = load(slices);
@@ -112,6 +113,46 @@ it("keeps every Slice apart in a diff that deletes Slices or takes them out of a
     const { project } = diffEventModelProjects(load(before), load(after));
     const shown = drawn(toFlow(project), new Map());
     expect(shown.slices, changes.join()).toHaveLength(3);
+    expect(problems(shown), changes.join()).toEqual([]);
+  }
+});
+
+// Intent: a reported bug. Without lanes, Events that no Command produces were all drawn on one card of the first Slice.
+
+/** Event names with the card heights that Chromium drew for them. */
+const UNPRODUCED = new Map([
+  ["ExternalWarehouseInventoryReservationConfirmationForMultiParcelShipmentTimedOutBeforeCarrierPickupWasScheduled", 136],
+  ["SubscriptionRenewalPaymentAuthorizationExpired", 89],
+  ["PaymentFailed", 78]
+]);
+const eventId = (project: ReturnType<typeof load>, name: string) => project.nodes.find((node) => node.type === "event" && node.label === name)!.id;
+const heightsOf = (project: ReturnType<typeof load>, names: readonly string[]) => new Map(names.map((name) => [eventId(project, name), UNPRODUCED.get(name)!]));
+
+it("keeps up to three Events that no Command produces apart from every card and title", () => {
+  for (const slices of [0, 1, 2].flatMap((length) => sequences(specs, length))) {
+    for (const count of [1, 2, 3]) {
+      const names = [...UNPRODUCED.keys()].slice(0, count);
+      const project = load(slices, undefined, names);
+      const heights = heightsOf(project, names);
+      const [buy, back] = project.stories.map(stableStoryId);
+      for (const collapsed of [[], [buy], [buy, back]]) {
+        const shown = drawn(toFlow(project, undefined, { screenHeights: heights, collapsedStoryIds: new Set(collapsed) }), heights);
+        const at = JSON.stringify({ slices, names, collapsed });
+        expect(shown.cards.map((card) => card.id), at).toEqual(expect.arrayContaining([...heights.keys()]));
+        expect(problems(shown), at).toEqual([]);
+      }
+    }
+  }
+}, 60_000);
+
+it("keeps Events that no Command produces apart in a diff that adds or deletes them", () => {
+  const names = [...UNPRODUCED.keys()];
+  for (const changes of sequences(["kept", "added", "deleted"] as const, names.length)) {
+    const version = (missing: string) => load([{ story: "Buy", kind: "plain" }], undefined, names.filter((_, index) => changes[index] !== missing));
+    const { project } = diffEventModelProjects(version("added"), version("deleted"));
+    const heights = heightsOf(project, names);
+    const shown = drawn(toFlow(project, undefined, { screenHeights: heights }), heights);
+    expect(shown.cards.map((card) => card.id), changes.join()).toEqual(expect.arrayContaining([...heights.keys()]));
     expect(problems(shown), changes.join()).toEqual([]);
   }
 });
