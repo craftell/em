@@ -251,6 +251,8 @@ As of 0.14.0, CLI Current retains the existing canvas and offers optional compac
 
 As of 0.24.0, CLI Current opens with the expanded lanes until someone picks a layout; the pick is kept per project and timeline. With lanes on, a first view does not go below 20% zoom, because a lane one card high would be too short to show its name. A wider model starts at its first Story instead of shrinking.
 
+As of 0.25.0, a Story collapsed in expanded lanes is drawn as a summary: actor chips and Event chips in their lane rows, placed by the same lane policy as cards. A chip is the canonical node drawn smaller, so selection, search and Details are the same. Lines between chips are derived from `event-query`, `query-screen`, `screen-command` and `command-event` edges; they are display-only and exist neither in the graph nor in YAML. A Story shows at most four names per lane, so its height is bounded.
+
 As of 0.15.0, a timeline step with `slice` projects that slice as an occurrence. Occurrence nodes keep the canonical node ID and source path but receive a view ID derived from feature, timeline, and step IDs. Inline `screen_state` belongs to that occurrence. Story-only steps keep the original projection. Repeated occurrences share domain definitions but not display identity; selection resolves back to the canonical definition for feedback. The header counts unique definitions separately from occurrences.
 
 The app should use an infinite canvas with pan and zoom, similar in feel to common whiteboard and diagramming tools.

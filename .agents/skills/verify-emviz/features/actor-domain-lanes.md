@@ -6,6 +6,10 @@ On 2026-12-27, step 1 passed for emviz 0.24.0 on Linux with Chromium 149. So did
 the reload in step 4, for each layout in **All stories**, and the diff and
 standalone export. Separate settings per timeline were checked in unit tests only.
 
+On 2026-12-27, step 7 passed for emviz 0.25.0 on Linux x64 with the real CLI and
+Chromium, on a three-Story shop at 1440, 680, and 390 pixels and a 40-Story model
+with one full and unassigned domain rows.
+
 ## Sub-features
 
 CLI Current offers the layout without lanes, compact lanes, and expanded lanes. Expanded lanes separate single-actor, shared, and unassigned screens, and explicitly registered Event domains from unassigned Events. Shared screens remain one node. Compact and expanded preserve selection and camera; preferences are scoped by project and timeline. Diff, offline export, and manual import keep the layout without lanes.
@@ -22,6 +26,8 @@ Open an isolated Event Modeling project with the built CLI as described in the m
 4. Switch timelines and reload. Confirm each project and timeline restores its own lane setting, レーンなし included, and that a timeline without a choice opens in 展開. Confirm diff and standalone export remain without lanes.
 5. At 1440, 680, and 390 pixels, exercise search, Details, pan, zoom, and fit. At 1440 pixels with the standard model, confirm the toolbar menu remains on the search row. At 1024 pixels and with a Timeline at 1440 pixels, search after the toolbar wraps; confirm the entire result list remains visible, including a long identifier and its type, and select a different result in each lane view. Check every edge against the unobscured Canvas. After fit, confirm Ctrl or Command scroll and browser-input pinch zoom in the intended direction. Report browser-input results separately from directly dispatched gesture events; neither establishes a physical trackpad or Safari result. At a readable zoom, focus an explicitly assigned Event and pan until its lane starts offscreen; confirm its domain label remains visible without covering a card. At a readable scale, bring a lane label beside the zoom controls, validation button, and navigation help; confirm it stays visible and clear of each. In Branch/Join, confirm the visible unassigned Event lane has its name.
 6. In a Timeline consultation, use Return to source for a node outside the Timeline with the preceding All stories Story collapsed. Confirm selection and camera target the displayed destination. Exercise connections, GWT, consultation, and application using their existing journeys. Record screenshots and node geometry outside the checkout.
+
+7. In 展開, choose **Stories** → **Story overview**. Confirm one **Actors** row, each Event once in its domain row or **Unassigned domain**, lines only between Events the model connects, no overlapping chips, and a zoom of at least 50% starting at the first Story. Select a chip and check Details; search for an Event counted in **+N more events** and confirm it is named; press that button and confirm the Story opens. Expand one Story and confirm its cards return while the others keep chips. Confirm **レーンなし** and **集約** show headers only.
 
 For the filtered collapsed-story regression, include the feature file from
 `docs/examples/customer-onboarding.feature.yaml` in the disposable model. In

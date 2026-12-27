@@ -2393,3 +2393,15 @@ pre {
 .screen-mock-frame { display: grid; place-items: center; width: 100%; overflow: hidden; border: 1px solid #d8dee8; border-radius: 6px; background: #fff; color: #475569; font-size: 11px; }
 .screen-mock-frame img { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; }
 .screen-mock-reference { margin-top: 4px; overflow-wrap: anywhere; color: #53657c; font-size: 11px; }
+
+/* Chips are read with the whole model on screen, so their type is larger than a card's. */
+.em-chip { box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; padding: 0 10px; border: 2px solid #f59e0b; border-radius: 8px; background: #fff; color: #1e293b; font-size: 20px; font-weight: 700; white-space: nowrap; }
+.em-chip-actors { border-color: #94a3b8; }
+.em-chip-more { border-style: dashed; }
+.em-chip.connected, .em-chip.selected { border-color: #0f62fe; }
+.em-chip.selected { box-shadow: 0 0 0 3px rgba(15, 98, 254, .3); }
+.em-chip-label { overflow: hidden; text-overflow: ellipsis; }
+.em-chip-actors .actor-swatch { display: inline-block; }
+.em-chip button { width: 100%; height: 100%; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.group-summary .story-toggle { font-size: 18px; }
+.react-flow__node:has(.em-chip) .react-flow__handle, .react-flow__node:has(.group-summary) .react-flow__handle { opacity: 0; pointer-events: none; }

@@ -32,8 +32,10 @@ it("keeps collapsed Story headers separate under Actor filtering", () => {
               const home = stories.find((node) => node.data.projectNode.label === "View customer home");
               expect(registration?.data.collapsed).toBe(true);
               expect(home?.data.collapsed).toBe(true);
+              // In expanded lanes the line leaves the Event's chip; elsewhere it leaves the Story header.
+              const registered = nodes.find((node) => !node.hidden && node.data.projectNode.label === "CustomerRegistered");
               expect(edges).toContainEqual(expect.objectContaining({
-                source: registration?.id, target: home?.id, data: expect.objectContaining({ kind: "event-query", proxy: true })
+                source: laneView === "expanded" ? registered?.id : registration?.id, target: home?.id, data: expect.objectContaining({ kind: "event-query" })
               }));
               expect(stories.map((node) => node.data.projectNode.label)).not.toContain("Layout Stress Test");
             }

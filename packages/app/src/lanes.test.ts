@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { loadEventModelProjectFromFiles } from "@emviz/parser";
 import { toFlow } from "./layout";
 import { laneResolver } from "./lanes";
+import { CHIP_HEIGHT } from "./overview";
 
 const root = resolve(new URL("../../..", import.meta.url).pathname);
 const paths = execFileSync("git", ["ls-files", "event-model", ".event-modeling/config.yaml"], { cwd: root, encoding: "utf8" }).trim().split("\n");
@@ -29,8 +30,11 @@ describe("approved lane projection invariants", () => {
             const compact = toFlow(project, undefined, { ...options, laneView: "compact" });
             const expanded = toFlow(project, undefined, { ...options, laneView: "expanded" });
             expect(identity(compact)).toEqual(identity(off));
-            expect(identity(expanded)).toEqual(identity(off));
-            expect(geometry(compact)).toEqual(geometry(expanded));
+            // Collapsed Stories differ on purpose in expanded lanes: see overview.test.ts.
+            if (collapsedStoryIds.size === 0) {
+              expect(identity(expanded)).toEqual(identity(off));
+              expect(geometry(compact)).toEqual(geometry(expanded));
+            }
             if (timelineId) expect(geometry(compact)).toEqual(geometry(off));
             expect(compact.edges.map((edge) => [edge.id, edge.source, edge.target, edge.hidden])).toEqual(off.edges.map((edge) => [edge.id, edge.source, edge.target, edge.hidden]));
             expect(compact.counts).toEqual(off.counts);
@@ -55,15 +59,15 @@ describe("approved lane projection invariants", () => {
               const cards = flow.nodes.filter((node) => !node.hidden && !["story", "slice"].includes(node.data.projectNode.type));
               for (const card of cards) {
                 const width = Number(card.style?.width);
-                const height = card.data.projectNode.type === "gwt" ? 170 : screenHeights?.get(card.id) ?? 92;
+                const height = card.data.chip ? CHIP_HEIGHT : card.data.projectNode.type === "gwt" ? 170 : screenHeights?.get(card.id) ?? 92;
                 const bands = flow.bands.filter((band) => card.position.x >= band.x && card.position.x + width <= band.x + band.width && card.position.y >= band.y && card.position.y + height <= band.y + band.height);
                 expect(bands).toHaveLength(1);
               }
               for (let i = 0; i < cards.length; i++) for (let j = i + 1; j < cards.length; j++) {
                 const a = cards[i], b = cards[j];
                 const aw = Number(a.style?.width), bw = Number(b.style?.width);
-                const ah = a.data.projectNode.type === "gwt" ? 170 : screenHeights?.get(a.id) ?? 92;
-                const bh = b.data.projectNode.type === "gwt" ? 170 : screenHeights?.get(b.id) ?? 92;
+                const ah = a.data.chip ? CHIP_HEIGHT : a.data.projectNode.type === "gwt" ? 170 : screenHeights?.get(a.id) ?? 92;
+                const bh = b.data.chip ? CHIP_HEIGHT : b.data.projectNode.type === "gwt" ? 170 : screenHeights?.get(b.id) ?? 92;
                 expect(a.position.x < b.position.x + bw && b.position.x < a.position.x + aw && a.position.y < b.position.y + bh && b.position.y < a.position.y + ah).toBe(false);
               }
             }

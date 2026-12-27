@@ -346,30 +346,34 @@ test("Auto reveals only selected cross-slice edges and Intra-slice and All stay 
   } finally { await page.close(); }
 });
 
-test("story collapse summarizes owned contents and proxies cross-story edges without camera jumps, and survives reload", async () => {
+// Expanded lanes: a collapsed Story keeps its users and Events, and links Events across Stories (Story overview by business domain).
+test("story collapse keeps users and Events, links them across stories without camera jumps, and survives reload", async () => {
   const { page, errors } = await open();
   try {
     await page.getByLabel("Edge visibility", { exact: true }).selectOption("all");
     await edges(page, allEdgeIds);
-    const expandedHeight = (await node(page, "story-0").boundingBox()).height;
+    const expandedWidth = (await node(page, "story-0").boundingBox()).width;
     await unchanged(page, async () => {
       await page.getByRole("button", { name: "Collapse Alpha", exact: true }).click();
       await node(page, "command-0").waitFor({ state: "detached" });
     }, "collapsing one story");
-    for (const id of ["slice-0", "screen-0", "command-0", "query-0", "event-0"]) {
+    for (const id of ["slice-0", "command-0", "query-0"]) {
       assert.equal(await node(page, id).count(), 0, id + " must be hidden with its story");
     }
-    assert.ok((await node(page, "story-0").boundingBox()).height < expandedHeight, "collapsed story must have a compact rendered summary");
+    await node(page, "screen-0").locator(".em-chip-actors").waitFor();
+    await node(page, "event-0").locator(".em-chip-event").waitFor();
+    assert.ok((await node(page, "story-0").boundingBox()).width < expandedWidth, "collapsed story must have a narrow rendered summary");
     await node(page, "command-1").waitFor();
     await edges(page, [...localEdgeIds.filter((id) => id.endsWith("-1")), "cross-read"]);
-    assert.match(await page.locator('.react-flow__edge[data-id="cross-read"]').getAttribute("aria-label"), /story-0.*query-1/, "collapsed story must proxy its actual outgoing edge");
+    assert.match(await page.locator('.react-flow__edge[data-id="cross-read"]').getAttribute("aria-label"), /event-0.*query-1/, "the read leaves from the collapsed story's Event");
     await unchanged(page, async () => {
       await page.getByRole("button", { name: "Collapse all stories", exact: true }).click();
       await node(page, "command-1").waitFor({ state: "detached" });
     }, "collapsing all stories");
-    assert.deepEqual((await page.locator(".react-flow__node").evaluateAll((elements) => elements.map((element) => element.dataset.id))).sort(), ["story-0", "story-1"]);
-    await edges(page, ["cross-read"]);
-    assert.match(await page.locator('.react-flow__edge[data-id="cross-read"]').getAttribute("aria-label"), /story-0.*story-1/, "two collapsed endpoints must retain the real cross-story edge");
+    assert.deepEqual((await page.locator(".react-flow__node").evaluateAll((elements) => elements.map((element) => element.dataset.id))).sort(), ["event-0", "event-1", "screen-0", "screen-1", "story-0", "story-1"]);
+    const handoff = page.locator(".react-flow__edge");
+    assert.equal(await handoff.count(), 1, "only the cross-story handoff stays");
+    assert.match(await handoff.getAttribute("aria-label"), /event-0.*event-1/, "the handoff runs from Event to Event");
     await page.reload();
     await page.getByRole("button", { name: "Expand Alpha", exact: true }).waitFor();
     await page.getByRole("button", { name: "Expand Beta", exact: true }).waitFor();
@@ -827,7 +831,8 @@ test("matching actor filters keep collapsed story summaries without a false empt
     await page.locator(".actor-filter summary").click();
     await node(page, "screen-0").waitFor();
     await page.getByRole("button", { name: "Collapse all stories", exact: true }).click();
-    await node(page, "screen-0").waitFor({ state: "detached" });
+    await node(page, "command-0").waitFor({ state: "detached" });
+    await node(page, "screen-0").locator(".em-chip-actors").waitFor();
     await page.getByRole("button", { name: "Expand Alpha", exact: true }).waitFor();
     assert.equal(await page.locator(".actor-empty").count(), 0, "matched collapsed stories are not an empty actor result");
     assert.equal(await page.locator(".model-summary").innerText(), "emviz\n2 stories\n2 slices\n2 events");

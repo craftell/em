@@ -146,6 +146,8 @@ test("approved request: trace removal to L1 and return to its scene", async () =
     }
     for (const lane of ["集約", "展開", "レーンなし"]) {
       await page.getByRole("button", { name: lane, exact: true }).click();
+      // In 展開 the line ends on an Event chip that React Flow has to measure before it can draw the edge.
+      await page.locator(".react-flow__edge.value-source").waitFor({ state: "attached" });
       assert.equal(await page.locator(".react-flow__edge.value-source").count(), 1, `source remains connected in ${lane}`);
       assert.equal(await page.locator(".react-flow__edge.scene-branch").count(), 1);
     }
