@@ -27,17 +27,26 @@ type Snapshot = {
 
 type SnapshotPolicy = { mockProjection?: "public" | "granted" };
 
+/** Holds no model text or host path, so Screen Mock mode can publish this message. Other errors can hold both. */
+export class ProjectionError extends ModelSourceError {}
+
+function projectionError(name: string, blocked: Extract<ReturnType<typeof projectPrivateMockYaml>, { kind: "blocked" }>) {
+  if (blocked.reason === "unsupported-mock") return new ProjectionError(name, "The model source could not be projected safely.");
+  const { cause, position } = blocked;
+  return new ProjectionError(name, position ? `${cause} at line ${position.line}, column ${position.col}` : cause, position);
+}
+
 function projectModelFiles(files: Map<string, string>, policy: SnapshotPolicy) {
   if (!policy.mockProjection) return;
   const modelFiles = new Map<string, string>();
   const privateMockReferences = new Map<string, string>();
   for (const [name, content] of files) {
-    if (name === ".event-modeling/config.yaml" || name === ".event-modeling/graph.json") {
+    if (name === ".event-modeling/graph.json") {
       modelFiles.set(name, content);
       continue;
     }
     const projected = projectPrivateMockYaml(content, policy.mockProjection === "granted");
-    if (projected.kind === "blocked") throw new ModelSourceError(name, "The model source could not be projected safely.", projected.position);
+    if (projected.kind === "blocked") throw projectionError(name, projected);
     modelFiles.set(name, projected.modelText);
     if (projected.privateReference) privateMockReferences.set(name, projected.privateReference);
   }
@@ -163,6 +172,8 @@ export function readSnapshot(target: string, policy: SnapshotPolicy = {}): Snaps
     files.set(key, content);
   };
   read(".event-modeling/config.yaml");
+  // The configuration parser quotes the source in its errors, so report a YAML mistake before it runs.
+  if (pinned) projectModelFiles(files, policy);
   const config = normalizedConfig(root, files.get(".event-modeling/config.yaml")!);
   read(config.paths.eventsFile);
   if (config.paths.actorsFile && sourceExists(root, config.paths.actorsFile)) read(config.paths.actorsFile);
@@ -370,7 +381,7 @@ export class FeedbackSession {
       this.error = undefined;
       return this.current;
     } catch (error) {
-      this.error = this.policy.mockProjection === "granted" ? { message: "The model could not be projected safely." } : {
+      this.error = this.policy.mockProjection === "granted" && !(error instanceof ProjectionError) ? { message: "The model could not be projected safely." } : {
         message: error instanceof Error ? error.message : String(error),
         source: error instanceof ModelSourceError ? { path: error.sourcePath, line: error.line, column: error.column } : undefined
       };

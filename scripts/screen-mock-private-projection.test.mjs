@@ -84,6 +84,7 @@ test('no one-character mistake puts model text into the reported cause', t => {
     '  tags: [!!str 会計, {店: /設計/棚}]',
     '',
   ].join('\n');
+  t.mock.method(process, 'emitWarning', () => {}); // Each collection used as a key prints a warning.
   const yaml = [...'-?:,[]{}#&*!|>\'"%@`\\~ \t\n'];
   const reported = new Map();
   let tried = 0;
@@ -104,9 +105,10 @@ test('no one-character mistake puts model text into the reported cause', t => {
       check(before + mark + after.slice(1));
     }
   }
+  check(`%YAML 設計\n---\n${model}`);
   t.diagnostic(`${tried} mistakes, ${reported.size} causes: ${[...reported.keys()].join(' | ')}`);
   // The parser quotes the source in these messages. Without them the check could pass without meeting a quoted value.
-  for (const cause of ['Invalid escape sequence', 'Invalid or unsupported tag', 'Block scalar header includes extra characters',
+  for (const cause of ['Invalid YAML directive', 'Invalid escape sequence', 'Invalid or unsupported tag', 'Not a YAML token', 'Block scalar header includes extra characters',
     'Unresolved alias (the anchor must be set before the alias)']) {
     assert.ok(reported.has(cause), `Not reached: ${cause}`);
   }
