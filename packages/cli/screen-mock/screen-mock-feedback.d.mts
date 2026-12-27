@@ -18,5 +18,5 @@ export function createScreenMockFeedback(
     handle: { fd: number; close: () => Promise<void> };
     executable: string;
   },
-  tools?: { ffmpeg?: string; python?: string; limitProcess?: string; svgPolicy: string }
+  tools?: { ffmpeg?: string; python?: string; limitProcess?: string; svgPolicy?: string }
 ): Promise<ScreenMockConnection>;
