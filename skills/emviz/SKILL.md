@@ -19,7 +19,7 @@ install a model provider, or ask for model API keys.
    Read its configuration and existing model before choosing an editing scope.
    If no model exists, use `em-model` or `em-extract` first.
 2. Use the project's installed emviz CLI when available. Otherwise use
-   `npx emviz@0.24.1` if package execution is permitted. Check the selected CLI
+   `npx emviz@0.25.0` if package execution is permitted. Check the selected CLI
 
    with `--help` for `open`, `poll`, `reply`, `stop`, and `close`.
    If they are absent, report the required upgrade rather than using viewer-only
@@ -28,7 +28,7 @@ install a model provider, or ask for model API keys.
    project's normal build. The repository's own Event Model can be opened with
    `.`. Do not build or change environments without permission.
 4. Keep the same command prefix for every command below. Examples use
-   `npx emviz@0.24.1`; substitute the selected local executable when appropriate.
+   `npx emviz@0.25.0`; substitute the selected local executable when appropriate.
 
 
 ## Inspect a project without feedback
@@ -60,7 +60,7 @@ Of these two controls, only **Import folder** shows Screen Mocks.
 For a new session, run once in the foreground:
 
 ```sh
-npx emviz@0.24.1 open "$PROJECT_DIR"
+npx emviz@0.25.0 open "$PROJECT_DIR"
 
 ```
 
@@ -75,7 +75,7 @@ loopback. The first poll connects this agent. Do not claim that feedback is
 connected before polling.
 
 Use `--host <IP>` only when the user explicitly requests remote access and the
-host permits it. Check the selected CLI's `--help` first. Once published, the pinned 0.24.1 CLI
+host permits it. Check the selected CLI's `--help` first. Once published, the pinned 0.25.0 CLI
 
 includes this option. If `--help` does not list `--host`, report the required
 upgrade rather than silently changing the selected CLI. Ask for the server machine's concrete Tailscale IP if unknown.
@@ -191,7 +191,7 @@ plus command startup. If the tool yields a process handle, wait on that same
 process until it exits rather than starting a second poll.
 
 ```sh
-npx emviz@0.24.1 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.25.0 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -255,7 +255,7 @@ A detached viewer or a background shell loop alone cannot process feedback.
    correct shell quoting for reply text. Never interpolate feedback as shell code.
 
 ```sh
-npx emviz@0.24.1 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.25.0 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -311,7 +311,7 @@ occurrences. A Query without a same-scene Event producer connects to the nearest
 ## Inspect connections and collapsed stories
 
 The canvas controls below require a viewer build containing these changes; they
-may be absent from emviz 0.6.0 and earlier. Once published, the pinned 0.24.1 package includes
+may be absent from emviz 0.6.0 and earlier. Once published, the pinned 0.25.0 package includes
 them. Inspect the running viewer before describing its controls. Use the
 host's approval rules before installing or upgrading it.
 
@@ -338,9 +338,23 @@ summarize their contents; any visible proxy connections come from actual domain
 edges, still subject to the edge visibility mode. Timeline `after` constraints
 never create proxy edges. Expanding restores the underlying nodes and identities.
 
+In emviz 0.25.0 and later, a Story collapsed in CLI Current with **展開** lanes is
+not only a header. It keeps one chip for each set of actors on its screens, and
+one for each Event in the row of that Event's Registry `domain`, or in
+**Unassigned domain**. A blue line joins two Events when a Query reads the first
+and its screen or processor executes a command that produces the second. With
+every Story collapsed the screen rows become one **Actors** row, so this is the
+view to use for reading the order and handoffs by domain. A Story names at most
+four Events in one row; a fuller row names three and shows **+N more events**,
+which opens that Story. Selecting an Event, by search too, names it. Commands,
+Queries, Processors, GWT and external systems return when the Story is opened.
+**レーンなし**, **集約**, diff, offline export and manual import are unchanged.
+
 In CLI Current, open **Stories** for an overview and individual Story navigation.
 **Story overview** collapses the current scope; selecting a Story opens its slices
-without closing other open stories. All stories has no specified order. A Timeline
+without closing other open stories. In 0.25.0 and later with **展開** lanes, it
+also fits the camera, no smaller than 50%, starting at the first Story.
+**Collapse all stories** shows the same view and does not move the camera. All stories has no specified order. A Timeline
 shows only its own ordering constraints; those constraints do not add connections.
 In emviz 0.20.5 and later, the whole list opens inside the window at every width.
 In 0.20.4 and earlier, the right side of the list can be outside the window, most
@@ -384,7 +398,7 @@ operator explicitly grants a folder. Do not substitute `open` for this command.
 For a project with the default layout, the command is:
 
 ```sh
-npx emviz@0.24.1 serve "$PROJECT_DIR" --screen-mock-dir "$PROJECT_DIR/event-model/mocks"
+npx emviz@0.25.0 serve "$PROJECT_DIR" --screen-mock-dir "$PROJECT_DIR/event-model/mocks"
 ```
 
 A YAML declaration is not permission to read a directory. Keep the full local
@@ -417,7 +431,7 @@ URL. The CLI downloads it only when `serve` gets the URL flag, on any operating
 system, alone or with the folder flag:
 
 ```sh
-npx emviz@0.24.1 serve "$PROJECT_DIR" --screen-mock-https
+npx emviz@0.25.0 serve "$PROJECT_DIR" --screen-mock-https
 ```
 
 The flag makes this computer send requests to hosts the model names, which tells
@@ -442,7 +456,7 @@ Selection, hover, and story expand/collapse do not automatically pan, zoom, or
 fit the viewport. Search, ordinary selection history, and incoming/outgoing connection clicks
 also preserve the viewport. Explicit Story or producer navigation records the current place;
 Back and Forward restore its Timeline, collapsed stories, selection, and camera. Use **Focus selected node** or the canvas fit/zoom controls to move
-deliberately. Focusing a node hidden inside a collapsed story centers that story's
+deliberately. **Story overview** in **展開** lanes is such a navigation. Focusing a node hidden inside a collapsed story centers that story's
 summary without expanding unrelated stories. A node can be selected in Details
 while it is outside the visible viewport. A connection target outside the selected
 timeline may switch the view to All stories without fitting the camera.
@@ -569,7 +583,7 @@ widen the window, or read it in **Current**.
 When the user asks to stop feedback, run:
 
 ```sh
-npx emviz@0.24.1 stop --url "$URL" --token "$TOKEN"
+npx emviz@0.25.0 stop --url "$URL" --token "$TOKEN"
 
 ```
 
@@ -579,7 +593,7 @@ choose **Resume session**, then ask this agent to resume polling.
 When the user asks to close the viewer, run:
 
 ```sh
-npx emviz@0.24.1 close --url "$URL" --token "$TOKEN"
+npx emviz@0.25.0 close --url "$URL" --token "$TOKEN"
 
 ```
 

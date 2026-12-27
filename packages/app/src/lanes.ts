@@ -10,8 +10,10 @@ export type Lane = { readonly id: string; readonly label: string; readonly tone:
 const SLICE_TITLE_HEIGHT = 42;
 const LANE_PADDING_Y = 18;
 const BAND_PADDING_X = 40;
+const SUMMARY_BAND_PADDING_X = 20;
 
-export function laneResolver(project: EventModelProject, mode: LaneMode): (node: ProjectNode) => Lane {
+/** With every Story collapsed there are no screens to tell actors apart by place, so their chips share one lane. */
+export function laneResolver(project: EventModelProject, mode: LaneMode, overview = false): (node: ProjectNode) => Lane {
   const actorRank = new Map(actorOptions(project).map((actor, index) => [actor.id, index]));
   const domainRank = new Map<string, number>();
   const domains = new Map(project.events.map((event) => [event.name, event.domain]));
@@ -20,6 +22,7 @@ export function laneResolver(project: EventModelProject, mode: LaneMode): (node:
   }
   const screenLane = (node: ProjectNode): Lane => {
     if (mode === "compact") return { id: "screens", label: "Screens", tone: "screens", rank: [0, 0] };
+    if (overview) return { id: "actors", label: "Actors", tone: "actor", rank: [0, 0] };
     const actors = screenActors(node);
     if (actors.length > 1) return { id: "actors:shared", label: "Shared", tone: "shared", rank: [0, Infinity] };
     if (actors.length === 0) return { id: "actors:unassigned", label: "Unassigned actor", tone: "unassigned", rank: [1, 0] };
@@ -106,8 +109,11 @@ export function laneRows(laneOf: (node: ProjectNode) => Lane, mode: LaneMode): R
         entry.cells.push(marker);
         lanes.set(lane.id, entry);
       }
+      // A track of summaries has no slice titles, and its bands end with its Story containers so the lane names keep their room.
+      const summaries = columns.stories.every((story) => trackOfStory.get(story.id) !== track || story.summary);
+      const bandPadding = summaries ? SUMMARY_BAND_PADDING_X : BAND_PADDING_X;
       const sliceY = trackY + STORY_HEADER_HEIGHT;
-      let y = sliceY + SLICE_TITLE_HEIGHT;
+      let y = sliceY + (summaries ? 0 : SLICE_TITLE_HEIGHT);
       for (const { lane, cells: laneCells } of [...lanes.values()].sort((a, b) => a.lane.rank[0] - b.lane.rank[0] || (a.lane.rank[1] === b.lane.rank[1] ? 0 : a.lane.rank[1] - b.lane.rank[1]))) {
         const rowByCell = packRows(laneCells);
         const rowHeights: number[] = [];
@@ -118,12 +124,12 @@ export function laneRows(laneOf: (node: ProjectNode) => Lane, mode: LaneMode): R
           else cells.set(cell, rowY[row]);
         }
         const height = LANE_PADDING_Y * 2 + rowHeights.reduce((sum, value) => sum + value, 0) + ROW_GAP * (rowHeights.length - 1);
-        bands.push({ key: track + "/" + lane.id, laneId: lane.id, label: lane.label, tone: lane.tone, color: lane.color, x: left - BAND_PADDING_X, width: right - left + BAND_PADDING_X * 2, y, height });
+        bands.push({ key: track + "/" + lane.id, laneId: lane.id, label: lane.label, tone: lane.tone, color: lane.color, x: left - bandPadding, width: right - left + bandPadding * 2, y, height });
         y += height;
       }
       const height = lanes.size ? y - trackY + LANE_PADDING_Y : STORY_HEADER_HEIGHT;
       for (const story of columns.stories) {
-        if (trackOfStory.get(story.id) === track) stories.set(story.id, { y: trackY, height: story.collapsed ? STORY_HEADER_HEIGHT : Math.max(height, STORY_HEADER_HEIGHT) });
+        if (trackOfStory.get(story.id) === track) stories.set(story.id, { y: trackY, height: story.collapsed && !story.summary ? STORY_HEADER_HEIGHT : Math.max(height, STORY_HEADER_HEIGHT) });
       }
       for (const slice of columns.slices) {
         if (trackOfSlice.get(slice.key) === track) slices.set(slice.key, { y: sliceY, height: Math.max(y - sliceY, SLICE_TITLE_HEIGHT) });
@@ -135,6 +141,6 @@ export function laneRows(laneOf: (node: ProjectNode) => Lane, mode: LaneMode): R
   };
 }
 
-export function rowPolicy(project: EventModelProject, view: LaneView): RowPolicy {
-  return view === "off" ? storyRows : laneRows(laneResolver(project, view), view);
+export function rowPolicy(project: EventModelProject, view: LaneView, overview = false): RowPolicy {
+  return view === "off" ? storyRows : laneRows(laneResolver(project, view, overview), view);
 }

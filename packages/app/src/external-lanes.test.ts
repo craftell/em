@@ -41,7 +41,9 @@ describe("explicit external lanes (approved Canvas design)", () => {
         const base = { collapsedStoryIds, edgeVisibility: "all" as const };
         const compact = toFlow(project, undefined, { ...base, laneView: "compact" });
         const expanded = toFlow(project, undefined, { ...base, laneView: "expanded" });
-        expect(identity(compact)).toEqual(identity(expanded));
+        // Collapsed Stories in expanded lanes keep Event chips, which compact lanes do not.
+        if (!collapsed) expect(identity(compact)).toEqual(identity(expanded));
+        expect(identity(expanded)).toEqual(identity(toFlow(original, undefined, { ...base, laneView: "expanded" })));
         expect(identity(compact)).toEqual(identity(toFlow(original, undefined, { ...base, laneView: "compact" })));
         expect(compact.externalMarkers).toHaveLength(collapsed ? 0 : declarations.filter((_, index) => mask & (1 << index)).length);
         expect(expanded.externalMarkers).toHaveLength(compact.externalMarkers.length);

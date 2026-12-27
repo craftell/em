@@ -25,6 +25,7 @@ import { toFlow } from "./layout";
 import { LaneBands, LANE_LABEL_GUTTER } from "./LaneBands";
 import { ExternalMarkers } from "./ExternalMarkers";
 import type { LaneView } from "./lanes";
+import { OVERVIEW_READABLE_ZOOM, type Chip } from "./overview";
 import { CanvasNavigation } from "./CanvasNavigation";
 import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM } from "./canvasViewport";
 import { ScreenLink } from "./ScreenLink";
@@ -74,6 +75,8 @@ type CustomNodeData = {
   storyId?: string;
   collapsed?: boolean;
   sliceCount?: number;
+  chip?: Chip;
+  summary?: boolean;
 };
 
 const MockViewContext = React.createContext<MockView>({ kind: "current" });
@@ -171,12 +174,28 @@ function ActorChips({ node }: { node: ProjectNode }) {
   </div>;
 }
 
+function ChipNode({ nodeData, chip }: { nodeData: CustomNodeData; chip: Chip }) {
+  const toggleStory = React.useContext(StoryActions);
+  const node = nodeData.projectNode;
+  const storyId = chip.kind === "more" ? chip.storyId : undefined;
+  return (
+    <div className={`em-chip em-chip-${chip.kind} ${nodeData.selected ? "selected" : ""} ${nodeData.connected ? "connected" : ""}`}>
+      <NodeHandles />
+      {chip.kind === "actors" ? <span className="em-chip-label">
+        {chip.actors.length === 0 ? "Unassigned actor" : chip.actors.map((actor) => <span key={actor.id} data-actor-id={actor.id}><i className="actor-swatch" aria-hidden="true" style={{ backgroundColor: actor.color }} /> {actor.name} </span>)}
+      </span> : chip.kind === "more" && storyId ? <button type="button" className="nodrag nopan" title="Open this Story" onClick={(event) => { event.stopPropagation(); toggleStory(storyId); }}>+{chip.count} more events</button>
+        : <span className="em-chip-label" title={chip.kind === "more" ? undefined : node.label}>{chip.kind === "more" ? `+${chip.count} more events` : node.label}</span>}
+    </div>
+  );
+}
+
 function EventModelNode({ data }: NodeProps) {
   const nodeData = data as CustomNodeData;
   const node = nodeData.projectNode;
   const mock = mockForNode(React.useContext(MockViewContext), node);
   const diffBadge = nodeData.diffStatus && nodeData.diffStatus !== "unchanged" ? <div className={`diff-badge diff-badge-${nodeData.diffStatus}`}>{nodeData.diffStatus}</div> : null;
   if (node.type === "gwt") return <GwtSummary nodeData={nodeData} />;
+  if (nodeData.chip) return <ChipNode nodeData={nodeData} chip={nodeData.chip} />;
 
   return (
     <div className={`em-node em-node-${node.type} ${nodeData.selected ? "selected" : ""} ${nodeData.connected ? "connected" : ""} ${nodeData.diffStatus ? `diff-node-${nodeData.diffStatus}` : ""}`}>
@@ -195,7 +214,7 @@ function GroupNode({ data }: NodeProps) {
   const nodeData = data as CustomNodeData;
   const node = nodeData.projectNode;
   return (
-    <div className={`group-node group-${node.type} ${nodeData.selected ? "selected" : ""} ${nodeData.diffStatus ? `diff-node-${nodeData.diffStatus}` : ""}`}>
+    <div className={`group-node group-${node.type} ${nodeData.summary ? "group-summary" : ""} ${nodeData.selected ? "selected" : ""} ${nodeData.diffStatus ? `diff-node-${nodeData.diffStatus}` : ""}`}>
       {nodeData.diffStatus && nodeData.diffStatus !== "unchanged" ? <div className={`diff-badge diff-badge-${nodeData.diffStatus}`}>{nodeData.diffStatus}</div> : null}
       {node.type === "story" ? <NodeHandles /> : null}
       <div className="group-title">
@@ -310,7 +329,7 @@ function avoidExternalMarkers(points: Curve, props: EdgeProps, obstacles: NonNul
 function EventModelEdge(props: EdgeProps) {
   const route = props.data as EdgeRoute | undefined;
   const diffStroke = route?.diffStatus === "added" ? "#15803d" : route?.diffStatus === "removed" ? "#b91c1c" : route?.diffStatus === "changed" ? "#b45309" : undefined;
-  const stroke = route?.active ? "#111827" : diffStroke ?? "#64748b";
+  const stroke = route?.active ? "#111827" : diffStroke ?? (route?.kind === "event-flow" ? "#2563eb" : "#64748b");
   const flow = route?.fieldFlow;
   const selectedFieldInFlow = Boolean(
     route?.selectedFieldName &&
@@ -323,7 +342,7 @@ function EventModelEdge(props: EdgeProps) {
       <BaseEdge
         path={avoidExternalMarkers(eventModelCurve(props), props, route?.externalObstacles ?? [])}
         markerEnd={props.markerEnd}
-        style={{ ...props.style, stroke, strokeDasharray: route?.diffStatus === "removed" ? "7 5" : undefined, strokeWidth: route?.diffStatus && route.diffStatus !== "unchanged" ? 2.4 : undefined }}
+        style={{ ...props.style, stroke, strokeDasharray: route?.diffStatus === "removed" ? "7 5" : undefined, strokeWidth: route?.kind === "event-flow" || (route?.diffStatus && route.diffStatus !== "unchanged") ? 2.4 : undefined }}
         className={route?.active ? "edge-path-active" : "edge-path"}
       />
       {flow && flow.visibleFieldNames.length > 0 && (route?.active || selectedFieldInFlow) ? (
@@ -1211,7 +1230,7 @@ function FlowWorkspace() {
   const [selectedFieldName, setSelectedFieldName] = useState<string>();
   const [validationOpen, setValidationOpen] = useState(false);
   const { setCenter, fitView, getNodes, getNodesBounds, screenToFlowPosition, getInternalNode, getViewport, setViewport } = useReactFlow();
-  const fitCanvas = useCallback((options: ReturnType<typeof fitOptions>, opening = false) => {
+  const fitCanvas = useCallback((options: ReturnType<typeof fitOptions>, opening = false, floor = CANVAS_MIN_ZOOM) => {
     const labels = [...document.querySelectorAll<HTMLElement>(".scene-branch-label")];
     const nodes = getNodes().filter((node) => !node.hidden);
     const openingLanes = opening && typeof options.padding !== "number";
@@ -1228,7 +1247,7 @@ function FlowWorkspace() {
     }
     const canvas = document.querySelector<HTMLElement>(".react-flow");
     if (!canvas) return fitView(options);
-    const viewport = getViewportForBounds({ x: left, y: top, width: right - left, height: bottom - top }, canvas.clientWidth, canvas.clientHeight, openingLanes || typeof options.padding === "number" ? CANVAS_MIN_ZOOM : 0.01, CANVAS_MAX_ZOOM, options.padding);
+    const viewport = getViewportForBounds({ x: left, y: top, width: right - left, height: bottom - top }, canvas.clientWidth, canvas.clientHeight, openingLanes || typeof options.padding === "number" ? floor : 0.01, CANVAS_MAX_ZOOM, options.padding);
     if (openingLanes) {
       // Below CANVAS_MIN_ZOOM a lane one card high is too short to show its name, so a wider model opens at its first Story.
       viewport.x = Math.max(viewport.x, LANE_LABEL_GUTTER + 8 - left * viewport.zoom);
@@ -1638,6 +1657,9 @@ function FlowWorkspace() {
       const zoom = Math.max(getViewport().zoom, 0.7);
       const pane = document.querySelector(".react-flow")?.getBoundingClientRect();
       if (pane) void setViewport({ x: pane.width / 2 - (card.position.x + 89) * zoom, y: pane.height / 2 - (card.position.y + 46) * zoom, zoom });
+    }
+    if (destination.kind === "overview" && laneViewFor(nextTimeline) === "expanded") {
+      window.setTimeout(() => void fitCanvas(fitOptions("expanded"), true, OVERVIEW_READABLE_ZOOM), 50);
     }
   };
 

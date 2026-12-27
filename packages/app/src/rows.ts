@@ -1,3 +1,4 @@
+import type { Chip } from "./overview";
 import type { ProjectNode } from "./types";
 
 export const STORY_Y = 80;
@@ -23,6 +24,7 @@ export type LayoutCell = {
   readonly x: number;
   readonly width: number;
   readonly height: number;
+  readonly chip?: Chip;
 };
 export type ExternalMarker = {
   readonly processorId: string;
@@ -38,7 +40,8 @@ export type ExternalMarker = {
   readonly hidden: boolean;
 };
 export type LayoutSlice = { readonly key: string; readonly path: string; readonly storyId?: string; readonly x: number; readonly width: number };
-export type LayoutStory = { readonly id: string; readonly x: number; readonly width: number; readonly collapsed: boolean };
+/** `summary` marks a collapsed Story that still shows its chips, so it stands as tall as its lanes. */
+export type LayoutStory = { readonly id: string; readonly x: number; readonly width: number; readonly collapsed: boolean; readonly summary?: boolean };
 
 export type Columns = {
   readonly stories: readonly LayoutStory[];

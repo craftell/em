@@ -2,7 +2,8 @@ import { nodeStoryKey, projectTimeline, storyKey, timelineRanks, viewSliceKey } 
 import { canvasMembership, stableStoryId, visibleDomainEdge, type EdgeVisibility } from "./canvasState";
 import { actorVisibility, type ActorFilter } from "./actors";
 import { MarkerType, type Edge, type Node, Position } from "@xyflow/react";
-import { rowPolicy, type LaneView } from "./lanes";
+import { laneResolver, rowPolicy, type LaneView } from "./lanes";
+import { CHIP_HEIGHT, CHIP_WIDTH, chipCards, eventFlows, OVERVIEW_STORY_WIDTH, type Chip } from "./overview";
 import { GWT_HEIGHT, NODE_HEIGHT, STORY_Y, type ExternalMarker, type LaneBand, type LayoutCell, type LayoutSlice, type LayoutStory } from "./rows";
 import type { EventModelProject, FieldFlow, GraphDiffStatus, ProjectNode, TimelineModel } from "./types";
 
@@ -27,6 +28,8 @@ type NodeData = {
   storyId?: string;
   collapsed?: boolean;
   sliceCount?: number;
+  chip?: Chip;
+  summary?: boolean;
 };
 
 function edgeColor(kind: string): string {
@@ -125,7 +128,7 @@ function storyStages(project: EventModelProject, timeline: TimelineModel | undef
   return laneView !== "off" ? (story) => order.get(story)! : () => 0;
 }
 
-function placeStories(project: EventModelProject, sliceMetrics: Map<string, SliceMetrics>, ownerBySlice: ReadonlyMap<string, string>, stageOf: (story: EventModelProject["stories"][number]) => number, collapsedStoryIds: ReadonlySet<string>): Map<string, LayoutStory> {
+function placeStories(project: EventModelProject, sliceMetrics: Map<string, SliceMetrics>, ownerBySlice: ReadonlyMap<string, string>, stageOf: (story: EventModelProject["stories"][number]) => number, collapsedStoryIds: ReadonlySet<string>, summarized: ReadonlySet<string>): Map<string, LayoutStory> {
   const layouts = new Map<string, LayoutStory>();
   let nextX = STORY_X;
   const groups = new Map<number, typeof project.stories>();
@@ -141,8 +144,9 @@ function placeStories(project: EventModelProject, sliceMetrics: Map<string, Slic
       const id = stableStoryId(story);
       const collapsed = collapsedStoryIds.has(id);
       const widths = project.slices.filter((slice) => ownerBySlice.get(viewSliceKey(slice)) === id).map((slice) => sliceMetrics.get(viewSliceKey(slice))!.width);
-      const width = collapsed ? MIN_SLICE_WIDTH : Math.max(widths.reduce((sum, value) => sum + value, 0) + Math.max(widths.length - 1, 0) * SLICE_GAP_X, MIN_SLICE_WIDTH);
-      layouts.set(id, { id, x: nextX, width, collapsed });
+      const summary = summarized.has(id);
+      const width = summary ? OVERVIEW_STORY_WIDTH : collapsed ? MIN_SLICE_WIDTH : Math.max(widths.reduce((sum, value) => sum + value, 0) + Math.max(widths.length - 1, 0) * SLICE_GAP_X, MIN_SLICE_WIDTH);
+      layouts.set(id, { id, x: nextX, width, collapsed, summary });
       maxWidth = Math.max(maxWidth, width);
     }
     nextX += maxWidth + SLICE_GAP_X;
@@ -327,7 +331,9 @@ export function toFlow(
   }
   const sliceKey = (node?: ProjectNode) => node?.occurrenceId && node.sourcePath ? viewSliceKey({ occurrenceId: node.occurrenceId, path: node.sourcePath }) : node?.sourcePath ?? project.slices.find((slice) => slice.title === (node?.sliceTitle ?? node?.label))?.path ?? "";
   const laneView = options.laneView ?? "off";
-  const storyLayouts = placeStories(layoutProject, sliceMetrics, membership.stableStoryBySlice, storyStages(layoutProject, timeline, laneView), collapsedStoryIds);
+  const summarized = laneView === "expanded" ? collapsedStoryIds : new Set<string>();
+  const overview = summarized.size > 0 && layoutProject.stories.every((story) => summarized.has(stableStoryId(story)));
+  const storyLayouts = placeStories(layoutProject, sliceMetrics, membership.stableStoryBySlice, storyStages(layoutProject, timeline, laneView), collapsedStoryIds, summarized);
   const positions = new Map<string, { x: number; y: number }>();
   const rects = new Map<string, Rect>();
   const connectedIds = new Set<string>();
@@ -406,6 +412,28 @@ export function toFlow(
     addCell([event], (slice?.x ?? STORY_X) + ((slice?.width ?? MIN_SLICE_WIDTH) - NODE_WIDTH) / 2, slice ? "slice" : "unplaced", slice?.key);
   }
 
+  const chipByNode = new Map<string, Chip>();
+  const chipOwner = new Map<string, string>();
+  if (summarized.size > 0) {
+    const storyOf = (node: ProjectNode) => membership.stableStoryByNode.get(node.id);
+    // With every Story collapsed, an Event no Story produces is a chip too, so no full card is left among them.
+    const chipped = layoutProject.nodes.filter((node) => baseVisibleIds.has(node.id) && (node.type === "event" || node.type === "screen") &&
+      (storyOf(node) ? summarized.has(storyOf(node)!) : overview && node.type === "event"));
+    const laneOf = laneResolver(project, "expanded", overview);
+    const cellById = new Map(cells.flatMap((cell) => cell.ids.map((id) => [id, cell] as const)));
+    const chips = chipCards(chipped, storyOf, (node) => laneOf(node).id, selectedViewId).map(({ ids, chip }): LayoutCell => {
+      const [first] = ids;
+      const cell = cellById.get(first)!;
+      const story = storyLayouts.get(membership.stableStoryByNode.get(first) ?? "");
+      chipByNode.set(first, chip);
+      for (const id of ids) chipOwner.set(id, first);
+      // The Story container starts 20 left of its layout position.
+      const x = story ? story.x - 20 + (story.width - CHIP_WIDTH) / 2 : STORY_X - CHIP_WIDTH - SLICE_GAP_X;
+      return { ids, chip, node: cell.node, sliceKey: cell.sliceKey, origin: cell.origin, x, width: CHIP_WIDTH, height: CHIP_HEIGHT, hidden: false };
+    });
+    cells.splice(0, cells.length, ...cells.filter((cell) => !cell.ids.some((id) => chipOwner.has(id))), ...chips);
+  }
+
   const externalMarkers: ExternalMarker[] = [];
   if (laneView !== "off") {
     const slicesByPath = new Map(project.slices.map((slice) => [slice.path, slice]));
@@ -430,7 +458,7 @@ export function toFlow(
       }
     }
   }
-  const rows = rowPolicy(project, laneView)({ stories: [...storyLayouts.values()], slices, cells, externalMarkers });
+  const rows = rowPolicy(project, laneView, overview)({ stories: [...storyLayouts.values()], slices, cells, externalMarkers });
   for (const cell of cells) for (const id of cell.ids) positions.set(id, { x: cell.x, y: rows.cells.get(cell)! });
   for (const node of layoutProject.nodes) {
     if (node.type === "story") {
@@ -449,8 +477,9 @@ export function toFlow(
     const storyId = membership.stableStoryByNode.get(node.id);
     const width = node.type === "story" ? storyLayouts.get(storyId ?? "")?.width ?? MIN_SLICE_WIDTH : sliceMetrics.get(sliceKey(node))?.width ?? MIN_SLICE_WIDTH;
     const height = node.type === "story" ? rows.stories.get(storyId ?? "")?.height ?? MIN_SLICE_HEIGHT : rows.slices.get(sliceKey(node))?.height ?? MIN_SLICE_HEIGHT;
-    const nodeWidth = isContainer ? width : node.type === "gwt" ? GWT_WIDTH : NODE_WIDTH;
-    const nodeHeight = isContainer ? height : node.type === "gwt" ? GWT_HEIGHT : NODE_HEIGHT;
+    const chip = chipByNode.get(node.id);
+    const nodeWidth = isContainer ? width : chip ? CHIP_WIDTH : node.type === "gwt" ? GWT_WIDTH : NODE_WIDTH;
+    const nodeHeight = isContainer ? height : chip ? CHIP_HEIGHT : node.type === "gwt" ? GWT_HEIGHT : NODE_HEIGHT;
 
     rects.set(node.id, {
       x: position.x,
@@ -462,13 +491,14 @@ export function toFlow(
     const scenarios = scenariosByNode.get(node.id);
     const collapsed = Boolean(storyId && collapsedStoryIds.has(storyId));
     const baseVisible = baseVisibleIds.has(node.id);
-    const visible = node.type === "story" ? baseVisible || Boolean(storyId && retainedStoryIds.has(storyId)) : baseVisible && !collapsed;
+    const visible = node.type === "story" ? baseVisible || Boolean(storyId && retainedStoryIds.has(storyId))
+      : chipOwner.has(node.id) ? Boolean(chip) : baseVisible && !collapsed;
     return {
       id: node.id,
       type: isContainer ? "groupNode" : "eventModelNode",
       position,
-      initialWidth: isContainer || node.type === "gwt" ? nodeWidth : undefined,
-      initialHeight: isContainer || node.type === "gwt" ? nodeHeight : undefined,
+      initialWidth: isContainer || chip || node.type === "gwt" ? nodeWidth : undefined,
+      initialHeight: isContainer || chip || node.type === "gwt" ? nodeHeight : undefined,
       selectable: true,
       draggable: false,
       data: {
@@ -476,6 +506,8 @@ export function toFlow(
         storyId,
         collapsed: node.type === "story" ? collapsed : undefined,
         sliceCount: node.type === "story" ? sliceCounts.get(storyId ?? "") ?? 0 : undefined,
+        summary: node.type === "story" && storyLayouts.get(storyId ?? "")?.summary || undefined,
+        chip,
         scenarios,
         scenarioStatus: options.diffNodeStatus,
         selectedScenarioId: selectedViewId,
@@ -487,7 +519,7 @@ export function toFlow(
       hidden: !visible,
       style: isContainer
         ? { width, height, zIndex: node.type === "story" ? -20 : -10, opacity: actorView.relatedNodeIds.has(node.id) ? 0.72 : 1 }
-        : { width: nodeWidth, height: node.type === "gwt" ? GWT_HEIGHT : undefined, opacity: actorView.relatedNodeIds.has(node.id) ? 0.72 : 1 },
+        : { width: nodeWidth, height: chip || node.type === "gwt" ? nodeHeight : undefined, opacity: actorView.relatedNodeIds.has(node.id) ? 0.72 : 1 },
       ...nodeDefaults(node)
     };
   });
@@ -505,16 +537,29 @@ export function toFlow(
     markersByProcessor.set(marker.processorId, markers);
   }
   const endpoint = (id: string): string => {
+    // Lines run between Events: a counted Event ends at its count, and an actor chip takes none.
+    const owner = chipOwner.get(id);
+    if (owner && nodeById.get(id)?.type === "event") return owner;
     const storyId = membership.stableStoryByNode.get(id);
     return storyId && collapsedStoryIds.has(storyId) ? storyNodeIds.get(storyId) ?? id : id;
   };
   const selected = selectedViewId ? nodeById.get(selectedViewId) : undefined;
+  const summaryOf = (id: string): string | undefined => {
+    const storyId = membership.stableStoryByNode.get(id);
+    return storyId && summarized.has(storyId) ? storyId : undefined;
+  };
+  const flows = options.edgeVisibility === "intra-slice" ? [] : eventFlows(layoutProject.edges)
+    .filter(([from, to]) => chipOwner.has(from) && chipOwner.has(to) && chipOwner.get(from) !== chipOwner.get(to));
+  // A line into a Story's Event already says that Story reads it, so the read itself is not drawn twice.
+  const flowedInto = new Set(flows.map(([from, to]) => JSON.stringify([chipOwner.get(from), summaryOf(to)])));
   const visibleEdges = project.edges
     .filter((edge) => visibleEdgeKinds.has(edge.kind))
     .filter((edge) => visibleDomainEdge(edge, options.edgeVisibility ?? "auto", selected, membership))
     .filter((edge) => baseVisibleIds.has(edge.source) && baseVisibleIds.has(edge.target))
     .filter((edge) => visibleNodeIds.has(endpoint(edge.source)) && visibleNodeIds.has(endpoint(edge.target)))
-    .filter((edge) => endpoint(edge.source) !== endpoint(edge.target) || (endpoint(edge.source) === edge.source && endpoint(edge.target) === edge.target));
+    .filter((edge) => endpoint(edge.source) !== endpoint(edge.target) || (endpoint(edge.source) === edge.source && endpoint(edge.target) === edge.target))
+    .filter((edge) => !summaryOf(edge.source) || summaryOf(edge.source) !== summaryOf(edge.target))
+    .filter((edge) => !(edge.kind === "event-query" && flowedInto.has(JSON.stringify([endpoint(edge.source), summaryOf(edge.target)]))));
   const edges: Edge[] = visibleEdges.map((edge) => {
     const source = endpoint(edge.source);
     const target = endpoint(edge.target);
@@ -565,6 +610,22 @@ export function toFlow(
       animated: active
     };
   });
+
+  const flowPairs = new Map(flows.map(([from, to]) => [JSON.stringify([chipOwner.get(from), chipOwner.get(to)]), [from, to] as const]));
+  for (const [key, [from, to]] of flowPairs) {
+    const [source, target] = [chipOwner.get(from)!, chipOwner.get(to)!];
+    const a = rects.get(source)!, b = rects.get(target)!;
+    const sameColumn = a.x === b.x;
+    // Within one Story the line bows out beside the chips, so it never runs behind one.
+    const [sourceSide, targetSide] = sameColumn ? ["left", "left"] : b.x > a.x ? ["right", "left"] : ["left", "right"];
+    const active = Boolean(selectedViewId && (chipOwner.get(selectedViewId) === source || chipOwner.get(selectedViewId) === target));
+    edges.push({
+      id: "flow:" + key, source, target, type: "eventModelEdge", sourceHandle: `${sourceSide}-source`, targetHandle: `${targetSide}-target`,
+      data: { kind: "event-flow", route: "event-read", active },
+      markerEnd: { type: MarkerType.ArrowClosed, color: active ? "#111827" : "#2563eb" },
+      className: `edge event-flow ${active ? "edge-active" : ""}`, hidden: false, animated: active
+    });
+  }
 
   if (timeline && options.edgeVisibility !== "intra-slice") {
     const storyByOccurrence = new Map(project.nodes.filter((node) => node.type === "story" && visibleNodeIds.has(node.id)).map((node) => [node.occurrenceId, node.id]));

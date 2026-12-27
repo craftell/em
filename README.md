@@ -97,7 +97,7 @@ The distributable skills live under `skills/`. Ask your running agent to use
 `emviz`, or invoke `/emviz` if your agent supports slash commands. Install all
 companion skills so modeling and validation references are available. Installing
 skills does not install the CLI. The launcher uses a project-local CLI or
-`npx emviz@0.24.1` when package execution is permitted.
+`npx emviz@0.25.0` when package execution is permitted.
 
 ### Display Screen Mocks
 
@@ -351,6 +351,14 @@ Collapse individual story headers, or use **Expand all stories** /
 **Collapse all stories**. Preferences stay in the browser, scoped by project
 and timeline with stable IDs. Summary connections represent real domain edges;
 timeline `after` order does not create connections.
+
+In CLI Current with **展開** lanes, a collapsed Story keeps one chip for each set
+of people who use it and one for each Event name, in that Event's domain row.
+Blue lines run from an Event to the Events the model records next, after a Query
+reads it. With every Story collapsed, the screen rows become one **Actors** row;
+**Stories** → **Story overview** also opens the canvas at a readable zoom. A row
+of a Story names at most four Events, and counts the rest. **レーンなし** and
+**集約** collapse to Story headers only.
 
 In CLI Current, **Stories** opens an overview or a Story's slices. All stories
 has no specified order; a Timeline shows its declared order without creating
