@@ -20,7 +20,7 @@ function project(state: number, screenType: "user" | "system") {
   return loadEventModelProjectFromFiles([
     { path: "event-model/events.yaml", content: `events:\n${events}` },
     {
-      path: "event-model/features/example.slice.yaml",
+      path: "src/features/example.slice.yaml",
       content: [
         "slice: Example",
         "screen:",
@@ -45,6 +45,7 @@ describe("written connections in a diff", () => {
   it.each(["user", "system"] as const)("marks exactly the writers whose lists differ (%s screen)", (screenType) => {
     const states = Array.from({ length: STATES }, (_, state) => project(state, screenType));
     const writers = states[0].nodes.map((node) => [node.id, node.type === "screen" || node.type === "processor" ? "screen" : `${node.type}:${node.label}`]);
+    expect(writers.map(([, writer]) => writer)).toEqual(expect.arrayContaining(LISTS.map((list) => list.writer)));
     const wrong: string[] = [];
     for (let before = 0; before < STATES; before += 1) {
       for (let after = 0; after < STATES; after += 1) {

@@ -14,7 +14,7 @@ function projectFor(mocks: string[], eventModelDir = "event-model") {
     { path: "event-model/events.yaml", content: "events: {}\n" },
     { path: `${eventModelDir}/events.yaml`, content: "events: {}\n" },
     ...mocks.map((mock, index) => ({
-      path: `event-model/features/s${index}.slice.yaml`,
+      path: `src/features/s${index}.slice.yaml`,
       content: `slice: S${index}\nscreen:\n  type: user\n  name: S${index}\n  mock: ${JSON.stringify(mock)}\n`
     }))
   ]);

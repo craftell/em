@@ -21,7 +21,7 @@ function checkout(declarations) {
   const files = [{ path: 'event-model/events.yaml', content: 'events: {}\n' }];
   const privateReferences = new Map();
   for (const [name, mock, type = 'user'] of declarations) {
-    const path = `event-model/features/${name}.slice.yaml`;
+    const path = `src/features/${name}.slice.yaml`;
     const text = `slice: ${name}\nscreen:\n  type: ${type}\n  name: ${name}\n` + (mock ? `  mock: '${mock}'\n` : '');
     const projection = projectPrivateMockYaml(text);
     assert.equal(projection.kind, 'model');

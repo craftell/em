@@ -4,6 +4,7 @@
 
 - Open the repository's sample model without a feedback session.
 - Read a configured Event Registry and Story directory outside the default model directory.
+- Show the same Slices as the CLI when the configuration has no `paths.features_dir`.
 - Preserve nested Slice paths even when the project root is also named `event-model`.
 - Open a model from individually chosen files, and explain a choice without an Event Registry.
 
@@ -28,6 +29,8 @@ Chromium 149 on Linux reproduced `Missing events file: event-model/events.yaml` 
 
 On 2026-12-27 the **Import files** test failed on emviz 0.22.0 and passed on 0.22.1 in Chromium 149 on Linux. In a separate manual run, the native Linux file dialog selected all 11 model files in one flat folder, and the viewer opened 3 stories, 7 slices, and 11 events. Mac, Windows, and other browsers were not run.
 
+To compare **Import folder** with the CLI, keep Slices and a Feature file in `src/features`, write only `language: en` in the configuration, import the folder, and open the same project with `node packages/cli/dist/index.js serve <project>`. The Story and Slice counts in the toolbar must match. On 2026-12-27, in Chromium 149 on Linux, emviz 0.22.1 showed 0 stories and 0 slices with **Import folder** and 2 stories and 3 slices with `serve`. emviz 0.24.1 showed 2 stories and 3 slices with both.
+
 ## Gotchas
 
-The configured fixture moves the registry and stories rather than duplicating them. A run cannot pass by ignoring the config and opening the default files. This journey does not cover other browser engines. Playwright can choose files from several folders at once, which a person's file dialog normally cannot, so its pass does not show that a nested project can be chosen with **Import files**. `packages/parser/src/chosenFiles.test.ts` compares chosen files with the same files in a folder. Screen Mocks in an imported folder have their own [journey](screen-mock.md).
+The configured fixture moves the registry and stories rather than duplicating them. A run cannot pass by ignoring the config and opening the default files. This journey does not cover other browser engines. Playwright can choose files from several folders at once, which a person's file dialog normally cannot, so its pass does not show that a nested project can be chosen with **Import files**. `packages/parser/src/chosenFiles.test.ts` compares chosen files with the same files in a folder, and `packages/parser/src/sameSlices.test.ts` compares a folder with the CLI. Screen Mocks in an imported folder have their own [journey](screen-mock.md).

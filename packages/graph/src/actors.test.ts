@@ -11,7 +11,7 @@ function project(actor: ActorDefinition, includeScreen = true) {
     { path: "event-model/events.yaml", content: "events: {}\n" },
     { path: registryPath, content: JSON.stringify({ actors: { [actor.id]: { name: actor.name, color: actor.color } } }) },
     ...(includeScreen ? [{
-      path: "event-model/features/register.slice.yaml",
+      path: "src/features/register.slice.yaml",
       content: "slice: Register\nscreen:\n  name: Registration\n  actors: [customer]\n"
     }] : [])
   ]);

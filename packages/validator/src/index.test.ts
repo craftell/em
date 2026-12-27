@@ -61,7 +61,7 @@ describe("validateEventModelProject", () => {
 });
 
 it("reports invalid screen links as validation errors with the source path", () => {
-  const sourcePath = "event-model/features/example.slice.yaml";
+  const sourcePath = "src/features/example.slice.yaml";
   const project = loadEventModelProjectFromFiles([
     { path: "event-model/events.yaml", content: "events: {}\n" },
     { path: sourcePath, content: "slice: Example\nscreen:\n  url: javascript:alert(1)\n" }
