@@ -7,6 +7,7 @@
 - Show the same Slices as the CLI when the configuration has no `paths.features_dir`.
 - Draw every Slice apart from the others, also Slices that no Story lists.
 - Draw every Event that no command produces apart from the other cards.
+- Show 0 events when the Event Registry has nothing under `events:`.
 - Preserve nested Slice paths even when the project root is also named `event-model`.
 - Open a model from individually chosen files, and explain a choice without an Event Registry.
 
@@ -36,6 +37,8 @@ To compare **Import folder** with the CLI, keep Slices and a Feature file in `sr
 To check Slices that no Story lists, make a disposable project with three Slices and one Story that lists only the first. Give one of the other two a title of 30 characters or more. Import the folder and choose **Fit View**. The two Slices must stand in one row below the Story, with no title or card covering another. Repeat with no Story file, and in a saved HTML from **Export**. For a diff, run `emviz diff <before> <after>` where the Story lists all three before; afterwards delete one Slice file and take another out of `slices`. The deleted Slice must stay in the Story next to the listed one. Compare the positions of the `.react-flow__node` elements rather than only the picture. On 2026-12-27, in Chromium 149 on Linux, emviz 0.25.0 drew the three Slices on one spot in all of these views, and 0.25.1 drew them apart at 1440 and 680 pixels.
 
 To check Events that no command produces, add three Events to the Event Registry of that project and to no `produces`. Give one a name of 70 characters or more, so that its card grows. Import the folder and choose **Fit View**. The three Events must stand in one column left of the Stories, each fully visible. Repeat in **レーンなし** with the Story open and collapsed, in a saved HTML from **Export**, and in `emviz diff <before> <after>` with one of the Events only in the first registry and one only in the second. On 2026-12-27, in Chromium 149 on Linux, emviz 0.25.1 drew the three Events on the **PlaceOrder** card in all of these views, and 0.25.2 drew them apart at 1440 and 680 pixels.
+
+To check a model without Events, make a disposable project with one Slice and an `events.yaml` that holds only the line `events:`. Open it with **Import folder**, with **Import files**, and with `node packages/cli/dist/index.js serve <project>`. Each must show **0 events**, no Event card, and the same validation findings as the project with `events: {}`. On 2026-12-27, in Chromium 149 on Linux, emviz 0.26.0 showed a card named `events` with **Import folder** and `serve`, and **Import files** did not recognize the file. emviz 0.26.1 showed 0 events with all three.
 
 ## Gotchas
 

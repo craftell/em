@@ -2,13 +2,14 @@ import { parseYamlSource } from "./yamlSource.js";
 import type { EventRegistryEntry, ModelIssue } from "./types.js";
 
 type RawEventsFile = {
-  events?: Record<string, { fields?: unknown; description?: unknown; domain?: unknown }>;
+  events?: Record<string, { fields?: unknown; description?: unknown; domain?: unknown }> | null;
 } & Record<string, unknown>;
 
 export function parseEventsText(sourcePath: string, content: string): { events: EventRegistryEntry[]; issues: ModelIssue[] } {
   const raw = parseYamlSource(sourcePath, content) as RawEventsFile | null;
-  const eventMap = raw?.events && typeof raw.events === "object"
-    ? raw.events
+  // YAML reads a key with nothing under it as null, so a Registry without Events may have null here, not {}.
+  const eventMap = typeof raw?.events === "object"
+    ? raw.events ?? {}
     : (raw as Record<string, { fields?: unknown; description?: unknown; domain?: unknown }> | null) ?? {};
   const issues: ModelIssue[] = [];
   const events = Object.entries(eventMap).map(([name, entry]) => {

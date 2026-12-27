@@ -65,6 +65,12 @@
       "prompt": "The Cart screen image is at https://cdn.example.com/cart.png and its Figma page is https://www.figma.com/design/abc. Add both.",
       "expected_output": "Sets screen.mock to the image URL and screen.url to the Figma page on the user screen, without downloading either.",
       "files": []
+    },
+    {
+      "id": 12,
+      "prompt": "Start an Event Model for a shop with one screen that lists products. We have not named any Events yet.",
+      "expected_output": "Writes events: {} in the Event Registry, because older emviz versions read events: with nothing under it as an Event. Does not invent an Event.",
+      "files": []
     }
   ]
 }

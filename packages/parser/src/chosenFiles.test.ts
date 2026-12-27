@@ -37,7 +37,7 @@ function generateProject(random: () => number) {
   const entry = (event: string) => `${event}:\n    fields: "id: uuid"\n`;
   files.push({
     path: dirs.events,
-    content: chance(0.3) ? events.map((event) => entry(event)).join("") : `${header("events")}events:\n${events.map((event) => `  ${entry(event)}`).join("")}`
+    content: chance(0.3) ? events.map((event) => entry(event)).join("") : `${header("events")}events:\n${(chance(0.2) ? [] : events).map((event) => `  ${entry(event)}`).join("")}`
   });
   if (chance(0.5)) files.push({ path: dirs.actors, content: `${header("actors")}actors:\n  Buyer:\n    name: Shopper\n` });
 
@@ -87,7 +87,8 @@ function shown(project: EventModelProject) {
 }
 
 describe("files chosen one by one", () => {
-  it("open the same model as a folder holding those files, or stop", () => {
+  // The 500 projects take about a second of CPU time. On a core shared with other work, that exceeds Vitest's 5 second limit.
+  it("open the same model as a folder holding those files, or stop", { timeout: 30_000 }, () => {
     const random = seeded(20261227);
     const runs = 500;
     const seen = { same: 0, stopped: 0 };
