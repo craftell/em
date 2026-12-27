@@ -1,13 +1,22 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
 import { createServer } from "vite";
-import { loadEventModelProject } from "@emviz/parser";
+import { loadEventModelProject, loadEventModelProjectFromFiles } from "@emviz/parser";
 import { clickWhereShown, shownText } from "./pointer.mjs";
 
-const project = loadEventModelProject(resolve("../.."));
+const root = resolve("../..");
+const project = loadEventModelProject(root);
+const readDir = (path) => readdirSync(resolve(root, path)).flatMap((name) => {
+  const child = `${path}/${name}`;
+  return statSync(resolve(root, child)).isDirectory() ? readDir(child) : [{ path: child, content: readFileSync(resolve(root, child), "utf8") }];
+});
+const repositoryFiles = () => [...readDir("event-model"), ...readDir(".event-modeling")];
+const renamedModel = (from, to) => loadEventModelProjectFromFiles(repositoryFiles().map((file) => ({ ...file, content: file.content.replaceAll(from, to) })));
+
 let server, browser, url;
 before(async () => {
   server = await createServer({ server: { host: "127.0.0.1", port: 0 } });
@@ -25,6 +34,16 @@ async function openCurrent(width, model = project) {
   await page.goto(url);
   await page.locator(".react-flow__node").first().waitFor();
   return page;
+}
+
+// Scrolls down only. Scrolling the control into view could also move the panel sideways, and then a cut-off name looks whole.
+async function scrollDownTo(control) {
+  await control.evaluate((shown) => {
+    const panel = shown.closest("#inspector-details");
+    const { top, height } = panel.getBoundingClientRect();
+    const box = shown.getBoundingClientRect();
+    panel.scrollTop += box.top + box.height / 2 - top - height / 2;
+  });
 }
 
 async function settleCamera(page) {
@@ -117,28 +136,49 @@ test("Connections shows a whole long node name in a 320px window", async () => {
     await page.locator(".search-results").getByRole("button", { name: "CustomerRegistered event", exact: true }).click();
     const details = page.getByRole("complementary", { name: "Node details" });
     const connection = details.getByRole("button", { name, exact: true });
-    const panel = await details.boundingBox();
-    const row = await connection.boundingBox();
-    // Scrolled with the wheel, because scrolling the button into view would also move the panel sideways.
-    await details.hover();
-    await page.mouse.wheel(0, row.y + row.height / 2 - panel.y - panel.height / 2);
-    await page.waitForFunction(([button, bottom]) => button.getBoundingClientRect().bottom < bottom, [await connection.elementHandle(), panel.y + panel.height]);
+    await scrollDownTo(connection);
     assert.equal(await shownText(connection), name, "the characters of the name that nothing covers or cuts off");
     await clickWhereShown(page, connection);
     await details.getByRole("heading", { name, exact: true }).waitFor();
   } finally { await page.close(); }
 });
 
+// Intent: the report that a command name of more than 42 characters runs past the edge of Details under Event producers.
+test("Event producers shows a whole long command name in a 320px window", async () => {
+  const command = "RegisterCustomerWithVerifiedEmailAddressAndMarketingConsent";
+  const page = await openCurrent(320, renamedModel("RegisterCustomer", command));
+  try {
+    await page.getByLabel("Search event model").fill("CustomerRegistered");
+    await page.locator(".search-results").getByRole("button", { name: "CustomerRegistered event", exact: true }).click();
+    const producer = page.getByRole("region", { name: "Event producers" }).getByRole("button");
+    await scrollDownTo(producer);
+    assert.equal(await shownText(producer), `Open producer · ${command} · Customer Onboarding`, "the characters of the button that nothing covers or cuts off");
+    const canvas = page.locator(".react-flow__viewport");
+    const before = await canvas.getAttribute("style");
+    await clickWhereShown(page, producer);
+    await page.waitForFunction(([viewport, style]) => viewport.getAttribute("style") !== style, [await canvas.elementHandle(), before]);
+  } finally { await page.close(); }
+});
+
+// Intent: the report that a field name of more than 41 characters runs past the edge of Details under Fields.
+test("Fields shows a whole long field name in a 320px window, also while it is selected", async () => {
+  const name = "customerPreferredContactChannelForMarketingNotifications";
+  const page = await openCurrent(320, renamedModel("marketingOptIn", name));
+  try {
+    await page.getByLabel("Search event model").fill("RegisterCustomer");
+    await page.locator(".search-results").getByRole("button", { name: "RegisterCustomer command", exact: true }).click();
+    const details = page.getByRole("complementary", { name: "Node details" });
+    const field = details.getByRole("button", { name, exact: true });
+    await scrollDownTo(field);
+    assert.equal(await shownText(field), name, "the characters of the name that nothing covers or cuts off");
+    await clickWhereShown(page, field);
+    await details.getByRole("button", { name: "Clear field focus", exact: true }).waitFor();
+    assert.equal(await shownText(field), name, "the characters of the selected, bold name that nothing covers or cuts off");
+  } finally { await page.close(); }
+});
+
 test("approved Chapter Canvas returns to the branch Timeline after opening a boundary Event", async () => {
-  const { readFileSync } = await import("node:fs");
-  const { loadEventModelProjectFromFiles } = await import("@emviz/parser");
-  const { readdirSync, statSync } = await import("node:fs");
-  const root = resolve("../..");
-  const readDir = (path) => readdirSync(resolve(root, path)).flatMap((name) => {
-    const child = `${path}/${name}`;
-    return statSync(resolve(root, child)).isDirectory() ? readDir(child) : [{ path: child, content: readFileSync(resolve(root, child), "utf8") }];
-  });
-  const files = [...readDir("event-model"), ...readDir(".event-modeling")].filter((file) => file.path !== "event-model/stories/customer-onboarding.yaml");
+  const files = repositoryFiles().filter((file) => file.path !== "event-model/stories/customer-onboarding.yaml");
   files.push({ path: "event-model/features/customer-onboarding/customer-onboarding.feature.yaml", content: readFileSync(resolve(root, "docs/examples/customer-onboarding.feature.yaml"), "utf8") });
   const model = loadEventModelProjectFromFiles(files);
   const page = await openCurrent(1440, model);

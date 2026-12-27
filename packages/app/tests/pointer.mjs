@@ -12,13 +12,15 @@ export async function clickWhereShown(page, control) {
 // The characters a reader can see: nothing covers them, and no panel cuts them off.
 export function shownText(element) {
   return element.evaluate((shown) => {
-    const text = document.createTreeWalker(shown, NodeFilter.SHOW_TEXT).nextNode();
+    const texts = document.createTreeWalker(shown, NodeFilter.SHOW_TEXT);
     const range = document.createRange();
-    return [...text.data].filter((_, index) => {
-      range.setStart(text, index);
-      range.setEnd(text, index + 1);
+    let seen = "";
+    while (texts.nextNode()) seen += [...texts.currentNode.data].filter((_, index) => {
+      range.setStart(texts.currentNode, index);
+      range.setEnd(texts.currentNode, index + 1);
       const { left, right, top, bottom } = range.getBoundingClientRect();
       return [left + 1, right - 1].every((x) => shown.contains(document.elementFromPoint(x, (top + bottom) / 2)));
     }).join("");
+    return seen;
   });
 }
