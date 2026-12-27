@@ -322,7 +322,7 @@ slice_statuses:
 ```
 
 An unknown status or a wrong entry is a validation error (ST1, ST2). A model
-without statuses looks as before. emviz 0.26.5 and earlier ignore statuses.
+without statuses looks as before. emviz 0.26.6 and earlier ignore statuses.
 
 ## Diff View
 
