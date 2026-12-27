@@ -352,17 +352,22 @@ export function toFlow(
   }
 
   const sliceX = new Map<string, number>();
-  for (const story of layoutProject.stories) {
-    const storyId = stableStoryId(story);
-    let nextX = storyLayouts.get(storyId)!.x;
-    for (const path of new Set(story.slices)) {
-      const slice = layoutProject.slices.find((candidate) => candidate.path === path && membership.stableStoryBySlice.get(viewSliceKey(candidate)) === storyId);
-      if (!slice || !sliceMetrics.has(viewSliceKey(slice))) continue;
-      const key = viewSliceKey(slice);
+  const placeRow = (row: EventModelProject["slices"], startX: number) => {
+    let nextX = startX;
+    for (const key of row.map(viewSliceKey)) {
       sliceX.set(key, nextX);
       nextX += sliceMetrics.get(key)!.width + SLICE_GAP_X;
     }
+  };
+  for (const story of layoutProject.stories) {
+    const storyId = stableStoryId(story);
+    // A diff keeps a deleted Slice in its Story, which no longer lists it, so it goes last.
+    const rank = ({ path }: { path: string }) => story.slices.includes(path) ? story.slices.indexOf(path) : story.slices.length;
+    const members = layoutProject.slices.filter((slice) => membership.stableStoryBySlice.get(viewSliceKey(slice)) === storyId);
+    placeRow(members.sort((a, b) => rank(a) - rank(b)), storyLayouts.get(storyId)!.x);
   }
+  // Without lanes, Slices outside every Story share one row. Lanes keep them at one X, where each gets its own set.
+  if (laneView === "off") placeRow(layoutProject.slices.filter((slice) => !sliceX.has(viewSliceKey(slice))), STORY_X);
   const slices: LayoutSlice[] = layoutProject.slices.map((slice) => ({
     key: viewSliceKey(slice), path: slice.path, storyId: membership.stableStoryBySlice.get(viewSliceKey(slice)), x: sliceX.get(viewSliceKey(slice)) ?? STORY_X, width: sliceMetrics.get(viewSliceKey(slice))!.width
   }));
