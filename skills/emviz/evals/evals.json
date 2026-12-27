@@ -383,6 +383,12 @@
       "prompt": "I opened my project in emviz with Import folder. The toolbar says 3 slices, but I can only read one, and its title looks like two titles printed on top of each other. Only one of the Slices is in a Story so far. Should I add the other two to a Story?",
       "expected_output": "Checks the running version. Explains that emviz 0.25.0 and earlier draw Slices that no Story lists on the same spot in the layout without lanes, which Import folder, diff and offline export use, and that the model files are correct. Suggests emviz 0.25.1 or later, where they stand in one row below the Stories, or opening the project with the CLI in 展開 lanes. Advises adding the Slices to a Story only if they belong to it, not to work around the display, and does not edit YAML unasked.",
       "files": []
+    },
+    {
+      "id": 65,
+      "prompt": "I saved my event model from emviz as HTML. The toolbar says 6 events, but I can find only three on the canvas, and a card with an orange edge is hiding behind PlaceOrder. PaymentFailed comes from our payment provider, so no command produces it. Should I add it to PlaceOrder's produces so that it shows up?",
+      "expected_output": "Checks the running version. Explains that emviz 0.25.1 and earlier draw every Event that no command produces on one card of the first Slice in the layout without lanes, which saved HTML, diff and Import folder use, and that no Event is lost. Suggests emviz 0.25.2 or later, where these Events stand in a column left of the Stories, and exporting the HTML again, or opening the project with the CLI in 展開 lanes. Advises against adding PaymentFailed to PlaceOrder's produces to fix the display, because PlaceOrder does not produce it. Mentions that validation still reports it as G3, and does not edit YAML unasked.",
+      "files": []
     }
   ]
 }

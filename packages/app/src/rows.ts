@@ -112,9 +112,13 @@ export const storyRows: RowPolicy = (columns) => {
     slices.set(slice.key, { y: story ? story.y + STORY_HEADER_HEIGHT : belowStories, height: sliceHeight.get(slice.key)! });
   }
 
-  let boundary = 0;
+  let boundaryY = STORY_Y;
   const cells = new Map(columns.cells.map((cell) => {
-    if (cell.origin === "boundary") return [cell, STORY_Y + boundary++ * (NODE_HEIGHT + ROW_GAP)] as const;
+    if (cell.origin === "boundary") {
+      const y = boundaryY;
+      boundaryY += cell.height + ROW_GAP;
+      return [cell, y] as const;
+    }
     const top = slices.get(cell.sliceKey ?? "")?.y ?? STORY_Y;
     const below = cell.node.type === "screen" || cell.node.type === "processor" ? 0 : screenOffset.get(cell.sliceKey ?? "") ?? 0;
     return [cell, top + storyRowY[cell.node.type] + below] as const;
