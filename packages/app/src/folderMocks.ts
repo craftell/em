@@ -189,8 +189,11 @@ const extensions: Record<MockMime, string> = { "image/png": "png", "image/jpeg":
 
 /**
  * Checks served bytes with the rules folder images get. The memo keeps a poll from decoding them again.
- * An image the check has not answered for when the signal ends is cancelled and left out, so a stalled
- * decode holds back neither the model nor the other images.
+ *
+ * A local file names its type. These are checked together, and one the check has not answered for when the signal
+ * ends is cancelled and left out, so a stalled decode holds back neither the model nor the other images.
+ * A download names no type. These are decoded one at a time and waited for, which keeps one decoded image of the
+ * set in the making at any moment.
  */
 export async function checkServedMocks(
   table: ServedMockTable,
@@ -203,26 +206,35 @@ export async function checkServedMocks(
     else signal?.addEventListener("abort", () => resolve("check-timeout"), { once: true });
   });
   const current = new Set<string>();
-  const entries = await Promise.all(Object.entries(table.entries).map(async ([id, entry]): Promise<[string, MockEntry]> => {
-    if (entry.status !== "unverified") return [id, entry];
+  const checkOne = async (entry: { mime?: MockMime; base64: string }): Promise<MockEntry> => {
     const key = `${entry.mime ?? ""}:${entry.base64}`;
     current.add(key);
-    let checked = memo.get(key);
-    if (!checked) {
-      const bytes = Uint8Array.from(atob(entry.base64), (character) => character.charCodeAt(0));
-      // A URL is not sent to the viewer and servers mislabel types, so the content names a download's format.
-      const name = entry.mime ? `mock.${extensions[entry.mime]}`
-        : codecs.png.start.every((byte, at) => bytes[at] === byte) ? "mock.png"
-          : codecs.jpeg.start.every((byte, at) => bytes[at] === byte) ? "mock.jpg" : "mock.svg";
-      const result = await Promise.race([stopped, check(name, bytes, signal)]);
-      checked = result.startsWith("image/") && (!entry.mime || result === entry.mime)
-        ? { status: "ready", mime: result as MockMime, base64: entry.base64 }
-        : { status: "unavailable", reason: result.startsWith("image/") ? "invalid-image" : result as MockFailure };
-      // An answer cut off by the time limit says nothing about the image.
-      if (result !== "check-timeout") memo.set(key, checked);
-    }
-    return [id, checked];
-  }));
+    const known = memo.get(key);
+    if (known) return known;
+    const bytes = Uint8Array.from(atob(entry.base64), (character) => character.charCodeAt(0));
+    // A URL is not sent to the viewer and servers mislabel types, so the content names a download's format.
+    const name = entry.mime ? `mock.${extensions[entry.mime]}`
+      : codecs.png.start.every((byte, at) => bytes[at] === byte) ? "mock.png"
+        : codecs.jpeg.start.every((byte, at) => bytes[at] === byte) ? "mock.jpg" : "mock.svg";
+    const result = await (entry.mime ? Promise.race([stopped, check(name, bytes, signal)]) : check(name, bytes));
+    const checked: MockEntry = result.startsWith("image/") && (!entry.mime || result === entry.mime)
+      ? { status: "ready", mime: result as MockMime, base64: entry.base64 }
+      : { status: "unavailable", reason: result.startsWith("image/") ? "invalid-image" : result as MockFailure };
+    // An answer cut off by the time limit says nothing about the image.
+    if (result !== "check-timeout") memo.set(key, checked);
+    return checked;
+  };
+  const entries = new Map<string, MockEntry>();
+  const local: Promise<unknown>[] = [];
+  const downloads: [string, { base64: string }][] = [];
+  for (const [id, entry] of Object.entries(table.entries)) {
+    if (entry.status !== "unverified") entries.set(id, entry);
+    else if (entry.mime) local.push(checkOne(entry).then((checked) => entries.set(id, checked)));
+    else downloads.push([id, entry]);
+  }
+  // Local checks finish first, so waiting for a download cannot use up their time.
+  await Promise.all(local);
+  for (const [id, entry] of downloads) entries.set(id, await checkOne(entry));
   for (const key of memo.keys()) if (!current.has(key)) memo.delete(key);
   return { bindings: table.bindings, entries: Object.fromEntries(entries) };
 }

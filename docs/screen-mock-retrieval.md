@@ -118,8 +118,7 @@ Restart the server to fetch a changed image.
 The viewer checks the downloaded bytes with the rules for imported folders
 before showing or saving them, naming the format from the content rather than
 from the URL or the response headers. PNG and JPEG are decoded by the browser,
-so no extra tool is needed. The two-second limit described under macOS and
-Windows applies to these images too. The URL itself, which may carry a signed query, is
+so no extra tool is needed. The URL itself, which may carry a signed query, is
 left out of the served model, the Agent's view, comparisons and saved HTML.
 Session, Turn and Git-ref Diff download nothing.
 

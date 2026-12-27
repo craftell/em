@@ -194,4 +194,41 @@ describe("images served without decoding", () => {
     });
     expect(cancelled).toBe(true);
   });
+
+  // Intent: public HTTPS images keep their earlier order and wait; only local images have a time limit.
+  it("decodes downloads one at a time and waits for them after the time for local images is up", async () => {
+    const deadline = new AbortController();
+    const started: string[] = [];
+    const answers: (() => void)[] = [];
+    const check: ImageCheck = (name) => {
+      started.push(name);
+      return new Promise((resolve) => answers.push(() => resolve(name.endsWith(".png") ? "image/png" : "image/jpeg")));
+    };
+    const next = () => new Promise((resolve) => setTimeout(resolve, 0));
+    // PNG and JPEG signatures, from which a download's format is named.
+    const png = "iVBORw0KGgo=", jpeg = "/9j/";
+    const pending = checkServedMocks({
+      bindings: { cart: "a", pay: "b", local: "c" },
+      entries: {
+        a: { status: "unverified", base64: png },
+        b: { status: "unverified", base64: jpeg },
+        c: { status: "unverified", mime: "image/jpeg", base64: "anBn" }
+      }
+    }, check, new Map(), deadline.signal);
+    await next();
+    expect(started).toEqual(["mock.jpg"]);
+    answers[0]!();
+    await next();
+    expect(started).toEqual(["mock.jpg", "mock.png"]);
+    deadline.abort();
+    await next();
+    answers[1]!();
+    await next();
+    answers[2]!();
+    expect((await pending).entries).toEqual({
+      a: { status: "ready", mime: "image/png", base64: png },
+      b: { status: "ready", mime: "image/jpeg", base64: jpeg },
+      c: { status: "ready", mime: "image/jpeg", base64: "anBn" }
+    });
+  });
 });
