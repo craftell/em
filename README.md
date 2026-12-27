@@ -97,7 +97,7 @@ The distributable skills live under `skills/`. Ask your running agent to use
 `emviz`, or invoke `/emviz` if your agent supports slash commands. Install all
 companion skills so modeling and validation references are available. Installing
 skills does not install the CLI. The launcher uses a project-local CLI or
-`npx emviz@0.26.2` when package execution is permitted.
+`npx emviz@0.26.3` when package execution is permitted.
 
 ### Display Screen Mocks
 
@@ -130,7 +130,8 @@ redirects.
 
 With emviz 0.22.0 or later, **Import folder** in Chrome or Edge 108 and later
 shows the images below the chosen folder's `event-model/mocks/`, on any
-operating system and without a flag. Other browsers show a reason. See the
+operating system and without a flag. Chrome and Edge 108 to 115 need emviz 0.26.3
+or later. Other browsers show a reason. See the
 [Screen Mock boundary](docs/screen-mock-retrieval.md) for runtime requirements.
 
 ## Usage
