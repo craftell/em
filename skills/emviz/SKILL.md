@@ -494,7 +494,7 @@ imported folder never downloads URLs.
 
 `open`, unflagged startup, and Diff do not retrieve Mock images from the server.
 Diff does not include them in exported HTML either.
-Public HTTPS Mock URLs are not supported. Keep `screen.url` as a separate link.
+Without the URL flag, a public HTTPS `screen.mock` is not fetched. Keep `screen.url` as a separate link.
 
 ## Move around the canvas
 
