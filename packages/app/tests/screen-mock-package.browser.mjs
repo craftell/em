@@ -44,7 +44,7 @@ async function startCli(args, traceFile = 'native.trace', extraTraceOptions = []
     return await new Promise((resolve, reject) => {
       cli.stdout.setEncoding('utf8').on('data', chunk => {
         output += chunk;
-        const offered = /Local:[ \t]+(http:\/\/127\.0\.0\.1:\d+\/[^\s]+)\r?\n/.exec(output)?.[1];
+        const offered = /Local:[ \t]+(http:\/\/127\.0\.0\.1:\d+\/[^\s]*)\r?\n/.exec(output)?.[1];
         if (offered) resolve(new URL(offered));
         if (output.length > 8192) reject(new Error('CLI startup output exceeded the receipt limit.'));
       });
