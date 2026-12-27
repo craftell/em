@@ -243,7 +243,6 @@ test("a session diff shows old statuses and announces a deleted Slice as removed
   await opened(dir, page, async () => {
     await page.getByRole("tab", { name: "Agent", exact: true }).click();
     await page.getByRole("button", { name: "Session diff" }).click();
-    await rewrite(dense, "status: todo", "status: done");
     await settle(page);
     const notice = page.getByRole("status", { name: "Updated from disk" });
     await rewrite(dense, "status: todo", "status: done");
