@@ -40,7 +40,7 @@ unreliable.
 Expected shape: `{ EventName: { fields: "...", description?: "..." } }`.
 
 **Not a finding**: `events:` with nothing under it. Like `events: {}`, it is a
-registry without events. emviz 0.25.2 and earlier read it as an event named
+registry without events. emviz 0.26.0 and earlier read it as an event named
 `events` and report C4 for that name. Upgrade emviz, or write `events: {}`.
 
 ### C3 — event names are PascalCase past-tense (W by default, E when unambiguous)
@@ -235,7 +235,7 @@ path or an `https://` URL. Report the
 slice path and field for malformed values or declarations on a Processor.
 Ignore the rejected declaration and keep the rest of the model available.
 Validate syntax without opening a file or making a network request. An
-unavailable image is distinct from an invalid declaration. The Linux CLI
+unavailable image is distinct from an invalid declaration. The Linux or macOS CLI
 may privately bind an absolute path in its approved folder; that does not make
 an absolute path a portable declaration in the shared parser.
 

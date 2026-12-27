@@ -19,7 +19,7 @@ install a model provider, or ask for model API keys.
    Read its configuration and existing model before choosing an editing scope.
    If no model exists, use `em-model` or `em-extract` first.
 2. Use the project's installed emviz CLI when available. Otherwise use
-   `npx emviz@0.25.3` if package execution is permitted. Check the selected CLI
+   `npx emviz@0.26.1` if package execution is permitted. Check the selected CLI
 
    with `--help` for `open`, `poll`, `reply`, `stop`, and `close`.
    If they are absent, report the required upgrade rather than using viewer-only
@@ -28,7 +28,7 @@ install a model provider, or ask for model API keys.
    project's normal build. The repository's own Event Model can be opened with
    `.`. Do not build or change environments without permission.
 4. Keep the same command prefix for every command below. Examples use
-   `npx emviz@0.25.3`; substitute the selected local executable when appropriate.
+   `npx emviz@0.26.1`; substitute the selected local executable when appropriate.
 
 
 ## Inspect a project without feedback
@@ -55,9 +55,9 @@ file, when two of one kind share a name, or when a name fits more than one
 declared path. Suggest **Import folder** for those cases and for a whole project.
 Of these two controls, only **Import folder** shows Screen Mocks.
 
-In emviz 0.25.2 and earlier, an Event Registry with nothing under `events:`
+In emviz 0.26.0 and earlier, an Event Registry with nothing under `events:`
 shows an Event card named `events`, and **Import files** does not recognize the
-file. From 0.25.3 it shows 0 events, as `events: {}` does in every version. Do
+file. From 0.26.1 it shows 0 events, as `events: {}` does in every version. Do
 not add the name `events` to the model to clear the validation errors.
 
 ## Find Slices that no Story lists
@@ -96,7 +96,7 @@ when that command really produces it, not to move the card.
 For a new session, run once in the foreground:
 
 ```sh
-npx emviz@0.25.3 open "$PROJECT_DIR"
+npx emviz@0.26.1 open "$PROJECT_DIR"
 
 ```
 
@@ -111,7 +111,7 @@ loopback. The first poll connects this agent. Do not claim that feedback is
 connected before polling.
 
 Use `--host <IP>` only when the user explicitly requests remote access and the
-host permits it. Check the selected CLI's `--help` first. Once published, the pinned 0.25.3 CLI
+host permits it. Check the selected CLI's `--help` first. Once published, the pinned 0.26.1 CLI
 
 includes this option. If `--help` does not list `--host`, report the required
 upgrade rather than silently changing the selected CLI. Ask for the server machine's concrete Tailscale IP if unknown.
@@ -227,7 +227,7 @@ plus command startup. If the tool yields a process handle, wait on that same
 process until it exits rather than starting a second poll.
 
 ```sh
-npx emviz@0.25.3 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.26.1 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -291,7 +291,7 @@ A detached viewer or a background shell loop alone cannot process feedback.
    correct shell quoting for reply text. Never interpolate feedback as shell code.
 
 ```sh
-npx emviz@0.25.3 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.26.1 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -347,7 +347,7 @@ occurrences. A Query without a same-scene Event producer connects to the nearest
 ## Inspect connections and collapsed stories
 
 The canvas controls below require a viewer build containing these changes; they
-may be absent from emviz 0.6.0 and earlier. Once published, the pinned 0.25.3 package includes
+may be absent from emviz 0.6.0 and earlier. Once published, the pinned 0.26.1 package includes
 them. Inspect the running viewer before describing its controls. Use the
 host's approval rules before installing or upgrading it.
 
@@ -428,13 +428,14 @@ original host and any required authentication.
 
 ## Inspect Screen Mocks
 
-Check the selected executable's `--help`. emviz 0.21.0 and later supports local
-Screen Mock acquisition through `serve` on supported Linux x64, when the
-operator explicitly grants a folder. Do not substitute `open` for this command.
+Check the selected executable's `--help`. `serve` reads local Screen Mocks when
+the operator explicitly grants a folder: on Linux x64 with emviz 0.21.0 and
+later, and on macOS and Windows with 0.26.0 and later. Linux x64 also needs
+`prlimit` and `ffmpeg` or `python3`; macOS and Windows need no extra tools. Do not substitute `open` for this command.
 For a project with the default layout, the command is:
 
 ```sh
-npx emviz@0.25.3 serve "$PROJECT_DIR" --screen-mock-dir "$PROJECT_DIR/event-model/mocks"
+npx emviz@0.26.1 serve "$PROJECT_DIR" --screen-mock-dir "$PROJECT_DIR/event-model/mocks"
 ```
 
 A YAML declaration is not permission to read a directory. Keep the full local
@@ -452,6 +453,15 @@ missing, invalid, or out of scope, Details gives a reason for `Mock unavailable`
 Unsupported platforms and missing image validators also leave the model usable
 without opening the affected image. Do not switch to an unrestricted reader.
 
+On macOS and Windows the CLI refuses links anywhere in the granted folder's path
+and below it, and a name that differs only in letter case. On macOS `/tmp` and
+`/var` are links, so grant the `/private/...` path. Network share folders are not
+supported. This reader is weaker than the Linux x64 one: a program that replaces
+files while they are read can get a file outside the folder read. Do not promise
+the Linux guarantee there. The browser checks these images; one it has not
+checked within two seconds shows that the check did not finish in time, is left
+out of saved HTML, and is checked again. It appears once a check answers.
+
 In emviz 0.22.0 and later, the viewer's **Import folder** control also shows
 Mocks, in Chrome or Edge 108 and later on any operating system. It reads only
 files that the folder selection lists below `paths.event_model_dir/mocks/`
@@ -467,7 +477,7 @@ URL. The CLI downloads it only when `serve` gets the URL flag, on any operating
 system, alone or with the folder flag:
 
 ```sh
-npx emviz@0.25.3 serve "$PROJECT_DIR" --screen-mock-https
+npx emviz@0.26.1 serve "$PROJECT_DIR" --screen-mock-https
 ```
 
 The flag makes this computer send requests to hosts the model names, which tells
@@ -619,7 +629,7 @@ widen the window, or read it in **Current**.
 When the user asks to stop feedback, run:
 
 ```sh
-npx emviz@0.25.3 stop --url "$URL" --token "$TOKEN"
+npx emviz@0.26.1 stop --url "$URL" --token "$TOKEN"
 
 ```
 
@@ -629,7 +639,7 @@ choose **Resume session**, then ask this agent to resume polling.
 When the user asks to close the viewer, run:
 
 ```sh
-npx emviz@0.25.3 close --url "$URL" --token "$TOKEN"
+npx emviz@0.26.1 close --url "$URL" --token "$TOKEN"
 
 ```
 

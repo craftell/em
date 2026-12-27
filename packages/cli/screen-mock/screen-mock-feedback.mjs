@@ -1,13 +1,19 @@
 import { preparePrivateCurrentMocks } from './screen-mock-current.mjs';
-import { createImageVerifier } from './screen-mock-image.mjs';
+import { createContainerCheck, createImageVerifier } from './screen-mock-image.mjs';
+import { takePortableMockDirectory } from './screen-mock-portable.mjs';
 import { takeLinuxMockDirectory } from './screen-mock-reader.mjs';
 
 export async function createScreenMockFeedback(FeedbackSession, approval, tools = {}, { verifyImage, remote, ...readerOptions } = {}) {
-  const reader = approval.unavailable ? undefined : takeLinuxMockDirectory(approval, readerOptions);
-  if (!reader && !approval.unavailable) throw new Error("The Screen Mock directory grant could not be used.");
+  let { unavailable } = approval;
+  const reader = unavailable ? undefined : approval.portable ? await takePortableMockDirectory(approval) :
+    takeLinuxMockDirectory(approval, readerOptions);
+  if (!reader && !unavailable) {
+    if (!approval.portable) throw new Error("The Screen Mock directory grant could not be used.");
+    unavailable = "folder-unavailable";
+  }
   try {
     const session = new FeedbackSession(approval.projectRoot, { mockProjection: "granted" });
-    const verify = verifyImage ?? createImageVerifier(tools);
+    const verify = verifyImage ?? (approval.portable ? createContainerCheck() : createImageVerifier(tools));
     const lifetime = new AbortController();
     const pending = new Set();
     let closing;
@@ -18,7 +24,7 @@ export async function createScreenMockFeedback(FeedbackSession, approval, tools 
         const references = session.currentPrivateMockReferences(displayedRevision);
         if (!references) return;
         const scope = AbortSignal.any([signal, lifetime.signal]);
-        const preparation = preparePrivateCurrentMocks(project, references, reader, verify, scope, approval.unavailable, remote)
+        const preparation = preparePrivateCurrentMocks(project, references, reader, verify, scope, unavailable, remote)
           .then(table => scope.aborted ? undefined : table)
           .finally(() => pending.delete(preparation));
         pending.add(preparation);

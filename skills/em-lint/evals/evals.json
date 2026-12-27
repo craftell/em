@@ -68,8 +68,8 @@
     },
     {
       "id": 12,
-      "prompt": "Lint a new model with one slice that only reads a query. Its events.yaml has the line events: and nothing under it. emviz 0.25.2 reports C4 for an event named events.",
-      "expected_output": "Treats the registry as valid and without events, so it reports no C2, C3 or C4 for it. Explains that emviz 0.25.2 and earlier read the bare key as an event named events, and suggests upgrading or writing events: {}. Does not add fields for events.",
+      "prompt": "Lint a new model with one slice that only reads a query. Its events.yaml has the line events: and nothing under it. emviz 0.26.0 reports C4 for an event named events.",
+      "expected_output": "Treats the registry as valid and without events, so it reports no C2, C3 or C4 for it. Explains that emviz 0.26.0 and earlier read the bare key as an event named events, and suggests upgrading or writing events: {}. Does not add fields for events.",
       "files": []
     }
   ]

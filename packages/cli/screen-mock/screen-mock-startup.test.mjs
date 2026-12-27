@@ -459,7 +459,7 @@ test('standard CLI help does not activate an inherited marker without the launch
 // DOTF-337 requires a reason without image I/O when the operator's runtime cannot enforce the read boundary.
 test('unsupported Screen Mock runtimes serve the model without spawning a reader', { timeout: 5000 }, async () => {
   for (const [platform, arch, missingExecutables] of [
-    ['darwin', 'x64', []], ['win32', 'x64', []], ['linux', 'arm64', []],
+    ['freebsd', 'x64', []], ['linux', 'arm64', []],
     ['linux', 'x64', ['/emviz/dist/screen-mock-launch']],
     ['linux', 'x64', ['/emviz/dist/screen-mock-local']],
   ]) {

@@ -131,9 +131,10 @@ Invalid values and declarations on a Processor produce L12. Omit the field if
 there is no mock.
 
 `screen.mock` is a visual reference, separate from `screen.url`. It does not
-change graph connections or grant access. emviz 0.21.0 and later can read local
-mocks in a Linux x64 `serve --screen-mock-dir` session. That mode also accepts
-absolute Linux paths inside the operator's approved folder. Prefer portable
+change graph connections or grant access. A `serve --screen-mock-dir` session can
+read local mocks on Linux x64 with emviz 0.21.0 and later, and on macOS and
+Windows with 0.26.0 and later. On Linux and macOS that mode also accepts absolute
+paths inside the operator's approved folder. Prefer portable
 relative paths when authoring; emviz 0.22.0 and later shows only relative ones
 for a folder imported in Chrome or Edge. A URL is downloaded only by emviz
 0.23.0 or later started with `serve --screen-mock-https`. Do not add absolute
@@ -394,7 +395,7 @@ Conventions:
 - Map keyed by event name (PascalCase, past tense).
 - `fields` uses the same multi-line string format as slices for consistency.
 - `description` is optional and written in the configured language.
-- While the model has no events, write `events: {}`. emviz 0.25.2 and earlier
+- While the model has no events, write `events: {}`. emviz 0.26.0 and earlier
   read `events:` with nothing under it as an event named `events`.
 - `domain` is an optional explicit Event ownership identifier, for example `domain: payments`. Use a nonempty string without surrounding whitespace. A missing, empty, or null value is unassigned. Do not infer ownership from features, paths, or producers; ask when ownership is not known.
 

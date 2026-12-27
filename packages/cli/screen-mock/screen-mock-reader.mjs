@@ -36,18 +36,15 @@ function readNative(executable, fd, name, signal) {
   });
 }
 
-// Ownership transfers on success. The trusted launcher obtains the directory handle and its names before reading model YAML.
-export function takeLinuxMockDirectory({ projectRoot, approvedDirectory, handle, executable }, {
-  transport = readNative, platform = process.platform,
-} = {}) {
-  if (platform !== 'linux' || !Number.isInteger(handle?.fd) || handle.fd < 3 || typeof handle.close !== 'function') return;
+// Shared by both readers: the reference is bound to the approved folder, and close waits for reads in flight.
+export function mockDirectory({ projectRoot, bind, read, release = async () => {} }) {
   const lifetime = new AbortController();
   const pending = new Set();
   let closing;
   return {
     authorize(root, eventModelDir, reference) {
       if (closing || root !== projectRoot) return;
-      const name = bindMockScope({ projectRoot, eventModelDir, approvedDirectory })?.(reference);
+      const name = bind(eventModelDir, reference);
       if (!name) return;
       return {
         key: name,
@@ -56,7 +53,7 @@ export function takeLinuxMockDirectory({ projectRoot, approvedDirectory, handle,
           const signal = AbortSignal.any([parent, lifetime.signal]);
           const operation = Promise.resolve().then(async () => {
             if (closing || signal.aborted) return 'unreadable';
-            const result = await transport(executable, handle.fd, name, signal);
+            const result = await read(name, signal);
             if (signal.aborted) return 'unreadable';
             if (!(result instanceof Uint8Array)) {
               return Object.values(nativeFailure).includes(result) ? result : 'unreadable';
@@ -72,9 +69,22 @@ export function takeLinuxMockDirectory({ projectRoot, approvedDirectory, handle,
       closing ??= Promise.resolve().then(async () => {
         lifetime.abort();
         await Promise.allSettled(pending);
-        await handle.close();
+        await release();
       });
       return closing;
     },
   };
+}
+
+// Ownership transfers on success. The trusted launcher obtains the directory handle and its names before reading model YAML.
+export function takeLinuxMockDirectory({ projectRoot, approvedDirectory, handle, executable }, {
+  transport = readNative, platform = process.platform,
+} = {}) {
+  if (platform !== 'linux' || !Number.isInteger(handle?.fd) || handle.fd < 3 || typeof handle.close !== 'function') return;
+  return mockDirectory({
+    projectRoot,
+    bind: (eventModelDir, reference) => bindMockScope({ projectRoot, eventModelDir, approvedDirectory })?.(reference),
+    read: (name, signal) => transport(executable, handle.fd, name, signal),
+    release: () => handle.close(),
+  });
 }

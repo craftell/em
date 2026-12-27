@@ -1,0 +1,80 @@
+name: Screen Mocks on macOS and Windows
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/app/**"
+      - "packages/cli/**"
+      - "packages/parser/**"
+      - ".github/workflows/screen-mock-platforms.yml"
+  pull_request:
+    paths:
+      - "packages/app/**"
+      - "packages/cli/**"
+      - "packages/parser/**"
+      - ".github/workflows/screen-mock-platforms.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    # The published package is assembled on Linux x64, so the other platforms install that archive.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - run: corepack enable
+      - run: corepack prepare pnpm@10.30.0 --activate
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm release:pack
+      - uses: actions/upload-artifact@v7
+        with:
+          name: emviz-package
+          path: artifacts/emviz-*.tgz
+          if-no-files-found: error
+
+  journey:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: emviz-package
+          path: artifacts
+      - name: Check the reader on this file system
+        run: node --test packages/cli/screen-mock/screen-mock-portable.test.mjs
+      - name: Install the package and a browser
+        run: |
+          mkdir runner
+          cp packages/app/tests/screen-mock-portable.browser.mjs runner/
+          cd runner
+          npm init --yes >/dev/null
+          npm install playwright@1.61.0 ../artifacts/emviz-*.tgz
+          npx playwright install chromium
+      - name: Serve, view, save and compare
+        run: node runner/screen-mock-portable.browser.mjs runner/node_modules/emviz/dist/index.js evidence
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screen-mock-evidence-${{ matrix.os }}
+          path: evidence
+          if-no-files-found: ignore

@@ -67,7 +67,7 @@ export async function preparePrivateCurrentMocks(project, privateReferences, rea
       include(screens, unavailable('total-limit'));
     } else {
       remaining -= image.bytes.byteLength;
-      include(screens, { status: 'ready', mime: image.mime, base64: Buffer.from(image.bytes).toString('base64') });
+      include(screens, { status: image.unchecked ? 'unverified' : 'ready', mime: image.mime, base64: Buffer.from(image.bytes).toString('base64') });
     }
   }
   if (urlsNotEnabled.length) include(urlsNotEnabled, unavailable('https-not-enabled'));

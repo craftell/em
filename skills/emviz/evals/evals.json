@@ -309,13 +309,13 @@
     {
       "id": 52,
       "prompt": "I added mock: checkout/cart.svg. Does npx emviz . display it, and does Export include it?",
-      "expected_output": "Uses the installed version and Linux x64 support to distinguish unflagged npx emviz . from serve --screen-mock-dir. Says the operator grants the folder. Only Current displays and exports validated image data. Saved HTML works offline. Diff and browser folder import never read it.",
+      "expected_output": "Uses the installed version and platform to distinguish unflagged npx emviz . from serve --screen-mock-dir. Says the operator grants the folder. Only Current displays and exports validated image data. Saved HTML works offline. Diff and browser folder import never read it.",
       "files": []
     },
     {
       "id": 53,
       "prompt": "I use emviz on macOS. Can it still open my project with the serve --screen-mock-dir option, and why does my image show Mock unavailable?",
-      "expected_output": "The same npm package opens the model on macOS, but does not read its local images. Details explains the unavailable reader. Do not suggest reading through a symlink or bypassing the reader. Saved Current HTML can display images previously bundled by a supported Linux session.",
+      "expected_output": "Says macOS reads local images with serve --screen-mock-dir from emviz 0.26.0; earlier versions open the model without them. Checks the version, then the reason in Details, such as a linked folder or file (including /tmp), a letter-case mismatch, or an invalid or oversized image. Does not suggest a symlink or bypassing the reader.",
       "files": []
     },
     {
@@ -339,7 +339,13 @@
     {
       "id": 57,
       "prompt": "My images show Mock unavailable after Import folder in Firefox. Can I fix it by changing the user agent?",
-      "expected_output": "Explains that only Chrome and Edge are accepted for imported folders because of their symbolic link handling. Advises against spoofing the user agent and offers Chrome, Edge, or serve --screen-mock-dir on Linux x64.",
+      "expected_output": "Explains that only Chrome and Edge are accepted for imported folders because of their symbolic link handling. Advises against spoofing the user agent and offers Chrome, Edge, or serve --screen-mock-dir on Linux x64, macOS or Windows.",
+      "files": []
+    },
+    {
+      "id": 58,
+      "prompt": "On Windows, is emviz serve --screen-mock-dir as safe as on Linux? My mocks folder is a junction to a shared drive.",
+      "expected_output": "Says the junction is refused, as any link in the granted folder's path is, and suggests granting a real local folder with real files. Says network share folders are not supported. Explains that the macOS and Windows reader is weaker than the Linux x64 reader against files replaced during a read. Does not claim an equal guarantee.",
       "files": []
     },
     {
@@ -392,8 +398,8 @@
     },
     {
       "id": 66,
-      "prompt": "I deleted every Event from events.yaml, so only the line events: is left. emviz 0.25.2 now shows one orange card named events and validation errors about it. Import files says events.yaml is not recognized. Did I break the file?",
-      "expected_output": "Says the file is valid and has no Events. Explains that emviz 0.25.2 and earlier read the bare events: key as an Event of that name, and that 0.25.3 and later show 0 events and open the file with Import files. Offers events: {} as the way to get the same result in 0.25.2. Asks before editing the file and does not define an Event named events.",
+      "prompt": "I deleted every Event from events.yaml, so only the line events: is left. emviz 0.26.0 now shows one orange card named events and validation errors about it. Import files says events.yaml is not recognized. Did I break the file?",
+      "expected_output": "Says the file is valid and has no Events. Explains that emviz 0.26.0 and earlier read the bare events: key as an Event of that name, and that 0.26.1 and later show 0 events and open the file with Import files. Offers events: {} as the way to get the same result in 0.26.0. Asks before editing the file and does not define an Event named events.",
       "files": []
     }
   ]

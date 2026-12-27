@@ -1,6 +1,6 @@
 {
   "name": "emviz",
-  "version": "0.25.3",
+  "version": "0.26.1",
 
   "description": "Interactive Event Modeling visualizer CLI.",
   "type": "module",

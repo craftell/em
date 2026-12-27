@@ -44,10 +44,14 @@ function canUseProcfs() {
   catch { return false; }
 }
 
-export async function launchScreenMockServer(project: string, directory: string, https: boolean): Promise<MockFailure | undefined> {
-  if (process.platform !== "linux" || process.arch !== "x64" || !canUseProcfs()) return "reader-unavailable";
+export type ScreenMockGrant = { unavailable: MockFailure } | { portable: true; approvedDirectory: string };
+
+/** Returns what this process must serve itself, or undefined once the Linux launcher's server has ended. */
+export async function launchScreenMockServer(project: string, directory: string, https: boolean): Promise<ScreenMockGrant | undefined> {
+  if (process.platform === "darwin" || process.platform === "win32") return { portable: true, approvedDirectory: directory };
+  if (process.platform !== "linux" || process.arch !== "x64" || !canUseProcfs()) return { unavailable: "reader-unavailable" };
   const launcher = accessible(bundled("screen-mock-launch"));
-  if (!launcher || !accessible(bundled("screen-mock-local"))) return "reader-unavailable";
+  if (!launcher || !accessible(bundled("screen-mock-local"))) return { unavailable: "reader-unavailable" };
 
   const child = spawn(launcher, [process.execPath, bundled("index.js"), project, directory, ...(https ? [httpsFlag] : [])], { env: {}, stdio: "inherit" });
   let interrupted = false;
@@ -59,8 +63,8 @@ export async function launchScreenMockServer(project: string, directory: string,
     child.once("error", () => { failure = true; });
     const status = await new Promise<number | null>(resolve => child.once("close", resolve));
     if (interrupted || status === 0) return;
-    if (failure || status === 69) return "reader-unavailable";
-    if (status === 78) return "folder-unavailable";
+    if (failure || status === 69) return { unavailable: "reader-unavailable" };
+    if (status === 78) return { unavailable: "folder-unavailable" };
     throw new Error("The Screen Mock server could not start or stopped unexpectedly.");
   } finally {
     process.removeListener("SIGINT", stop);
@@ -100,9 +104,9 @@ function takeGrantedDirectory(directory: string) {
   } };
 }
 
-export async function connectScreenMockServe(projectRoot: string, https: boolean, unavailable?: MockFailure): Promise<ScreenMockConnection> {
+export async function connectScreenMockServe(projectRoot: string, https: boolean, grant?: ScreenMockGrant): Promise<ScreenMockConnection> {
   const options = { remote: https ? createRemoteMocks() : undefined };
-  if (unavailable) return createScreenMockFeedback(FeedbackSession, { projectRoot, unavailable }, {}, options);
+  if (grant) return createScreenMockFeedback(FeedbackSession, { projectRoot, ...grant }, {}, options);
 
   const approvedDirectory = process.env[grantVariable];
   delete process.env[grantVariable];
