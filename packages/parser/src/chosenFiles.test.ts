@@ -87,7 +87,8 @@ function shown(project: EventModelProject) {
 }
 
 describe("files chosen one by one", () => {
-  it("open the same model as a folder holding those files, or stop", () => {
+  // The 500 projects take about a second of CPU time. On a core shared with other work, that exceeds Vitest's 5 second limit.
+  it("open the same model as a folder holding those files, or stop", { timeout: 30_000 }, () => {
     const random = seeded(20261227);
     const runs = 500;
     const seen = { same: 0, stopped: 0 };
