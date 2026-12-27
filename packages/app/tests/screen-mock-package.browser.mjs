@@ -1,3 +1,5 @@
+// Intent: the packed CLI shows approved local Screen Mocks in Current and its saved HTML, gives a reason for
+// each one it cannot show, and keeps images out of comparisons (docs/screen-mock-retrieval.md).
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -172,6 +174,7 @@ const problems = {
   Missing: ['missing', 'File not found'], Damaged: ['invalid-image', 'Invalid image'],
   Oversize: ['file-limit', 'Image exceeds the file size limit'], Shortcut: ['unreadable', 'File could not be read'],
   Outside: ['unreadable', 'File could not be read'], Risky: ['invalid-image', 'Invalid image'],
+  Remote: ['https-not-enabled', 'URL images need emviz serve --screen-mock-https'],
 };
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="168" viewBox="0 0 320 168"><rect width="320" height="168" fill="#e8f5ef"/><text x="20" y="47" font-size="24" fill="#143531">Order receipt</text><path d="M20 70H300M20 122H300" stroke="#5c8174"/><text x="20" y="100" font-size="17" fill="#143531">Coffee beans · Paid</text></svg>`;
 async function seed() {
@@ -304,11 +307,12 @@ try {
   const nodesByName = new Map(currentModel.project.nodes.filter(node => node.type === 'screen').map(node => [node.label, node.id]));
   const binding = name => table.bindings[nodesByName.get(name)];
   assert.ok(binding('Cart')); assert.equal(binding('Delivery'), binding('Cart'));
-  for (const name of ['Unspecified','Invalid','Remote','Processor']) assert.equal(binding(name), undefined);
-  assert.equal(currentModel.validation.findings.filter(finding => finding.check === 'L12').length, 3, 'invalid, HTTPS and Processor declarations must report L12');
+  for (const name of ['Unspecified','Invalid','Processor']) assert.equal(binding(name), undefined);
+  assert.equal(currentModel.validation.findings.filter(finding => finding.check === 'L12').length, 2, 'invalid and Processor declarations must report L12');
   assert.deepEqual(Object.values(table.entries).filter(entry => entry.status === 'ready').map(entry => entry.mime).sort(), ['image/jpeg','image/png','image/svg+xml']);
-  const reasons = Object.values(table.entries).filter(entry => entry.status === 'unavailable').map(entry => entry.reason).sort();
-  assert.ok(reasons.includes('unreadable') && reasons.includes('missing') && reasons.includes('file-limit') && reasons.includes('invalid-image'));
+  for (const [name, [reason]] of Object.entries(problems)) {
+    assert.deepEqual(table.entries[binding(name)], { status: 'unavailable', reason }, `${name}: reason in the image table`);
+  }
   phase = 'raw Session, Turn and model response exclude image bytes and acquisition';
   const trace = () => readFile(join(scratch,'native.trace'), 'utf8');
   const before = imageOperations(await trace());

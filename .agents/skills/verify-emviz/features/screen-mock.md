@@ -27,8 +27,9 @@ node packages/app/tests/screen-mock-package.browser.mjs "$EXTRACTED_BIN" "$SCRAT
 
 The script creates images and a baseline commit only inside the temporary
 Checkout. It opens the Viewer, checks the Current table and Viewer using three
-formats, selects an occurrence Timeline, checks unreadable references, exports
-Current and both Session/Turn comparisons, and opens the existing Git-ref
+formats, selects an occurrence Timeline, checks unreadable references and an
+HTTPS URL declared without `--screen-mock-https`, exports Current and both
+Session/Turn comparisons, and opens the existing Git-ref
 comparison. It holds a Current response while switching to Session, checks
 Export before and after attempting late delivery, and releases the same Session
 request to check the settled Viewer and Export. For a separate cancellation,
@@ -96,5 +97,8 @@ a validator. They also check that a YAML mistake is reported with its file, line
 and cause, and without model text. They do not run a native launch.
 The browser regressions check
 rendering, one copy per image, and suppression before and after a Diff response.
-This is distinct from inspecting the packaged CLI. The previous private Linux
-journey passed on `f67086f`; it does not prove the new package.
+This is distinct from inspecting the packaged CLI.
+
+CI does not run the package journey. Run it after a change to the accepted Mock
+declarations, the reasons in Details, or the packed files. It passed on Linux
+x64 with the 0.23.0 package built from `78b44e8`.
