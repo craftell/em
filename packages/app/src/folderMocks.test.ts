@@ -1,0 +1,107 @@
+// Intent: a folder opened in Chrome or Edge shows only the images that folder selection listed under the
+// model's mocks folder; every other case shows a reason and reads nothing.
+import { loadEventModelProjectFromFiles } from "@emviz/parser/browser";
+import { describe, expect, it } from "vitest";
+import { maxMockBytes } from "../../cli/screen-mock/screen-mock-reader.mjs";
+import { folderSelection, prepareFolderMocks, type ImageCheck } from "./folderMocks";
+
+const chrome = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36";
+const png: ImageCheck = async () => "image/png";
+
+function projectFor(mocks: string[], eventModelDir = "event-model") {
+  return loadEventModelProjectFromFiles([
+    { path: ".event-modeling/config.yaml", content: `paths:\n  event_model_dir: ${eventModelDir}\n` },
+    { path: "event-model/events.yaml", content: "events: {}\n" },
+    { path: `${eventModelDir}/events.yaml`, content: "events: {}\n" },
+    ...mocks.map((mock, index) => ({
+      path: `event-model/features/s${index}.slice.yaml`,
+      content: `slice: S${index}\nscreen:\n  type: user\n  name: S${index}\n  mock: ${JSON.stringify(mock)}\n`
+    }))
+  ]);
+}
+
+function picked(path: string, content: string | Uint8Array, reads: string[] = []): File {
+  const file = new File([content as BlobPart], path.split("/").at(-1)!);
+  Object.defineProperty(file, "webkitRelativePath", { value: path });
+  Object.defineProperty(file, "arrayBuffer", {
+    value: async () => {
+      reads.push(path);
+      return Blob.prototype.arrayBuffer.call(file);
+    }
+  });
+  return file;
+}
+
+async function shown(project: ReturnType<typeof projectFor>, files: File[], agent = chrome) {
+  const table = await prepareFolderMocks(project, folderSelection(files, agent), png, new AbortController().signal);
+  return project.slices.map((slice) => {
+    const node = project.nodes.find((item) => item.type === "screen" && item.sourcePath === slice.path)!;
+    const entry = table!.entries[table!.bindings[node.id]!]!;
+    return entry.status === "ready" ? Buffer.from(entry.base64, "base64").toString() : entry.reason;
+  });
+}
+
+function seeded(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+describe("Screen Mocks from an opened folder", () => {
+  it("shows exactly the file listed at the declared path, whatever else the folder holds", async () => {
+    const random = seeded(20261227);
+    const pick = <T,>(values: T[]) => values[Math.floor(random() * values.length)]!;
+    const names = ["a.png", "A.png", "cart.png", "ui/a.png", "ui/cart.png", "mocks/a.png", "画面.png"];
+    const places = ["event-model/mocks/", "", "mocks/", "event-model/", "event-model/mocks/ui/",
+      "event-model/mocks-old/", "other/event-model/mocks/", "Event-Model/mocks/"];
+    for (let run = 0; run < 500; run += 1) {
+      const paths = [...new Set(Array.from({ length: Math.floor(random() * 8) }, () => pick(places) + pick(names)))];
+      const declared = Array.from({ length: 1 + Math.floor(random() * 3) }, () => pick(names));
+      const reads: string[] = [];
+      // Every file's content is its own path, so the shown bytes say which file they came from.
+      const results = await shown(projectFor(declared), paths.map((path) => picked(`Picked/${path}`, `Picked/${path}`, reads)));
+      const wanted = declared.map((name) => `event-model/mocks/${name}`);
+      expect(results).toEqual(wanted.map((path) => paths.includes(path) ? `Picked/${path}` : "missing"));
+      expect(reads.every((path) => wanted.includes(path.slice("Picked/".length)))).toBe(true);
+    }
+  });
+
+  it("does not fall back to a file name when a file has no folder path", async () => {
+    expect(await shown(projectFor(["a.png"]), [picked("", "x")])).toEqual(["missing"]);
+  });
+
+  it.each([
+    ["Firefox", "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0", "browser-unsupported"],
+    ["Safari", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15", "browser-unsupported"],
+    ["Chrome on iPhone", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/149.0.0.0 Mobile/15E148 Safari/604.1", "browser-unsupported"],
+    ["Chrome 107", chrome.replace("Chrome/149", "Chrome/107"), "browser-unsupported"],
+  ] as const)("reads no image and says why for %s", async (_name, agent, reason) => {
+    const reads: string[] = [];
+    const files = [picked("Picked/event-model/mocks/a.png", "x", reads)];
+    expect(await shown(projectFor(["a.png"]), files, agent)).toEqual([reason]);
+    expect(reads).toEqual([]);
+  });
+
+  it("shows images in Chrome 108 and in Edge", async () => {
+    for (const agent of [chrome.replace("Chrome/149", "Chrome/108"), `${chrome} Edg/149.0.0.0`]) {
+      expect(await shown(projectFor(["a.png"]), [picked("P/event-model/mocks/a.png", "x")], agent)).toEqual(["x"]);
+    }
+  });
+
+  it("refuses a model folder outside the opened folder", async () => {
+    const files = [picked("Picked/shared/mocks/a.png", "x")];
+    expect(await shown(projectFor(["a.png"], "../shared"), files)).toEqual(["folder-unavailable"]);
+  });
+
+  it("applies the CLI's per-image and total size limits", async () => {
+    const names = ["a.png", "b.png", "c.png", "d.png", "e.png", "f.png", "g.png"];
+    const sizes = [maxMockBytes + 1, maxMockBytes, maxMockBytes, maxMockBytes, maxMockBytes - 1, 2, 1];
+    const results = await shown(projectFor(names),
+      names.map((name, index) => picked(`P/event-model/mocks/${name}`, new Uint8Array(sizes[index]!))));
+    expect(results.map((result) => result.endsWith("limit") ? result : "shown"))
+      .toEqual(["file-limit", "shown", "shown", "shown", "shown", "total-limit", "shown"]);
+  });
+});
