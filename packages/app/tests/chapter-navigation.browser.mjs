@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { loadEventModelProject } from "@emviz/parser";
-import { clickWhereShown } from "./pointer.mjs";
+import { clickWhereShown, shownText } from "./pointer.mjs";
 
 const project = loadEventModelProject(resolve("../.."));
 let server, browser, url;
@@ -102,18 +102,30 @@ for (const width of [1440, 390, 320]) test(`Details shows a whole long node name
     await page.getByLabel("Search event model").fill(name);
     await page.locator(".search-results button").filter({ hasText: name }).click();
     const details = page.getByRole("complementary", { name: "Node details" });
-    const shown = await details.getByRole("heading", { name, exact: true }).evaluate((heading) => {
-      const text = heading.firstChild;
-      const range = document.createRange();
-      return [...text.data].filter((_, index) => {
-        range.setStart(text, index);
-        range.setEnd(text, index + 1);
-        const { left, right, top, bottom } = range.getBoundingClientRect();
-        return [left + 1, right - 1].every((x) => document.elementFromPoint(x, (top + bottom) / 2) === heading);
-      }).join("");
-    });
+    const shown = await shownText(details.getByRole("heading", { name, exact: true }));
     assert.equal(shown, name, "the characters of the name that nothing covers or cuts off");
     await clickWhereShown(page, details.getByRole("button", { name: "Focus selected node", exact: true }));
+  } finally { await page.close(); }
+});
+
+// Intent: the report that a long node name without spaces runs past the edge of Details in the Connections list.
+test("Connections shows a whole long node name in a 320px window", async () => {
+  const page = await openCurrent(320);
+  try {
+    const name = "PendingWelcomeEmailsForWelcomeEmailProcessor";
+    await page.getByLabel("Search event model").fill("CustomerRegistered");
+    await page.locator(".search-results").getByRole("button", { name: "CustomerRegistered event", exact: true }).click();
+    const details = page.getByRole("complementary", { name: "Node details" });
+    const connection = details.getByRole("button", { name, exact: true });
+    const panel = await details.boundingBox();
+    const row = await connection.boundingBox();
+    // Scrolled with the wheel, because scrolling the button into view would also move the panel sideways.
+    await details.hover();
+    await page.mouse.wheel(0, row.y + row.height / 2 - panel.y - panel.height / 2);
+    await page.waitForFunction(([button, bottom]) => button.getBoundingClientRect().bottom < bottom, [await connection.elementHandle(), panel.y + panel.height]);
+    assert.equal(await shownText(connection), name, "the characters of the name that nothing covers or cuts off");
+    await clickWhereShown(page, connection);
+    await details.getByRole("heading", { name, exact: true }).waitFor();
   } finally { await page.close(); }
 });
 
