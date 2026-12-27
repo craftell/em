@@ -196,6 +196,11 @@ from their same-origin session snapshot. Remote viewers use the private
 
 Feedback is unavailable for removed, stale, or ambiguous selections, for disconnected sessions, and in **Turn diff**. Manual imports and standalone exports remain read-only.
 
+## Slice status
+
+A Slice file may write `status:`. The viewer shows it, counts what is done, and
+`emviz diff` lists status changes. See the repository README.
+
 ## Agent workflow
 
 The [emviz skill](../../skills/emviz/SKILL.md) gives the full agent procedure.

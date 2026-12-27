@@ -71,6 +71,18 @@
       "prompt": "Lint a new model with one slice that only reads a query. Its events.yaml has the line events: and nothing under it. emviz 0.26.0 reports C4 for an event named events.",
       "expected_output": "Treats the registry as valid and without events, so it reports no C2, C3 or C4 for it. Explains that emviz 0.26.0 and earlier read the bare key as an event named events, and suggests upgrading or writing events: {}. Does not add fields for events.",
       "files": []
+    },
+    {
+      "id": 13,
+      "prompt": "Lint a model where one Slice has status: dnoe, one has status: done, one has none, and config has no slice_statuses.",
+      "expected_output": "Reports one ST1 error with the slice path and the names external, todo, doing, done. Does not report the slice without a status, and does not edit files.",
+      "files": []
+    },
+    {
+      "id": 14,
+      "prompt": "Lint a model whose config has slice_statuses with an entry without counts_as and another with color: green.",
+      "expected_output": "Reports ST2 errors against .event-modeling/config.yaml naming each entry, without editing files.",
+      "files": []
     }
   ]
 }

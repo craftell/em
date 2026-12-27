@@ -65,6 +65,12 @@
       "prompt": "Reconcile a checkout slice that already declares mock: checkout/cart.svg. Its screen still exists but the source code has no new image reference.",
       "expected_output": "Preserve the existing Screen Mock. Do not guess or fetch another image, change the screen link, or add a mock to a Processor.",
       "files": []
+    },
+    {
+      "id": 12,
+      "prompt": "Reconcile the event model with the code. The checkout Slices look fully implemented and have status: doing.",
+      "expected_output": "Keeps every status as written and writes none on new Slices. Does not infer done from implementation.",
+      "files": []
     }
   ]
 }

@@ -26,6 +26,14 @@ paths:
   actors_file: event-model/actors.yaml # optional actor registry
   stories_dir: event-model/stories
 
+# Optional. Slice statuses. See "Slice statuses" below.
+slice_statuses:
+  external: { counts_as: excluded }
+  todo: { counts_as: not_started }
+  doing: { counts_as: in_progress }
+  review: { name: In review, color: "#7c3aed", counts_as: in_progress }
+  done: { counts_as: done }
+
 # Optional. Free-form notes the user can add. The skill does not interpret these.
 notes: |
   Multi-line scratchpad for project-specific conventions.
@@ -48,6 +56,32 @@ When a key is absent, the skill applies these defaults:
 overrides them. So in most projects, customising `event_model_dir` is enough.
 
 `language` has no default — the skill must ask on first run.
+
+## Slice statuses
+
+A Slice file may write `status: <key>` (see `yaml-format.md`). Without
+`slice_statuses` these four exist:
+
+| Key | `counts_as` | Color |
+|---|---|---|
+| `external` | `excluded` | `#9ca3af` |
+| `todo` | `not_started` | `#2563eb` |
+| `doing` | `in_progress` | `#facc15` |
+| `done` | `done` | `#15752f` |
+
+A written `slice_statuses` **replaces** that set, so list every status the
+project uses. Each entry is a mapping:
+
+- `counts_as` (required): `excluded`, `not_started`, `in_progress`, or `done`.
+  It decides the mark and the completion count, whatever the key is called.
+- `name` (optional): the label shown. Default: the key.
+- `color` (optional): quoted `#RRGGBB`. Default: the `counts_as` color above.
+
+The listed order is the order the viewer shows. An empty or non-mapping value,
+or a wrong entry, is an ST2 error. Do not add this key unless the user asks to
+change names, colors, or statuses. emviz 0.26.5 and earlier ignore both keys,
+and importing chosen files there rejects a config that holds
+`slice_statuses`.
 
 ## First-run behavior
 

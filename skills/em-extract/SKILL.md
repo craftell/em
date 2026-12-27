@@ -177,3 +177,9 @@ Use explicit scene references for value sources and branch bases; never infer th
 Scene `examples` selects existing GWT names only within the step’s slice. Omission shows all; an empty list shows none. Preserve the written scenario content and report invalid or ambiguous references as F2. See the shared YAML and checks references.
 
 A Screen Mock declaration is not permission to read a file. Prefer portable `screen.mock` paths and keep `screen.url` independent.
+
+## Slice status
+
+Do not write `status` unless the user asks. Implementation evidence does not
+show that a Slice is done. Preserve existing values and `slice_statuses` when
+reconciling a model. See `references/yaml-format.md`.
