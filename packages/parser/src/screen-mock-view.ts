@@ -1,14 +1,28 @@
 type MockMime = "image/png" | "image/jpeg" | "image/svg+xml";
 export type MockFailure = "missing" | "unreadable" | "invalid-image" | "file-limit" | "total-limit" | "reader-unavailable" | "decoder-unavailable" | "folder-unavailable" |
-  "browser-unsupported";
+  "browser-unsupported" | "folder-not-given" | "https-not-enabled" | "url-pending" | "url-blocked" | "url-redirected" | "url-failed";
 export type MockEntry = { status: "ready"; mime: MockMime; base64: string } |
   { status: "unavailable"; reason: MockFailure };
 export type CurrentMockTable = { bindings: Record<string, string>; entries: Record<string, MockEntry> };
+/** What the server sends. Bytes downloaded from a URL are not checked until the viewer has decoded them. */
+export type ServedMockEntry = MockEntry | { status: "unverified"; base64: string };
+export type ServedMockTable = { bindings: Record<string, string>; entries: Record<string, ServedMockEntry> };
 
-export async function optionalScreenMocks(
-  prepare: (signal: AbortSignal) => CurrentMockTable | undefined | Promise<CurrentMockTable | undefined>,
+/** A Screen Mock URL. Whether its host is public is decided at connection time. */
+export function isMockUrl(value: unknown): value is string {
+  if (typeof value !== "string" || !/^https:\/\/[^\s\\#\u0000-\u001f\u007f]+$/iu.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return !url.username && !url.password && !url.port;
+  } catch {
+    return false;
+  }
+}
+
+export async function optionalScreenMocks<Table extends ServedMockTable = CurrentMockTable>(
+  prepare: (signal: AbortSignal) => Table | undefined | Promise<Table | undefined>,
   parentSignal: AbortSignal
-): Promise<CurrentMockTable | undefined> {
+): Promise<Table | undefined> {
   if (parentSignal.aborted) return;
   const signal = AbortSignal.any([parentSignal, AbortSignal.timeout(3000)]);
   let cancel: (() => void) | undefined;

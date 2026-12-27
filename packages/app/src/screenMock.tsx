@@ -17,7 +17,13 @@ const failureMessages: Record<MockFailure, string> = {
   "reader-unavailable": "Local image reading is not supported in this environment",
   "decoder-unavailable": "The required image validator is not available",
   "folder-unavailable": "The approved image folder could not be opened",
-  "browser-unsupported": "Images from an imported folder are shown only in Chrome and Edge"
+  "browser-unsupported": "Images from an imported folder are shown only in Chrome and Edge",
+  "folder-not-given": "Local images need emviz serve --screen-mock-dir",
+  "https-not-enabled": "URL images need emviz serve --screen-mock-https",
+  "url-pending": "The image is still downloading",
+  "url-blocked": "The URL does not lead to a public address",
+  "url-redirected": "The URL redirects. Use the final image URL",
+  "url-failed": "The image could not be downloaded"
 };
 
 export type MockView =
