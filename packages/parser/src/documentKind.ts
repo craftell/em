@@ -15,7 +15,7 @@ const shapes: [DocumentKind, (raw: Mapping) => boolean][] = [
   ["slice", (raw) => raw.slice !== undefined || isMapping(raw.screen)],
   ["story", (raw) => Array.isArray(raw.slices)],
   ["feature", (raw) => Array.isArray(raw.stories)],
-  ["events", (raw) => isMapping(raw.events)],
+  ["events", (raw) => raw.events === null || isMapping(raw.events)],
   ["actors", (raw) => isMapping(raw.actors)],
   ["graph", (raw) => isMapping(raw.model) && isMapping(raw.nodes)],
   // Every key is checked because other formats, such as OpenAPI, also have a paths mapping.
