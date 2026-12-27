@@ -253,6 +253,8 @@ As of 0.24.0, CLI Current opens with the expanded lanes until someone picks a la
 
 As of 0.25.0, a Story collapsed in expanded lanes is drawn as a summary: actor chips and Event chips in their lane rows, placed by the same lane policy as cards. A chip is the canonical node drawn smaller, so selection, search and Details are the same. Lines between chips are derived from `event-query`, `query-screen`, `screen-command` and `command-event` edges; they are display-only and exist neither in the graph nor in YAML. A Story shows at most four names per lane, so its height is bounded.
 
+As of 0.26.2, chips stand only for collapsed Stories. An Event outside the Stories in view keeps its card, because a count there would have no Story to open. These are the Events of a Slice that no Story lists, the Events that no Command produces, and, in a Timeline, the Events that its Slices read from elsewhere. Event lines end at those cards. The opening camera measures from the lanes, which start left of the cards, so that each lane name has room.
+
 As of 0.15.0, a timeline step with `slice` projects that slice as an occurrence. Occurrence nodes keep the canonical node ID and source path but receive a view ID derived from feature, timeline, and step IDs. Inline `screen_state` belongs to that occurrence. Story-only steps keep the original projection. Repeated occurrences share domain definitions but not display identity; selection resolves back to the canonical definition for feedback. The header counts unique definitions separately from occurrences.
 
 The app should use an infinite canvas with pan and zoom, similar in feel to common whiteboard and diagramming tools.
@@ -263,7 +265,7 @@ Each story is a horizontal lane. Slices in a story are arranged left to right us
 
 As of 0.25.1, Slices that no Story lists form one row below the Stories. With lanes on, each of them has its own lanes there instead. In a diff, a deleted Slice stays in its Story, after the Slices the Story still lists.
 
-As of 0.25.2, Events that no Command produces form a column left of the Stories in the layout without lanes, as they already did in a Timeline and under an Actor filter. The column leaves room for the measured height of each card. With lanes on, All stories keeps these Events in their Event lane.
+As of 0.25.2, Events that no Command produces form a column left of the Stories in the layout without lanes, as they already did in a Timeline and under an Actor filter. The column leaves room for the measured height of each card. With lanes on, All stories keeps these Events in their Event lane. As of 0.26.2, Story overview places them in that column too, each in its Event lane.
 
 Unrelated stories do not need strict left-to-right semantic alignment with each other.
 

@@ -20,11 +20,13 @@ function seeded(seed: number) {
   };
 }
 
-type Slice = { story: string; users?: string[]; reads: string[]; produces: { name: string; domain?: string }[] };
+type EventSpec = { name: string; domain?: string };
+type Slice = { story?: string; users?: string[]; reads: string[]; produces: EventSpec[] };
 
-function yamlFiles(stories: string[], slices: Slice[]) {
-  const path = (index: number) => `${FEATURES}/step${index}.slice.yaml`;
-  const events = slices.flatMap((slice) => slice.produces);
+const path = (index: number) => `${FEATURES}/step${index}.slice.yaml`;
+
+function yamlFiles(stories: string[], slices: Slice[], unproduced: EventSpec[] = []) {
+  const events = [...slices.flatMap((slice) => slice.produces), ...unproduced];
   return [
     { path: ".event-modeling/config.yaml", content: "paths:\n  features_dir: event-model/features\n" },
     { path: "event-model/actors.yaml", content: "actors:\n" + ACTORS.map((id) => `  - id: ${id}\n    name: ${id}\n`).join("") },
@@ -51,7 +53,7 @@ function generate(random: () => number) {
   const stories = Array.from({ length: 1 + below(5) }, (_, index) => `s${index}`);
   const slices: Slice[] = [];
   const recorded: string[] = [];
-  for (const story of stories) {
+  for (const story of [...stories, undefined]) {
     for (let step = below(3); step >= 0; step--) {
       const produces = Array.from({ length: random() < 0.2 ? 5 + below(4) : 1 + below(3) }, (_, index) => ({ name: `E${slices.length}x${index}`, domain: DOMAINS[below(DOMAINS.length)] }));
       const reads = recorded.filter(() => random() < 0.2);
@@ -66,13 +68,14 @@ function generate(random: () => number) {
 type Flow = ReturnType<typeof toFlow>;
 type Box = { x: number; y: number; width: number; height: number };
 const box = (node: Flow["nodes"][number]): Box => ({ ...node.position, width: Number(node.style?.width), height: Number(node.style?.height) });
+const within = (a: Box, b: Box) => a.x >= b.x && a.x + a.width <= b.x + b.width && a.y >= b.y && a.y + a.height <= b.y + b.height;
 const apart = (a: Box, b: Box) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
 
 describe("Story overview in expanded lanes", () => {
   // Parsing and laying out every generated model takes several seconds on a shared CI runner, past the 5 s default.
   it("shows every Event of a collapsed Story once in its domain row, without overlap, and links exactly the handoffs", () => {
     const random = seeded(SEED);
-    const reached = { named: 0, counted: 0, lines: 0, mixed: 0, unassigned: 0 };
+    const reached = { named: 0, counted: 0, lines: 0, mixed: 0, unassigned: 0, outside: 0, reads: 0 };
     for (let run = 0; run < CASES; run++) {
       const { stories, slices, collapsed, selected } = generate(random);
       const project = loadEventModelProjectFromFiles(yamlFiles(stories, slices));
@@ -85,9 +88,12 @@ describe("Story overview in expanded lanes", () => {
       if (collapsed.length > 0 && collapsed.length < stories.length) reached.mixed++;
 
       const owner = new Map<string, string>();
+      if (collapsed.length === stories.length) {
+        for (const { name } of slices.filter((slice) => !slice.story).flatMap((slice) => slice.produces)) owner.set(byName.get(name)!.id, byName.get(name)!.id);
+      }
       const cells = new Map<string, { story: string; domain?: string; names: string[] }>();
       for (const slice of slices) {
-        if (!collapsed.includes(slice.story)) continue;
+        if (!slice.story || !collapsed.includes(slice.story)) continue;
         for (const { name, domain } of slice.produces) {
           const key = `${slice.story} ${domain ?? ""}`;
           const cell = cells.get(key) ?? { story: slice.story, domain, names: [] };
@@ -136,8 +142,63 @@ describe("Story overview in expanded lanes", () => {
       expect(lines.map((edge) => `${edge.source} > ${edge.target}`).sort(), at).toEqual([...handoffs].sort());
       for (const edge of lines) expect([nodeOf.get(edge.source)?.hidden, nodeOf.get(edge.target)?.hidden], at).toEqual([false, false]);
       reached.lines += lines.length;
+      if (collapsed.length === stories.length) {
+        const { edges } = toFlow(project, selected ? byName.get(selected)!.id : undefined, { laneView: "expanded", edgeVisibility: "all", collapsedStoryIds: new Set(storyId.values()) });
+        const expected = slices.flatMap((slice, index) => slice.story ? [] : slice.reads.map((from) => `${owner.get(byName.get(from)!.id)} > View${index}`));
+        const queries = new Map(project.nodes.filter((node) => node.type === "query").map((node) => [node.id, node.label]));
+        const outsideReads = edges.filter((edge) => edge.data?.kind === "event-query" && slices.some((slice, index) => !slice.story && queries.get(edge.target) === `View${index}`));
+        expect(outsideReads.map((edge) => `${edge.source} > ${queries.get(edge.target)}`).sort(), `${at}: reads of open Slices`).toEqual(expected.sort());
+        reached.reads += expected.length;
+      }
+      const outside = new Set(slices.filter((slice) => !slice.story).flatMap((slice) => slice.produces.map(({ name }) => byName.get(name)!.id)));
+      reached.outside += lines.filter((edge) => outside.has(edge.source) !== outside.has(edge.target)).length;
     }
     // Guards the generator: a rule that no case reaches is not checked.
     for (const [name, count] of Object.entries(reached)) expect(count, name).toBeGreaterThan(50);
   }, 60_000);
 });
+
+// Intent: a reported bug. From the fifth Event in a domain row, Events of Slices outside every Story were only counted, in a chip that nothing opens.
+
+/** The height of a card whose name fits on one or two lines. */
+const CARD_HEIGHT = 92;
+
+function sequences<T>(values: readonly T[], length: number): T[][] {
+  return length === 0 ? [[]] : sequences(values, length - 1).flatMap((head) => values.map((value) => [...head, value]));
+}
+
+it("shows every Event outside a Story on its own card in its domain row, inside the Slice that records it", () => {
+  const recorded = [1, 2, 5].flatMap((count) => ["ordering", undefined].map((domain) => ({ count, domain })));
+  for (const outside of [0, 1, 2, 3].flatMap((length) => sequences(recorded, length))) {
+    for (const unproducedCount of [0, 1, 5]) {
+      const slices: Slice[] = [
+        { story: "s0", reads: [], produces: [{ name: "Listed", domain: "ordering" }] },
+        ...outside.map(({ count, domain }, index) => ({ reads: [], produces: Array.from({ length: count }, (_, position) => ({ name: `E${index}x${position}`, domain })) }))
+      ];
+      const unproduced = Array.from({ length: unproducedCount }, (_, index) => ({ name: `U${index}`, domain: "ordering" }));
+      const project = loadEventModelProjectFromFiles(yamlFiles(["s0"], slices, unproduced));
+      const flow = toFlow(project, undefined, { laneView: "expanded", collapsedStoryIds: new Set([project.stories[0].id!]) });
+      const at = JSON.stringify({ outside, unproducedCount });
+      const visible = flow.nodes.filter((node) => !node.hidden);
+      const cards = visible.filter((node) => node.type === "eventModelNode");
+      const events = cards.filter((node) => node.data.projectNode.type === "event" && !node.data.chip);
+      const cardBox = (node: Flow["nodes"][number]): Box => ({ ...box(node), height: Number(node.style?.height ?? CARD_HEIGHT) });
+      const story = box(visible.find((node) => node.data.projectNode.type === "story")!);
+
+      expect(events.map((node) => node.data.projectNode.label).sort(), at)
+        .toEqual([...slices.slice(1).flatMap((slice) => slice.produces), ...unproduced].map((event) => event.name).sort());
+      for (const node of events) {
+        const { label } = node.data.projectNode;
+        const card = cardBox(node);
+        const index = slices.findIndex((slice) => slice.produces.some((event) => event.name === label));
+        const domain = [...slices.flatMap((slice) => slice.produces), ...unproduced].find((event) => event.name === label)!.domain;
+        expect(flow.bands.find((band) => within(card, band))?.label, `${at}: row of ${label}`).toBe(domain ?? "Unassigned domain");
+        const slice = visible.find((item) => item.data.projectNode.type === "slice" && item.data.projectNode.sourcePath === path(index));
+        expect(slice ? within(card, box(slice)) : index === -1 && card.x + card.width <= story.x, `${at}: place of ${label}`).toBe(true);
+      }
+      for (const [index, a] of cards.entries()) {
+        for (const b of cards.slice(index + 1)) expect(apart(cardBox(a), cardBox(b)), `${at}: ${a.id} over ${b.id}`).toBe(true);
+      }
+    }
+  }
+}, 60_000);

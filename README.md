@@ -97,7 +97,7 @@ The distributable skills live under `skills/`. Ask your running agent to use
 `emviz`, or invoke `/emviz` if your agent supports slash commands. Install all
 companion skills so modeling and validation references are available. Installing
 skills does not install the CLI. The launcher uses a project-local CLI or
-`npx emviz@0.26.2` when package execution is permitted.
+`npx emviz@0.26.3` when package execution is permitted.
 
 ### Display Screen Mocks
 
@@ -130,7 +130,7 @@ redirects.
 
 With emviz 0.22.0 or later, **Import folder** in Chrome or Edge 108 and later
 shows the images below the chosen folder's `event-model/mocks/`, on any
-operating system and without a flag. Chrome and Edge 108 to 115 need emviz 0.26.2
+operating system and without a flag. Chrome and Edge 108 to 115 need emviz 0.26.3
 or later. Other browsers show a reason. See the
 [Screen Mock boundary](docs/screen-mock-retrieval.md) for runtime requirements.
 
@@ -361,6 +361,9 @@ reads it. With every Story collapsed, the screen rows become one **Actors** row;
 **Stories** → **Story overview** also opens the canvas at a readable zoom. A row
 of a Story names at most four Events, and counts the rest. **レーンなし** and
 **集約** collapse to Story headers only.
+
+An Event outside every Story keeps its card in **Story overview**, from emviz
+0.26.2, so you can read each name in full. Zoom in to read the smaller text.
 
 A Slice that no Story lists is still on the Canvas. From emviz 0.25.1, these
 Slices stand side by side in one row below the Stories in **レーンなし**, diffs,

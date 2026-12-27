@@ -397,9 +397,21 @@
       "files": []
     },
     {
+      "id": 66,
+      "prompt": "I deleted every Event from events.yaml, so only the line events: is left. emviz 0.26.0 now shows one orange card named events and validation errors about it. Import files says events.yaml is not recognized. Did I break the file?",
+      "expected_output": "Says the file is valid and has no Events. Explains that emviz 0.26.0 and earlier read the bare events: key as an Event of that name, and that 0.26.1 and later show 0 events and open the file with Import files. Offers events: {} as the way to get the same result in 0.26.0. Asks before editing the file and does not define an Event named events.",
+      "files": []
+    },
+    {
+      "id": 67,
+      "prompt": "Most of our Slices are not in a Story yet. In emviz 0.25.2 I pressed Story overview, and the fulfillment row ends with a dashed +4 more events box. Clicking it does nothing. Which Events are they, and how do I see their names?",
+      "expected_output": "Checks the running version. Explains that in emviz 0.25.0 to 0.26.1 Story overview counts the fifth and later Events of one domain row when their Slices belong to no Story, that this count has no Story to open, and that no Event is lost. Suggests emviz 0.26.2 or later, where each of these Events keeps its card with its whole name inside its own Slice, or Expand all stories in the current version. May name the Events from the model files. Does not suggest adding the Slices to a Story or changing Event domains to work around the display, and does not edit YAML unasked.",
+      "files": []
+    },
+    {
       "id": 68,
       "prompt": "I start npx emviz, choose Import folder, and get a red box: AbortSignal.any is not a function. My company laptop has Edge 114 and I can't update it. Is my event model broken?",
-      "expected_output": "Explains that the model is not the cause: emviz from 0.22.0 until 0.26.2 uses a browser function that Chrome and Edge have only from version 116, so Import folder and Import files both fail in Edge 114. Suggests emviz 0.26.2 or later, which opens the model and its Screen Mocks in that browser. Asks before upgrading. Does not edit YAML, does not suggest changing the user agent, and does not say that a newer browser is the only way.",
+      "expected_output": "Explains that the model is not the cause: emviz 0.22.0 to 0.26.2 uses a browser function that Chrome and Edge have only from version 116, so Import folder and Import files both fail in Edge 114. Suggests emviz 0.26.3 or later, which opens the model and its Screen Mocks in that browser. Asks before upgrading. Does not edit YAML, does not suggest changing the user agent, and does not say that a newer browser is the only way.",
       "files": []
     }
   ]
