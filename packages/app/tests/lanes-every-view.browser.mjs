@@ -298,8 +298,36 @@ test("the count in a collapsed Story says what a diff changed inside it, and sti
   await settled(page);
   await shot(page, "emviz-diff-count");
   await page.locator(".em-chip-more.diff-node-changed").getByRole("button", { name: "+3 more events 1 added 1 removed 1 changed", exact: true }).waitFor({ timeout: 5000 });
-  await page.getByText("1 removed", { exact: true }).click();
+  await page.locator(".em-chip-more").getByText("1 removed", { exact: true }).click();
   await page.getByRole("button", { name: "Collapse Subscription Checkout" }).waitFor({ timeout: 5000 });
+});
+
+// Intent (reported gap): a changed Command had no mark on its collapsed Story, and 集約 marked no change there, so the Story read as unchanged.
+test("a collapsed Story whose only change is a Command shows it in both layouts, and the diff opens there", async (t) => {
+  const changed = await copyProject("command-target");
+  await edit(changed, slice, (text) => text.replace("  - name: CollectPayment\n    fields: |\n", "  - name: CollectPayment\n    fields: |\n      idempotencyKey: uuid\n"));
+  // Too narrow for the last Story to show at the start of the diagram.
+  const page = await newPage(t, { viewport: { width: 1100, height: 900 } });
+  await page.goto(await serve(["diff", await copyProject("command-base"), changed]));
+  await settled(page);
+  await page.getByRole("button", { name: "Collapse all stories", exact: true }).click();
+  const headers = () => page.locator(".group-story").evaluateAll((stories) => stories.filter((story) => story.checkVisibility())
+    .map((story) => [story.querySelector(".story-toggle").getAttribute("aria-label"), story.querySelector(".story-changes")?.textContent ?? "", getComputedStyle(story).outlineStyle]));
+  for (const layout of ["展開", "集約"]) {
+    await page.getByRole("button", { name: layout, exact: true }).click();
+    await page.reload();
+    await settled(page);
+    await shot(page, `emviz-diff-command-${layout === "展開" ? "expanded" : "compact"}`);
+    assert.deepEqual(await headers(), [
+      ["Expand Customer Onboarding", "", "none"],
+      ["Expand Layout Stress Test", "", "none"],
+      ["Expand Subscription Checkout", "Inside 1 changed", "solid"]
+    ], layout);
+    await assertAtFirstChange(page, `${layout} with every Story collapsed`);
+  }
+  await page.getByRole("button", { name: "Expand Subscription Checkout" }).click();
+  await page.locator(".em-node-command.diff-node-changed").filter({ hasText: "CollectPayment" }).waitFor({ timeout: 5000 });
+  assert.equal(await page.locator(".story-changes").count(), 0);
 });
 
 test("a diff with no change opens at the start of the diagram", async (t) => {

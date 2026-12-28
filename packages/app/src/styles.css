@@ -2178,7 +2178,9 @@ pre {
 /* The faded look of a removed name would say that every counted Event is gone. */
 .em-chip-more.diff-node-removed { opacity: 1; }
 .em-chip-changes { position: absolute; top: -9px; right: -8px; display: flex; gap: 4px; }
-.em-chip-changes .diff-badge { position: static; }
+.em-chip-changes .diff-badge, .story-changes .diff-badge { position: static; }
+.story-changes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; font-size: 12px; font-weight: 600; }
+.story-changes .diff-badge { font-size: 12px; }
 .em-chip.connected, .em-chip.selected { border-color: #0f62fe; }
 .em-chip.selected { box-shadow: 0 0 0 3px rgba(15, 98, 254, .3); }
 .em-chip-label { overflow: hidden; text-overflow: ellipsis; }

@@ -14,8 +14,12 @@ export const OVERVIEW_READABLE_ZOOM = 0.5;
 export const MAX_CHIPS = 4;
 
 const CHANGE_KINDS = ["added", "removed", "changed"] as const satisfies readonly GraphDiffStatus[];
-/** A kind of change that none of the counted Events has is left out, so an empty list means nothing changed. */
 export type CountedChange = { readonly status: (typeof CHANGE_KINDS)[number]; readonly count: number };
+
+/** A kind of change that none of the nodes has is left out, so an empty list means nothing changed. */
+export function countChanges(ids: readonly string[], diffNodeStatus: Readonly<Record<string, GraphDiffStatus>> = {}): CountedChange[] {
+  return CHANGE_KINDS.map((status) => ({ status, count: ids.filter((id) => diffNodeStatus[id] === status).length })).filter(({ count }) => count > 0);
+}
 
 export type Chip =
   | { readonly kind: "event" }
@@ -30,7 +34,7 @@ export function chipCards(
   storyOf: (node: ProjectNode) => string,
   laneOf: (node: ProjectNode) => string,
   selectedId?: string,
-  diffNodeStatus: Readonly<Record<string, GraphDiffStatus>> = {}
+  diffNodeStatus?: Readonly<Record<string, GraphDiffStatus>>
 ): ChipCard[] {
   const users = new Map<string, [ProjectNode, ...ProjectNode[]]>();
   const events = new Map<string, [ProjectNode, ...ProjectNode[]]>();
@@ -53,10 +57,7 @@ export function chipCards(
     if (selected && !named.includes(selected)) named[named.length - 1] = selected;
     for (const node of named) cards.push({ ids: [node.id], chip: { kind: "event" } });
     const rest = group.filter((node) => !named.includes(node)).map((node) => node.id);
-    if (rest.length) {
-      const changes = CHANGE_KINDS.map((status) => ({ status, count: rest.filter((id) => diffNodeStatus[id] === status).length })).filter(({ count }) => count > 0);
-      cards.push({ ids: rest as [string, ...string[]], chip: { kind: "more", count: rest.length, storyId: storyOf(group[0]), changes } });
-    }
+    if (rest.length) cards.push({ ids: rest as [string, ...string[]], chip: { kind: "more", count: rest.length, storyId: storyOf(group[0]), changes: countChanges(rest, diffNodeStatus) } });
   }
   return cards;
 }

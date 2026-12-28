@@ -28,7 +28,7 @@ import { headerKey, toFlow } from "./layout";
 import { LaneBands, LANE_LABEL_GUTTER } from "./LaneBands";
 import { ExternalMarkers } from "./ExternalMarkers";
 import type { LaneView } from "./lanes";
-import { OVERVIEW_READABLE_ZOOM, type Chip } from "./overview";
+import { OVERVIEW_READABLE_ZOOM, type Chip, type CountedChange } from "./overview";
 import { CanvasNavigation } from "./CanvasNavigation";
 import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM, openAtFirstChange, type CanvasBox } from "./canvasViewport";
 import { ScreenLink } from "./ScreenLink";
@@ -81,6 +81,7 @@ type CustomNodeData = {
   selectedScenarioId?: string;
   storyId?: string;
   collapsed?: boolean;
+  insideChanges?: readonly CountedChange[];
   sliceCount?: number;
   chip?: Chip;
   summary?: boolean;
@@ -181,6 +182,10 @@ function ActorChips({ node }: { node: ProjectNode }) {
   </div>;
 }
 
+function ChangeCounts({ changes }: { changes: readonly CountedChange[] }) {
+  return changes.map(({ status, count }) => <span key={status} className={`diff-badge diff-badge-${status}`}>{count} {status}</span>);
+}
+
 function ChipNode({ nodeData, chip }: { nodeData: CustomNodeData; chip: Chip }) {
   const toggleStory = React.useContext(StoryActions);
   const node = nodeData.projectNode;
@@ -193,7 +198,7 @@ function ChipNode({ nodeData, chip }: { nodeData: CustomNodeData; chip: Chip }) 
         {chip.actors.length === 0 ? "Unassigned actor" : chip.actors.map((actor) => <span key={actor.id} data-actor-id={actor.id}><i className="actor-swatch" aria-hidden="true" style={{ backgroundColor: actor.color }} /> {actor.name} </span>)}
       </span> : chip.kind === "more" ? <button type="button" className="nodrag nopan" title="Open this Story" onClick={(event) => { event.stopPropagation(); toggleStory(chip.storyId); }}>
         +{chip.count} more events
-        {chip.changes.length > 0 ? <span className="em-chip-changes">{chip.changes.map(({ status, count }) => <span key={status} className={`diff-badge diff-badge-${status}`}>{count} {status}</span>)}</span> : null}
+        {chip.changes.length > 0 ? <span className="em-chip-changes"><ChangeCounts changes={chip.changes} /></span> : null}
       </button>
         : <span className="em-chip-label" title={node.label}>{node.label}</span>}
     </div>
@@ -243,6 +248,9 @@ function GroupNode({ id, data }: NodeProps) {
   const state = node.type === "slice" && statusView.definitions ? sliceState(statusView.definitions, node.status) : undefined;
   const statusChange = node.type === "slice" ? statusView.changes.get(node.sourcePath ?? "") : undefined;
   const storyTally = node.type === "story" ? statusView.storyTallies.get(nodeData.storyId ?? "") : undefined;
+  const { insideChanges = [] } = nodeData;
+  // Green and red keep saying that the Story itself was added or removed.
+  const outline = insideChanges.length > 0 && nodeData.diffStatus === "unchanged" ? "changed" : nodeData.diffStatus;
   const title = nodeData.previousTitle ? <span><span className="previous-title">{nodeData.previousTitle}</span> → {node.label}</span> : node.label;
   const header = <>
     <div className="group-title">
@@ -255,6 +263,7 @@ function GroupNode({ id, data }: NodeProps) {
       {statusChange ? <span className="slice-status-change">{statusChange.before} → {statusChange.after}</span> : null}
       {storyTally && storyTally.states.length > 0 ? <StoryCompletion tally={storyTally} /> : null}
     </div>
+    {insideChanges.length > 0 ? <div className="story-changes">Inside <ChangeCounts changes={insideChanges} /></div> : null}
     {node.description && !nodeData.collapsed ? <div className="group-description">{node.description}</div> : null}
     {node.type === "slice" && node.screenState ? <div className="occurrence-state" aria-label={`Screen state ${node.screenState.name}`}>
       <strong>{node.screenState.name}</strong>
@@ -262,7 +271,7 @@ function GroupNode({ id, data }: NodeProps) {
     </div> : null}
   </>;
   return (
-    <div className={`group-node group-${node.type} ${nodeData.summary ? "group-summary" : ""} ${nodeData.selected ? "selected" : ""} ${nodeData.diffStatus ? `diff-node-${nodeData.diffStatus}` : ""} ${state ? (state.color ? "slice-status-colored" : "slice-status-open") : ""}`} style={state?.color ? { "--slice-status": state.color } as React.CSSProperties : undefined}>
+    <div className={`group-node group-${node.type} ${nodeData.summary ? "group-summary" : ""} ${nodeData.selected ? "selected" : ""} ${outline ? `diff-node-${outline}` : ""} ${state ? (state.color ? "slice-status-colored" : "slice-status-open") : ""}`} style={state?.color ? { "--slice-status": state.color } as React.CSSProperties : undefined}>
       {nodeData.diffStatus && nodeData.diffStatus !== "unchanged" ? <div className={`diff-badge diff-badge-${nodeData.diffStatus}`}>{nodeData.diffStatus}</div> : null}
       {node.type === "story" ? <NodeHandles /> : null}
       <GroupHeader id={headerKey(id, nodeData.collapsed)} type={node.type} color={state?.color}>{header}</GroupHeader>
@@ -1252,7 +1261,7 @@ function FlowWorkspace() {
       for (const node of nodes as Node<CustomNodeData>[]) {
         const box = { ...node.position, width: node.measured?.width ?? node.initialWidth ?? 0, height: node.measured?.height ?? node.initialHeight ?? 0 };
         if (node.data.projectNode.type === "slice") slices.push(box);
-        if (node.data.diffStatus && node.data.diffStatus !== "unchanged") changes.push(box);
+        if ((node.data.diffStatus && node.data.diffStatus !== "unchanged") || node.data.insideChanges?.length) changes.push(box);
       }
       Object.assign(viewport, openAtFirstChange(viewport, changes, slices, { width: canvas.clientWidth, height: canvas.clientHeight }, right, LANE_LABEL_GUTTER + 8));
     }

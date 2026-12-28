@@ -3,7 +3,7 @@ import { canvasMembership, stableStoryId, visibleDomainEdge, type EdgeVisibility
 import { actorVisibility, type ActorFilter } from "./actors";
 import { MarkerType, type Edge, type Node, Position } from "@xyflow/react";
 import { laneResolver, rowPolicy, type LaneView } from "./lanes";
-import { CHIP_HEIGHT, CHIP_WIDTH, chipCards, countStatus, eventFlows, OVERVIEW_STORY_WIDTH, type Chip } from "./overview";
+import { CHIP_HEIGHT, CHIP_WIDTH, chipCards, countChanges, countStatus, eventFlows, OVERVIEW_STORY_WIDTH, type Chip, type CountedChange } from "./overview";
 import { GWT_HEIGHT, NODE_HEIGHT, SLICE_HEADER_HEIGHT, STORY_HEADER_HEIGHT, STORY_Y, type ExternalMarker, type LaneBand, type LayoutCell, type LayoutSlice, type LayoutStory } from "./rows";
 import type { EventModelProject, FieldFlow, GraphDiffStatus, ProjectNode, TimelineModel } from "./types";
 
@@ -30,6 +30,8 @@ type NodeData = {
   selectedScenarioId?: string;
   storyId?: string;
   collapsed?: boolean;
+  /** What the diff changed inside a collapsed Story. The Story's own change is its `diffStatus`. */
+  insideChanges?: readonly CountedChange[];
   sliceCount?: number;
   chip?: Chip;
   summary?: boolean;
@@ -294,7 +296,7 @@ export function toFlow(
   const collapsedStoryIds = options.collapsedStoryIds ?? new Set<string>();
   const visibleStories = visibleStoryNames(project, options.focusedStory, options.scope ?? "all");
   const baseVisibleIds = new Set<string>();
-  const retainedStoryIds = new Set<string>();
+  const insideCollapsed = new Map<string, string[]>();
   const scenariosByNode = new Map<string, ProjectNode[]>();
   const passesDiff = (id: string) => !options.diffFilter || options.diffFilter === "all" || options.diffNodeStatus?.[id] === options.diffFilter;
   for (const node of project.nodes) {
@@ -306,16 +308,21 @@ export function toFlow(
     }) : undefined;
     if (scenarios) scenariosByNode.set(node.id, scenarios);
     const story = membership.storyByNode.get(node.id);
-    if (!actorView.nodeIds.has(node.id) || (story && !visibleStories.has(story)) ||
-      (scenarios ? scenarios[0]?.id !== node.id : !passesDiff(node.id))) continue;
-    baseVisibleIds.add(node.id);
+    if (!actorView.nodeIds.has(node.id) || (story && !visibleStories.has(story)) || !passesDiff(node.id)) continue;
     const storyId = membership.stableStoryByNode.get(node.id);
-    if (node.type !== "story" && storyId && collapsedStoryIds.has(storyId)) retainedStoryIds.add(storyId);
+    if (node.type !== "story" && storyId && collapsedStoryIds.has(storyId)) {
+      const inside = insideCollapsed.get(storyId);
+      if (inside) inside.push(node.id);
+      else insideCollapsed.set(storyId, [node.id]);
+    }
+    // One card draws all scenarios of a Slice, so only the first is on the canvas.
+    if (scenarios && scenarios[0]?.id !== node.id) continue;
+    baseVisibleIds.add(node.id);
   }
   const visibleSlicePaths = new Set(project.nodes.filter((node) => node.type === "slice" && actorView.nodeIds.has(node.id)).map((node) => membership.sliceByNode.get(node.id)));
   const layoutNodes = actorFiltered ? project.nodes.filter((node) => {
     const storyId = membership.stableStoryByNode.get(node.id);
-    return actorView.nodeIds.has(node.id) || (node.type === "story" && storyId && retainedStoryIds.has(storyId));
+    return actorView.nodeIds.has(node.id) || (node.type === "story" && storyId && insideCollapsed.has(storyId));
   }) : project.nodes;
   const layoutStoryIds = new Set(layoutNodes.filter((node) => node.type === "story").map((node) => membership.stableStoryByNode.get(node.id)));
   const layoutProject = actorFiltered ? {
@@ -504,7 +511,7 @@ export function toFlow(
     const previous = isContainer ? options.previousNodes?.[node.id] : undefined;
     const collapsed = Boolean(storyId && collapsedStoryIds.has(storyId));
     const baseVisible = baseVisibleIds.has(node.id);
-    const visible = node.type === "story" ? baseVisible || Boolean(storyId && retainedStoryIds.has(storyId))
+    const visible = node.type === "story" ? baseVisible || Boolean(storyId && insideCollapsed.has(storyId))
       : chipOwner.has(node.id) ? Boolean(chip) : baseVisible && !collapsed;
     return {
       id: node.id,
@@ -518,6 +525,7 @@ export function toFlow(
         projectNode: node,
         storyId,
         collapsed: node.type === "story" ? collapsed : undefined,
+        insideChanges: node.type === "story" ? countChanges(insideCollapsed.get(storyId ?? "") ?? [], options.diffNodeStatus) : undefined,
         sliceCount: node.type === "story" ? sliceCounts.get(storyId ?? "") ?? 0 : undefined,
         summary: node.type === "story" && story?.summary || undefined,
         chip,
