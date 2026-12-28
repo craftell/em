@@ -38,6 +38,6 @@
     "@types/react-dom": "19.2.3",
     "fast-check": "4.11.1",
     "typescript": "5.9.3",
-    "vitest": "3.2.6"
+    "vitest": "4.1.12"
   }
 }
