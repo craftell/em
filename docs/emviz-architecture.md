@@ -291,6 +291,8 @@ As of 0.27.8, Slices also start below the drawn height of their Story's header, 
 
 As of 0.27.12, an open Story leaves the same space right of its last Slice as left of its first one.
 
+As of 0.28.0, CLI Current always draws compact or expanded lanes. A browser that kept the earlier choice to hide the lanes opens with expanded lanes. The layout without lanes remains for diff, offline export, and manual import, which have no lane buttons.
+
 Unrelated stories do not need strict left-to-right semantic alignment with each other.
 
 Inside each slice, use this visual order:

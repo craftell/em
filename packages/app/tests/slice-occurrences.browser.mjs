@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { loadEventModelProjectFromFiles } from "@emviz/parser";
+import { openSavedView } from "./fixtures/savedView.mjs";
 
 const slicePath = "event-model/features/cart/cart.slice.yaml";
 const project = loadEventModelProjectFromFiles([
@@ -203,7 +204,7 @@ for (const width of [1440, 390]) test(`slice occurrence comparison at ${width}px
 
 // Intent: a reported bug. The Screen card and a lane name covered the scene state under the Slice title.
 const readableState = { id: "second_item_added_before_the_first_one_was_removed", name: "2 つ目の商品を追加したあと、最初の商品の数量を 0 にして、合計と送料がもう一度計算された" };
-for (const width of [1440, 390]) test(`every scene state can be read in full in each lane layout at ${width}px`, async () => {
+for (const width of [1440, 390]) test(`every scene state can be read in full in each lane layout and in a saved view at ${width}px`, async () => {
   const cart = "event-model/features/cart/update.slice.yaml", order = "event-model/features/cart/order.slice.yaml", payment = "event-model/features/cart/payment.slice.yaml";
   const model = loadEventModelProjectFromFiles([
     { path: ".event-modeling/config.yaml", content: "paths:\n  features_dir: event-model/features\n" },
@@ -230,13 +231,13 @@ timelines:
 ` }
   ]);
   const context = await browser.newContext({ viewport: { width, height: 900 } });
-  const page = await context.newPage();
   try {
+    const page = await context.newPage();
     await openModel(page, model);
     const timeline = page.getByLabel("Timeline", { exact: true });
-    await timeline.selectOption(await timeline.locator("option").filter({ hasText: "Checkout" }).getAttribute("value"));
-    for (const layout of ["展開", "集約", "レーンなし"]) {
-      await page.getByRole("button", { name: layout, exact: true }).click();
+    const timelineId = await timeline.locator("option").filter({ hasText: "Checkout" }).getAttribute("value");
+    await timeline.selectOption(timelineId);
+    const readable = async (page, layout) => {
       await settle(page);
       await page.getByRole("button", { name: "Fit View", exact: true }).click();
       await settle(page);
@@ -259,7 +260,14 @@ timelines:
       });
       assert.deepEqual(texts, ["First item is added", "first-item", readableState.name, readableState.id, "送料まで決まって注文できる", "ready-to-order", "カートが空になっている", "cart-is-empty"], layout);
       assert.deepEqual(covered, [], layout);
+    };
+    for (const layout of ["展開", "集約"]) {
+      await page.getByRole("button", { name: layout, exact: true }).click();
+      await readable(page, layout);
     }
+    const saved = await openSavedView(context, url, model, timelineId);
+    assert.equal(await saved.locator(".lane-band").count(), 0, "a saved view has no lanes");
+    await readable(saved, "saved view");
   } finally { await context.close(); }
 });
 

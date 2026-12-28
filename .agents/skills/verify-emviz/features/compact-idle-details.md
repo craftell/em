@@ -2,8 +2,8 @@
 
 The real-CLI journey passed on Linux with Chromium for emviz 0.19.0, compared
 with a build of 0.18.5. It passed again on 2026-12-25 for emviz 0.20.2, compared
-with a build of 0.20.1. It does not cover physical phones, touch input, or other
-browsers.
+with a build of 0.20.1. On 2026-12-28 it passed for emviz 0.28.0 without a baseline.
+It does not cover physical phones, touch input, or other browsers.
 
 ## How to get to it (user POV)
 
@@ -24,6 +24,9 @@ EMVIZ_CLI=/path/to/baseline/packages/cli/dist/index.js EMVIZ_RECORD_ONLY=1 \
 EMVIZ_BASELINE=/path/to/that/run/geometry.json \
   node .agents/skills/verify-emviz/scripts/compact-idle-details-journey.mjs
 ```
+
+Use a baseline of 0.28.0 or later. Earlier toolbars have a third lane button, which
+takes one more row at 390 pixels with the repository model, so the boxes there differ.
 
 The script uses the Ordering fixture and a copy of the repository model, and
 cleans up its projects, servers, and browser. `geometry.json` records the panel,

@@ -104,16 +104,25 @@ test("a Timeline without a chosen layout opens with every expanded lane named on
   } finally { await context.close(); }
 });
 
-test("a chosen lane layout is kept over a reload, レーンなし included", async () => {
+// Intent: the user's ask to drop レーンなし, the layout without lanes, from Current.
+test("Current offers 集約 and 展開 only, keeps the chosen one over a reload, and opens in 展開 where 0.27 saved レーンなし", async () => {
   const { page, context } = await openPage();
   try {
-    for (const [name, lanes] of [["レーンなし", false], ["集約", true], ["展開", true]]) {
-      await page.getByRole("button", { name, exact: true }).click();
+    const lanes = page.getByRole("group", { name: "Lanes" }).getByRole("button");
+    const reloaded = async (name) => {
       await page.reload();
       await page.locator(".react-flow__node").first().waitFor();
+      assert.deepEqual(await lanes.allTextContents(), ["集約", "展開"]);
       assert.equal(await page.getByRole("button", { name, exact: true }).getAttribute("aria-pressed"), "true", name);
-      assert.equal(await page.locator(".lane-band").count() > 0, lanes, `${name} draws lanes: ${lanes}`);
+      assert.ok(await page.locator(".lane-band").count() > 0, `${name} draws lanes`);
+    };
+    for (const name of ["展開", "集約"]) {
+      await page.getByRole("button", { name, exact: true }).click();
+      await reloaded(name);
     }
+    // The value 0.27.12 wrote for レーンなし, under the key that 集約 was just read back from.
+    await page.evaluate(() => localStorage.setItem(Object.keys(localStorage).find((key) => key.startsWith("emviz:lane-view:")), "off"));
+    await reloaded("展開");
   } finally { await context.close(); }
 });
 
@@ -222,7 +231,7 @@ test("lane labels remain readable beside Canvas controls and between Branch/Join
   try {
     for (const [testPage, width] of [[page, 1440], [standard.page, 1024]]) {
       await testPage.setViewportSize({ width, height: 900 });
-      for (const mode of ["レーンなし", "集約", "展開"]) {
+      for (const mode of ["集約", "展開"]) {
         await testPage.getByRole("button", { name: mode, exact: true }).click();
         const search = testPage.getByLabel("Search event model");
         await search.fill("PaymentCollected");

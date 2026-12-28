@@ -26,7 +26,7 @@ import { buildFieldFlows, fieldFlowEdgeIdsForField, parseFieldNames } from "./fi
 import { headerKey, toFlow } from "./layout";
 import { LaneBands, LANE_LABEL_GUTTER } from "./LaneBands";
 import { ExternalMarkers } from "./ExternalMarkers";
-import type { LaneView } from "./lanes";
+import type { LaneMode, LaneView } from "./lanes";
 import { OVERVIEW_READABLE_ZOOM, type Chip } from "./overview";
 import { CanvasNavigation } from "./CanvasNavigation";
 import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM } from "./canvasViewport";
@@ -1159,7 +1159,7 @@ function FlowWorkspace() {
   }, [changeCollapsedStories, collapsedStoryIds]);
   const [sourceMode, setSourceMode] = useState<"remote" | "local">("remote");
   const [importedMocks, setImportedMocks] = useState<CurrentMockTable>();
-  const [laneViewByScope, setLaneViewByScope] = useState<Map<string, LaneView>>(() => new Map());
+  const [laneViewByScope, setLaneViewByScope] = useState<Map<string, LaneMode>>(() => new Map());
   const lanesAvailable = sourceMode === "remote" && !diff && !window.__EMVIZ_EXPORT__;
   const laneViewFor = useCallback((timeline: string | undefined): LaneView => {
     if (!project || !lanesAvailable) return "off";
@@ -1807,7 +1807,7 @@ function FlowWorkspace() {
     });
   }, [fitCanvas]);
 
-  const changeLaneView = (next: LaneView) => {
+  const changeLaneView = (next: LaneMode) => {
     if (!project || next === laneView) return;
     const key = canvasStorageKey(project, timelineId, "lane-view");
     setLaneViewByScope((current) => new Map(current).set(key, next));
@@ -1858,7 +1858,7 @@ function FlowWorkspace() {
           </select>
         </label>
         {lanesAvailable ? <div className="segmented lane-controls" role="group" aria-label="Lanes">
-          {([["off", "レーンなし"], ["compact", "集約"], ["expanded", "展開"]] as const).map(([value, label]) =>
+          {([["compact", "集約"], ["expanded", "展開"]] as const).map(([value, label]) =>
             <button key={value} type="button" aria-pressed={laneView === value} className={laneView === value ? "active" : ""} onClick={() => changeLaneView(value)}>{label}</button>)}
         </div> : null}
         <div className="segmented story-controls" aria-label="Story visibility">

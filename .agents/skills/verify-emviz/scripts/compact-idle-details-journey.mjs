@@ -510,20 +510,26 @@ try {
     const { context, page } = await load(ordering.url, { width: 390, height: 844 });
     const lanes = page.getByRole("group", { name: "Lanes" }).getByRole("button");
     const names = await lanes.allInnerTexts();
-    if (!recordOnly) assert.deepEqual(names, ["レーンなし", "集約", "展開"]);
-    if (!recordOnly) assert.equal(await lanes.nth(2).getAttribute("aria-pressed"), "true", "the first view of a new browser is 展開");
-    const stored = () => page.evaluate(() => Object.entries(localStorage).filter(([key]) => key.includes("lane-view")).map(([, value]) => value));
-    await lanes.nth(1).click();
+    const compact = page.getByRole("button", { name: "集約", exact: true });
+    const expanded = page.getByRole("button", { name: "展開", exact: true });
+    if (!recordOnly) assert.deepEqual(names, ["集約", "展開"]);
+    if (!recordOnly) assert.equal(await expanded.getAttribute("aria-pressed"), "true", "the first view of a new browser is 展開");
+    await compact.click();
     await page.reload();
     await page.locator(".lane-band").first().waitFor();
     await settle(page);
-    assert.equal(await lanes.nth(1).getAttribute("aria-pressed"), "true", "the stored choice survives a reload");
+    assert.equal(await compact.getAttribute("aria-pressed"), "true", "the stored choice survives a reload");
     assertRow(await observe(page, "390-compact-idle"), "390 compact lanes");
-    // A baseline build has the button under its earlier name.
-    await (recordOnly ? lanes.first() : page.getByRole("button", { name: "レーンなし", exact: true })).click();
-    assert.equal(await page.locator(".lane-band").count(), 0, "the no-lane view draws no bands");
-    assert.deepEqual(await stored(), ["off"]);
-    record.lanes = { names, stored: await stored() };
+    if (!recordOnly) {
+      // What emviz 0.27 stored for レーンなし.
+      await page.evaluate(() => {
+        for (const key of Object.keys(localStorage)) if (key.includes("lane-view")) localStorage.setItem(key, "off");
+      });
+      await page.reload();
+      await page.locator(".lane-band").first().waitFor();
+      assert.equal(await expanded.getAttribute("aria-pressed"), "true", "a stored レーンなし opens 展開");
+    }
+    record.lanes = { names };
     await context.close();
     pass(`lane buttons ${names.join(" / ")}: the first view, and choices kept over a reload`);
   }

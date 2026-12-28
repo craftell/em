@@ -4,6 +4,7 @@ import { createServer } from "vite";
 import { chromium } from "playwright";
 import { loadEventModelProjectFromFiles } from "@emviz/parser";
 import { orderingFiles } from "./fixtures/ordering.mjs";
+import { openSavedView } from "./fixtures/savedView.mjs";
 
 const slicePath = "event-model/features/cart/cart.slice.yaml";
 const modelFiles = [
@@ -144,7 +145,7 @@ test("approved request: trace removal to L1 and return to its scene", async () =
       assert.equal(await page.locator(".react-flow__edge.value-source").count(), 1, `source remains connected after collapsing ${step}`);
       assert.equal(await page.locator(".react-flow__edge.scene-branch").count(), 1);
     }
-    for (const lane of ["集約", "展開", "レーンなし"]) {
+    for (const lane of ["集約", "展開"]) {
       await page.getByRole("button", { name: lane, exact: true }).click();
       // In 展開 the line ends on an Event chip that React Flow has to measure before it can draw the edge.
       await page.locator(".react-flow__edge.value-source").waitFor({ state: "attached" });
@@ -167,7 +168,8 @@ test("approved request: navigate both outcomes; possible arrow clipping was not 
     await page.goto(url);
     await page.locator(".react-flow__node").first().waitFor();
     const timeline = page.getByLabel("Timeline", { exact: true });
-    await timeline.selectOption(await timeline.locator("option").filter({ hasText: "Ordering" }).getAttribute("value"));
+    const timelineId = await timeline.locator("option").filter({ hasText: "Ordering" }).getAttribute("value");
+    await timeline.selectOption(timelineId);
     const positive = page.locator(".scene-branch-label").filter({ hasText: "Available stock is at least one" });
     const zero = page.locator(".scene-branch-label").filter({ hasText: "Available stock is zero" });
     await positive.waitFor();
@@ -222,7 +224,20 @@ test("approved request: navigate both outcomes; possible arrow clipping was not 
     await page.getByRole("button", { name: "Fit View", exact: true }).click();
     await waitForViewport(page);
     await conditionsInsideCanvas(page, 2);
-    for (const lane of ["集約", "展開", "レーンなし"]) {
+    const fitsWithBranches = async (page) => {
+      await page.getByRole("button", { name: "Fit View", exact: true }).click();
+      await waitForViewport(page);
+      await conditionsInsideCanvas(page, 2);
+      const bounds = await page.evaluate(() => {
+        const canvas = document.querySelector('.react-flow').getBoundingClientRect();
+        const nodes = [...document.querySelectorAll('.react-flow__node')].map((node) => node.getBoundingClientRect());
+        const paths = [...document.querySelectorAll('.react-flow__edge.scene-branch .react-flow__edge-path')].map((path) => path.getBoundingClientRect());
+        return { canvas: { left: canvas.left, right: canvas.right, top: canvas.top, bottom: canvas.bottom }, nodeLeft: Math.min(...nodes.map((node) => node.left)), paths: paths.map(({ left, right, top, bottom }) => ({ left, right, top, bottom })) };
+      });
+      assert.ok(bounds.paths.every((path) => path.left >= bounds.canvas.left - 1 && path.right <= bounds.canvas.right + 1 && path.top >= bounds.canvas.top - 1 && path.bottom <= bounds.canvas.bottom + 1), `branch arrows must fit: ${JSON.stringify(bounds)}`);
+      return bounds;
+    };
+    for (const lane of ["集約", "展開"]) {
       const camera = await page.locator(".react-flow__viewport").getAttribute("style");
       await page.getByRole("button", { name: lane, exact: true }).click();
       await waitForViewport(page);
@@ -238,18 +253,13 @@ test("approved request: navigate both outcomes; possible arrow clipping was not 
         });
         assert.equal(covered, 0, "no lane name covers a card or control");
       }
-      await page.getByRole("button", { name: "Fit View", exact: true }).click();
-      await waitForViewport(page);
-      await conditionsInsideCanvas(page, 2);
-      const bounds = await page.evaluate(() => {
-        const canvas = document.querySelector('.react-flow').getBoundingClientRect();
-        const nodes = [...document.querySelectorAll('.react-flow__node')].map((node) => node.getBoundingClientRect());
-        const paths = [...document.querySelectorAll('.react-flow__edge.scene-branch .react-flow__edge-path')].map((path) => path.getBoundingClientRect());
-        return { canvas: { left: canvas.left, right: canvas.right, top: canvas.top, bottom: canvas.bottom }, nodeLeft: Math.min(...nodes.map((node) => node.left)), paths: paths.map(({ left, right, top, bottom }) => ({ left, right, top, bottom })) };
-      });
-      if (lane !== "レーンなし") assert.ok(bounds.nodeLeft >= bounds.canvas.left + 175, `lane gutter must remain visible: ${JSON.stringify(bounds)}`);
-      assert.ok(bounds.paths.every((path) => path.left >= bounds.canvas.left - 1 && path.right <= bounds.canvas.right + 1 && path.top >= bounds.canvas.top - 1 && path.bottom <= bounds.canvas.bottom + 1), `branch arrows must fit: ${JSON.stringify(bounds)}`);
+      const bounds = await fitsWithBranches(page);
+      assert.ok(bounds.nodeLeft >= bounds.canvas.left + 175, `lane gutter must remain visible: ${JSON.stringify(bounds)}`);
     }
+    const saved = await openSavedView(context, url, inventory, timelineId);
+    await saved.setViewportSize({ width: 390, height: 844 });
+    await fitsWithBranches(saved);
+    await saved.close();
     await page.setViewportSize({ width: 1440, height: 900 });
     const [positiveBox, zeroBox] = await page.locator(".scene-branch-label").evaluateAll((labels) => ["Available stock is at least one", "Available stock is zero"].map((text) => {
       const rect = labels.find((label) => label.textContent.includes(text))?.getBoundingClientRect();
