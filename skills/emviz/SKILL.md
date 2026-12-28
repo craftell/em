@@ -394,6 +394,11 @@ than about 40 characters can run past the edge. Scroll the panel sideways, or re
 name in **Source** of the command or of the node that has the field. Do not rename a
 node or a field to make it fit.
 
+In emviz 0.27.1 and later, long names without spaces also wrap in **Validation**
+findings and the **Stories** menu. In 0.27.0 and earlier, the end of a long name
+can fall outside either panel. Use the project YAML to read the full name in those
+versions. The display can cut off a name without changing the model.
+
 ## Inspect connections and collapsed stories
 
 The canvas controls below require a viewer build containing these changes; they

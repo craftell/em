@@ -147,7 +147,9 @@ At 320px it clicks every search result in **Current** and in a diff.
 Never force-click an obscured control to turn a failed journey into a pass.
 
 For the lower-left controls, run the real-CLI
-[Canvas validation journey](features/canvas-validation.md).
+[Canvas validation journey](features/canvas-validation.md). For long names
+in **Validation** and **Stories**, run the shared
+[long-name check](features/chapter-navigation.md#long-names-in-the-stories-menu).
 
 On 2026-11-07 an isolated real-server timeline run checked the header after
 selecting Onboarding overview and the Customer actor. The counts were 3 stories,

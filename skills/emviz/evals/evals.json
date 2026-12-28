@@ -452,6 +452,12 @@
     },
     {
       "id": 75,
+      "prompt": "In emviz 0.27.0, I see only the first part of CustomerSubscriptionRenewalPaymentAuthorizationConfirmation in Validation. The Stories menu also cuts off CustomerSubscriptionRenewalPaymentAuthorizationTroubleshooting. Is the model losing characters, and should I shorten the names?",
+      "expected_output": "Explains that the display can cut off long names without spaces in Validation and Stories in emviz 0.27.0 and earlier, and that 0.27.1 or later wraps both inside their panels. Suggests reading the project YAML for the full names if an upgrade is not possible. Does not change the model or upgrade without permission.",
+      "files": []
+    },
+    {
+      "id": 76,
       "prompt": "Billing.yaml and account.yaml both list our Pay slice. After upgrading emviz, the viewer shows Pay under account instead of Billing. Did the upgrade break our model?",
       "expected_output": "Explains that 0.27.4 orders Stories by the character code of their file paths in serve and Import folder, as diff already did, so capitals come first and the later Story owns a Slice listed twice. Points out that listing one Slice in two Stories is what makes the order matter, and asks which Story should own it before editing any YAML.",
       "files": []
