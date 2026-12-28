@@ -437,6 +437,12 @@
       "prompt": "In emviz 0.26.6 I select our RegisterCustomer command and one of the buttons under Fields reads customerPreferredContactChannelForMarketin and then hits the edge of the panel. The field in our YAML is customerPreferredContactChannelForMarketingNotifications. Did emviz drop part of the name, and should I shorten it?",
       "expected_output": "Says the YAML and the loaded name are correct and the name is only cut off in the display. Explains that in emviz 0.26.6 and earlier a name longer than about 40 characters without spaces can run past the edge of Details under Fields and under Event producers, and that 0.26.7 or later wraps it inside its button. Offers a way to read it in the current version: scroll the panel sideways, or read Source in the same panel. Advises against renaming the field. Asks before upgrading and does not edit YAML.",
       "files": []
+    },
+    {
+      "id": 73,
+      "prompt": "In emviz 0.26.7, I see only the first part of CustomerSubscriptionRenewalPaymentAuthorizationConfirmation in Validation. The Stories menu also cuts off CustomerSubscriptionRenewalPaymentAuthorizationTroubleshooting. Is the model losing characters, and should I shorten the names?",
+      "expected_output": "Explains that the display can cut off long names without spaces in Validation and Stories in emviz 0.26.7 and earlier, and that 0.26.8 or later wraps both inside their panels. Suggests reading the project YAML for the full names if an upgrade is not possible. Does not change the model or upgrade without permission.",
+      "files": []
     }
   ]
 }

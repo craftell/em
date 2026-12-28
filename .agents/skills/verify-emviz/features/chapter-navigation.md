@@ -49,6 +49,22 @@ cd packages/app
 node --test tests/chapter-navigation.browser.mjs
 ```
 
+## Long names in the Stories menu
+
+Open **Stories** in a model with a long Story name without spaces. Read the
+full name and slice count without scrolling sideways, then click the row to
+open its slice. The same fixture exercises long names in **Validation**.
+
+```sh
+pnpm build
+node --test packages/app/tests/long-panel-names.browser.mjs
+```
+
+Set `EMVIZ_EVIDENCE_DIR` to an empty directory outside the checkout to save
+both open panels at every tested width. In Chromium on Linux, the check
+failed for both panels on emviz 0.26.7 and passed on 0.26.8 at 320, 390, 1280,
+and 1440 pixels. The check uses the built CLI in **Current**.
+
 ## Gotchas
 
 The fixture-driven suite supplies real repository data through an intercepted API;
