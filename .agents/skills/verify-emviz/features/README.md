@@ -69,7 +69,7 @@ Never share a fixture, agent ID, port, or browser profile between verification r
   warning, and discard. Its real-CLI Chromium journey passed on 2026-12-22.
   Real model services, other operating systems, and power loss remain untested.
 
-- [Actor and Event domain lanes](actor-domain-lanes.md) covers the CLI Current lane views, the first view, scoped settings, camera preservation, fit at narrow widths, and placement of collapsed stories retained by Actor filters.
+- [Actor and Event domain lanes](actor-domain-lanes.md) covers the lane views on every view, the first view, scoped settings, camera preservation, fit at narrow widths, and placement of collapsed stories retained by Actor filters.
 
 - [One-row Details panel on a narrow view](compact-idle-details.md) covers the
   lower panel with nothing selected, folding it over a selected node, and the

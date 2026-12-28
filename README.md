@@ -100,7 +100,7 @@ The distributable skills live under `skills/`. Ask your running agent to use
 `emviz`, or invoke `/emviz` if your agent supports slash commands. Install all
 companion skills so modeling and validation references are available. Installing
 skills does not install the CLI. The launcher uses a project-local CLI or
-`npx emviz@0.28.0` when package execution is permitted.
+`npx emviz@0.29.0` when package execution is permitted.
 
 ### Display Screen Mocks
 
@@ -337,6 +337,10 @@ except that importing chosen files there rejects a config that holds
 
 A renamed Story or Slice is one changed item whose header reads `Old name → New name`. The Slices and cards inside it are marked only when they changed themselves. A Slice whose file moved shows as removed and added, and so does a Story without an ID.
 
+A diff opens at its first change, with the same lanes as Current. A collapsed Story
+marks each added, removed, or changed Event name. Switching to **Session diff** or
+**Turn diff** does not move the diagram.
+
 ![emviz diff overview](docs/images/emviz-diff-overview.png)
 
 The left panel summarizes changed nodes and provides filters for added, removed, and changed graph elements.
@@ -403,16 +407,18 @@ Collapse individual story headers, or use **Expand all stories** /
 and timeline with stable IDs. Summary connections represent real domain edges;
 timeline `after` order does not create connections.
 
-CLI Current draws lanes behind the cards. It opens in **展開**, with one lane for each
-person and each Event domain. **集約** has fewer lanes: one for all screens and one for
-all Events. The browser keeps your choice for each project and timeline. Diffs, saved
-HTML, and imported folders have no lanes.
+The canvas draws lanes behind the cards: in Current, in diffs, in saved HTML, and in
+imported folders and files. It opens in **展開**, with one lane for each person and
+each Event domain. **集約** has fewer lanes: one for all screens and one for all
+Events. The browser keeps your choice for each project and timeline, and a diff shares
+it with Current. An imported model without an ID in `.event-modeling/graph.json` opens
+in **展開** each time.
 
-In CLI Current with **展開** lanes, a collapsed Story keeps one chip for each set
+With **展開** lanes, a collapsed Story keeps one chip for each set
 of people who use it and one for each Event name, in that Event's domain row.
 Blue lines run from an Event to the Events the model records next, after a Query
 reads it. With every Story collapsed, the screen rows become one **Actors** row;
-**Stories** → **Story overview** also opens the canvas at a readable zoom. A row
+in CLI Current, **Stories** → **Story overview** also opens the canvas at a readable zoom. A row
 of a Story names at most four Events, and counts the rest. **集約** collapses to
 Story headers only.
 
@@ -420,13 +426,11 @@ An Event outside every Story keeps its card in **Story overview**, from emviz
 0.26.2, so you can read each name in full. Zoom in to read the smaller text.
 
 A Slice that no Story lists is still on the Canvas. From emviz 0.25.1, these
-Slices stand side by side in one row below the Stories in diffs, saved HTML,
-and imported folders. In **集約** and **展開** each has its own lanes
-below the Stories.
+Slices stand below the Stories, each with its own lanes.
 
-An Event that no command produces belongs to no Slice. From emviz 0.25.2, these
-Events stand one under the other in a column left of the Stories in diffs,
-saved HTML, and imported folders.
+An Event that no command produces belongs to no Slice. It stands in an Event lane in
+the column of the first Slice. In a Timeline, under an Actor filter, and with every
+Story collapsed in **展開**, it stands in a column left of the Stories.
 
 In CLI Current, **Stories** opens an overview or a Story's slices. All stories
 has no specified order; a Timeline shows its declared order without creating
