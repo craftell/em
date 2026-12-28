@@ -10,6 +10,7 @@
 - Show 0 events when the Event Registry has nothing under `events:`.
 - Preserve nested Slice paths even when the project root is also named `event-model`.
 - Open a model from individually chosen files, and explain a choice without an Event Registry.
+- Offer and open individually chosen Slice files with a custom `slice_extension`.
 - Open a model in the oldest Chrome and Edge that the README names.
 
 ## How to get to it (user POV)
@@ -27,11 +28,13 @@ pnpm build
 EMVIZ_EVIDENCE_DIR=/path/outside/the/checkout pnpm --filter @emviz/app test:browser:import
 ```
 
-The check serves the built viewer on loopback and clicks **Import folder** before selecting a disposable copy of the repository model. It runs each layout with two project names and checks the three source paths in **Details**. A second test clicks **Import files**, chooses the model without `events.yaml`, reads the error, chooses every file, and checks the counts, a Slice's declared path, and the Screen Mock reason. It closes Chromium and the server and removes the model copies. Set `EMVIZ_EVIDENCE_DIR` to save a screenshot per case and Chromium's file paths on an import error.
+The check serves the built viewer on loopback and clicks **Import folder** before selecting a disposable copy of the repository model. It runs each layout with two project names and checks the three source paths in **Details**. A second test clicks **Import files**, chooses the model without `events.yaml`, reads the error, chooses every file, and checks the counts, a Slice's declared path, and the Screen Mock reason. A third test chooses the model with `.slice` files and a README, and checks that the control accepts them and the counts match. It closes Chromium and the server and removes the model copies. Set `EMVIZ_EVIDENCE_DIR` to save a screenshot per case and Chromium's file paths on an import error.
 
 Chromium 149 on Linux reproduced `Missing events file: event-model/events.yaml` in all four cases before the fix and read the expected sources in all four after the fix.
 
 On 2026-12-27 the **Import files** test failed on emviz 0.22.0 and passed on 0.22.1 in Chromium 149 on Linux. In a separate manual run, the native Linux file dialog selected all 11 model files in one flat folder, and the viewer opened 3 stories, 7 slices, and 11 events. Mac, Windows, and other browsers were not run.
+
+To check a custom Slice extension with a person's file dialog, put `events.yaml`, a Story, two `.slice` files, a `config.yaml` with `slice_extension: .slice`, a README, and a picture in one folder. Run a headed Chromium, on a virtual display if needed, without a Playwright `filechooser` listener, because that listener replaces the dialog. Click **Import files**, select everything in the list, and choose **Open**. On 2026-12-28, with Chromium 149 and its GTK dialog on Linux, emviz 0.27.9 listed only the three `.yaml` files and then reported no Slice, and 0.27.11 listed all seven files and opened both Slices. Repeat without `config.yaml` by choosing the files directly: 0.27.11 opened both Slices too.
 
 To compare **Import folder** with the CLI, keep Slices and a Feature file in `src/features`, write only `language: en` in the configuration, import the folder, and open the same project with `node packages/cli/dist/index.js serve <project>`. The Story and Slice counts in the toolbar must match. On 2026-12-27, in Chromium 149 on Linux, emviz 0.22.1 showed 0 stories and 0 slices with **Import folder** and 2 stories and 3 slices with `serve`. emviz 0.24.1 showed 2 stories and 3 slices with both.
 
@@ -45,6 +48,6 @@ To check the oldest supported browsers, use real old builds. A current Chromium 
 
 ## Gotchas
 
-The configured fixture moves the registry and stories rather than duplicating them. A run cannot pass by ignoring the config and opening the default files. This journey does not cover other browser engines. Playwright can choose files from several folders at once, which a person's file dialog normally cannot, so its pass does not show that a nested project can be chosen with **Import files**. `packages/parser/src/chosenFiles.test.ts` compares chosen files with the same files in a folder, and `packages/parser/src/sameSlices.test.ts` compares a folder with the CLI. Screen Mocks in an imported folder have their own [journey](screen-mock.md).
+The configured fixture moves the registry and stories rather than duplicating them. A run cannot pass by ignoring the config and opening the default files. This journey does not cover other browser engines. Playwright can choose files from several folders at once, which a person's file dialog normally cannot, so its pass does not show that a nested project can be chosen with **Import files**. `packages/parser/src/chosenFiles.test.ts` compares chosen files with the same files in a folder, `packages/app/src/importFiles.test.ts` checks which chosen files are read, and `packages/parser/src/sameSlices.test.ts` compares a folder with the CLI. Screen Mocks in an imported folder have their own [journey](screen-mock.md).
 
 To check that the three ways agree, make disposable projects and compare `node packages/cli/dist/index.js serve <project>`, `diff <project> <project>`, and **Import folder**: two Feature Stories after `sync` (no V1), `features_dir: app/(shop)`, `slice_extension: .slice`, `features_dir: .` with copies under `node_modules`, `dist`, and `build`, a Story that lists a folder (one S2, no `EISDIR`), and `events_file: ./event-model/events.yaml` with a wrong `kind`. The Slice counts and the findings must match. On 2026-12-28, in Chromium on Linux, emviz 0.27.4 differed in all six and 0.27.6 matched in all six. `packages/app/src/sameProject.test.ts` makes the same comparison without a browser.
