@@ -527,6 +527,12 @@
       "prompt": "I ran emviz diff after updating and it did not open at the left edge of the model. Some Stories are off screen to the left and the cards sit in rows. Is the diff wrong, and how do I see the whole thing?",
       "expected_output": "Checks the running version. Says the diff is not wrong: emviz 0.29.0 and later draw the Current lanes in a diff and open it at the first change, so earlier Stories can be to the left. Suggests panning left or Fit View for the whole model, and 集約 for fewer rows. Says no option brings back the layout without lanes. Does not edit model files.",
       "files": []
+    },
+    {
+      "id": 89,
+      "prompt": "I only changed domain: payment to domain: subscription on one Event in events.yaml. emviz 0.29.0 diff HEAD draws the Event in the subscription row but says No node changes. Which one is right, and how do I see the change?",
+      "expected_output": "Says the model is correct and the domain did change. Explains that emviz 0.29.0 and earlier leave a domain-only edit out of the Diff list and counts. Says that 0.29.1 or later marks the Event as changed and lists the old and new value under Domain in Changes. Offers to compare the domain lines of events.yaml in Git with the installed version. Does not undo the edit, and asks before installing another version.",
+      "files": []
     }
   ]
 }

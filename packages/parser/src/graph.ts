@@ -60,7 +60,7 @@ export function buildGraph(project: Model): Pick<EventModelProject, "nodes" | "e
     nodes.push({ id: currentId, type: "story", label: story.name, storyId: story.id, sourceName: story.localId, sourcePath: story.path, description: story.description });
   }
   for (const event of project.events) {
-    nodes.push({ id: eventNodeId(event.name), type: "event", label: event.name, sourceName: event.name, sourcePath: event.sourcePath, fields: event.fields, description: event.description });
+    nodes.push({ id: eventNodeId(event.name), type: "event", label: event.name, sourceName: event.name, sourcePath: event.sourcePath, fields: event.fields, description: event.description, domain: event.domain });
   }
   for (const slice of project.slices) {
     const currentSliceId = id(sliceId(slice.path), [slice.path]);

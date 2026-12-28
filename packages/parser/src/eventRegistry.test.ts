@@ -14,8 +14,9 @@ function withDomain(value: string): string {
   return registry.replace("  PaymentCollected:\n", `  PaymentCollected:\n    domain: ${value}\n`);
 }
 
+// Intent (emviz 0.12.0): an Event may name its domain, a missing one stays unassigned, and an invalid one is diagnosed.
 describe("Event Registry domains", () => {
-  it("shares the explicit domain between filesystem and browser parsers without changing the graph", () => {
+  it("shares the explicit domain between filesystem and browser parsers and changes only that Event's node", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "emviz-registry-"));
     try {
       fs.cpSync(path.join(root, "event-model"), path.join(dir, "event-model"), { recursive: true });
@@ -28,7 +29,7 @@ describe("Event Registry domains", () => {
       const browser = loadEventModelProjectFromFiles([{ path: registryPath, content: updated }]);
       expect(disk.events.find((event) => event.name === "PaymentCollected")?.domain).toBe("payments");
       expect(browser.events.find((event) => event.name === "PaymentCollected")?.domain).toBe("payments");
-      expect(disk.nodes).toEqual(original.nodes);
+      expect(disk.nodes).toEqual(original.nodes.map((node) => node.id === "evt_payment_collected" ? { ...node, domain: "payments" } : node));
       expect(disk.edges).toEqual(original.edges);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });

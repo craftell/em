@@ -31,6 +31,7 @@ export type ProjectNode = {
   actorDefinitions?: ActorDefinition[];
   screenType?: "user" | "system";
   url?: string;
+  domain?: string;
   fields?: string;
   description?: string;
   given?: GwtItemRef[];

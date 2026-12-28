@@ -1,3 +1,5 @@
+import { diffEventModelProjects } from "@emviz/graph/browser";
+import { loadEventModelProjectFromFiles } from "@emviz/parser/browser";
 import { describe, expect, it } from "vitest";
 import { diffListEntries, nodeChangeSections } from "./diffReview";
 import type { GraphDiff, ProjectNode } from "./types";
@@ -81,5 +83,27 @@ describe("nodeChangeSections", () => {
       { title: "Fields", lines: [], note: "Only the order changed." },
       { title: "Connections", lines: [{ sign: "-", text: "executes: StartSubscription" }] }
     ]);
+  });
+});
+
+// Intent: a reported bug. An edit to only an Event's domain moves the Event to another lane, but the diff said "No node changes."
+describe("an Event whose domain alone differs", () => {
+  const model = (domain?: string) => loadEventModelProjectFromFiles([
+    { path: "event-model/events.yaml", content: `events:\n  PaymentCollectionRequested:\n${domain ? `    domain: ${domain}\n` : ""}    fields: "subscriptionId: uuid"\n  PaymentCollected:\n    domain: payment\n` },
+    { path: "event-model/features/start.slice.yaml", content: "slice: Start Subscription\nscreen:\n  executes: [StartSubscription]\ncommands:\n  - name: StartSubscription\n    produces: [PaymentCollectionRequested]\n" }
+  ]);
+  const review = (before?: string, after?: string) => {
+    const { project, diff } = diffEventModelProjects(model(before), model(after));
+    return diffListEntries(diff, project.nodes).map(({ nodeId, label, status }) => ({
+      label, status, changes: nodeChangeSections(diff.previousNodes![nodeId], project.nodes.find((item) => item.id === nodeId)!)
+    }));
+  };
+
+  it.each([
+    ["changed", "payment", "subscription", [{ sign: "-", text: "payment" }, { sign: "+", text: "subscription" }]],
+    ["added", undefined, "subscription", [{ sign: "+", text: "subscription" }]],
+    ["removed", "payment", undefined, [{ sign: "-", text: "payment" }]]
+  ])("is the one changed node, with the %s domain under Changes", (_, before, after, lines) => {
+    expect(review(before, after)).toEqual([{ label: "PaymentCollectionRequested", status: "changed", changes: [{ title: "Domain", lines }] }]);
   });
 });

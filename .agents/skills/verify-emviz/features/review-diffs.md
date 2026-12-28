@@ -10,6 +10,7 @@ The viewer separates the current model, changes since the fixed session baseline
 - `diff-turn` compares claim-time and reply-time snapshots.
 - `diff-versions` exposes old and new node content.
 - `diff-connections` marks the node whose YAML lists a changed connection and names it under **Changes**.
+- `diff-domain` marks an Event whose `domain` changed and names both values under **Changes**.
 - `diff-rename` shows a renamed Slice or Story once, with its old and new name.
 - `diff-narrow` keeps the Diff list above **Details** on a window up to 661 pixels wide.
 - `diff-canvas` keeps the Canvas beside the **Diff** panel on a window 701 pixels or wider.
@@ -37,6 +38,7 @@ Preconditions:
 - **Changed lines.** Select the changed command in the **Diff** list. The list row shows its name, kind and Slice, with no internal ID. **Details** opens, and its **Changes** section lists the added field line with `+` and any removed line with `−`. Select the changed GWT and check its **Then** step.
 - **Connections.** In a disposable model, change one list at a time: add and remove a `produces` name, add and remove a `from_events` name, and remove a `reads` and an `executes` name. Each edit puts one row in the **Diff** list, for the Command, the Query or the screen that lists it. **Changes** shows the key and name under **Connections** with `+` or `−`, and **Updated from disk** reads `1 changed` in **Current** and in **Session diff**. Repeat one removal in **Turn diff**, `emviz diff`, and a saved HTML of each.
 - **Rename and Slice edits.** Renaming a Query and the `reads` entry counts the Query as one added and one removed, and the screen as changed. Scenarios that name the Query count as changed too. Adding or deleting a Slice adds or removes its nodes and changes none.
+- **Event domain.** In a disposable model with a `domain` on several Events, edit only the `domain` of one Event in `event-model/events.yaml`: change it, add it, and remove it, one at a time. `emviz diff` counts one changed node, the Event has the **changed** mark in its new lane, and **Changes** shows the old and new value under **Domain** with `−` and `+`. Check that two equal models show **No node changes.** Repeat the change in **Session diff**, where **Updated from disk** reads `1 changed`, in a saved HTML offline, with the changed filter, and with every Story collapsed.
 - **Renamed Slice.** In a disposable model, change only `slice:` in one Slice file. **Session diff** counts one changed node. The Slice header reads `Old name → New name`, no card or header covers another, and **Changes** lists both names. Add a `status`, then rename again: the header still starts with the baseline name. Change a field and a scenario name in the same file, and only those are marked. Repeat with an 80 character name, with and without spaces: both names wrap inside the Slice and the cards start below them. Check the added, removed and changed filters, a saved HTML offline, **Turn diff**, and `emviz diff`.
 - **Renamed Story.** In a disposable model, change only `name:` in one file under `event-model/stories/`. **Session diff** counts one changed node. The Story header reads `Old name → New name`, no Slice or card is marked, and **Changes** lists both names. Rename again: the header still starts with the baseline name. In `emviz diff`, combine the rename with a field change, a renamed Slice, a deleted Slice, and a Slice moved to another Story, one at a time, and only those are marked. Swap the names of two Stories, and both count as changed. Repeat the rename for a Story with an ID in a Feature file. Check the three filters, **Collapse all stories**, a saved HTML offline, and **Turn diff**.
 - **Narrow window.** At 390 by 844 pixels, click a **Diff** list row normally in **Session diff**, **Turn diff**, `emviz diff`, and a saved HTML. The **Details** heading for that node shows below the list. At 662 pixels and wider the two panels sit side by side. The [validation journey](canvas-validation.md) covers the end of each panel under the **!** button.
@@ -53,6 +55,11 @@ Preconditions:
 - A later commit must not move the session baseline. Record the initial SHA before making that separate regression case.
 
 ## Run record
+
+The **Event domain** step passed for emviz 0.29.1 with the built CLI and Chromium on
+Linux x64, against disposable copies of the repository model, at 1440 by 900 pixels and,
+for `emviz diff` and the saved HTML, at 390 by 844 pixels. It failed on 0.29.0. The other
+steps were not rerun by hand.
 
 The **Renamed Story** step passed for emviz 0.27.9 with the built CLI and Chromium on
 Linux x64 at 1440 by 900 pixels, against disposable copies of the repository model. The
