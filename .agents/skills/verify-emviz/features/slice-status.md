@@ -26,7 +26,7 @@ It checks:
 - At 390 pixels wide, a long status name and a long unknown value wrap inside the
   filter and the Slice header.
 - The name, completion and description of a Story stay clear of every Slice, card
-  and lane in **展開**, **集約** and **レーンなし**, with Stories open and collapsed,
+  and lane in **展開**, **集約** and a saved HTML, with Stories open and collapsed,
   when the completion, the name or the description wraps. They stay inside their own
   Story, also when the name has no spaces.
 - A model without statuses shows none. An unknown status shows `?` and an ST1

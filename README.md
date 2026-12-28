@@ -100,7 +100,7 @@ The distributable skills live under `skills/`. Ask your running agent to use
 `emviz`, or invoke `/emviz` if your agent supports slash commands. Install all
 companion skills so modeling and validation references are available. Installing
 skills does not install the CLI. The launcher uses a project-local CLI or
-`npx emviz@0.27.13` when package execution is permitted.
+`npx emviz@0.28.0` when package execution is permitted.
 
 ### Display Screen Mocks
 
@@ -403,25 +403,30 @@ Collapse individual story headers, or use **Expand all stories** /
 and timeline with stable IDs. Summary connections represent real domain edges;
 timeline `after` order does not create connections.
 
+CLI Current draws lanes behind the cards. It opens in **展開**, with one lane for each
+person and each Event domain. **集約** has fewer lanes: one for all screens and one for
+all Events. The browser keeps your choice for each project and timeline. Diffs, saved
+HTML, and imported folders have no lanes.
+
 In CLI Current with **展開** lanes, a collapsed Story keeps one chip for each set
 of people who use it and one for each Event name, in that Event's domain row.
 Blue lines run from an Event to the Events the model records next, after a Query
 reads it. With every Story collapsed, the screen rows become one **Actors** row;
 **Stories** → **Story overview** also opens the canvas at a readable zoom. A row
-of a Story names at most four Events, and counts the rest. **レーンなし** and
-**集約** collapse to Story headers only.
+of a Story names at most four Events, and counts the rest. **集約** collapses to
+Story headers only.
 
 An Event outside every Story keeps its card in **Story overview**, from emviz
 0.26.2, so you can read each name in full. Zoom in to read the smaller text.
 
 A Slice that no Story lists is still on the Canvas. From emviz 0.25.1, these
-Slices stand side by side in one row below the Stories in **レーンなし**, diffs,
-saved HTML, and imported folders. In **集約** and **展開** each has its own lanes
+Slices stand side by side in one row below the Stories in diffs, saved HTML,
+and imported folders. In **集約** and **展開** each has its own lanes
 below the Stories.
 
 An Event that no command produces belongs to no Slice. From emviz 0.25.2, these
-Events stand one under the other in a column left of the Stories in
-**レーンなし**, diffs, saved HTML, and imported folders.
+Events stand one under the other in a column left of the Stories in diffs,
+saved HTML, and imported folders.
 
 In CLI Current, **Stories** opens an overview or a Story's slices. All stories
 has no specified order; a Timeline shows its declared order without creating

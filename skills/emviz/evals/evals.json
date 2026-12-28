@@ -369,7 +369,7 @@
     {
       "id": 61,
       "prompt": "I upgraded emviz, and Current now opens with rows for people and domains and the last Stories run off the right edge. I want the old view back, and I don't want to pick it every time.",
-      "expected_output": "Checks the running version. Explains that emviz 0.24.0 and later open CLI Current in 展開 until a layout is picked, no smaller than 20%, starting at the first Story. Says to pick レーンなし once: the browser keeps it for that project and timeline, so each Timeline is picked separately, and another browser or a different port starts at 展開 again. Mentions Fit View for seeing the whole model with lanes. Does not edit the model or suggest a CLI option for it.",
+      "expected_output": "Checks the running version. Explains that emviz 0.24.0 and later open CLI Current in 展開 until a layout is picked, no smaller than 20%, starting at the first Story. Says that 0.28.0 and later always draw lanes in Current, so the old view cannot be picked, and that versions from 0.24.0 up to 0.28.0 have レーンなし for it. Suggests picking 集約 once for fewer rows: the browser keeps it for that project and timeline, so each Timeline is picked separately, and another browser or a different port starts at 展開 again. Mentions Fit View for seeing the whole model. Does not edit the model or suggest a CLI option for it.",
       "files": []
     },
     {
@@ -514,6 +514,12 @@
       "id": 85,
       "prompt": "In a small window, 320 by 600, I scroll Details in emviz to the end of Source and the Details and Agent tabs disappear. Is that a bug, and how do I get to Agent?",
       "expected_output": "Says that in emviz 0.27.13 and later the tabs scroll with the content when the panel is less than 120 pixels high, so they do not cover the last line of Source. Says to scroll back up to reach the Agent tab, or to make the window taller to keep the tabs in place. Does not ask to edit the model.",
+      "files": []
+    },
+    {
+      "id": 86,
+      "prompt": "I always worked with レーンなし in emviz. After the update to 0.28.0 the button is gone and my project opens with colored rows behind the cards. Did my saved setting break, and how do I get レーンなし back?",
+      "expected_output": "Says nothing is broken and the model files are unchanged. Explains that emviz 0.28.0 removed レーンなし from CLI Current, so a browser that saved it opens in 展開. Says that no button or CLI option brings it back, and suggests 集約 for fewer rows, which the browser keeps for that project and timeline. May mention that diff, a saved HTML and imported folders still have no lanes. Does not edit browser storage or YAML, and asks before installing an earlier version.",
       "files": []
     }
   ]

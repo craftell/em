@@ -132,7 +132,7 @@ Story toggles have accessible names **Collapse {story name}** and
 The toolbar provides **Expand all stories** and **Collapse all stories**.
 
 In emviz 0.25.0 and later, a collapsed Story in **展開** lanes keeps actor and
-Event chips. Run the hidden-contents checks below in **レーンなし**, and see
+Event chips. Run the hidden-contents checks below in **集約**, and see
 [actor and domain lanes](actor-domain-lanes.md) for the chips.
 
 1. Check each header's slice count against the fixture. Collapse one story using

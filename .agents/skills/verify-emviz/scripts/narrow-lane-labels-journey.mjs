@@ -105,15 +105,27 @@ async function settle(page) {
   }));
 }
 
+const transform = (camera) => camera.match(/translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\(([\d.]+)\)/).slice(1).map(Number);
+
 /** Drags empty canvas, which pans without selecting anything. */
 async function pan(page, dx, dy) {
-  const canvas = await page.locator(".react-flow").boundingBox();
-  const start = { x: canvas.x + canvas.width - 30, y: canvas.y + 40 };
+  const start = await page.evaluate(() => {
+    const { left, right, top, bottom } = document.querySelector(".react-flow").getBoundingClientRect();
+    for (let y = top + 40; y < bottom; y += 10) {
+      for (let x = right - 30; x > left; x -= 10) {
+        if (document.elementFromPoint(x, y)?.matches(".react-flow__pane")) return { x, y };
+      }
+    }
+  });
+  assert.ok(start, "the canvas has an empty point to drag");
+  const [fromX, fromY] = transform((await geometry(page)).camera);
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   await page.mouse.move(start.x + dx, start.y + dy, { steps: 8 });
   await page.mouse.up();
   await settle(page);
+  const [toX, toY] = transform((await geometry(page)).camera);
+  assert.ok(Math.abs(toX - fromX - dx) <= 1 && Math.abs(toY - fromY - dy) <= 1, `a drag of ${[dx, dy]} moved the canvas by ${[toX - fromX, toY - fromY]}`);
 }
 
 await mkdir(evidence, { recursive: true });
@@ -145,15 +157,7 @@ try {
     await page.screenshot({ path: join(evidence, name + ".png") });
     return record[name];
   };
-  // A baseline build, recorded only, has the button under its earlier name.
-  const noLanes = async () => {
-    const button = recordOnly ? page.getByRole("group", { name: "Lanes" }).getByRole("button").first() : page.getByRole("button", { name: "レーンなし", exact: true });
-    await button.click();
-    await settle(page);
-    assert.equal(await page.locator(".lane-band").count(), 0, "the no-lane view draws no bands");
-  };
   const names = (state) => state.labels.map((label) => label.text);
-  const transform = (camera) => camera.match(/translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\(([\d.]+)\)/).slice(1).map(Number);
   /**
    * Holds where Fit View itself landed to the baseline, then removes its jitter so the drawings can be compared.
    * Twelve runs of one 0.18.2 build kept x and zoom and spread y over 2px.
@@ -174,7 +178,7 @@ try {
     }
     return state;
   };
-  /** Switches from a fitted no-lane layout and checks that neither camera nor selection moved. */
+  /** Switches from the other layout, fitted, and checks that neither camera nor selection moved. */
   const switchTo = async (view, key) => {
     const before = await geometry(page);
     await layout(view);
@@ -184,14 +188,14 @@ try {
     return state;
   };
 
-  await noLanes();
+  await layout("展開");
   await page.locator(".react-flow__node .em-node-command").first().click();
   await settle(page);
   // Fit with the command selected, so the drawing fits the canvas above the open panel.
   await fit();
-  await align("1-current-fit");
-  const current = await observe("1-current-fit");
-  assert.equal(current.selected.length, 1, "a command is selected before switching");
+  await align("1-expanded-fit");
+  const fitted = await observe("1-expanded-fit");
+  assert.equal(fitted.selected.length, 1, "a command is selected before switching");
 
   const switched = await switchTo("集約", "2-compact-switch");
   if (!recordOnly) {
@@ -204,9 +208,6 @@ try {
   await align("3-compact-fit");
   await unchanged("3-compact-fit");
 
-  await noLanes();
-  await fit();
-  await align("1-current-fit");
   await switchTo("展開", "4-expanded-switch");
   await unchanged("4-expanded-switch");
   await fit();
@@ -214,8 +215,6 @@ try {
   await unchanged("5-expanded-fit");
 
   if (!recordOnly) {
-    await noLanes();
-    await fit();
     await layout("集約");
     let index = 0;
     for (const [dx, dy] of [[60, 0], [60, 0], [-40, -30], [-60, 40], [-100, 0]]) {
