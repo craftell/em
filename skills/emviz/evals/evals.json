@@ -557,6 +557,12 @@
       "prompt": "Our team only moved some slices from todo to done. In emviz diff HEAD with every Story collapsed nothing is marked, and Changed says 0. We are on emviz 0.29.4. Are the statuses missing from the diff?",
       "expected_output": "Says the statuses are in the diff. Explains that a status change is not a changed item, so Changed stays 0 in every version, and that 0.29.4 and earlier leave a collapsed Story unmarked when only a status changed. Points to Status changes in the Diff list, or to the old → new text on the Slice after opening the Story. Says that 0.29.5 or later shows the number of status changes on the header of the collapsed Story, in both layouts, with an amber outline. Does not edit any status, and asks before installing another version.",
       "files": []
+    },
+    {
+      "id": 94,
+      "prompt": "We only moved one slice to done. emviz diff HEAD on 0.29.5 opens on a part of the diagram where nothing is marked. Is the change lost?",
+      "expected_output": "Says the change is not lost: in 0.29.5 and earlier a status change does not move the opening position, so the changed Slice can start outside the window. Points to Status changes in the Diff list, or to panning to the Slice. Says that 0.29.6 or later opens a diff with only status changes at the first of them. Does not edit any model file, and asks before installing another version.",
+      "files": []
     }
   ]
 }
