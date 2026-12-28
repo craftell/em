@@ -476,8 +476,14 @@
     },
     {
       "id": 79,
-      "prompt": "I only changed name: Customer Onboarding to name: Customer Sign Up in event-model/stories/customer-onboarding.yaml. emviz 0.27.6 diff HEAD shows both names on top of each other and says 1 added, 1 removed, 14 changed. Did I break the slices in that story?",
-      "expected_output": "Says the model is correct and the Slices did not change. Explains that emviz 0.27.6 and earlier match a Story without an ID by its name in a diff, so a rename draws the old and new Story in the same place and marks every Slice and card in it as changed. Says that 0.27.7 or later shows one changed Story with Old name → New name in its header and marks only the real edits. Offers a way to confirm in the current version, such as comparing the YAML in Git. Advises against undoing the rename or adding an ID to work around the display. Asks before upgrading and does not edit YAML.",
+      "prompt": "I made my browser window narrow and the round ! button is gone from the lower left of emviz. How do I open Validation now?",
+      "expected_output": "Says that in emviz 0.27.7 and later, on a window up to 850 pixels wide, the ! button and its count are in the toolbar after the ... menu, and on a wider window at the lower left. Does not suggest the button was removed or ask to edit the model.",
+      "files": []
+    },
+    {
+      "id": 80,
+      "prompt": "I only changed name: Customer Onboarding to name: Customer Sign Up in event-model/stories/customer-onboarding.yaml. emviz 0.27.7 diff HEAD shows both names on top of each other and says 1 added, 1 removed, 14 changed. Did I break the slices in that story?",
+      "expected_output": "Says the model is correct and the Slices did not change. Explains that emviz 0.27.7 and earlier match a Story without an ID by its name in a diff, so a rename draws the old and new Story in the same place and marks every Slice and card in it as changed. Says that 0.27.8 or later shows one changed Story with Old name → New name in its header and marks only the real edits. Offers a way to confirm in the current version, such as comparing the YAML in Git. Advises against undoing the rename or adding an ID to work around the display. Asks before upgrading and does not edit YAML.",
       "files": []
     }
   ]

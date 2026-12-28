@@ -19,6 +19,8 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import "./styles.css";
+import "./panels.css";
+import { useNarrowWindow } from "./narrowWindow";
 import { apiFetch } from "./api";
 import { buildFieldFlows, fieldFlowEdgeIdsForField, parseFieldNames } from "./fieldFlow";
 import { toFlow } from "./layout";
@@ -1056,39 +1058,47 @@ function SourcePanel({
   );
 }
 
+function ValidationButton({ report, open, onOpen }: { report?: ValidationReport; open: boolean; onOpen: () => void }) {
+  const errors = report?.errors ?? 0;
+  const warnings = report?.warnings ?? 0;
+  const total = errors + warnings;
+
+  return (
+    <button
+      type="button"
+      className={`validation-fab ${errors > 0 ? "has-errors" : warnings > 0 ? "has-warnings" : ""}`}
+      onClick={onOpen}
+      aria-expanded={open}
+      aria-controls="validation-panel"
+      title="Open validation"
+    >
+      <span aria-hidden="true">!</span>
+      {total > 0 ? <strong aria-label={`${total} validation findings`}>{total}</strong> : null}
+    </button>
+  );
+}
+
 function CanvasOverlays({
+  narrow,
   report,
   onSelect,
   open,
   onOpen,
   onClose
 }: {
+  narrow: boolean;
   report?: ValidationReport;
   onSelect: (nodeId: string) => void;
   open: boolean;
   onOpen: () => void;
   onClose: () => void;
 }) {
-  const errors = report?.errors ?? 0;
-  const warnings = report?.warnings ?? 0;
-  const total = errors + warnings;
-
   return (
     <>
-      <div className="canvas-corner">
-        <button
-          type="button"
-          className={`validation-fab ${errors > 0 ? "has-errors" : warnings > 0 ? "has-warnings" : ""}`}
-          onClick={onOpen}
-          aria-expanded={open}
-          aria-controls="validation-panel"
-          title="Open validation"
-        >
-          <span aria-hidden="true">!</span>
-          {total > 0 ? <strong aria-label={`${total} validation findings`}>{total}</strong> : null}
-        </button>
+      {narrow ? null : <div className="canvas-corner">
+        <ValidationButton report={report} open={open} onOpen={onOpen} />
         <div className="canvas-navigation-help" aria-hidden="true">Space + drag to pan · Scroll to pan · Shift to pan sideways · ⌘/Ctrl + scroll to zoom</div>
-      </div>
+      </div>}
       {open ? (
         <aside className="panel validation-drawer" id="validation-panel">
           <div className="panel-heading">
@@ -1177,6 +1187,7 @@ function FlowWorkspace() {
   const { drafts, queue } = feedbackWorkspace;
   const [storageWarning, setStorageWarning] = useState<string>();
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>("details");
+  const narrow = useNarrowWindow();
   const [oldVersionId, setOldVersionId] = useState<string>();
   const setQueue = useCallback<React.Dispatch<React.SetStateAction<FeedbackQueue>>>((update) => {
     setFeedbackWorkspace((current) => {
@@ -1937,11 +1948,13 @@ function FlowWorkspace() {
             </div>
           ) : null}
         </div>
+        {narrow ? <ValidationButton report={report} open={validationOpen} onOpen={() => setValidationOpen(true)} /> : null}
         {viewTally ? <StatusSummary tally={viewTally} shown={shownTally} filter={activeStatusFilter} onFilter={setStatusFilter} /> : null}
         {exportError ? <div className="toolbar-error" role="alert">{exportError}</div> : null}
       </header>
       <div className="workspace">
       <CanvasOverlays
+        narrow={narrow}
         report={report}
         onSelect={focusNode}
         open={validationOpen}
