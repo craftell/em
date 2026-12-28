@@ -23,6 +23,8 @@ type NodeData = {
   connected: boolean;
   actorRelated: boolean;
   diffStatus?: GraphDiffStatus;
+  /** The title a renamed Slice has in the old version. */
+  previousTitle?: string;
   scenarios?: ProjectNode[];
   selectedScenarioId?: string;
   storyId?: string;
@@ -498,6 +500,7 @@ export function toFlow(
     });
 
     const scenarios = scenariosByNode.get(node.id);
+    const previous = node.type === "slice" ? options.previousNodes?.[node.id] : undefined;
     const collapsed = Boolean(storyId && collapsedStoryIds.has(storyId));
     const baseVisible = baseVisibleIds.has(node.id);
     const visible = node.type === "story" ? baseVisible || Boolean(storyId && retainedStoryIds.has(storyId))
@@ -523,7 +526,8 @@ export function toFlow(
         selected: node.id === selectedViewId || Boolean(scenarios?.some((scenario) => scenario.id === selectedViewId)),
         connected: connectedIds.has(node.id),
         actorRelated: actorView.relatedNodeIds.has(node.id),
-        diffStatus: options.diffNodeStatus?.[node.id]
+        diffStatus: options.diffNodeStatus?.[node.id],
+        previousTitle: previous && previous.label !== node.label ? previous.label : undefined
       },
       hidden: !visible,
       style: isContainer

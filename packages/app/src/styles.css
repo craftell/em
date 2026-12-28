@@ -1484,10 +1484,16 @@ pre {
 .slice-header {
   /* Keeps the first card off a wrapped title. A title on one line still ends inside SLICE_HEADER_HEIGHT. */
   padding-bottom: 3px;
+  overflow-wrap: anywhere;
 }
 
 .group-title {
   font-weight: 800;
+}
+
+.slice-previous-title {
+  color: #475569;
+  font-weight: 500;
 }
 
 .group-description {

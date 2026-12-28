@@ -95,7 +95,6 @@ function comparableNode(node: GraphNode) {
     label: node.label,
     storyName: node.storyName,
     storyId: node.storyId,
-    sliceTitle: node.sliceTitle,
     sourceName: node.sourceName,
     actors: node.actors,
     actorDefinitions: node.actorDefinitions,
@@ -279,14 +278,16 @@ export function diffEventModelProjects(base: EventModelProject, target: EventMod
   const merged = cloneProject(target);
   const existingNodeIds = new Set(merged.nodes.map((node) => node.id));
   const existingEdgeIds = new Set(merged.edges.map((edge) => edge.id));
-  // Only events are global. Slice-local names and titles can repeat, so keep
-  // their source and occurrence separate when matching nodes and edge endpoints.
+  // Only events are global. Slice-local names can repeat, so keep their source and
+  // occurrence separate when matching nodes and edge endpoints. The file identifies a
+  // Slice, not its title: matched by title, a renamed Slice would be two Slices in one place.
   const diffKeys = (project: EventModelProject) => {
     const occurrences = new Map<string, number>();
     return new Map(project.nodes.map((node) => {
       if (node.type === "event") return [node.id, nodeKey(node)];
       if (node.type === "story" && node.storyId) return [node.id, stableJson({ type: "story", storyId: node.storyId })];
-      const key = stableJson({ selector: nodeKey(node), sourcePath: node.sourcePath });
+      const { slice: title, ...selector } = selectorForNode(node);
+      const key = stableJson({ type: semanticNodeType(node), selector, slice: node.sourcePath ?? title });
       const occurrence = occurrences.get(key) ?? 0;
       occurrences.set(key, occurrence + 1);
       return [node.id, `${key}:${occurrence}`];

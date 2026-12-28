@@ -51,7 +51,6 @@ const CHANGE_TITLES = {
   url: "URL",
   storyName: "Story",
   storyId: "Story ID",
-  sliceTitle: "Slice",
   sourceName: "Source name",
   description: "Description",
   fields: "Fields",
