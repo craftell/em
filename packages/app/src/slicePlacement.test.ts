@@ -137,6 +137,23 @@ it("draws nothing over a Story's header, however tall the headers of two Stories
   }
 }, 60_000);
 
+// Intent: a reported bug. The last Slice of an open Story ran past the right edge of its Story.
+it("leaves the same space on both sides of the Slices in an open Story", () => {
+  for (const slices of [1, 2, 3].flatMap((length) => sequences(specs.filter(({ story }) => story), length))) {
+    const project = load(slices);
+    for (const laneView of VIEWS) {
+      const shown = drawn(toFlow(project, undefined, { laneView }), new Map());
+      for (const story of shown.stories) {
+        const own = shown.slices.filter((slice) => slice.storyId === story.storyId);
+        if (!own.length) continue;
+        const left = Math.min(...own.map((slice) => slice.x)) - story.x;
+        const right = story.x + story.width - Math.max(...own.map((slice) => slice.x + slice.width));
+        expect([left, right], JSON.stringify({ slices, laneView, story: story.id })).toEqual([20, 20]);
+      }
+    }
+  }
+});
+
 it("keeps every Slice apart when the project has no Story", () => {
   for (const kinds of sequences(["plain", "examples", "wide"] as const, 3)) {
     const project = load(kinds.map((kind) => ({ kind })), []);
