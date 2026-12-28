@@ -187,7 +187,7 @@ Example:
 
 Visualizer IDs live in `graph.json`, not in the event-model YAML.
 
-Graph construction is shared by disk and browser loading in `packages/parser/src/graph.ts`. A readable ID is retained when unambiguous. When IDs collide, an encoded exact source identity is appended: file path, name, and occurrence for slice-local nodes; exact name for global events. Adding or removing a collision can change the affected handles, so diff matching uses source identity rather than generated IDs. Names that differ only in punctuation or case must not be merged. Repeated event references produce one edge per directed connection. GWT references never produce graph edges.
+Graph construction is shared by disk and browser loading in `packages/parser/src/graph.ts`. A readable ID is retained when unambiguous. When IDs collide, an encoded exact source identity is appended: file path, name, and occurrence for slice-local nodes; exact name for global events. Adding or removing a collision can change the affected handles, so diff matching uses source identity rather than generated IDs. In a diff, the file identifies a Slice and everything in it, and the title does not: the place on the canvas comes from the file too, so a renamed Slice must stay one changed node. Its old title is in `previousNodes`. Names that differ only in punctuation or case must not be merged. Repeated event references produce one edge per directed connection. GWT references never produce graph edges.
 
 Reference format:
 
@@ -285,7 +285,7 @@ As of 0.25.1, Slices that no Story lists form one row below the Stories. With la
 
 As of 0.25.2, Events that no Command produces form a column left of the Stories in the layout without lanes, as they already did in a Timeline and under an Actor filter. The column leaves room for the measured height of each card. With lanes on, All stories keeps these Events in their Event lane. As of 0.26.2, Story overview places them in that column too, each in its Event lane.
 
-As of 0.26.4, rows start below the drawn height of each Slice header: the title and, for an occurrence, its scene state. Both can wrap. Without lanes, each Slice makes room for its own header. With lanes on, the tallest header of the open Slices in a row sets the height for that row, because its lanes are shared. A header with a title on one line and no scene state keeps the earlier height.
+As of 0.26.4, rows start below the drawn height of each Slice header: the title and, for an occurrence, its scene state. Both can wrap. Without lanes, each Slice makes room for its own header. With lanes on, the tallest header of the open Slices in a row sets the height for that row, because its lanes are shared. A header with a title on one line and no scene state keeps the earlier height. As of 0.27.2, a title without spaces wraps too, and a renamed Slice in a diff has both titles in its header.
 
 Unrelated stories do not need strict left-to-right semantic alignment with each other.
 
