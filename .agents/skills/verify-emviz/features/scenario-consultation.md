@@ -37,7 +37,10 @@ filter hides the pinned slice. It returns after the filter is cleared and checks
 that the warning disappears. It displays the proposal,
 saves a draft, and checks that the saved comparison remains visible during a later
 question and its non-proposal answer. It verifies that a newer unsaved proposal
-is not labeled saved and that a slow poll cannot replace a later user action. It
+is not labeled saved. It holds one poll response from before the clarification,
+delivers it after the page displays the clarification, and checks for one second
+that the old waiting message does not return. The page clock is stopped during
+that check so that a later poll cannot hide the old message. It
 restarts the CLI, restores the saved proposal, edits another scenario and then
 the selected scenario, checks both warnings, discards, and checks YAML bytes.
 It repeats the journey at 1440px and 390px, checking that the narrow panel has
@@ -47,6 +50,10 @@ to check that an oversized re-encoded invalid reply is rejected and a following
 consultation succeeds. The narrow consultation panel uses more height, leaving less Canvas space.
 Screenshots and accessibility snapshots are retained in `EMVIZ_EVIDENCE_DIR`;
 the test stops its CLI and removes its disposable project.
+
+On 2026-12-28 the late-response check passed with the current build and failed
+with a copy whose guards against old responses were removed, on Linux with
+Chromium at both widths.
 
 A pre-review run passed with Linux and Chromium. It does not establish an
 independent review, a real model-service response, another browser or OS,
