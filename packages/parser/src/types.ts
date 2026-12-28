@@ -145,6 +145,8 @@ export type GraphNode = {
   actorDefinitions?: ActorDefinition[];
   screenType?: ScreenType;
   url?: string;
+  /** On Event nodes only. */
+  domain?: string;
   fields?: string;
   description?: string;
   given?: GwtItemRef[];

@@ -100,6 +100,7 @@ function comparableNode(node: GraphNode) {
     actorDefinitions: node.actorDefinitions,
     screenType: node.screenType,
     url: node.url,
+    domain: node.domain,
     fields: node.fields,
     description: node.description,
     given: node.given,

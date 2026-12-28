@@ -52,6 +52,7 @@ const CHANGE_TITLES = {
   storyName: "Story",
   storyId: "Story ID",
   sourceName: "Source name",
+  domain: "Domain",
   description: "Description",
   fields: "Fields",
   given: "Given",
