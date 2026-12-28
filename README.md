@@ -100,7 +100,7 @@ The distributable skills live under `skills/`. Ask your running agent to use
 `emviz`, or invoke `/emviz` if your agent supports slash commands. Install all
 companion skills so modeling and validation references are available. Installing
 skills does not install the CLI. The launcher uses a project-local CLI or
-`npx emviz@0.29.4` when package execution is permitted.
+`npx emviz@0.29.5` when package execution is permitted.
 
 ### Display Screen Mocks
 
@@ -340,7 +340,8 @@ A renamed Story or Slice is one changed item whose header reads `Old name → Ne
 A diff opens at its first change, with the same lanes as Current. The header of a
 collapsed Story shows how many items inside it were added, removed, or changed, such as
 **Inside 2 changed**. It counts Slices, screens, Processors, Commands, Queries,
-scenarios, and Events, in **集約** and **展開**. In **展開**, a collapsed Story also
+scenarios, and Events, in **集約** and **展開**. Slices with another `status` have their
+own number, such as **1 status change**. In **展開**, a collapsed Story also
 marks each added, removed, or changed Event name, and **+N more events** shows how many
 of its Events were added, removed, or changed. Switching to **Session diff** or
 **Turn diff** does not move the diagram.

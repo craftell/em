@@ -2181,6 +2181,7 @@ pre {
 .em-chip-changes .diff-badge, .story-changes .diff-badge { position: static; }
 .story-changes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; font-size: 12px; font-weight: 600; }
 .story-changes .diff-badge { font-size: 12px; }
+.story-changes .slice-status-change { margin-left: 0; }
 .em-chip.connected, .em-chip.selected { border-color: #0f62fe; }
 .em-chip.selected { box-shadow: 0 0 0 3px rgba(15, 98, 254, .3); }
 .em-chip-label { overflow: hidden; text-overflow: ellipsis; }

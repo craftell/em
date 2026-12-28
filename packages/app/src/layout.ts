@@ -5,7 +5,7 @@ import { MarkerType, type Edge, type Node, Position } from "@xyflow/react";
 import { laneResolver, rowPolicy, type LaneView } from "./lanes";
 import { CHIP_HEIGHT, CHIP_WIDTH, chipCards, countChanges, countStatus, eventFlows, OVERVIEW_STORY_WIDTH, type Chip, type CountedChange } from "./overview";
 import { GWT_HEIGHT, NODE_HEIGHT, SLICE_HEADER_HEIGHT, STORY_HEADER_HEIGHT, STORY_Y, type ExternalMarker, type LaneBand, type LayoutCell, type LayoutSlice, type LayoutStory } from "./rows";
-import type { EventModelProject, FieldFlow, GraphDiffStatus, ProjectNode, TimelineModel } from "./types";
+import type { EventModelProject, FieldFlow, GraphDiffStatus, ProjectNode, SliceStatusChange, TimelineModel } from "./types";
 
 const STORY_X = 180;
 const STORY_PADDING_X = 20;
@@ -32,6 +32,8 @@ type NodeData = {
   collapsed?: boolean;
   /** What the diff changed inside a collapsed Story. The Story's own change is its `diffStatus`. */
   insideChanges?: readonly CountedChange[];
+  /** Slices inside a collapsed Story whose `status` the diff changed. A status is no node change, so it is counted apart. */
+  insideStatusChanges?: number;
   sliceCount?: number;
   chip?: Chip;
   summary?: boolean;
@@ -267,6 +269,7 @@ export function toFlow(
     diffFilter?: "all" | "added" | "removed" | "changed";
     actorFilter?: ActorFilter;
     previousNodes?: Record<string, ProjectNode>;
+    statusChanges?: readonly SliceStatusChange[];
     screenHeights?: ReadonlyMap<string, number>;
     /** Drawn header heights by the `headerKey` of a Story or Slice node. */
     headerHeights?: ReadonlyMap<string, number>;
@@ -296,7 +299,8 @@ export function toFlow(
   const collapsedStoryIds = options.collapsedStoryIds ?? new Set<string>();
   const visibleStories = visibleStoryNames(project, options.focusedStory, options.scope ?? "all");
   const baseVisibleIds = new Set<string>();
-  const insideCollapsed = new Map<string, string[]>();
+  const insideCollapsed = new Map<string, ProjectNode[]>();
+  const statusChangePaths = new Set(options.statusChanges?.map((change) => change.path));
   const scenariosByNode = new Map<string, ProjectNode[]>();
   const passesDiff = (id: string) => !options.diffFilter || options.diffFilter === "all" || options.diffNodeStatus?.[id] === options.diffFilter;
   for (const node of project.nodes) {
@@ -312,8 +316,8 @@ export function toFlow(
     const storyId = membership.stableStoryByNode.get(node.id);
     if (node.type !== "story" && storyId && collapsedStoryIds.has(storyId)) {
       const inside = insideCollapsed.get(storyId);
-      if (inside) inside.push(node.id);
-      else insideCollapsed.set(storyId, [node.id]);
+      if (inside) inside.push(node);
+      else insideCollapsed.set(storyId, [node]);
     }
     // One card draws all scenarios of a Slice, so only the first is on the canvas.
     if (scenarios && scenarios[0]?.id !== node.id) continue;
@@ -510,6 +514,7 @@ export function toFlow(
     const scenarios = scenariosByNode.get(node.id);
     const previous = isContainer ? options.previousNodes?.[node.id] : undefined;
     const collapsed = Boolean(storyId && collapsedStoryIds.has(storyId));
+    const inside = node.type === "story" ? insideCollapsed.get(storyId ?? "") ?? [] : undefined;
     const baseVisible = baseVisibleIds.has(node.id);
     const visible = node.type === "story" ? baseVisible || Boolean(storyId && insideCollapsed.has(storyId))
       : chipOwner.has(node.id) ? Boolean(chip) : baseVisible && !collapsed;
@@ -525,7 +530,8 @@ export function toFlow(
         projectNode: node,
         storyId,
         collapsed: node.type === "story" ? collapsed : undefined,
-        insideChanges: node.type === "story" ? countChanges(insideCollapsed.get(storyId ?? "") ?? [], options.diffNodeStatus) : undefined,
+        insideChanges: inside && countChanges(inside.map((item) => item.id), options.diffNodeStatus),
+        insideStatusChanges: inside?.filter((item) => item.type === "slice" && statusChangePaths.has(item.sourcePath ?? "")).length,
         sliceCount: node.type === "story" ? sliceCounts.get(storyId ?? "") ?? 0 : undefined,
         summary: node.type === "story" && story?.summary || undefined,
         chip,
