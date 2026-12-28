@@ -100,7 +100,7 @@ The distributable skills live under `skills/`. Ask your running agent to use
 `emviz`, or invoke `/emviz` if your agent supports slash commands. Install all
 companion skills so modeling and validation references are available. Installing
 skills does not install the CLI. The launcher uses a project-local CLI or
-`npx emviz@0.27.0` when package execution is permitted.
+`npx emviz@0.27.4` when package execution is permitted.
 
 ### Display Screen Mocks
 
@@ -286,6 +286,11 @@ The [feature timeline reference](docs/feature-timelines.md) describes the versio
 schema, stable IDs, parallel placement, validation, and legacy compatibility.
 The [customer onboarding sample](docs/examples/customer-onboarding.feature.yaml)
 shows two stories after registration and reuses stories in another timeline.
+
+Stories outside a timeline have no narrative order. The viewer lists them by the
+character code of their file paths, so `Billing.yaml` comes before `account.yaml`.
+Files in `paths.stories_dir` come before the stories of feature files. When two
+stories list the same Slice, the later one owns it.
 
 ## Slice status
 

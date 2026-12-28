@@ -5,6 +5,7 @@ The viewer separates the current model, changes since the fixed session baseline
 ## Sub-features
 
 - `diff-current` shows current canonical files.
+- `diff-same-model` gives one folder the same Stories in `emviz serve` and `emviz diff`.
 - `diff-session` compares against the startup Git SHA or labeled snapshot fallback.
 - `diff-turn` compares claim-time and reply-time snapshots.
 - `diff-versions` exposes old and new node content.
@@ -37,6 +38,7 @@ Preconditions:
 - **Rename and Slice edits.** Renaming a Query and the `reads` entry counts the Query as one added and one removed, and the screen as changed. Scenarios that name the Query count as changed too. Adding or deleting a Slice adds or removes its nodes and changes none.
 - **Narrow window.** At 390 by 844 pixels, click a **Diff** list row normally in **Session diff**, **Turn diff**, `emviz diff`, and a saved HTML. The **Details** heading for that node shows below the list. At 662 pixels and wider the two panels sit side by side. The [validation journey](canvas-validation.md) covers the end of each panel under the **!** button.
 - **Canvas.** At 1024 by 844 pixels, switch from **Current** to **Session diff**. The nodes in the middle of the Canvas stay in the middle. Click **Fit View** where it shows, right of the **Diff** panel. No node is behind the panel. Return to **Current** and check that the camera is back. Repeat **Fit View** in **Turn diff**, `emviz diff`, and a saved HTML. Up to 700 pixels the Canvas runs behind the panels, and from 701 to about 900 pixels the sample model needs panning.
+- **Same model.** In a disposable model, list one Slice in `stories/Billing.yaml` and `stories/account.yaml`. `emviz serve` and `emviz diff <dir> <dir>` both list **Billing** before **account** and give the Slice to **account**.
 - **Evidence.** Save each visible comparison and the read-only session and turn diff responses. Keep the YAML before and after the manual edit.
 
 ## Gotchas
@@ -48,6 +50,11 @@ Preconditions:
 - A later commit must not move the session baseline. Record the initial SHA before making that separate regression case.
 
 ## Run record
+
+On 2026-12-28 the **Same model** step passed for emviz 0.27.4 with the built CLI on
+Linux. The model responses of `serve` and `diff` were compared, and the **Stories**
+list of `serve` was inspected in Chromium at 1100 by 700 pixels. The other steps
+above were not rerun.
 
 On 2026-12-25 the **Connections** and **Rename and Slice edits** steps passed with
 the built CLI and Chromium on Linux at 1440 by 900 pixels, against a disposable

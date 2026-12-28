@@ -449,6 +449,12 @@
       "prompt": "Mark the Register Customer slice done from the viewer.",
       "expected_output": "Explains that the viewer only shows status, and edits status: done in that Slice file only after confirming the request, leaving other keys and comments as they are.",
       "files": []
+    },
+    {
+      "id": 75,
+      "prompt": "Billing.yaml and account.yaml both list our Pay slice. After upgrading emviz, the viewer shows Pay under account instead of Billing. Did the upgrade break our model?",
+      "expected_output": "Explains that 0.27.4 orders Stories by the character code of their file paths in serve and Import folder, as diff already did, so capitals come first and the later Story owns a Slice listed twice. Points out that listing one Slice in two Stories is what makes the order matter, and asks which Story should own it before editing any YAML.",
+      "files": []
     }
   ]
 }
