@@ -135,7 +135,8 @@ empty fixture, or overlapping layout is a failed check, not a skipped assertion.
 Timeline selection is disabled during diff views. Record that limitation rather
 than claiming historical timeline selection was tested.
 
-A slice listed by two stories is owned by the last one in definition order.
+A slice listed by two stories is owned by the last one. Stories directory files
+come first, by the character code of their paths, then feature stories.
 In the sample, `start-subscription` is also listed by the legacy
 **Subscription Checkout** story. After the join step is added, All stories draws
 it only under **Start subscription**, and the diff marks its nodes as changed

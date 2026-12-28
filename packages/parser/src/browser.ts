@@ -150,13 +150,15 @@ function parseSliceText(slicePath: string, content: string, storyBySlice: Map<st
 }
 
 type ModelSources = {
+  /** As the caller spells it. Issues about the registries quote these paths. */
   config: ReturnType<typeof parseConfig>;
-  events: string;
+  /** Its path is relative to the project root, however config.paths.eventsFile spells it. */
+  events: InMemoryEventModelFile;
   actors?: string;
   features: InMemoryEventModelFile[];
   stories: InMemoryEventModelFile[];
-  /** Every file a Story may name as a Slice, by path. */
-  files: ReadonlyMap<string, string>;
+  /** Reads a path that a Story or slicePaths names. Undefined when there is no such file. */
+  read: (path: string) => string | undefined;
   /** Slices to show even when no Story names them. */
   slicePaths: string[];
 };
@@ -178,25 +180,31 @@ function readConfig(content: string): ModelSources["config"] {
   };
 }
 
-function readStories(sources: Pick<ModelSources, "features" | "stories">) {
-  const featureData = parseFeatureFiles([...sources.features].sort(({ path: a }, { path: b }) => a < b ? -1 : a > b ? 1 : 0));
-  return { ...featureData, stories: [...sources.stories.map((file) => parseStoryText(file.path, file.content)), ...featureData.stories] };
+/** By character code, so that the order does not depend on the locale. The last Story to name a Slice owns it. */
+const byPath = ({ path: a }: InMemoryEventModelFile, { path: b }: InMemoryEventModelFile) => a < b ? -1 : a > b ? 1 : 0;
+
+export function readStories(sources: Pick<ModelSources, "features" | "stories">) {
+  const featureData = parseFeatureFiles([...sources.features].sort(byPath));
+  const stories = [...sources.stories].sort(byPath).map((file) => parseStoryText(file.path, file.content));
+  return { ...featureData, stories: [...stories, ...featureData.stories] };
 }
 
-function buildProject(sources: ModelSources, options: InMemoryLoadOptions): EventModelProject {
+export function buildProject(sources: ModelSources, options: InMemoryLoadOptions): EventModelProject {
   const { eventsFile, actorsFile } = sources.config.paths;
-  const eventData = parseEventsText(eventsFile, sources.events);
-  const storyFiles = [...sources.stories].sort((a, b) => a.path.localeCompare(b.path));
-  const { stories, timelines, modelIssues: featureIssues } = readStories({ features: sources.features, stories: storyFiles });
+  const eventData = parseEventsText(sources.events.path, sources.events.content);
+  const { stories, timelines, modelIssues: featureIssues } = readStories(sources);
   const storyBySlice = new Map<string, StoryModel>();
   for (const story of stories) for (const slicePath of story.slices) storyBySlice.set(normalizeRelativePath(slicePath), story);
   const storySlicePaths = stories.flatMap((story) => story.slices.map(normalizeRelativePath));
   const slicePaths = [...new Set([...storySlicePaths, ...sources.slicePaths])].sort();
-  const slices = slicePaths.filter((filePath) => sources.files.has(filePath)).map((filePath) => parseSliceText(filePath, sources.files.get(filePath) ?? "", storyBySlice));
+  const slices = slicePaths.flatMap((filePath) => {
+    const content = sources.read(filePath);
+    return content === undefined ? [] : [parseSliceText(filePath, content, storyBySlice)];
+  });
   const actorData = loadActors(sources.actors, actorsFile, slices);
   const sourceDocuments = [
-    { path: eventsFile, content: sources.events, kind: "events" },
-    ...storyFiles.map((story) => ({ ...story, kind: "story" })),
+    { path: eventsFile, content: sources.events.content, kind: "events" },
+    ...[...sources.stories].sort(byPath).map((story) => ({ ...story, kind: "story" })),
     ...slices.map((slice) => ({ path: slice.path, content: slice.raw, kind: "slice" })),
     ...(sources.actors === undefined ? [] : [{ path: actorsFile, content: sources.actors, kind: "actors" }])
   ];
@@ -238,11 +246,11 @@ export function loadEventModelProjectFromFiles(files: InMemoryEventModelFile[], 
 
   return buildProject({
     config,
-    events,
+    events: { path: eventsFile, content: events },
     actors: normalizedFiles.get(actorsFile),
     features: select((filePath) => inFeatures(filePath) && filePath.endsWith(".feature.yaml")),
     stories: select((filePath) => filePath.split("/").slice(0, -1).join("/") === storiesDir && filePath.endsWith(".yaml") && !hidden.test(basename(filePath))),
-    files: normalizedFiles,
+    read: (filePath) => normalizedFiles.get(filePath),
     slicePaths: [...normalizedFiles.keys()].filter((filePath) => inFeatures(filePath) && filePath.endsWith(sliceExtension))
   }, options);
 }
@@ -283,11 +291,11 @@ export function loadEventModelProjectFromChosenFiles(files: InMemoryEventModelFi
 
   return buildProject({
     config: { ...config, paths: { ...config.paths, eventsFile: events.path, ...(actors ? { actorsFile: actors.path } : {}) } },
-    events: events.content,
+    events,
     actors: actors?.content,
     features: chosen.feature,
     stories: chosen.story,
-    files: slices,
+    read: (filePath) => slices.get(filePath),
     slicePaths: [...slices.keys()]
   }, options);
 }

@@ -5,6 +5,7 @@ The viewer separates the current model, changes since the fixed session baseline
 ## Sub-features
 
 - `diff-current` shows current canonical files.
+- `diff-same-model` gives one folder the same Stories in `emviz serve` and `emviz diff`.
 - `diff-session` compares against the startup Git SHA or labeled snapshot fallback.
 - `diff-turn` compares claim-time and reply-time snapshots.
 - `diff-versions` exposes old and new node content.
@@ -39,6 +40,7 @@ Preconditions:
 - **Renamed Slice.** In a disposable model, change only `slice:` in one Slice file. **Session diff** counts one changed node. The Slice header reads `Old name → New name`, no card or header covers another, and **Changes** lists both names. Add a `status`, then rename again: the header still starts with the baseline name. Change a field and a scenario name in the same file, and only those are marked. Repeat with an 80 character name, with and without spaces: both names wrap inside the Slice and the cards start below them. Check the added, removed and changed filters, a saved HTML offline, **Turn diff**, and `emviz diff`.
 - **Narrow window.** At 390 by 844 pixels, click a **Diff** list row normally in **Session diff**, **Turn diff**, `emviz diff`, and a saved HTML. The **Details** heading for that node shows below the list. At 662 pixels and wider the two panels sit side by side. The [validation journey](canvas-validation.md) covers the end of each panel under the **!** button.
 - **Canvas.** At 1024 by 844 pixels, switch from **Current** to **Session diff**. The nodes in the middle of the Canvas stay in the middle. Click **Fit View** where it shows, right of the **Diff** panel. No node is behind the panel. Return to **Current** and check that the camera is back. Repeat **Fit View** in **Turn diff**, `emviz diff`, and a saved HTML. Up to 700 pixels the Canvas runs behind the panels, and from 701 to about 900 pixels the sample model needs panning.
+- **Same model.** In a disposable model, list one Slice in `stories/Billing.yaml` and `stories/account.yaml`. `emviz serve` and `emviz diff <dir> <dir>` both list **Billing** before **account** and give the Slice to **account**.
 - **Evidence.** Save each visible comparison and the read-only session and turn diff responses. Keep the YAML before and after the manual edit.
 
 ## Gotchas
@@ -50,6 +52,11 @@ Preconditions:
 - A later commit must not move the session baseline. Record the initial SHA before making that separate regression case.
 
 ## Run record
+
+On 2026-12-28 the **Same model** step passed for emviz 0.27.4 with the built CLI on
+Linux. The model responses of `serve` and `diff` were compared, and the **Stories**
+list of `serve` was inspected in Chromium at 1100 by 700 pixels. The other steps
+above were not rerun.
 
 On 2026-12-25 the **Connections** and **Rename and Slice edits** steps passed with
 the built CLI and Chromium on Linux at 1440 by 900 pixels, against a disposable
@@ -67,7 +74,7 @@ with the built CLI and Chromium on Linux, in **Session diff**, **Turn diff**,
 `emviz diff`, and a saved HTML of each session view. The other steps above were
 not rerun.
 
-The **Renamed Slice** step passed for emviz 0.27.2 with the built CLI and Chromium on
+The **Renamed Slice** step passed for emviz 0.27.5 with the built CLI and Chromium on
 Linux x64 at 1440 by 900 pixels, against a disposable copy of the repository model.
 The field, scenario and 80 character names were checked in `emviz diff` only. The
 other steps above were not rerun by hand.

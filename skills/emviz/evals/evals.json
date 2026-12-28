@@ -458,8 +458,14 @@
     },
     {
       "id": 76,
+      "prompt": "Billing.yaml and account.yaml both list our Pay slice. After upgrading emviz, the viewer shows Pay under account instead of Billing. Did the upgrade break our model?",
+      "expected_output": "Explains that 0.27.4 orders Stories by the character code of their file paths in serve and Import folder, as diff already did, so capitals come first and the later Story owns a Slice listed twice. Points out that listing one Slice in two Stories is what makes the order matter, and asks which Story should own it before editing any YAML.",
+      "files": []
+    },
+    {
+      "id": 77,
       "prompt": "I renamed the slice Register Customer to Enroll Customer and added one field to its command. In emviz 0.27.0 the Session diff shows two titles on top of each other and says 6 added, 6 removed. Did the rename duplicate the slice, and how do I see what else changed?",
-      "expected_output": "Says the model is correct and the Slice is not duplicated. Explains that emviz 0.27.1 and earlier match a Slice by its title in a diff, so a rename draws the old and new Slice in the same place and counts everything in it as added and removed. Says that 0.27.2 or later shows one changed Slice with Old name → New name in its header and marks only the real edits. Offers a way to see the field change in the current version, such as comparing the YAML in Git. Advises against undoing the rename. Asks before upgrading and does not edit YAML.",
+      "expected_output": "Says the model is correct and the Slice is not duplicated. Explains that emviz 0.27.4 and earlier match a Slice by its title in a diff, so a rename draws the old and new Slice in the same place and counts everything in it as added and removed. Says that 0.27.5 or later shows one changed Slice with Old name → New name in its header and marks only the real edits. Offers a way to see the field change in the current version, such as comparing the YAML in Git. Advises against undoing the rename. Asks before upgrading and does not edit YAML.",
       "files": []
     }
   ]
