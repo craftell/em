@@ -452,6 +452,12 @@
     },
     {
       "id": 75,
+      "prompt": "In emviz 0.27.0, I see only the first part of CustomerSubscriptionRenewalPaymentAuthorizationConfirmation in Validation. The Stories menu also cuts off CustomerSubscriptionRenewalPaymentAuthorizationTroubleshooting. Is the model losing characters, and should I shorten the names?",
+      "expected_output": "Explains that the display can cut off long names without spaces in Validation and Stories in emviz 0.27.0 and earlier, and that 0.27.1 or later wraps both inside their panels. Suggests reading the project YAML for the full names if an upgrade is not possible. Does not change the model or upgrade without permission.",
+      "files": []
+    },
+    {
+      "id": 76,
       "prompt": "I renamed the slice Register Customer to Enroll Customer and added one field to its command. In emviz 0.27.0 the Session diff shows two titles on top of each other and says 6 added, 6 removed. Did the rename duplicate the slice, and how do I see what else changed?",
       "expected_output": "Says the model is correct and the Slice is not duplicated. Explains that emviz 0.27.1 and earlier match a Slice by its title in a diff, so a rename draws the old and new Slice in the same place and counts everything in it as added and removed. Says that 0.27.2 or later shows one changed Slice with Old name → New name in its header and marks only the real edits. Offers a way to see the field change in the current version, such as comparing the YAML in Git. Advises against undoing the rename. Asks before upgrading and does not edit YAML.",
       "files": []

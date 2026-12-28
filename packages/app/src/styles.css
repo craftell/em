@@ -402,6 +402,7 @@ button[aria-pressed="true"] {
   left: 16px;
   width: 360px;
   max-width: calc(100vw - 32px);
+  overflow-wrap: anywhere;
 }
 
 .app-shell:not(.diff-mode) .validation-drawer {
@@ -2270,6 +2271,7 @@ pre {
   background: #fff;
   box-shadow: 0 8px 24px #0002;
   white-space: normal;
+  overflow-wrap: anywhere;
 }
 .story-navigation-menu p { margin: 0 0 4px; color: #64748b; font-size: 12px; }
 .story-navigation-menu button { text-align: left; }

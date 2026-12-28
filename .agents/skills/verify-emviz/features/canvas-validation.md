@@ -33,6 +33,13 @@ In Chromium 149 on Linux, Details intercepted the Close click at 680 and 390
 pixels before the fix. A local emviz 0.11.3 package let a normal click close
 Validation at both widths. Details stayed selected.
 
+## Long names in findings
+
+Open **Validation** on a model that has long Event, Command, and Query names
+without spaces. Read each name to the end by scrolling down only. Scroll back
+to **Close** and click it. The built CLI check shares a fixture with the
+[Stories menu check](chapter-navigation.md#long-names-in-the-stories-menu).
+
 ## In a diff
 
 Choose **Session diff**, click **Open validation**, and click **Close** at the
