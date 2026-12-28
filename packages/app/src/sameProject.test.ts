@@ -110,7 +110,8 @@ const authoredSlices = (plan: ProjectPlan) => plan.slices
 // The order of findings is not promised, and each way gives a graph.json finding its own internal id.
 const comparable = ({ errors, warnings, findings }: Reading) => ({ errors, warnings, findings: findings.map((finding: Finding) => JSON.stringify(finding)).sort() });
 
-describe("rules for every generated project", () => {
+// Each case writes a project to disk, so a loaded runner can pass the default 5 s.
+describe("rules for every generated project", { timeout: 30_000 }, () => {
   it("every way shows the Slices in features_dir and those a Story lists", async () => {
     await check(projects(["none", "missing"]), 100, [
       { featuresDir: ".", copies: "node_modules/pkg" }, { featuresDir: ".", copies: "dist" }, { featuresDir: ".", copies: "build" },
