@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright";
 import { preview } from "vite";
@@ -122,4 +122,27 @@ test("Import files opens a model from individually chosen files", async (t) => {
   await details.getByText(`event-model/${slice}`, { exact: true }).waitFor({ timeout: 5000 });
   await details.getByText("Images are shown only for a model opened with Import folder").waitFor({ timeout: 5000 });
   if (evidence) await page.screenshot({ path: join(evidence, "files-opened.png") });
+});
+
+// Intent: the user's ask of 2026-12-28 that Import files keeps Slice files with a custom slice_extension, such as .slice.
+test("Import files offers and opens Slice files with a custom extension", async (t) => {
+  const { scratch, url, newPage } = await openViewer(t);
+  const flat = join(scratch, "download");
+  await mkdir(flat);
+  for (const file of (await readdir(join(repo, "event-model"), { recursive: true })).filter((name) => name.endsWith(".yaml"))) {
+    const content = await readFile(join(repo, "event-model", file), "utf8");
+    await writeFile(join(flat, basename(file).replace(".slice.yaml", ".slice")), content.replaceAll(".slice.yaml", ".slice"));
+  }
+  await writeFile(join(flat, "README.md"), "# Subscriptions\n");
+  const files = await readdir(flat);
+  const page = await newPage();
+  await page.goto(url);
+
+  const chooser = await choose(page, "Import files", files.map((file) => join(flat, file)));
+  // Playwright chooses any file, but a person's dialog first lists only what the control accepts.
+  const accepted = (await chooser.element().getAttribute("accept"))?.split(",");
+  assert.deepEqual(files.filter((file) => file.endsWith(".slice") && accepted && !accepted.some((ending) => file.endsWith(ending))), []);
+  await page.getByRole("textbox", { name: "Search event model" }).waitFor({ timeout: 5000 });
+  for (const count of ["3 stories", "7 slices", "11 events"]) await page.getByText(count, { exact: true }).waitFor({ timeout: 5000 });
+  if (evidence) await page.screenshot({ path: join(evidence, "files-custom-extension.png") });
 });
