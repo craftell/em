@@ -491,6 +491,12 @@
       "prompt": "I only changed name: Customer Onboarding to name: Customer Sign Up in event-model/stories/customer-onboarding.yaml. emviz 0.27.8 diff HEAD shows both names on top of each other and says 1 added, 1 removed, 14 changed. Did I break the slices in that story?",
       "expected_output": "Says the model is correct and the Slices did not change. Explains that emviz 0.27.8 and earlier match a Story without an ID by its name in a diff, so a rename draws the old and new Story in the same place and marks every Slice and card in it as changed. Says that 0.27.9 or later shows one changed Story with Old name → New name in its header and marks only the real edits. Offers a way to confirm in the current version, such as comparing the YAML in Git. Advises against undoing the rename or adding an ID to work around the display. Asks before upgrading and does not edit YAML.",
       "files": []
+    },
+    {
+      "id": 82,
+      "prompt": "One of our stories is called ExportTheApprovedInvoicesForTheAccountantOfTheHeadOffice. In emviz 0.27.9 its name runs into the story to the right and I cannot see how many slices it has. Should I put spaces in the name?",
+      "expected_output": "Says the model is correct and advises against renaming the Story to fit the display. Explains that emviz 0.27.9 and earlier do not wrap a Story name without spaces, so the next Story can cover the end of the name and the slice count. Says that 0.27.10 or later wraps the name inside its Story. Offers to read the whole name in the Stories menu in the current version. Asks before upgrading and does not edit YAML.",
+      "files": []
     }
   ]
 }

@@ -1274,6 +1274,7 @@ pre {
 .story-header {
   /* The gap below a wrapped header. A header with each part on one line still ends inside STORY_HEADER_HEIGHT. */
   padding-bottom: 12px;
+  overflow-wrap: anywhere;
 }
 
 .slice-header {
