@@ -106,6 +106,8 @@ with fallback names and colors; visibility does not mean validation passed.
 
 **Why**: A story listing a non-existent slice is misleading documentation.
 
+Each listed path must be a file. A folder or a missing file is an S2 error.
+
 **Finding**: Story `<story>` lists `<path>` but the file does not exist.
 
 ### S3 — no duplicate slice references (E)
