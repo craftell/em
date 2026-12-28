@@ -1,13 +1,13 @@
-// The production entry points of `npx emviz .`, `emviz diff` and `emviz sync`, and Import folder.
+// The production entry points of `npx emviz .`, `emviz diff` and `emviz sync`, Import folder, and Import files.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { writeGraphSidecar } from "@emviz/graph";
 import { loadEventModelProject } from "@emviz/parser";
-import { loadEventModelProjectFromFiles } from "@emviz/parser/browser";
+import { loadEventModelProjectFromChosenFiles, loadEventModelProjectFromFiles } from "@emviz/parser/browser";
 import { validateEventModelProject } from "@emviz/validator";
 import { validateEventModelProject as validateInBrowser } from "@emviz/validator/browser";
-import { filesFromFileList, graphSidecarFromFiles, sidecarFindings } from "./importFolder";
+import { filesFromFileList, graphSidecarFromFiles, sidecarFindings, type ImportKind } from "./importFolder";
 import type { EventModelProject } from "./types";
 import { readSnapshot } from "../../cli/src/feedback.js";
 
@@ -39,10 +39,11 @@ function chosenFolder(root: string): FileList {
 }
 
 /** The same calls, in the same order, as importFiles in the viewer. */
-async function importFolder(root: string): Promise<Reading> {
-  const files = await filesFromFileList(chosenFolder(root));
-  const graphSidecar = graphSidecarFromFiles(files, "folder");
-  const project = loadEventModelProjectFromFiles(files, { root: "browser-import" });
+async function imported(fileList: FileList, kind: ImportKind): Promise<Reading> {
+  const files = await filesFromFileList(fileList, kind);
+  const graphSidecar = graphSidecarFromFiles(files, kind);
+  const load = kind === "files" ? loadEventModelProjectFromChosenFiles : loadEventModelProjectFromFiles;
+  const project = load(files, { root: "browser-import" });
   const base = validateInBrowser(project);
   const extra = sidecarFindings({ ...project, graphSidecar } as unknown as EventModelProject);
   return reading(project, {
@@ -51,6 +52,9 @@ async function importFolder(root: string): Promise<Reading> {
     findings: [...base.findings, ...extra]
   });
 }
+
+/** Reads files chosen one by one with Import files. A browser gives the page their names without the folders. */
+export const readChosenFiles = (files: File[]): Promise<Reading> => imported(files as unknown as FileList, "files");
 
 export type ProjectFiles = Record<string, string>;
 
@@ -70,7 +74,7 @@ export async function readInThreeWays(files: ProjectFiles, options: { sync?: boo
     return {
       "npx emviz .": reading(snapshot.project, snapshot.validation),
       "emviz diff": reading(diff, validateEventModelProject(diff)),
-      "Import folder": await importFolder(root)
+      "Import folder": await imported(chosenFolder(root), "folder")
     };
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
