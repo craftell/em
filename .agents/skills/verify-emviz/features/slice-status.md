@@ -21,6 +21,8 @@ It checks:
 - **Details** shows the status.
 - A saved HTML keeps colors, counts, and the filter with the network off.
 - `emviz diff` shows `before → after` and the change count, with no status color.
+- With every Story collapsed, `emviz diff` shows on each Story how many of its Slices
+  changed status, in **展開** and **集約**.
 - A session diff does not announce a status change for a deleted Slice, and
   **Details** keeps its old status.
 - At 390 pixels wide, a long status name and a long unknown value wrap inside the

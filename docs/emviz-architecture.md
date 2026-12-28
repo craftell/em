@@ -223,7 +223,8 @@ as unknown and reports ST1.
   Excluded Slices are outside the total; unset and unknown ones are inside it.
 - Each Slice file counts once, however many Stories or Timeline steps show it.
 - A status change does not mark a node changed. The Diff reports it separately
-  as `statusChanges` and draws no status color or count.
+  as `statusChanges` and draws no status color or completion. The header of a
+  collapsed Story counts them apart from its added, removed and changed nodes.
 - The viewer is read-only for status.
 
 ## Graph Semantics
@@ -273,7 +274,9 @@ As of 0.25.0, a Story collapsed in expanded lanes is drawn as a summary: actor c
 
 As of 0.29.2, a count in a diff carries the number of its Events that were added, removed and changed. They come from the node statuses of the diff and follow the selection and the diff filter, so the marked names and the counts of a row add up to its changed Events. A count takes the status of the one kind of change in it, or changed when it holds several, and the camera that opens a diff at its first change reads that status.
 
-As of 0.29.4, the header of a collapsed Story in a diff carries the number of added, removed and changed nodes inside the Story, in both layouts. It counts every node of the Story except the Story itself, also the Events that a chip or a count marks, so the numbers do not depend on the layout. They come from the node statuses of the diff and follow the diff filter and the Actor filter. The outline of the Story stays its own status when it was added, removed or changed, and is that of a changed node when only something inside it changed. The opening camera treats such a Story as a change. A Slice `status` change has no node status and is not counted.
+As of 0.29.4, the header of a collapsed Story in a diff carries the number of added, removed and changed nodes inside the Story, in both layouts. It counts every node of the Story except the Story itself, also the Events that a chip or a count marks, so the numbers do not depend on the layout. They come from the node statuses of the diff and follow the diff filter and the Actor filter. The outline of the Story stays its own status when it was added, removed or changed, and is that of a changed node when only something inside it changed. The opening camera treats such a Story as a change.
+
+As of 0.29.5, that header also carries the number of Slices inside the Story whose `status` the diff changed. A `status` change has no node status, so it is not in the numbers above and does not move the opening camera. The number follows both filters and equals the Slices that read `old → new` when the Story is open. A Story that holds only such a change has the outline of a changed node too, because its header is too small to read in an overview.
 
 As of 0.26.2, chips stand only for collapsed Stories. An Event outside the Stories in view keeps its card, because a count there would have no Story to open. These are the Events of a Slice that no Story lists, the Events that no Command produces, and, in a Timeline, the Events that its Slices read from elsewhere. Event lines end at those cards. The opening camera measures from the lanes, which start left of the cards, so that each lane name has room.
 
