@@ -2175,6 +2175,10 @@ pre {
 .em-chip { box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; padding: 0 10px; border: 2px solid #f59e0b; border-radius: 8px; background: #fff; color: #1e293b; font-size: 20px; font-weight: 700; white-space: nowrap; }
 .em-chip-actors { border-color: #94a3b8; }
 .em-chip-more { border-style: dashed; }
+/* The faded look of a removed name would say that every counted Event is gone. */
+.em-chip-more.diff-node-removed { opacity: 1; }
+.em-chip-changes { position: absolute; top: -9px; right: -8px; display: flex; gap: 4px; }
+.em-chip-changes .diff-badge { position: static; }
 .em-chip.connected, .em-chip.selected { border-color: #0f62fe; }
 .em-chip.selected { box-shadow: 0 0 0 3px rgba(15, 98, 254, .3); }
 .em-chip-label { overflow: hidden; text-overflow: ellipsis; }

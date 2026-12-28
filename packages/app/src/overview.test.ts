@@ -202,3 +202,33 @@ it("shows every Event outside a Story on its own card in its domain row, inside 
     }
   }
 }, 60_000);
+
+// Intent: a reported gap. A diff counted an added, removed or changed Event in "+N more events" without a mark, so its collapsed Story read as unchanged.
+it("accounts for every changed Event of a collapsed Story by a marked name or by the counts on +N more events", () => {
+  const STATUSES = ["unchanged", "added", "removed", "changed"] as const;
+  for (const size of [0, 1, 2, 3, 4, 5, 6]) {
+    const names = Array.from({ length: size }, (_, index) => `E${index}`);
+    const project = loadEventModelProjectFromFiles(yamlFiles(["s0"], [{ story: "s0", reads: [], produces: names.map((name) => ({ name })) }]));
+    const idOf = new Map(project.nodes.filter((node) => node.type === "event").map((node) => [node.label, node.id]));
+    const collapsedStoryIds = new Set([project.stories[0].id!]);
+    for (const statuses of sequences(STATUSES, size)) {
+      const diffNodeStatus = Object.fromEntries(names.map((name, index) => [idOf.get(name)!, statuses[index]]));
+      for (const diffFilter of ["all", "added", "removed", "changed"] as const) {
+        for (const selected of [undefined, ...names]) {
+          const { nodes } = toFlow(project, selected && idOf.get(selected), { laneView: "expanded", collapsedStoryIds, diffNodeStatus, diffFilter });
+          const marked = { added: 0, removed: 0, changed: 0 };
+          let wrongMarks = 0;
+          for (const { hidden, data: { chip, diffStatus } } of nodes) {
+            if (hidden || !chip) continue;
+            if (chip.kind === "event" && diffStatus && diffStatus !== "unchanged") marked[diffStatus]++;
+            if (chip.kind !== "more") continue;
+            for (const { status, count } of chip.changes) marked[status] += count;
+            if ((diffStatus === "unchanged") !== (chip.changes.length === 0)) wrongMarks++;
+          }
+          const inView = (status: "added" | "removed" | "changed") => diffFilter === "all" || diffFilter === status ? statuses.filter((item) => item === status).length : 0;
+          expect({ ...marked, wrongMarks }, JSON.stringify({ statuses, diffFilter, selected })).toEqual({ added: inView("added"), removed: inView("removed"), changed: inView("changed"), wrongMarks: 0 });
+        }
+      }
+    }
+  }
+}, 60_000);
