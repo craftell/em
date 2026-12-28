@@ -190,8 +190,8 @@ test("Canvas validation controls", async (t) => {
     });
   }
 
-  // Intent: a reload failure leaves Validation less height, which puts the findings where the round "!" button is. It must not cover them.
-  await t.test("390x844 Canvas keeps the findings on top of the validation button while a reload failure shows", async (sub) => {
+  // Intent: a reload failure leaves Validation less height on a narrow window. The round "!" button must not cover the findings.
+  await t.test("390x844 Canvas keeps the findings clear of the validation button while a reload failure shows", async (sub) => {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, colorScheme: "light" });
     sub.after(() => restore(page));
     await page.goto(url);
@@ -203,12 +203,12 @@ test("Canvas validation controls", async (t) => {
     const findings = page.locator("#validation-panel .finding");
     await findings.first().waitFor({ timeout: 5000 });
 
-    const { x, y, width, height } = await open.boundingBox();
-    const onTop = await findings.evaluateAll((all, point) => {
-      const top = document.elementFromPoint(point.x, point.y);
-      return all.some((finding) => finding.contains(top));
-    }, { x: x + width / 2, y: y + height / 2 });
-    assert.ok(onTop, "the validation button covers a finding");
+    const button = await open.boundingBox();
+    const bounds = await findings.evaluateAll((all) => all.map((finding) => {
+      const { x, y, width, height } = finding.getBoundingClientRect();
+      return { x, y, width, height };
+    }));
+    assert.deepEqual(bounds.filter((finding) => overlap(finding, button) > 0), [], "the validation button covers a finding");
   });
 
   const openEditedDiff = async (page) => {

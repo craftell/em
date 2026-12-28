@@ -473,6 +473,12 @@
       "prompt": "Right after emviz sync, Import folder says many graph.json nodes do not resolve, but npx emviz . shows none. Should I edit graph.json?",
       "expected_output": "Explains that emviz 0.27.5 and earlier matched graph.json differently in Import folder, so these V1 warnings are false for Examples and Feature Stories, and that 0.27.6 or later agrees with the CLI. Does not edit graph.json or the model, and does not upgrade without permission.",
       "files": []
+    },
+    {
+      "id": 79,
+      "prompt": "I made my browser window narrow and the round ! button is gone from the lower left of emviz. How do I open Validation now?",
+      "expected_output": "Says that in emviz 0.27.7 and later, on a window up to 850 pixels wide, the ! button and its count are in the toolbar after the ... menu, and on a wider window at the lower left. Does not suggest the button was removed or ask to edit the model.",
+      "files": []
     }
   ]
 }

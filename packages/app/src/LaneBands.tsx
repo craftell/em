@@ -3,12 +3,11 @@ import { ViewportPortal, useNodes, useStore, useViewport } from "@xyflow/react";
 import type { LaneBand } from "./rows";
 import type { DrawnExternalMarker } from "./layout";
 import { placeLaneLabel, type Rect } from "./laneLabel";
+import { useNarrowWindow } from "./narrowWindow";
 
 /** Screen pixels kept free left of the bands when the camera is fitted, so names do not cover cards. */
 export const LANE_LABEL_GUTTER = 168;
 
-/** The width at which styles.css switches to its narrow layout. */
-const NARROW_WINDOW = "(max-width: 850px)";
 /** Flow units between the points an edge is sampled at; small enough that a box per step hugs the curve. */
 const LINE_STEP = 16;
 const NO_LINES: Rect[] = [];
@@ -35,7 +34,7 @@ export function LaneBands({ bands, markers, compact }: { bands: readonly LaneBan
   const [measurements, setMeasurements] = useState<Measurements>({ widths: {}, overlays: [], lines: [] });
   const drawn = useRef<{ paths: string; boxes: Rect[] }>({ paths: "", boxes: NO_LINES });
   // Only a movable name needs the drawn lines, and sampling every edge is not free.
-  const movable = compact && window.matchMedia(NARROW_WINDOW).matches;
+  const movable = useNarrowWindow() && compact;
   useLayoutEffect(() => {
     const layer = layerRef.current;
     const workspace = layer?.closest(".workspace");
