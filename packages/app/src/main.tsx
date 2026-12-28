@@ -237,12 +237,13 @@ function GroupNode({ id, data }: NodeProps) {
   const state = node.type === "slice" && statusView.definitions ? sliceState(statusView.definitions, node.status) : undefined;
   const statusChange = node.type === "slice" ? statusView.changes.get(node.sourcePath ?? "") : undefined;
   const storyTally = node.type === "story" ? statusView.storyTallies.get(nodeData.storyId ?? "") : undefined;
+  const title = nodeData.previousTitle ? <span><span className="previous-title">{nodeData.previousTitle}</span> → {node.label}</span> : node.label;
   const header = <>
     <div className="group-title">
-      {node.type === "story" && nodeData.storyId ? <button type="button" className="story-toggle nodrag nopan" aria-label={`${nodeData.collapsed ? "Expand" : "Collapse"} ${node.label}`} aria-expanded={!nodeData.collapsed} onClick={(event) => { event.stopPropagation(); toggleStory(nodeData.storyId!); }}>
-        <span aria-hidden="true">{nodeData.collapsed ? "▸" : "▾"}</span> {node.label}
+      {node.type === "story" && nodeData.storyId ? <button type="button" className="story-toggle nodrag nopan" aria-label={`${nodeData.collapsed ? "Expand" : "Collapse"} ${nodeData.previousTitle ? `${nodeData.previousTitle} → ` : ""}${node.label}`} aria-expanded={!nodeData.collapsed} onClick={(event) => { event.stopPropagation(); toggleStory(nodeData.storyId!); }}>
+        <span aria-hidden="true">{nodeData.collapsed ? "▸" : "▾"}</span> {title}
         <span className="story-slice-count">{nodeData.sliceCount ?? 0} slices</span>
-      </button> : nodeData.previousTitle ? <><span className="slice-previous-title">{nodeData.previousTitle}</span> → {node.label}</> : node.label}
+      </button> : title}
       {node.type === "slice" && nodeData.actorRelated ? <span className="actor-related-badge">Related</span> : null}
       {state ? <SliceStatusTag definitions={statusView.definitions!} status={node.status} /> : null}
       {statusChange ? <span className="slice-status-change">{statusChange.before} → {statusChange.after}</span> : null}
