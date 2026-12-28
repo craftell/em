@@ -89,10 +89,10 @@ queries:
           await page.getByRole("button", { name: "Collapse all stories" }).click();
           await clickWhereShown(page, page.getByText("Stories", { exact: true }));
           const panel = page.locator(".story-navigation-menu");
-          const row = panel.getByRole("button", { name: `${story} · 1 slices`, exact: true });
+          const row = panel.getByRole("button", { name: `${story} · 1 slice`, exact: true });
           await row.waitFor();
           if (evidence) await page.screenshot({ path: join(evidence, `stories-${width}.png`) });
-          await assertReadable(panel, [[row, `${story} · 1 slices`]]);
+          await assertReadable(panel, [[row, `${story} · 1 slice`]]);
           await clickWhereShown(page, row);
           await panel.waitFor({ state: "hidden" });
           await page.getByText(slice, { exact: true }).first().waitFor();

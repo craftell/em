@@ -251,7 +251,8 @@ test("actor filtering closes gaps left by hidden stories and updates counts", as
     assert.equal(await node(page, "story-0").count(), 0);
     const remaining = await node(page, "story-1").boundingBox();
     assert.ok(Math.abs(first.y - remaining.y) < 1, "the remaining story fills the hidden story's space");
-    assert.equal(await page.locator(".model-summary").innerText(), "emviz\n1 stories\n1 slices\n2 events");
+    assert.equal(await page.locator(".model-summary").innerText(), "emviz\n1 stories\n1 slice\n2 events");
+    assert.equal(await node(page, "story-1").locator(".story-slice-count").innerText(), "1 slice");
     await page.getByRole("button", { name: "Clear actors" }).click();
     assert.equal(await page.locator(".model-summary").innerText(), "emviz\n2 stories\n2 slices\n2 events");
   } finally {

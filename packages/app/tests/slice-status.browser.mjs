@@ -115,7 +115,7 @@ const headers = (page) => page.locator(".group-slice .slice-header").evaluateAll
   ink: getComputedStyle(item).color
 })));
 const stories = async (page) => Object.fromEntries(await page.locator(".group-story").evaluateAll((items) => items.map((item) => [
-  item.querySelector(".story-toggle")?.textContent.replace(/^\W+|\d+ slices$/g, "").trim(),
+  item.querySelector(".story-toggle")?.textContent.replace(/^\W+|\d+ slices?$/g, "").trim(),
   item.querySelector(".story-completion")?.textContent ?? null
 ])));
 const nodes = (page) => page.locator(".react-flow__node").evaluateAll((items) => items.map((item) => {
@@ -265,6 +265,46 @@ test("a collapsed Story says how many of its Slices a diff gave another status, 
   });
   assert.deepEqual(errors, []);
   await page.close();
+});
+
+// Intent (reported gap, user's pick to fix it): a diff that only changed a status opened with the changed Story outside the window.
+test("a diff that only changed a status opens with the changed Story on screen, open and collapsed", { timeout: 120_000 }, async () => {
+  const dir = await model("status-only-opening", statuses);
+  await writeFile(join(dir, collect), (await readFile(join(dir, collect), "utf8")).replace("status: external", "status: done"));
+  const { page, errors } = await newPage();
+  await page.setViewportSize({ width: 1000, height: 700 });
+  const assertOnScreen = async (mark, state) => {
+    await settle(page);
+    await shot(page, `status-only-opening-${state}`);
+    const [canvas, box] = [await page.locator(".react-flow").boundingBox(), await mark.boundingBox()];
+    assert.ok(box.x >= canvas.x && box.x + box.width <= canvas.x + canvas.width && box.y >= canvas.y && box.y + box.height <= canvas.y + canvas.height,
+      `${state}: ${JSON.stringify(box)} is not inside ${JSON.stringify(canvas)}`);
+  };
+  await diffed(dir, page, async () => {
+    await assertOnScreen(page.locator(".group-slice .slice-status-change"), "open");
+    await page.getByRole("button", { name: "Collapse all stories", exact: true }).click();
+    await page.reload();
+    await page.locator(".react-flow__node").first().waitFor();
+    await assertOnScreen(page.locator(".group-story .story-changes"), "collapsed");
+  });
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+// Intent (user's constraint): a diff with added, removed or changed items opens where it did before status changes moved the camera.
+test("a status change does not move where a diff with a changed item opens", { timeout: 120_000 }, async () => {
+  const camera = async (name, edits) => {
+    const dir = await model(name, statuses);
+    for (const [path, from, to] of edits) await writeFile(join(dir, path), (await readFile(join(dir, path), "utf8")).replace(from, to));
+    const { page } = await newPage();
+    await page.setViewportSize({ width: 1000, height: 700 });
+    let transform;
+    await diffed(dir, page, async () => { transform = await page.locator(".react-flow__viewport").evaluate((element) => element.style.transform); });
+    await page.close();
+    return transform;
+  };
+  const changed = [collect, "paymentStatus: enum", "paymentStatus: string"];
+  assert.equal(await camera("changed-and-status", [changed, [start, "status: done", "status: doing"]]), await camera("changed-only", [changed]));
 });
 
 test("a session diff shows old statuses and announces a deleted Slice as removed only", { timeout: 120_000 }, async () => {
