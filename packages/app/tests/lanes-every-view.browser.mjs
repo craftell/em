@@ -287,6 +287,21 @@ test("collapsed Stories in a diff mark added, removed and changed Events", async
   assert.deepEqual(await marks(), ["WelcomeEmailFailed added"]);
 });
 
+// Intent (reported gap): a changed Event past the names of a collapsed Story was only counted, so the Story read as unchanged.
+// Subscription Checkout records six Events: three are named, and the count holds the added, the removed and the changed one.
+test("the count in a collapsed Story says what a diff changed inside it, and still opens the Story", async (t) => {
+  const page = await newPage(t);
+  await page.goto(await serve(["diff", base, target]));
+  await settled(page);
+  await page.getByRole("button", { name: "Collapse all stories", exact: true }).click();
+  await page.getByRole("button", { name: "Fit View", exact: true }).click();
+  await settled(page);
+  await shot(page, "emviz-diff-count");
+  await page.locator(".em-chip-more.diff-node-changed").getByRole("button", { name: "+3 more events 1 added 1 removed 1 changed", exact: true }).waitFor({ timeout: 5000 });
+  await page.getByText("1 removed", { exact: true }).click();
+  await page.getByRole("button", { name: "Collapse Subscription Checkout" }).waitFor({ timeout: 5000 });
+});
+
 test("a diff with no change opens at the start of the diagram", async (t) => {
   const page = await newPage(t);
   await page.goto(await serve(["serve", target]));

@@ -3,7 +3,7 @@ import { canvasMembership, stableStoryId, visibleDomainEdge, type EdgeVisibility
 import { actorVisibility, type ActorFilter } from "./actors";
 import { MarkerType, type Edge, type Node, Position } from "@xyflow/react";
 import { laneResolver, rowPolicy, type LaneView } from "./lanes";
-import { CHIP_HEIGHT, CHIP_WIDTH, chipCards, eventFlows, OVERVIEW_STORY_WIDTH, type Chip } from "./overview";
+import { CHIP_HEIGHT, CHIP_WIDTH, chipCards, countStatus, eventFlows, OVERVIEW_STORY_WIDTH, type Chip } from "./overview";
 import { GWT_HEIGHT, NODE_HEIGHT, SLICE_HEADER_HEIGHT, STORY_HEADER_HEIGHT, STORY_Y, type ExternalMarker, type LaneBand, type LayoutCell, type LayoutSlice, type LayoutStory } from "./rows";
 import type { EventModelProject, FieldFlow, GraphDiffStatus, ProjectNode, TimelineModel } from "./types";
 
@@ -435,7 +435,7 @@ export function toFlow(
     const chipped = layoutProject.nodes.filter((node) => baseVisibleIds.has(node.id) && (node.type === "event" || node.type === "screen") && summarized.has(storyOf(node)));
     const laneOf = laneResolver(project, "expanded", overview);
     const cellById = new Map(cells.flatMap((cell) => cell.ids.map((id) => [id, cell] as const)));
-    const chips = chipCards(chipped, storyOf, (node) => laneOf(node).id, selectedViewId).map(({ ids, chip }): LayoutCell => {
+    const chips = chipCards(chipped, storyOf, (node) => laneOf(node).id, selectedViewId, options.diffNodeStatus).map(({ ids, chip }): LayoutCell => {
       const [first] = ids;
       const cell = cellById.get(first)!;
       const story = storyLayouts.get(storyOf(cell.node))!;
@@ -527,7 +527,7 @@ export function toFlow(
         selected: node.id === selectedViewId || Boolean(scenarios?.some((scenario) => scenario.id === selectedViewId)),
         connected: connectedIds.has(node.id),
         actorRelated: actorView.relatedNodeIds.has(node.id),
-        diffStatus: options.diffNodeStatus?.[node.id],
+        diffStatus: chip?.kind === "more" ? countStatus(chip.changes) : options.diffNodeStatus?.[node.id],
         previousTitle: previous && previous.label !== node.label ? previous.label : undefined
       },
       hidden: !visible,

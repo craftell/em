@@ -1,5 +1,5 @@
 import { screenActors } from "./actors";
-import type { ActorDefinition, ProjectEdge, ProjectNode } from "./types";
+import type { ActorDefinition, GraphDiffStatus, ProjectEdge, ProjectNode } from "./types";
 
 /**
  * The expanded-lane view of a collapsed Story: it keeps who uses it and which Events it records,
@@ -13,10 +13,14 @@ export const OVERVIEW_READABLE_ZOOM = 0.5;
 /** Names one Story shows in one lane. A fuller cell ends in a count, so it is never taller than this. */
 export const MAX_CHIPS = 4;
 
+const CHANGE_KINDS = ["added", "removed", "changed"] as const satisfies readonly GraphDiffStatus[];
+/** A kind of change that none of the counted Events has is left out, so an empty list means nothing changed. */
+export type CountedChange = { readonly status: (typeof CHANGE_KINDS)[number]; readonly count: number };
+
 export type Chip =
   | { readonly kind: "event" }
   | { readonly kind: "actors"; readonly actors: readonly ActorDefinition[] }
-  | { readonly kind: "more"; readonly count: number; readonly storyId: string };
+  | { readonly kind: "more"; readonly count: number; readonly storyId: string; readonly changes: readonly CountedChange[] };
 
 /** One drawn chip. Like a GWT summary card, its first node draws it and the other nodes stay hidden. */
 export type ChipCard = { readonly ids: readonly [string, ...string[]]; readonly chip: Chip };
@@ -25,7 +29,8 @@ export function chipCards(
   nodes: readonly ProjectNode[],
   storyOf: (node: ProjectNode) => string,
   laneOf: (node: ProjectNode) => string,
-  selectedId?: string
+  selectedId?: string,
+  diffNodeStatus: Readonly<Record<string, GraphDiffStatus>> = {}
 ): ChipCard[] {
   const users = new Map<string, [ProjectNode, ...ProjectNode[]]>();
   const events = new Map<string, [ProjectNode, ...ProjectNode[]]>();
@@ -48,9 +53,17 @@ export function chipCards(
     if (selected && !named.includes(selected)) named[named.length - 1] = selected;
     for (const node of named) cards.push({ ids: [node.id], chip: { kind: "event" } });
     const rest = group.filter((node) => !named.includes(node)).map((node) => node.id);
-    if (rest.length) cards.push({ ids: rest as [string, ...string[]], chip: { kind: "more", count: rest.length, storyId: storyOf(group[0]) } });
+    if (rest.length) {
+      const changes = CHANGE_KINDS.map((status) => ({ status, count: rest.filter((id) => diffNodeStatus[id] === status).length })).filter(({ count }) => count > 0);
+      cards.push({ ids: rest as [string, ...string[]], chip: { kind: "more", count: rest.length, storyId: storyOf(group[0]), changes } });
+    }
   }
   return cards;
+}
+
+/** One outline has one color, so a count with several kinds of change reads as changed. */
+export function countStatus(changes: readonly CountedChange[]): GraphDiffStatus {
+  return changes.length === 1 ? changes[0].status : changes.length ? "changed" : "unchanged";
 }
 
 const FLOW_STEPS = ["event-query", "query-screen", "screen-command", "command-event"] as const;
