@@ -1,10 +1,15 @@
-import { documentKind, type InMemoryEventModelFile } from "@emviz/parser/browser";
-import type { EventModelProject, ProjectNode, ValidationFinding } from "./types";
+import { selectorForNode } from "@emviz/graph/browser";
+import { documentKind, parseConfig, type InMemoryEventModelFile } from "@emviz/parser/browser";
+import type { EventModelProject, ValidationFinding } from "./types";
 
 export async function filesFromFileList(fileList: FileList): Promise<InMemoryEventModelFile[]> {
+  const chosen = Array.from(fileList);
+  // Only the config says how a Slice file ends, so it is read before the files are picked.
+  const config = chosen.find((file) => file.webkitRelativePath?.replace(/^[^/]+\//, "") === ".event-modeling/config.yaml");
+  const sliceExtension = config ? parseConfig(await config.text()).paths.sliceExtension : ".yaml";
   const files = await Promise.all(
-    Array.from(fileList)
-      .filter((file) => /\.(ya?ml|json)$/i.test(file.name))
+    chosen
+      .filter((file) => /\.(ya?ml|json)$/i.test(file.name) || file.name.endsWith(sliceExtension))
       .map(async (file) => ({
         // Folder selection includes the chosen directory's name, but model paths are relative to it.
         path: file.webkitRelativePath?.replace(/^[^/]+\//, "") || file.name,
@@ -28,14 +33,6 @@ export function graphSidecarFromFiles(files: InMemoryEventModelFile[], kind: Imp
   } catch {
     return undefined;
   }
-}
-
-function selectorForNode(node: ProjectNode): Record<string, string> {
-  if (node.type === "story") return { name: node.label };
-  if (node.type === "slice") return { slice: node.label };
-  if (node.type === "screen" || node.type === "processor") return { slice: node.sliceTitle ?? node.label };
-  if (node.type === "command" || node.type === "query") return { slice: node.sliceTitle ?? "", name: node.sourceName ?? node.label };
-  return { name: node.sourceName ?? node.label };
 }
 
 export function sidecarFindings(project: EventModelProject): ValidationFinding[] {
