@@ -44,6 +44,7 @@ export type ExternalMarker = {
 /** `headerHeight` runs from the Slice's top to its first row and is at least `SLICE_HEADER_HEIGHT`. */
 export type LayoutSlice = { readonly key: string; readonly path: string; readonly storyId?: string; readonly x: number; readonly width: number; readonly headerHeight: number };
 /**
+ * `x` and `width` span an open Story's Slices, and its container is wider by the same padding on each side. A collapsed Story's `width` is that of its container.
  * `summary` marks a collapsed Story that still shows its chips, so it stands as tall as its lanes.
  * `headerHeight` runs from the Story's top to its Slices or lanes and is at least `STORY_HEADER_HEIGHT`.
  */

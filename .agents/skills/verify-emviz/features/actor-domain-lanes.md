@@ -18,6 +18,10 @@ and Chromium 149, at 1440, 680, and 390 pixels. The selection, **Edges**, and
 unproduced-Event parts ran at 1440 pixels only. The Timeline part ran with three
 Events from outside the Timeline, not with five.
 
+On 2026-12-28, step 10 passed for the 0.27.12 change on Linux x64 with the real CLI
+and Chromium, in 29 views with 77 open Stories, at 1440 and 390 pixels. All 77 failed
+on 0.27.11.
+
 ## Sub-features
 
 CLI Current offers the layout without lanes, compact lanes, and expanded lanes. Expanded lanes separate single-actor, shared, and unassigned screens, and explicitly registered Event domains from unassigned Events. Shared screens remain one node. Compact and expanded preserve selection and camera; preferences are scoped by project and timeline. Diff, offline export, and manual import keep the layout without lanes.
@@ -40,6 +44,8 @@ Open an isolated Event Modeling project with the built CLI as described in the m
 8. Open a disposable project with three Slices and one Story that lists only the first. Give one of the other two a title of 30 characters or more. In 展開, 集約, and **Story overview**, confirm that each Slice outside the Story has its own lanes below it and that no card covers a Slice title. In レーンなし, with the Story open and collapsed, confirm that these Slices stand in one row below it. Repeat with one actor selected under **Actors**. In 0.25.0 the title was partly covered in the lanes, and all three Slices shared one spot in レーンなし.
 
 9. Open a disposable project with two Stories and six Slices that no Story lists. Give these Slices seven Events in one domain, one of them with a name of 30 characters or more. Choose **Stories** → **Story overview**. Confirm that each of the seven Events has a card with its whole name inside its own Slice, that no **+N more events** chip stands outside a Story, that no cards overlap, and that every lane tall enough for a name has one beside it. Select one of these Events and confirm its blue lines and Details. Set **Edges** to **All** and confirm that the reads into the Queries of these Slices are drawn. Add five Events that no command produces and confirm that each has a card left of the Stories, in its domain row. In a Timeline with every Story collapsed, confirm that the Events from outside it have cards too. In 0.25.2 only three of the seven names could be read.
+
+10. Open a disposable project with one Story of one Slice and one Story of three. In レーンなし, 集約, and 展開, in a Timeline, in `emviz diff`, and in a saved HTML, confirm that every Slice of an open Story stays inside it, with the same space on the left and right. In 0.27.11 the last Slice ran past the right edge.
 
 For the filtered collapsed-story regression, include the feature file from
 `docs/examples/customer-onboarding.feature.yaml` in the disposable model. In

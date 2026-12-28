@@ -289,6 +289,8 @@ As of 0.26.4, rows start below the drawn height of each Slice header: the title 
 
 As of 0.27.8, Slices also start below the drawn height of their Story's header, because the Story name, the completion count, and the description can wrap. Without lanes, each Story makes room for its own header. With lanes on, the tallest Story header in a row sets the height for that row. The app keeps the height of an open header apart from the height of the same header while its Story is collapsed, so **Back** from Story overview can place the open Stories before the browser draws them again. A header with each part on one line keeps the earlier height. As of 0.27.10, a Story name or a description without spaces wraps too.
 
+As of 0.27.12, an open Story leaves the same space right of its last Slice as left of its first one.
+
 Unrelated stories do not need strict left-to-right semantic alignment with each other.
 
 Inside each slice, use this visual order:

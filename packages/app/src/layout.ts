@@ -8,6 +8,7 @@ import { GWT_HEIGHT, NODE_HEIGHT, SLICE_HEADER_HEIGHT, STORY_HEADER_HEIGHT, STOR
 import type { EventModelProject, FieldFlow, GraphDiffStatus, ProjectNode, TimelineModel } from "./types";
 
 const STORY_X = 180;
+const STORY_PADDING_X = 20;
 const MIN_SLICE_WIDTH = 430;
 const SLICE_GAP_X = 130;
 const NODE_WIDTH = 178;
@@ -442,8 +443,7 @@ export function toFlow(
       const story = storyLayouts.get(storyOf(cell.node))!;
       chipByNode.set(first, chip);
       for (const id of ids) chipOwner.set(id, first);
-      // The Story container starts 20 left of its layout position.
-      const x = story.x - 20 + (story.width - CHIP_WIDTH) / 2;
+      const x = story.x - STORY_PADDING_X + (story.width - CHIP_WIDTH) / 2;
       return { ids, chip, node: cell.node, sliceKey: cell.sliceKey, origin: cell.origin, x, width: CHIP_WIDTH, height: CHIP_HEIGHT, hidden: false };
     });
     cells.splice(0, cells.length, ...cells.filter((cell) => !cell.ids.some((id) => chipOwner.has(id))), ...chips);
@@ -478,7 +478,7 @@ export function toFlow(
   for (const node of layoutProject.nodes) {
     if (node.type === "story") {
       const id = membership.stableStoryByNode.get(node.id) ?? "";
-      positions.set(node.id, { x: (storyLayouts.get(id)?.x ?? STORY_X) - 20, y: rows.stories.get(id)?.y ?? STORY_Y });
+      positions.set(node.id, { x: (storyLayouts.get(id)?.x ?? STORY_X) - STORY_PADDING_X, y: rows.stories.get(id)?.y ?? STORY_Y });
     }
     if (node.type === "slice") {
       const key = sliceKey(node);
@@ -490,7 +490,8 @@ export function toFlow(
     const position = positions.get(node.id) ?? { x: 0, y: 0 };
     const isContainer = node.type === "story" || node.type === "slice";
     const storyId = membership.stableStoryByNode.get(node.id);
-    const width = node.type === "story" ? storyLayouts.get(storyId ?? "")?.width ?? MIN_SLICE_WIDTH : sliceMetrics.get(sliceKey(node))?.width ?? MIN_SLICE_WIDTH;
+    const story = storyLayouts.get(storyId ?? "");
+    const width = node.type === "story" ? (story?.width ?? MIN_SLICE_WIDTH) + (story?.collapsed ? 0 : STORY_PADDING_X * 2) : sliceMetrics.get(sliceKey(node))?.width ?? MIN_SLICE_WIDTH;
     const height = node.type === "story" ? rows.stories.get(storyId ?? "")?.height ?? MIN_SLICE_HEIGHT : rows.slices.get(sliceKey(node))?.height ?? MIN_SLICE_HEIGHT;
     const chip = chipByNode.get(node.id);
     const nodeWidth = isContainer ? width : chip ? CHIP_WIDTH : node.type === "gwt" ? GWT_WIDTH : NODE_WIDTH;
@@ -522,7 +523,7 @@ export function toFlow(
         storyId,
         collapsed: node.type === "story" ? collapsed : undefined,
         sliceCount: node.type === "story" ? sliceCounts.get(storyId ?? "") ?? 0 : undefined,
-        summary: node.type === "story" && storyLayouts.get(storyId ?? "")?.summary || undefined,
+        summary: node.type === "story" && story?.summary || undefined,
         chip,
         scenarios,
         scenarioStatus: options.diffNodeStatus,
