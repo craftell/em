@@ -470,8 +470,14 @@
     },
     {
       "id": 78,
+      "prompt": "Right after emviz sync, Import folder says many graph.json nodes do not resolve, but npx emviz . shows none. Should I edit graph.json?",
+      "expected_output": "Explains that emviz 0.27.5 and earlier matched graph.json differently in Import folder, so these V1 warnings are false for Examples and Feature Stories, and that 0.27.6 or later agrees with the CLI. Does not edit graph.json or the model, and does not upgrade without permission.",
+      "files": []
+    },
+    {
+      "id": 79,
       "prompt": "We added status to our slices. In emviz 0.27.1, when I open the story Export the approved invoices for the accountant, the bottom half of its description is hidden behind the blue slice header. Should I shorten the story name or the description?",
-      "expected_output": "Says the model is correct and advises against shortening the name or the description. Explains that in emviz 0.27.5 and earlier the first Slice can cover the lines of a Story header that wrap, and that the completion count can take a line of its own when the Story name is long. Says that 0.27.6 or later moves the Slices below the whole header. Offers to read the description in the Story YAML in the current version. Asks before upgrading and does not edit YAML.",
+      "expected_output": "Says the model is correct and advises against shortening the name or the description. Explains that in emviz 0.27.6 and earlier the first Slice can cover the lines of a Story header that wrap, and that the completion count can take a line of its own when the Story name is long. Says that 0.27.7 or later moves the Slices below the whole header. Offers to read the description in the Story YAML in the current version. Asks before upgrading and does not edit YAML.",
       "files": []
     }
   ]

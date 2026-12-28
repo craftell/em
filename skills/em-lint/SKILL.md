@@ -31,7 +31,9 @@ Read these references as needed:
    - `stories/*.yaml`
    - `**/*.feature.yaml` under the configured features directory
    - story-referenced slices
-   - all `**/*<slice_extension>` files outside ignored directories
+   - all `**/*<slice_extension>` files under the configured features directory,
+     outside hidden folders; when that directory is the project folder, also
+     outside its `node_modules`, `dist`, and `build`
 6. Build the graph:
 
 ```text
