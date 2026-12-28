@@ -4,7 +4,7 @@ import { actorVisibility, type ActorFilter } from "./actors";
 import { MarkerType, type Edge, type Node, Position } from "@xyflow/react";
 import { laneResolver, rowPolicy, type LaneView } from "./lanes";
 import { CHIP_HEIGHT, CHIP_WIDTH, chipCards, eventFlows, OVERVIEW_STORY_WIDTH, type Chip } from "./overview";
-import { GWT_HEIGHT, NODE_HEIGHT, SLICE_HEADER_HEIGHT, STORY_Y, type ExternalMarker, type LaneBand, type LayoutCell, type LayoutSlice, type LayoutStory } from "./rows";
+import { GWT_HEIGHT, NODE_HEIGHT, SLICE_HEADER_HEIGHT, STORY_HEADER_HEIGHT, STORY_Y, type ExternalMarker, type LaneBand, type LayoutCell, type LayoutSlice, type LayoutStory } from "./rows";
 import type { EventModelProject, FieldFlow, GraphDiffStatus, ProjectNode, TimelineModel } from "./types";
 
 const STORY_X = 180;
@@ -130,7 +130,7 @@ function storyStages(project: EventModelProject, timeline: TimelineModel | undef
   return laneView !== "off" ? (story) => order.get(story)! : () => 0;
 }
 
-function placeStories(project: EventModelProject, sliceMetrics: Map<string, SliceMetrics>, ownerBySlice: ReadonlyMap<string, string>, stageOf: (story: EventModelProject["stories"][number]) => number, collapsedStoryIds: ReadonlySet<string>, summarized: ReadonlySet<string>): Map<string, LayoutStory> {
+function placeStories(project: EventModelProject, sliceMetrics: Map<string, SliceMetrics>, ownerBySlice: ReadonlyMap<string, string>, stageOf: (story: EventModelProject["stories"][number]) => number, collapsedStoryIds: ReadonlySet<string>, summarized: ReadonlySet<string>, drawnHeader: (storyId: string) => number | undefined): Map<string, LayoutStory> {
   const layouts = new Map<string, LayoutStory>();
   let nextX = STORY_X;
   const groups = new Map<number, typeof project.stories>();
@@ -148,7 +148,7 @@ function placeStories(project: EventModelProject, sliceMetrics: Map<string, Slic
       const widths = project.slices.filter((slice) => ownerBySlice.get(viewSliceKey(slice)) === id).map((slice) => sliceMetrics.get(viewSliceKey(slice))!.width);
       const summary = summarized.has(id);
       const width = summary ? OVERVIEW_STORY_WIDTH : collapsed ? MIN_SLICE_WIDTH : Math.max(widths.reduce((sum, value) => sum + value, 0) + Math.max(widths.length - 1, 0) * SLICE_GAP_X, MIN_SLICE_WIDTH);
-      layouts.set(id, { id, x: nextX, width, collapsed, summary });
+      layouts.set(id, { id, x: nextX, width, headerHeight: Math.max(STORY_HEADER_HEIGHT, drawnHeader(id) ?? 0), collapsed, summary });
       maxWidth = Math.max(maxWidth, width);
     }
     nextX += maxWidth + SLICE_GAP_X;
@@ -157,6 +157,9 @@ function placeStories(project: EventModelProject, sliceMetrics: Map<string, Slic
 }
 
 export type DrawnExternalMarker = ExternalMarker & { readonly y: number; readonly processorX: number; readonly processorY: number };
+
+/** A Story's header changes height when it collapses. Keeping both heights lets Back lay out the open Stories before they are drawn again. */
+export const headerKey = (nodeId: string, collapsed = false) => collapsed ? `${nodeId}:collapsed` : nodeId;
 
 export type VisibilityScope = "story" | "neighborhood" | "all";
 export type EdgeDetail = "essential" | "normal" | "verbose";
@@ -262,8 +265,8 @@ export function toFlow(
     actorFilter?: ActorFilter;
     previousNodes?: Record<string, ProjectNode>;
     screenHeights?: ReadonlyMap<string, number>;
-    /** Drawn header heights by Slice node ID. */
-    sliceHeaderHeights?: ReadonlyMap<string, number>;
+    /** Drawn header heights by the `headerKey` of a Story or Slice node. */
+    headerHeights?: ReadonlyMap<string, number>;
     extraScreenHeight?: (node: ProjectNode) => number;
     laneView?: LaneView;
     selectedOccurrenceId?: string;
@@ -337,7 +340,8 @@ export function toFlow(
   const laneView = options.laneView ?? "off";
   const summarized = laneView === "expanded" ? collapsedStoryIds : new Set<string>();
   const overview = summarized.size > 0 && layoutProject.stories.every((story) => summarized.has(stableStoryId(story)));
-  const storyLayouts = placeStories(layoutProject, sliceMetrics, membership.stableStoryBySlice, storyStages(layoutProject, timeline, laneView), collapsedStoryIds, summarized);
+  const storyLayouts = placeStories(layoutProject, sliceMetrics, membership.stableStoryBySlice, storyStages(layoutProject, timeline, laneView), collapsedStoryIds, summarized,
+    (id) => options.headerHeights?.get(headerKey(storyNodeIds.get(id) ?? "", collapsedStoryIds.has(id))));
   const positions = new Map<string, { x: number; y: number }>();
   const rects = new Map<string, Rect>();
   const connectedIds = new Set<string>();
@@ -376,7 +380,7 @@ export function toFlow(
   const slices: LayoutSlice[] = layoutProject.slices.map((slice) => {
     const key = viewSliceKey(slice);
     const storyId = membership.stableStoryBySlice.get(key);
-    const drawnHeader = storyId && collapsedStoryIds.has(storyId) ? 0 : options.sliceHeaderHeights?.get(sliceNodeIds.get(key) ?? "") ?? 0;
+    const drawnHeader = storyId && collapsedStoryIds.has(storyId) ? 0 : options.headerHeights?.get(sliceNodeIds.get(key) ?? "") ?? 0;
     return { key, path: slice.path, storyId, x: sliceX.get(key) ?? STORY_X, width: sliceMetrics.get(key)!.width, headerHeight: Math.max(SLICE_HEADER_HEIGHT, drawnHeader) };
   });
   const sliceByKey = new Map(slices.map((slice) => [slice.key, slice]));

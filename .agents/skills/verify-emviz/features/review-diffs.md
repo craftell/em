@@ -54,7 +54,7 @@ Preconditions:
 
 ## Run record
 
-The **Renamed Story** step passed for emviz 0.27.8 with the built CLI and Chromium on
+The **Renamed Story** step passed for emviz 0.27.9 with the built CLI and Chromium on
 Linux x64 at 1440 by 900 pixels, against disposable copies of the repository model. The
 Story with an ID was checked in `emviz diff` only. The other steps were not rerun by hand.
 
