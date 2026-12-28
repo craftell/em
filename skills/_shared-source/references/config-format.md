@@ -117,6 +117,11 @@ A feature file contains local story definitions and timelines. Slice references
 inside it stay project-root-relative. There is no separate timelines directory.
 Changing `features_dir` changes feature-file discovery as well as slice discovery.
 
+`features_dir` and `stories_dir` are folder names, not patterns: `app/(shop)` is
+read as written. Hidden folders under `features_dir` are skipped. When
+`features_dir` is the project folder, its `node_modules`, `dist`, and `build`
+folders are skipped too; a configured folder inside `build` or `dist` is read.
+
 `<story-slug>` and `<slice-slug>` are kebab-case ASCII derived from the human
 slice/story names. Use English ASCII slugs even when the configured language is
 non-Latin — directory names show up in tooling that may not handle Unicode

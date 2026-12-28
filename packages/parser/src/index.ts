@@ -26,6 +26,10 @@ function readIfPresent(projectRoot: string, filePath: string): string | undefine
   return fs.existsSync(absolutePath) ? fs.readFileSync(absolutePath, "utf8") : undefined;
 }
 
+function isFile(projectRoot: string, filePath: string): boolean {
+  return fs.statSync(resolveProjectPath(projectRoot, filePath), { throwIfNoEntry: false })?.isFile() ?? false;
+}
+
 function listedDirectories(root: string, names: ReadonlySet<string>): Partial<fg.FileSystemAdapter> {
   type Entry = fg.Entry["dirent"];
   const directories = new Map<string, Map<string, Entry>>();
@@ -55,26 +59,27 @@ function listedDirectories(root: string, names: ReadonlySet<string>): Partial<fg
   return { readdirSync, lstatSync: unlisted, statSync: unlisted };
 }
 
+/** A folder name is not a pattern. Build output is skipped only when the search starts at the project folder. */
+function filesIn(root: string, directory: string, pattern: string, options: fg.Options = {}): string[] {
+  const folder = rel(root, resolveProjectPath(root, directory));
+  return fg.sync(path.posix.join(folder && fg.escapePath(folder), pattern), {
+    cwd: root, onlyFiles: true, ignore: folder ? [] : ["node_modules/**", "dist/**", "build/**"], ...options
+  });
+}
+
 export function discoverSlicePaths(
   root: string,
   paths: Pick<ModelConfig["paths"], "featuresDir" | "sliceExtension">,
   names?: ReadonlySet<string>
 ): string[] {
-  return fg.sync(path.posix.join(paths.featuresDir, `**/*${paths.sliceExtension}`), {
-    cwd: root,
-    onlyFiles: true,
-    ignore: ["node_modules/**", ".git/**", "dist/**", "build/**"],
-    ...(names ? { fs: listedDirectories(root, names) } : {})
-  });
+  return filesIn(root, paths.featuresDir, `**/*${fg.escapePath(paths.sliceExtension)}`, names ? { fs: listedDirectories(root, names) } : {});
 }
 
 function readStoryFiles(root: string, paths: Pick<ModelConfig["paths"], "featuresDir" | "storiesDir">) {
-  const read = (pattern: string, ignore: string[]) => fg
-    .sync(pattern, { cwd: root, onlyFiles: true, ignore })
-    .map((filePath) => ({ path: filePath, content: fs.readFileSync(resolveProjectPath(root, filePath), "utf8") }));
+  const read = (files: string[]) => files.map((filePath) => ({ path: filePath, content: fs.readFileSync(resolveProjectPath(root, filePath), "utf8") }));
   return {
-    features: read(path.posix.join(paths.featuresDir, "**/*.feature.yaml"), ["node_modules/**", ".git/**", "dist/**", "build/**"]),
-    stories: read(path.posix.join(paths.storiesDir, "*.yaml"), ["node_modules/**", ".git/**", "dist/**"])
+    features: read(filesIn(root, paths.featuresDir, "**/*.feature.yaml")),
+    stories: read(filesIn(root, paths.storiesDir, "*.yaml"))
   };
 }
 
@@ -91,7 +96,8 @@ export function loadEventModelProject(startDir: string): EventModelProject {
     events: { path: rel(root, eventsPath), content: fs.readFileSync(eventsPath, "utf8") },
     actors: readIfPresent(root, config.paths.actorsFile),
     ...readStoryFiles(root, config.paths),
-    read: (filePath) => readIfPresent(root, filePath),
+    // A Story can name a folder or a path below a file. Neither is a Slice, and S2 reports it.
+    read: (filePath) => isFile(root, filePath) ? readIfPresent(root, filePath) : undefined,
     slicePaths: discoverSlicePaths(root, config.paths)
   }, { root });
 }

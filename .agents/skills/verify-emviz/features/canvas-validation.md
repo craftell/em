@@ -91,7 +91,7 @@ with Validation open, and after a failed reload. Validation may cover the button
 and guide, the **Diff** list up to 991 pixels, and **Details** in **Current** up
 to 650 pixels.
 
-On 2026-12-28, for emviz 0.27.6 with the built CLI and Chromium on Linux, the
+On 2026-12-28, for emviz 0.27.7 with the built CLI and Chromium on Linux, the
 check passed. **Turn diff**, `emviz diff`, manual import, a model with a
 Timeline, other browser engines, and physical devices are not in it.
 

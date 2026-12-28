@@ -202,7 +202,8 @@ export function readSnapshot(target: string, policy: SnapshotPolicy = {}): Snaps
   const preliminary = parseFiles(root, projectModelFiles(files, policy)?.modelFiles ?? files, config);
   for (const source of preliminary.stories.flatMap((story) => story.slices)) {
     const key = sourceKey(root, source);
-    if (sourceExists(root, key)) read(key);
+    // Not sourceExists: its lstat throws for a path below a file, and a folder cannot be read.
+    if (fs.statSync(path.resolve(root, key), { throwIfNoEntry: false })?.isFile()) read(key);
   }
   if (sourceExists(root, ".event-modeling/graph.json")) read(".event-modeling/graph.json");
   const projected = projectModelFiles(files, policy);

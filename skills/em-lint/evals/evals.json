@@ -83,6 +83,12 @@
       "prompt": "Lint a model whose config has slice_statuses with an entry without counts_as and another with color: green.",
       "expected_output": "Reports ST2 errors against .event-modeling/config.yaml naming each entry, without editing files.",
       "files": []
+    },
+    {
+      "id": 15,
+      "prompt": "Lint a model whose features_dir is the project folder. It has copies of a slice file under dist/ and build/, and one story lists a folder instead of a slice file.",
+      "expected_output": "Reads only the authored slice files, skipping the copies in dist and build, and reports S2 naming the story and the folder entry. Does not edit the model.",
+      "files": []
     }
   ]
 }
