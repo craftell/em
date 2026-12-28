@@ -9,6 +9,7 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
+import { shownText } from "./pointer.mjs";
 
 const repo = resolve(import.meta.dirname, "../../..");
 // The default widths sit on both sides of every width panels.css changes at. EMVIZ_EVERY_WIDTH runs all 961 instead,
@@ -164,6 +165,27 @@ test("Viewer parts do not overlap", async (t) => {
     await page.getByRole("button", { name: "Node details", exact: true }).click();
     await sweep(page, "Current, Details folded", ["inspector"]);
   });
+
+  // Intent (user's request): at 320 and 360 px wide and 600 px high, a reader who scrolls Details and Source in Current to the
+  // end can read the last line, which the pinned Details and Agent tabs covered.
+  for (const width of [320, 360]) {
+    await t.test(`${width}x600 Current shows the last line of Source at the end of Details`, async (sub) => {
+      const page = await open(sub, url);
+      await selectCommand(page);
+      await page.setViewportSize({ width, height: 600 });
+      const details = page.getByRole("complementary", { name: "Node details" });
+      const source = details.locator("pre").last();
+      const box = await details.boundingBox();
+      // Source is under this point once Details is at its end, so the second turn of the wheel scrolls Source.
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height - 34);
+      for (const scrolled of [details, source]) {
+        await page.mouse.wheel(0, 20000);
+        await page.waitForFunction((element) => element.scrollTop > 0 && element.scrollTop + element.clientHeight >= element.scrollHeight - 1,
+          await scrolled.elementHandle(), { timeout: 5000 });
+      }
+      assert.match(await shownText(source), /type: error\s*$/);
+    });
+  }
 
   await t.test("saved Current", async (sub) => {
     const source = await open(sub, url);
