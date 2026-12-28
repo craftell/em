@@ -15,6 +15,13 @@ const diffOf = (nodeStatus: GraphDiff["nodeStatus"], previousNodes: GraphDiff["p
   summary: { nodes: { added: 0, removed: 0, changed: 0 } as GraphDiff["summary"]["nodes"], edges: { added: 0, removed: 0, changed: 0 } as GraphDiff["summary"]["edges"] }
 });
 
+const changedNodes = (...versions: Parameters<typeof diffEventModelProjects>) => {
+  const { project, diff } = diffEventModelProjects(...versions);
+  return diffListEntries(diff, project.nodes).map(({ nodeId, label, status }) => ({
+    label, status, changes: nodeChangeSections(diff.previousNodes![nodeId], project.nodes.find((item) => item.id === nodeId)!)
+  }));
+};
+
 describe("diffListEntries", () => {
   const nodes = [
     node({ id: "cmd_charge", type: "command", label: "ChargePayment", sliceTitle: "Collect Payment", sourcePath: "slices/collect.slice.yaml" }),
@@ -92,18 +99,31 @@ describe("an Event whose domain alone differs", () => {
     { path: "event-model/events.yaml", content: `events:\n  PaymentCollectionRequested:\n${domain ? `    domain: ${domain}\n` : ""}    fields: "subscriptionId: uuid"\n  PaymentCollected:\n    domain: payment\n` },
     { path: "event-model/features/start.slice.yaml", content: "slice: Start Subscription\nscreen:\n  executes: [StartSubscription]\ncommands:\n  - name: StartSubscription\n    produces: [PaymentCollectionRequested]\n" }
   ]);
-  const review = (before?: string, after?: string) => {
-    const { project, diff } = diffEventModelProjects(model(before), model(after));
-    return diffListEntries(diff, project.nodes).map(({ nodeId, label, status }) => ({
-      label, status, changes: nodeChangeSections(diff.previousNodes![nodeId], project.nodes.find((item) => item.id === nodeId)!)
-    }));
-  };
 
   it.each([
     ["changed", "payment", "subscription", [{ sign: "-", text: "payment" }, { sign: "+", text: "subscription" }]],
     ["added", undefined, "subscription", [{ sign: "+", text: "subscription" }]],
     ["removed", "payment", undefined, [{ sign: "-", text: "payment" }]]
   ])("is the one changed node, with the %s domain under Changes", (_, before, after, lines) => {
-    expect(review(before, after)).toEqual([{ label: "PaymentCollectionRequested", status: "changed", changes: [{ title: "Domain", lines }] }]);
+    expect(changedNodes(model(before), model(after))).toEqual([{ label: "PaymentCollectionRequested", status: "changed", changes: [{ title: "Domain", lines }] }]);
+  });
+});
+
+// Intent: a reported bug. A diff draws the new external line of a Processor whose external_io alone differs, but it said "No node changes."
+describe("a Processor whose external inputs and outputs alone differ", () => {
+  const delivery = { direction: "in", system: "mail-provider", signal: "DeliveryStatusReceived" };
+  const send = { direction: "out", system: "mail-provider", signal: "SendWelcomeEmailRequest" };
+  const resend = { direction: "out", system: "backup-mail-provider", signal: "ResendWelcomeEmailRequest" };
+  const model = (external: object[]) => loadEventModelProjectFromFiles([
+    { path: "event-model/events.yaml", content: "events: {}\n" },
+    { path: "event-model/features/send.slice.yaml", content: `slice: Send Welcome Email\nscreen:\n  type: system\n  name: Welcome Email Processor\n  external_io: ${JSON.stringify(external)}\n  executes: [SendWelcomeEmail]\ncommands:\n  - name: SendWelcomeEmail\n` }
+  ]);
+
+  it.each([
+    ["changed", [delivery, send], [delivery, resend], [{ sign: "-", text: "Output to mail-provider: SendWelcomeEmailRequest" }, { sign: "+", text: "Output to backup-mail-provider: ResendWelcomeEmailRequest" }]],
+    ["added", [], [delivery], [{ sign: "+", text: "Input from mail-provider: DeliveryStatusReceived" }]],
+    ["removed", [delivery, send], [delivery], [{ sign: "-", text: "Output to mail-provider: SendWelcomeEmailRequest" }]]
+  ])("is the one changed node, with the %s entry under Changes", (_, before, after, lines) => {
+    expect(changedNodes(model(before), model(after))).toEqual([{ label: "Welcome Email Processor", status: "changed", changes: [{ title: "External input and output", lines }] }]);
   });
 });
