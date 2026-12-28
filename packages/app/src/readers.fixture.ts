@@ -40,7 +40,7 @@ function chosenFolder(root: string): FileList {
 
 /** The same calls, in the same order, as importFiles in the viewer. */
 async function imported(fileList: FileList, kind: ImportKind): Promise<Reading> {
-  const files = await filesFromFileList(fileList);
+  const files = await filesFromFileList(fileList, kind);
   const graphSidecar = graphSidecarFromFiles(files, kind);
   const load = kind === "files" ? loadEventModelProjectFromChosenFiles : loadEventModelProjectFromFiles;
   const project = load(files, { root: "browser-import" });

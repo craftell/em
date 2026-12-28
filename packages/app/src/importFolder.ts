@@ -2,22 +2,38 @@ import { selectorForNode } from "@emviz/graph/browser";
 import { documentKind, parseConfig, type InMemoryEventModelFile } from "@emviz/parser/browser";
 import type { EventModelProject, ValidationFinding } from "./types";
 
-export async function filesFromFileList(fileList: FileList): Promise<InMemoryEventModelFile[]> {
-  const chosen = Array.from(fileList);
-  // Only the config says how a Slice file ends, so it is read before the files are picked.
-  const config = chosen.find((file) => file.webkitRelativePath?.replace(/^[^/]+\//, "") === ".event-modeling/config.yaml");
-  const sliceExtension = config ? parseConfig(await config.text()).paths.sliceExtension : ".yaml";
-  const files = await Promise.all(
-    chosen
-      .filter((file) => /\.(ya?ml|json)$/i.test(file.name) || file.name.endsWith(sliceExtension))
-      .map(async (file) => ({
-        // Folder selection includes the chosen directory's name, but model paths are relative to it.
-        path: file.webkitRelativePath?.replace(/^[^/]+\//, "") || file.name,
-        content: await file.text()
-      }))
-  );
+async function read(file: File): Promise<InMemoryEventModelFile> {
+  // Folder selection includes the chosen directory's name, but model paths are relative to it.
+  return { path: file.webkitRelativePath?.replace(/^[^/]+\//, "") || file.name, content: await file.text() };
+}
 
-  return files;
+function isSlice(file: InMemoryEventModelFile): boolean {
+  try {
+    return documentKind(file) === "slice";
+  } catch {
+    // A README or a picture chosen along with the model is not YAML, and that is no mistake in the model.
+    return false;
+  }
+}
+
+/** Selecting everything in a downloads folder can include a video, which a browser cannot read as text. */
+const MAX_GUESSED_SLICE_BYTES = 1_000_000;
+
+/** The YAML and JSON files, and the Slice files, whose extension the project chooses. */
+export async function filesFromFileList(fileList: FileList, kind: ImportKind): Promise<InMemoryEventModelFile[]> {
+  const chosen = Array.from(fileList);
+  const isYamlOrJson = ({ name }: File) => /\.(ya?ml|json)$/i.test(name);
+  const files = await Promise.all(chosen.filter(isYamlOrJson).map(read));
+  const others = chosen.filter((file) => !isYamlOrJson(file));
+  const config = files.find((file) => kind === "files" ? documentKind(file) === "config" : file.path === ".event-modeling/config.yaml");
+  if (config) {
+    const { sliceExtension } = parseConfig(config.content).paths;
+    return [...files, ...await Promise.all(others.filter(({ name }) => name.endsWith(sliceExtension)).map(read))];
+  }
+  if (kind === "folder") return files;
+  // The config is in a hidden folder, so a person often chooses the files without it. Then the contents tell.
+  const guessed = await Promise.all(others.filter(({ size }) => size <= MAX_GUESSED_SLICE_BYTES).map(read));
+  return [...files, ...guessed.filter(isSlice)];
 }
 
 export type ImportKind = "folder" | "files";

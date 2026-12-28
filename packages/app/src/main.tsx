@@ -629,7 +629,6 @@ function ImportPanel({
             <input
               type="file"
               multiple
-              accept=".yaml,.yml,.json"
               onChange={(event) => event.currentTarget.files && onImport(event.currentTarget.files, "files")}
             />
           </label>
@@ -1761,7 +1760,7 @@ function FlowWorkspace() {
     const controller = new AbortController();
     importController.current = controller;
     const { signal } = controller;
-    void filesFromFileList(fileList).then(async (files) => {
+    void filesFromFileList(fileList, kind).then(async (files) => {
       if (signal.aborted) return;
       const sidecar = graphSidecarFromFiles(files, kind);
       const load = kind === "files" ? loadEventModelProjectFromChosenFiles : loadEventModelProjectFromFiles;
