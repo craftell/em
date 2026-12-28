@@ -66,7 +66,7 @@ export function buildGraph(project: Model): Pick<EventModelProject, "nodes" | "e
     const currentSliceId = id(sliceId(slice.path), [slice.path]);
     const currentScreenId = id(screenId(slice.path), [slice.path]);
     const shared = { storyName: slice.storyName, storyId: slice.storyId, sliceTitle: slice.title, sourcePath: slice.path, raw: slice.raw };
-    nodes.push({ ...shared, id: currentSliceId, type: "slice", label: slice.title });
+    nodes.push({ ...shared, id: currentSliceId, type: "slice", label: slice.title, ...(slice.status === undefined ? {} : { status: slice.status }) });
     for (const story of storyIdsBySlicePath.get(slice.path) ?? []) {
       connect("story-slice", story, currentSliceId);
     }

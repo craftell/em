@@ -1,9 +1,11 @@
 // The viewer runs this module in the browser too, so it cannot use node:path.
 import { parseYamlSource } from "./yamlSource.js";
+import { readableStatusConfig } from "./sliceStatus.js";
 import type { ModelConfig } from "./types.js";
 
 type RawConfig = {
   language?: string;
+  slice_statuses?: unknown;
   paths?: {
     event_model_dir?: string;
     features_dir?: string;
@@ -13,6 +15,11 @@ type RawConfig = {
     stories_dir?: string;
   };
 };
+
+/** A plain object lists number-like keys such as "2" first, so the written order is read into a Map. */
+function writtenStatuses(content: string): unknown {
+  return (parseYamlSource(".event-modeling/config.yaml", content, { mapAsMap: true }) as Map<unknown, unknown>).get("slice_statuses");
+}
 
 /** Keeps a leading slash, so that an absolute path never matches a file of an imported folder. */
 export function normalizePath(filePath: string): string {
@@ -32,6 +39,7 @@ export function parseConfig(content: string): ModelConfig & { paths: { actorsFil
 
   return {
     language: raw?.language,
+    ...(raw?.slice_statuses === undefined ? {} : { sliceStatuses: readableStatusConfig(writtenStatuses(content)) }),
     paths: {
       eventModelDir,
       featuresDir: raw?.paths?.features_dir ?? "src/features",

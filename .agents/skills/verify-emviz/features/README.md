@@ -96,3 +96,8 @@ A pass through one entry point does not verify all entry points. Report missing 
 - [Scenario consultation](scenario-consultation.md) covers a pinned scene and
   example, read-only comparisons, draft recovery, and freshness warnings with
   a real CLI and a deterministic Agent-protocol client.
+
+- [Read Slice status](slice-status.md) covers status colors, completion counts,
+  the status filter, Timelines, collapsed Stories, diff text, saved HTML, models
+  without statuses, and unknown statuses. Run it with
+  `pnpm --filter @emviz/app test:browser:slice-status`.

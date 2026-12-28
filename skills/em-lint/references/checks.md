@@ -14,6 +14,7 @@ Severity legend: **E** = error, **W** = warning, **I** = info.
 - [Feature documents](#feature-documents) - F1–F2
 - [Stories](#stories) — S1–S4
 - [Slice schema](#slice-schema) — L1–L12
+- [Slice status](#slice-status) — ST1–ST2
 - [Within-slice references](#within-slice-references) — W1–W2
 - [Cross-slice graph](#cross-slice-graph) — G1–G3, G4a, G4b, G5–G7
 - [Domain-event validity](#domain-event-validity) — D1–D5
@@ -238,6 +239,25 @@ Validate syntax without opening a file or making a network request. An
 unavailable image is distinct from an invalid declaration. The Linux or macOS CLI
 may privately bind an absolute path in its approved folder; that does not make
 an absolute path a portable declaration in the shared parser.
+
+## Slice status
+
+### ST1 — a written `status` is a configured one (E)
+
+Compare each Slice's `status` with the `slice_statuses` keys, or with
+`external`, `todo`, `doing`, and `done` when the config has none. Report the
+written value, the Slice path, and the keys to use:
+`Unknown status "dnoe". Use one of: external, todo, doing, done.` An omitted or
+empty `status` is not a finding, also when other Slices write one. A value that
+is not text, such as `false` or a list, is never a configured status, even when
+a key is spelled like it; report it as `" (not text: false)"` or `" (not text)"`.
+
+### ST2 — `slice_statuses` is well formed (E)
+
+When the config has `slice_statuses`, it is a nonempty mapping. Each entry is a
+mapping with `counts_as` (`excluded`, `not_started`, `in_progress`, `done`), an
+optional nonempty `name`, and an optional quoted `#RRGGBB` `color`. Report
+against `.event-modeling/config.yaml`, also when no Slice writes a status.
 
 ## Within-slice references
 

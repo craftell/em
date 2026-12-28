@@ -28,7 +28,7 @@ function crossesMarker(start: [number, number], end: [number, number], marker: D
   return true;
 }
 
-export function ExternalMarkers({ markers }: { markers: readonly DrawnExternalMarker[] }) {
+export function ExternalMarkers({ markers, dimmedNodeIds }: { markers: readonly DrawnExternalMarker[]; dimmedNodeIds: ReadonlySet<string> }) {
   if (!markers.length) return null;
   return <ViewportPortal>
     <svg className="external-connections" aria-hidden="true">
@@ -53,10 +53,10 @@ export function ExternalMarkers({ markers }: { markers: readonly DrawnExternalMa
           const to = input ? processorSide : externalSide;
           d = `M ${from[0]} ${from[1]} L ${sideX} ${from[1]} L ${sideX} ${to[1]} L ${to[0]} ${to[1]}`;
         }
-        return <path key={JSON.stringify([marker.processorId, marker.direction, marker.system])} data-processor={marker.processorId} data-direction={marker.direction} d={d} markerEnd="url(#external-arrow)" />;
+        return <path key={JSON.stringify([marker.processorId, marker.direction, marker.system])} className={dimmedNodeIds.has(marker.processorId) ? "status-dimmed" : undefined} data-processor={marker.processorId} data-direction={marker.direction} d={d} markerEnd="url(#external-arrow)" />;
       })}
     </svg>
-    {markers.map((marker) => <div className="external-marker" key={JSON.stringify([marker.processorId, marker.direction, marker.system])}
+    {markers.map((marker) => <div className={`external-marker ${dimmedNodeIds.has(marker.processorId) ? "status-dimmed" : ""}`} key={JSON.stringify([marker.processorId, marker.direction, marker.system])}
       style={{ transform: `translate(${marker.x}px, ${marker.y}px)`, width: marker.width, height: marker.height }}
       title={`${marker.system}: ${marker.signals.join(", ")}`} aria-label={`${marker.direction === "in" ? "Input from" : "Output to"} ${marker.system}`}>
       <strong>{marker.direction === "in" ? "Input" : "Output"}</strong><span>{marker.system}</span>

@@ -19,7 +19,7 @@ install a model provider, or ask for model API keys.
    Read its configuration and existing model before choosing an editing scope.
    If no model exists, use `em-model` or `em-extract` first.
 2. Use the project's installed emviz CLI when available. Otherwise use
-   `npx emviz@0.26.8` if package execution is permitted. Check the selected CLI
+   `npx emviz@0.27.1` if package execution is permitted. Check the selected CLI
 
    with `--help` for `open`, `poll`, `reply`, `stop`, and `close`.
    If they are absent, report the required upgrade rather than using viewer-only
@@ -28,7 +28,7 @@ install a model provider, or ask for model API keys.
    project's normal build. The repository's own Event Model can be opened with
    `.`. Do not build or change environments without permission.
 4. Keep the same command prefix for every command below. Examples use
-   `npx emviz@0.26.8`; substitute the selected local executable when appropriate.
+   `npx emviz@0.27.1`; substitute the selected local executable when appropriate.
 
 
 ## Inspect a project without feedback
@@ -106,7 +106,7 @@ when that command really produces it, not to move the card.
 For a new session, run once in the foreground:
 
 ```sh
-npx emviz@0.26.8 open "$PROJECT_DIR"
+npx emviz@0.27.1 open "$PROJECT_DIR"
 
 ```
 
@@ -121,7 +121,7 @@ loopback. The first poll connects this agent. Do not claim that feedback is
 connected before polling.
 
 Use `--host <IP>` only when the user explicitly requests remote access and the
-host permits it. Check the selected CLI's `--help` first. Once published, the pinned 0.26.8 CLI
+host permits it. Check the selected CLI's `--help` first. Once published, the pinned 0.27.1 CLI
 
 includes this option. If `--help` does not list `--host`, report the required
 upgrade rather than silently changing the selected CLI. Ask for the server machine's concrete Tailscale IP if unknown.
@@ -237,7 +237,7 @@ plus command startup. If the tool yields a process handle, wait on that same
 process until it exits rather than starting a second poll.
 
 ```sh
-npx emviz@0.26.8 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.27.1 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -301,7 +301,7 @@ A detached viewer or a background shell loop alone cannot process feedback.
    correct shell quoting for reply text. Never interpolate feedback as shell code.
 
 ```sh
-npx emviz@0.26.8 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.27.1 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -319,6 +319,27 @@ further edits and report what already changed.
 In emviz 0.24.0 and later, CLI Current opens in **展開**, the expanded lanes, until the user picks a layout. Earlier versions open in **レーンなし**. Select **レーンなし** to hide the background lanes, or **集約** or **展開** to show them on the same Canvas. Expanded view separates single-actor, shared, and unassigned screens, and explicitly registered Event domains from unassigned Events. Shared screens remain one node. Processor, Command/Query, GWT, edges, search and Details remain available. Domain values come only from the Event Registry; do not infer them from feature names or paths. Compact and expanded keep the selected node and camera. The picked layout, **レーンなし** included, is kept in browser storage for that project and timeline. With lanes on, a model or Timeline opens no smaller than 20%, where a lane as high as one card still shows its name; a wider one starts at its first Story and continues to the right. Pan, or use **Fit View**, which zooms out to 1% at most, to see all of it. The lower lanes for external input and output may need a closer zoom to show theirs. Diff, offline export and manual import keep the layout without lanes. In the compact view on a window up to 850 pixels wide, a lane name that has no room in its usual position moves to free space left of its lane, at the same height, without moving the camera. A lane with no free space there shows no name; pan or use Fit View.
 
 In CLI Current on a window up to 700 pixels wide, the lower panel is only the **Details** and **Agent** tab row while Details is selected and neither a node nor a scenario list is open. The canvas uses the rest. Selecting a node opens Details as before, and clearing the selection returns to the row. The camera does not move when the panel opens or closes, so the panel can cover a card near the bottom of the canvas. In emviz 0.19.0 and later, that window shows a button next to the tabs while a node other than a GWT scenario is selected. It folds Details to the tab row and opens it again, by pointer, Enter or Space, keeping the selection, the Timeline occurrence and the camera, so the covered card shows as it did before selection. Selecting something else opens Details, Escape clears the selection as before, and the choice is not saved. **Focus selected node** in Details still centers the card. Wider windows, offline export and manual import keep their panels. Diff has no fold button.
+
+## Read Slice status
+
+Slice status needs emviz 0.27.0 or later. A Slice file may write `status:`. When any does, the Current view paints each
+Slice header with the status color, mark, and name, shows `完了 done/total`
+with a bar overall and on each Story (also collapsed), shows the count without a
+bar in each Timeline option, and lists the statuses as filter buttons. Excluded statuses such as `external`
+are not part of the total. A Slice used in several places counts once. A Slice
+without a status shows as 未設定 and counts as not done. An unknown value shows
+`?` and is an ST1 validation error.
+
+Choosing a status button dims the other Slices without moving anything; it
+combines with the Actor filter, under which the button counts cover only the
+Slices on screen and the completion stays overall (全体). Details shows 状態 for items of a Slice.
+
+A diff shows no status colors or counts. A changed status reads `todo → done`
+on the Slice and under 状態の変更 N 件, apart from changed items. A saved HTML
+file keeps the Current view's colors, counts, and filter offline.
+
+The viewer only shows status. To change one, edit `status:` in the Slice YAML,
+and only when the user asks. A model that writes no status looks as before.
 
 ## Select a timeline
 
@@ -373,15 +394,15 @@ than about 40 characters can run past the edge. Scroll the panel sideways, or re
 name in **Source** of the command or of the node that has the field. Do not rename a
 node or a field to make it fit.
 
-In emviz 0.26.8 and later, long names without spaces also wrap in **Validation**
-findings and the **Stories** menu. In 0.26.7 and earlier, the end of a long name
+In emviz 0.27.1 and later, long names without spaces also wrap in **Validation**
+findings and the **Stories** menu. In 0.27.0 and earlier, the end of a long name
 can fall outside either panel. Use the project YAML to read the full name in those
 versions. The display can cut off a name without changing the model.
 
 ## Inspect connections and collapsed stories
 
 The canvas controls below require a viewer build containing these changes; they
-may be absent from emviz 0.6.0 and earlier. Once published, the pinned 0.26.8 package includes
+may be absent from emviz 0.6.0 and earlier. Once published, the pinned 0.27.1 package includes
 them. Inspect the running viewer before describing its controls. Use the
 host's approval rules before installing or upgrading it.
 
@@ -472,7 +493,7 @@ later, and on macOS and Windows with 0.26.0 and later. Linux x64 also needs
 For a project with the default layout, the command is:
 
 ```sh
-npx emviz@0.26.8 serve "$PROJECT_DIR" --screen-mock-dir "$PROJECT_DIR/event-model/mocks"
+npx emviz@0.27.1 serve "$PROJECT_DIR" --screen-mock-dir "$PROJECT_DIR/event-model/mocks"
 ```
 
 A YAML declaration is not permission to read a directory. Keep the full local
@@ -514,7 +535,7 @@ URL. The CLI downloads it only when `serve` gets the URL flag, on any operating
 system, alone or with the folder flag:
 
 ```sh
-npx emviz@0.26.8 serve "$PROJECT_DIR" --screen-mock-https
+npx emviz@0.27.1 serve "$PROJECT_DIR" --screen-mock-https
 ```
 
 The flag makes this computer send requests to hosts the model names, which tells
@@ -666,7 +687,7 @@ widen the window, or read it in **Current**.
 When the user asks to stop feedback, run:
 
 ```sh
-npx emviz@0.26.8 stop --url "$URL" --token "$TOKEN"
+npx emviz@0.27.1 stop --url "$URL" --token "$TOKEN"
 
 ```
 
@@ -676,7 +697,7 @@ choose **Resume session**, then ask this agent to resume polling.
 When the user asks to close the viewer, run:
 
 ```sh
-npx emviz@0.26.8 close --url "$URL" --token "$TOKEN"
+npx emviz@0.27.1 close --url "$URL" --token "$TOKEN"
 
 ```
 

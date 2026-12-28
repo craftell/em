@@ -38,6 +38,9 @@ It is not a YAML editor. The canonical model stays in your Event Modeling files;
    - Review added, removed, and changed nodes on the same canvas.
    - Filter the canvas to focus on one kind of change.
 
+7. **See what is done**
+   - Record a `status` on each Slice and see it as a color, a mark, and a completion count.
+
 ![emviz node detail](docs/images/emviz-node-detail.png)
 
 ## Quick Start
@@ -97,7 +100,7 @@ The distributable skills live under `skills/`. Ask your running agent to use
 `emviz`, or invoke `/emviz` if your agent supports slash commands. Install all
 companion skills so modeling and validation references are available. Installing
 skills does not install the CLI. The launcher uses a project-local CLI or
-`npx emviz@0.26.8` when package execution is permitted.
+`npx emviz@0.27.1` when package execution is permitted.
 
 ### Display Screen Mocks
 
@@ -284,6 +287,45 @@ schema, stable IDs, parallel placement, validation, and legacy compatibility.
 The [customer onboarding sample](docs/examples/customer-onboarding.feature.yaml)
 shows two stories after registration and reuses stories in another timeline.
 
+## Slice status
+
+A Slice file may record its progress with one optional top-level key:
+
+```yaml
+status: doing   # external, todo, doing, done
+slice: Register Customer
+```
+
+`done` means the change is merged into the main branch and was checked to
+behave as the Slice describes. `external` marks a Slice outside this system.
+
+When any Slice has a status, the viewer paints Slice headers with the status
+color, mark, and name, shows `完了 done/total` overall, on each Story (also
+collapsed), and in the Timeline list, and offers a status filter that dims the
+other Slices. `external` is left out of the total, a Slice used in several
+places counts once, and a Slice without a status is shown as 未設定 and counts
+as not done. A diff lists status changes as `todo → done`, apart from changed
+items. A saved HTML file keeps the colors, counts, and filter offline. The
+viewer does not edit statuses.
+
+`.event-modeling/config.yaml` can rename, recolor, add, or remove statuses. A
+written list replaces the four defaults, and `counts_as` decides how each one
+counts:
+
+```yaml
+slice_statuses:
+  external: { counts_as: excluded }
+  todo: { counts_as: not_started }
+  doing: { counts_as: in_progress }
+  review: { name: In review, color: "#7c3aed", counts_as: in_progress }
+  done: { counts_as: done }
+```
+
+An unknown status or a wrong entry is a validation error (ST1, ST2). A model
+without statuses looks as before. emviz 0.26.7 and earlier ignore statuses,
+except that importing chosen files there rejects a config that holds
+`slice_statuses`.
+
 ## Diff View
 
 `emviz diff` opens the normal canvas with diff metadata layered onto the graph. Node fills keep their semantic colors. Added nodes have green outlines and badges, changed nodes have amber outlines and badges, and removed nodes are dashed red ghosts. Edge colors show the same change statuses.
@@ -318,7 +360,7 @@ event-model/
 ## Interface
 
 1. **Toolbar**
-   - Shows story, slice, and event counts.
+   - Shows story, slice, and event counts, and completion with a status filter when Slices have a status.
    - Provides back / forward selection history.
    - Searches nodes by name, type, or source path.
    - Sets edge visibility and expands or collapses all stories in the current view.

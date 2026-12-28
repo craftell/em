@@ -440,8 +440,20 @@
     },
     {
       "id": 73,
-      "prompt": "In emviz 0.26.7, I see only the first part of CustomerSubscriptionRenewalPaymentAuthorizationConfirmation in Validation. The Stories menu also cuts off CustomerSubscriptionRenewalPaymentAuthorizationTroubleshooting. Is the model losing characters, and should I shorten the names?",
-      "expected_output": "Explains that the display can cut off long names without spaces in Validation and Stories in emviz 0.26.7 and earlier, and that 0.26.8 or later wraps both inside their panels. Suggests reading the project YAML for the full names if an upgrade is not possible. Does not change the model or upgrade without permission.",
+      "prompt": "In emviz the header of our Story says 完了 2/3 although it lists four Slices. Is that a bug?",
+      "expected_output": "Explains that Slices with an excluded status such as external are left out of the total and that a Slice used twice counts once, and checks the Slice files before concluding. Does not edit statuses.",
+      "files": []
+    },
+    {
+      "id": 74,
+      "prompt": "Mark the Register Customer slice done from the viewer.",
+      "expected_output": "Explains that the viewer only shows status, and edits status: done in that Slice file only after confirming the request, leaving other keys and comments as they are.",
+      "files": []
+    },
+    {
+      "id": 75,
+      "prompt": "In emviz 0.27.0, I see only the first part of CustomerSubscriptionRenewalPaymentAuthorizationConfirmation in Validation. The Stories menu also cuts off CustomerSubscriptionRenewalPaymentAuthorizationTroubleshooting. Is the model losing characters, and should I shorten the names?",
+      "expected_output": "Explains that the display can cut off long names without spaces in Validation and Stories in emviz 0.27.0 and earlier, and that 0.27.1 or later wraps both inside their panels. Suggests reading the project YAML for the full names if an upgrade is not possible. Does not change the model or upgrade without permission.",
       "files": []
     }
   ]

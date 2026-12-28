@@ -8,6 +8,7 @@ import { diffEventModelProjects, type GraphSidecar } from "@emviz/graph";
 import { validateEventModelProject } from "@emviz/validator";
 import { projectPrivateMockYaml } from "../screen-mock/screen-mock-projection.mjs";
 import { validToken } from "./network.js";
+import { stringify } from "yaml";
 import { optionalScreenMocks, type ServedMockTable } from "@emviz/parser/screen-mock-view";
 export { trustedRequest, validToken } from "./network.js";
 
@@ -145,7 +146,8 @@ function normalizedConfig(root: string, text: string): ModelConfig {
 
 function parseFiles(root: string, files: Map<string, string>, config: ModelConfig): EventModelProject {
   const paths = config.paths;
-  const normalized = JSON.stringify({ language: config.language, paths: {
+  // YAML, not JSON: a Map keeps the written status order, also for keys such as "2".
+  const normalized = stringify({ language: config.language, slice_statuses: config.sliceStatuses && new Map(config.sliceStatuses), paths: {
     event_model_dir: paths.eventModelDir, features_dir: paths.featuresDir, events_file: paths.eventsFile,
     actors_file: paths.actorsFile,
     stories_dir: paths.storiesDir, slice_extension: paths.sliceExtension

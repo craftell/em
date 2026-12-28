@@ -10,6 +10,9 @@ function isMapping(value: unknown): value is Mapping {
 
 const configKeys = ["language", "paths", "notes"];
 
+// Every key is checked because other formats, such as OpenAPI, also have a paths mapping.
+const onlyKeys = (raw: Mapping, keys: string[]) => Object.keys(raw).length > 0 && Object.keys(raw).every((key) => keys.includes(key));
+
 // The first match decides. A Slice comes first because an old one may still have a top-level events key.
 const shapes: [DocumentKind, (raw: Mapping) => boolean][] = [
   ["slice", (raw) => raw.slice !== undefined || isMapping(raw.screen)],
@@ -18,11 +21,12 @@ const shapes: [DocumentKind, (raw: Mapping) => boolean][] = [
   ["events", (raw) => raw.events === null || isMapping(raw.events)],
   ["actors", (raw) => isMapping(raw.actors)],
   ["graph", (raw) => isMapping(raw.model) && isMapping(raw.nodes)],
-  // Every key is checked because other formats, such as OpenAPI, also have a paths mapping.
-  ["config", (raw) => Object.keys(raw).length > 0 && Object.keys(raw).every((key) => configKeys.includes(key))],
+  ["config", (raw) => onlyKeys(raw, configKeys)],
   // An Event Registry may omit the events key and list the Events at the top level.
   ["events", (raw) => Object.keys(raw).length > 0 && Object.values(raw).every((event) =>
-    isMapping(event) && [event.fields, event.description, event.domain].some((value) => typeof value === "string"))]
+    isMapping(event) && [event.fields, event.description, event.domain].some((value) => typeof value === "string"))],
+  // After the registry, which may name an Event slice_statuses.
+  ["config", (raw) => onlyKeys(raw, [...configKeys, "slice_statuses"])]
 ];
 
 /** Tells what an Event Model file is from its content alone. */
