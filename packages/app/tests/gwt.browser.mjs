@@ -751,14 +751,18 @@ async function openFeedbackSession(project, diff) {
   await page.locator(".react-flow__node").first().waitFor();
   await page.waitForTimeout(600);
   let revision = 1;
-  const refresh = async (nextProject = snapshot.project) => {
+  const refresh = async (nextProject) => {
     // Hold session answers until Refresh has cancelled the poll under way. An earlier answer could end
     // "Refreshing the model..." before the test sees it.
     let release;
     sessionHold = new Promise((resolve) => { release = resolve; });
-    snapshot.project = nextProject;
-    snapshot.currentNodeIds = Object.fromEntries(nextProject.nodes.map((node) => [node.id, node.id]));
-    snapshot.revision = "revision-" + ++revision;
+    // The server hashes the model files into the revision, so stopping or restarting the session keeps it.
+    // A new revision would disable "Send to Agent" by itself and hide whether Stop does.
+    if (nextProject) {
+      snapshot.project = nextProject;
+      snapshot.currentNodeIds = Object.fromEntries(nextProject.nodes.map((node) => [node.id, node.id]));
+      snapshot.revision = "revision-" + ++revision;
+    }
     await page.getByRole("tab", { name: "Agent", exact: true }).click();
     await page.getByRole("button", { name: "Refresh", exact: true }).click();
     const refreshing = page.getByRole("status").filter({ hasText: "Refreshing the model..." });
@@ -900,6 +904,7 @@ test("Agent queue preserves targets, edits, drafts, and unsent items across sele
     snapshot.feedback.status = "stopped";
     await refresh();
     assert.equal(await page.getByRole("button", { name: "Send to Agent", exact: true }).isDisabled(), true);
+    await refresh(model(4));
     assert.equal(await queue.getByRole("listitem").count(), 1);
     assert.deepEqual(requests, [], "Reload and Stop must not dispatch unsent feedback");
     assert.deepEqual(errors, []);
