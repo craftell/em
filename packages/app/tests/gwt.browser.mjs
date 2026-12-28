@@ -734,9 +734,13 @@ async function openFeedbackSession(project, diff) {
     Object.defineProperty(navigator, "clipboard", { value: { writeText: async (value) => { window.copiedText = value; } } });
   });
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.route("**/api/*", (route) => {
+  let sessionHold = Promise.resolve();
+  await page.route("**/api/*", async (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (path === "/api/session") return route.fulfill({ json: snapshot });
+    if (path === "/api/session") {
+      await sessionHold;
+      return route.fulfill({ json: snapshot });
+    }
     if (path === "/api/consultation" && route.request().method() === "GET") {
       return route.fulfill({ json: { comparisonUnavailable: false } });
     }
@@ -748,16 +752,19 @@ async function openFeedbackSession(project, diff) {
   await page.waitForTimeout(600);
   let revision = 1;
   const refresh = async (nextProject = snapshot.project) => {
+    // Hold session answers until Refresh has cancelled the poll under way. An earlier answer could end
+    // "Refreshing the model..." before the test sees it.
+    let release;
+    sessionHold = new Promise((resolve) => { release = resolve; });
     snapshot.project = nextProject;
     snapshot.currentNodeIds = Object.fromEntries(nextProject.nodes.map((node) => [node.id, node.id]));
     snapshot.revision = "revision-" + ++revision;
-    const response = page.waitForResponse(async (response) => {
-      if (new URL(response.url()).pathname !== "/api/session" || !response.ok()) return false;
-      return (await response.json()).revision === snapshot.revision;
-    });
     await page.getByRole("tab", { name: "Agent", exact: true }).click();
     await page.getByRole("button", { name: "Refresh", exact: true }).click();
-    await response;
+    const refreshing = page.getByRole("status").filter({ hasText: "Refreshing the model..." });
+    await refreshing.waitFor();
+    release();
+    await refreshing.waitFor({ state: "hidden" });
   };
   return { page, errors, requests, snapshot, refresh };
 }
