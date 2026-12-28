@@ -1,5 +1,6 @@
 // Intent: the user's ask of 2026-12-28 that Import files keeps the Slice files whose extension comes from
 // slice_extension, such as .slice, as Import folder does.
+import fs from "node:fs";
 import path from "node:path";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -33,12 +34,12 @@ describe("files chosen one by one", () => {
       .rejects.toThrow("broken.slice");
   });
 
-  it("open although a README, a picture, and a video too large to read are chosen with them", async () => {
+  it("open although a README, a picture, and a video are chosen with them, without reading the video", async () => {
     const video = Object.assign(new File([new Uint8Array(2_000_000)], "tour.mp4"), {
-      text: () => Promise.reject(new DOMException("The requested file could not be read.", "NotReadableError"))
+      text: () => Promise.reject(new Error("The import read the whole video."))
     });
     const picture = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], "cart.png");
-    const readme = "# Bookshop\n\nNotes: the slice files, see `src`.\n";
+    const readme = fs.readFileSync(new URL("../../../README.md", import.meta.url), "utf8");
     const reading = await readChosenFiles([...chosen({ ...withoutConfig(model), "README.md": readme }), picture, video]);
     expect(reading.slices).toEqual(["src/features/s0.slice"]);
   });

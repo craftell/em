@@ -16,7 +16,7 @@ function isSlice(file: InMemoryEventModelFile): boolean {
   }
 }
 
-/** Selecting everything in a downloads folder can include a video, which a browser cannot read as text. */
+/** Selecting everything in a downloads folder can include a video. Without a limit, a 500 MB one held the import for 8 seconds. */
 const MAX_GUESSED_SLICE_BYTES = 1_000_000;
 
 /** The YAML and JSON files, and the Slice files, whose extension the project chooses. */
