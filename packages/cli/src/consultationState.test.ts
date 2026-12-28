@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { canonicalYamlRevision, ConsultationDraftStore, type ConsultationDraft } from "./consultationDraft.js";
 
 const repo = fileURLToPath(new URL("../../..", import.meta.url));
@@ -16,6 +16,9 @@ it("checks the requested draft recovery, discard, stale warning, and canonical p
     const previous = sequences.filter((sequence) => sequence.length === length - 1);
     for (const sequence of previous) for (const operation of operations) sequences.push([...sequence, operation]);
   }
+  // "restart" opens a new store in this process, so no check here can see whether a save reached the disk.
+  // Real flushes wait for every other writer on the disk and exceed the time limit on a busy computer.
+  vi.spyOn(fs, "fsyncSync").mockReturnValue(undefined);
   const original = fs.readFileSync(path.join(repo, source), "utf8");
   for (const sequence of sequences) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "emviz-consultation-state-"));
