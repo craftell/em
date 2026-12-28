@@ -465,7 +465,7 @@ a description to work around the display. A long Story name without spaces also 
 0.27.10 and later. In 0.27.9 and earlier it runs over the next Story, which can cover the
 end of the name and the slice count. Read the whole name in the **Stories** menu.
 
-In emviz 0.27.13 and later, the Slices of an open Story stay inside it, with the same space
+In emviz 0.27.12 and later, the Slices of an open Story stay inside it, with the same space
 on the left and right. In 0.27.11 and earlier, the last Slice runs a little past the right
 edge of its Story. It still belongs to that Story, and the model files are correct.
 
