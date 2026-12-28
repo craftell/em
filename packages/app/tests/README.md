@@ -18,6 +18,17 @@ The saved HTML (4/100 cases) and both live/saved diff inputs also run the same k
 
 Diff checks also compare the merged order with explicit input-derived IDs, assert remaining counts for every filter, and verify structured When content and reference/source identity while switching versions. Each selection checks that the summary and diagram geometry remain unchanged.
 
+## Panel overlap check
+
+After `pnpm build`, run `pnpm --filter @emviz/app test:browser:panels`. Run it for
+every change to where the Viewer's parts sit (`src/panels.css`) or to their size.
+It drives the built CLI with a disposable copy of the repository model and
+compares the boxes of the toolbar, notices, **Diff** list, Validation, **Details**
+or **Agent**, the **!** button, and the guide at 18 widths from 320 to 1280 pixels,
+600 and 844 pixels high, in Current, Session diff, saved HTML of both, with
+Validation open, and after a failed reload. Only an opened Validation may cover
+another part, where `meantToCover` says.
+
 ## Folder import journey
 
 After `pnpm build`, run `pnpm --filter @emviz/app test:browser:import`. The test

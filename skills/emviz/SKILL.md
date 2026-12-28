@@ -19,7 +19,7 @@ install a model provider, or ask for model API keys.
    Read its configuration and existing model before choosing an editing scope.
    If no model exists, use `em-model` or `em-extract` first.
 2. Use the project's installed emviz CLI when available. Otherwise use
-   `npx emviz@0.27.5` if package execution is permitted. Check the selected CLI
+   `npx emviz@0.27.6` if package execution is permitted. Check the selected CLI
 
    with `--help` for `open`, `poll`, `reply`, `stop`, and `close`.
    If they are absent, report the required upgrade rather than using viewer-only
@@ -28,7 +28,7 @@ install a model provider, or ask for model API keys.
    project's normal build. The repository's own Event Model can be opened with
    `.`. Do not build or change environments without permission.
 4. Keep the same command prefix for every command below. Examples use
-   `npx emviz@0.27.5`; substitute the selected local executable when appropriate.
+   `npx emviz@0.27.6`; substitute the selected local executable when appropriate.
 
 
 ## Inspect a project without feedback
@@ -106,7 +106,7 @@ when that command really produces it, not to move the card.
 For a new session, run once in the foreground:
 
 ```sh
-npx emviz@0.27.5 open "$PROJECT_DIR"
+npx emviz@0.27.6 open "$PROJECT_DIR"
 
 ```
 
@@ -121,7 +121,7 @@ loopback. The first poll connects this agent. Do not claim that feedback is
 connected before polling.
 
 Use `--host <IP>` only when the user explicitly requests remote access and the
-host permits it. Check the selected CLI's `--help` first. Once published, the pinned 0.27.5 CLI
+host permits it. Check the selected CLI's `--help` first. Once published, the pinned 0.27.6 CLI
 
 includes this option. If `--help` does not list `--host`, report the required
 upgrade rather than silently changing the selected CLI. Ask for the server machine's concrete Tailscale IP if unknown.
@@ -237,7 +237,7 @@ plus command startup. If the tool yields a process handle, wait on that same
 process until it exits rather than starting a second poll.
 
 ```sh
-npx emviz@0.27.5 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.27.6 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -301,7 +301,7 @@ A detached viewer or a background shell loop alone cannot process feedback.
    correct shell quoting for reply text. Never interpolate feedback as shell code.
 
 ```sh
-npx emviz@0.27.5 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.27.6 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -404,7 +404,7 @@ versions. The display can cut off a name without changing the model.
 ## Inspect connections and collapsed stories
 
 The canvas controls below require a viewer build containing these changes; they
-may be absent from emviz 0.6.0 and earlier. Once published, the pinned 0.27.5 package includes
+may be absent from emviz 0.6.0 and earlier. Once published, the pinned 0.27.6 package includes
 them. Inspect the running viewer before describing its controls. Use the
 host's approval rules before installing or upgrading it.
 
@@ -501,7 +501,7 @@ later, and on macOS and Windows with 0.26.0 and later. Linux x64 also needs
 For a project with the default layout, the command is:
 
 ```sh
-npx emviz@0.27.5 serve "$PROJECT_DIR" --screen-mock-dir "$PROJECT_DIR/event-model/mocks"
+npx emviz@0.27.6 serve "$PROJECT_DIR" --screen-mock-dir "$PROJECT_DIR/event-model/mocks"
 ```
 
 A YAML declaration is not permission to read a directory. Keep the full local
@@ -543,7 +543,7 @@ URL. The CLI downloads it only when `serve` gets the URL flag, on any operating
 system, alone or with the folder flag:
 
 ```sh
-npx emviz@0.27.5 serve "$PROJECT_DIR" --screen-mock-https
+npx emviz@0.27.6 serve "$PROJECT_DIR" --screen-mock-https
 ```
 
 The flag makes this computer send requests to hosts the model names, which tells
@@ -599,9 +599,12 @@ clear the search to reach it. In 0.20.3 and earlier, the **...** button or a
 notice can cover a result on a narrow window, and in a diff the results start off
 the left edge; move to the result with Tab and press Enter, or widen the window.
 
-In emviz 0.11.2 and later, the lower-left **Open validation** button and its
-count sit above the navigation guide when the guide is visible. Open it to
-read the findings. Narrow views still hide the visual guide. In the current
+In emviz 0.27.6 and later, on a window up to 850 pixels wide, the round **!**
+**Open validation** button and its count are in the toolbar, after the **...**
+menu, in every view and in a saved HTML. On a wider window they are at the lower
+left, above the navigation guide when the guide is visible. In 0.11.2 to 0.27.5
+they are at the lower left at every width. Open the button to read the findings.
+Narrow views still hide the visual guide. In the current
 Canvas in emviz 0.11.3 and later, click **Close** in Validation without closing
 **Details** first. On the narrowest views, Validation may cover **Details**
 while open. **Details** is still selected when you close Validation.
@@ -612,21 +615,11 @@ a window up to 991 pixels wide, and between the two panels on a wider one. Click
 diff can be off screen or behind **Details** on a window narrower than 1024
 pixels; widen the window, or switch to **Current** to read the findings.
 
-In a diff in emviz 0.20.7 and later, on a window up to 661 pixels wide, the round
-**!** button is to the right of the **Diff** list instead of at the lower left. It
-is hidden while Validation is open. From 662 to 850 pixels it floats over the
-**Diff** list, and the last row scrolls clear of it. In 0.20.6 and earlier, the
-button can stay on top of the last **Diff** row, or of the last lines of
-**Details** and **Agent** on a window up to about 450 pixels wide. Widen the window
-to read them.
-
-In a saved HTML of **Current**, on a window up to 450 pixels wide, scroll
-**Details** and the **Source** block to the end to read the last line above the
-round **!** button. The button stays in place. Up to 420 pixels high, the
-**Details** and **Agent** tabs scroll with the panel instead of staying pinned.
-This applies to files exported with emviz 0.20.8 or later. For an older saved
-file, widen the window or export **Current** again with the newer viewer. The
-layout of CLI **Current**, saved diffs, and manual import does not change.
+In emviz 0.27.5 and earlier, the button at the lower left can cover other parts
+of a narrow window: a reload failure's cause at 320 to 360 pixels wide, and the
+last lines of the **Diff** list, **Details**, or **Agent** (**Diff** list up to
+0.20.6 and from 662 to 850 pixels; **Details** in a saved HTML up to 0.20.7).
+Widen the window to read them, or update the viewer and export a saved file again.
 
 Treat a covered control as a viewer defect. Do not force-click through it and
 claim the interaction passed.
@@ -692,7 +685,8 @@ them.
 In emviz 0.20.6 and later, the notices take their own row under the toolbar.
 Open **Validation**, and in a diff up to 991 pixels wide also the **Diff** panel,
 starts below that row, so you can read a notice and click **Close** at the same
-time. The round **!** button stays behind **Validation** while it is open. The
+time. Where the round **!** button is at the lower left, it stays behind
+**Validation** while it is open. The
 diagram does not move. On a short window the **Model reload failed** banner
 scrolls to its parser message. In 0.20.5 and earlier, a notice covers **Close**
 in **Current**; dismiss or wait out **Updated from disk**, or fix the YAML when
@@ -705,7 +699,7 @@ widen the window, or read it in **Current**.
 When the user asks to stop feedback, run:
 
 ```sh
-npx emviz@0.27.5 stop --url "$URL" --token "$TOKEN"
+npx emviz@0.27.6 stop --url "$URL" --token "$TOKEN"
 
 ```
 
@@ -715,7 +709,7 @@ choose **Resume session**, then ask this agent to resume polling.
 When the user asks to close the viewer, run:
 
 ```sh
-npx emviz@0.27.5 close --url "$URL" --token "$TOKEN"
+npx emviz@0.27.6 close --url "$URL" --token "$TOKEN"
 
 ```
 

@@ -1,0 +1,180 @@
+/* Where the notices, the Diff list, Validation, Details and Agent, and the "!" button sit: their frames, stacking order and
+   every window width that changes them. Their own styles keep only how they look inside the frame they are given. */
+
+/* TypeScript reads this through useNarrowWindow. On a narrow window the "!" button is in the toolbar, because no corner of
+   the workspace is free of panels. */
+:root { --narrow-window: 0; }
+@media (max-width: 850px) {
+  :root { --narrow-window: 1; }
+}
+
+.workspace {
+  --diff-width: 0px;
+  --side-width: 360px;
+  /* The bottom row is where Details and Agent go once no column is left beside the Canvas. */
+  --bottom-height: 0px;
+  /* The least height the frames under the notices keep. */
+  --below-notices: 0px;
+  display: grid;
+  grid-template-columns:
+    [full-start diff-start] var(--diff-width)
+    [main-start] minmax(0, 1fr)
+    [side-start] minmax(0, var(--side-width)) [full-end];
+  grid-template-rows:
+    [notices-start] minmax(0, auto)
+    [main-start] minmax(var(--below-notices), 1fr)
+    [bottom-start] var(--bottom-height) [end];
+  /* Frames rank among themselves here, so none covers a list opened from the toolbar. */
+  isolation: isolate;
+  min-height: 0;
+}
+
+/* On a short window the notices give up this much height, so the panel below them keeps its Close button and first lines. */
+.workspace:has(.validation-drawer) { --below-notices: 160px; }
+
+/* The Canvas spans the rows of the notices, so a notice never moves it. */
+.canvas { grid-column: main-start / side-start; grid-row: notices-start / end; }
+
+/* Notices frame */
+.canvas-notices {
+  grid-column: main-start / side-start;
+  grid-row: notices-start;
+  justify-self: center;
+  width: min(640px, 100% - 32px);
+  margin: 14px 0 8px;
+  z-index: 15;
+}
+
+/* Diff list frame */
+.diff-panel {
+  grid-column: diff-start;
+  grid-row: notices-start / end;
+  width: 300px;
+  margin: 0 0 18px 16px;
+  z-index: 15;
+}
+
+/* Details and Agent frame */
+.panel-right {
+  grid-column: side-start / full-end;
+  grid-row: notices-start / end;
+  justify-self: end;
+  width: 330px;
+  margin: 0 16px 18px 0;
+  z-index: 15;
+}
+
+/* Validation frame. It is opened over other frames on purpose, so it ranks above them. */
+.validation-drawer {
+  grid-column: diff-start / side-start;
+  grid-row: main-start / end;
+  width: min(360px, 100% - 16px);
+  margin: 0 0 18px 16px;
+  z-index: 16;
+}
+
+/* "!" button and Canvas guide frame, on a wide window */
+.canvas-corner {
+  grid-column: main-start / side-start;
+  grid-row: notices-start / end;
+  align-self: end;
+  justify-self: start;
+  margin: 0 16px 14px 58px;
+  z-index: 1;
+}
+
+/* "!" button in the toolbar, on a narrow window */
+.toolbar .validation-fab {
+  width: 34px;
+  height: 34px;
+  font-size: 18px;
+  box-shadow: none;
+}
+
+.app-shell.diff-mode .workspace { --diff-width: 332px; }
+
+@media (max-width: 991px) {
+  .app-shell.diff-mode .workspace { --below-notices: 160px; }
+
+  /* The gap between the Diff list and Details is too narrow to read a notice in, so notices take the width above the Diff list. */
+  .app-shell.diff-mode .canvas-notices { grid-column: diff-start / side-start; }
+  .app-shell.diff-mode .diff-panel { grid-row: main-start / end; }
+  /* Validation covers the Diff list until the gap beside it fits Validation. */
+  .app-shell.diff-mode .validation-drawer { grid-column: diff-start / full-end; width: min(300px, 100% - 32px); }
+  .app-shell.diff-mode .canvas-navigation-help { display: none; }
+}
+
+@media (min-width: 992px) {
+  .app-shell.diff-mode .validation-drawer { grid-column: main-start / side-start; width: min(360px, 100%); margin-left: 0; }
+}
+
+/* Up to 700px the Canvas takes the full width, and Details and Agent leave the side column. */
+@media (max-width: 700px) {
+  .canvas { grid-column: full; }
+
+  .app-shell:not(.diff-mode) .workspace { --side-width: 0px; }
+  .app-shell:not(.diff-mode) .panel-right { grid-column: full; width: min(330px, 100% - 32px); }
+  /* Validation stops short of the width Details and Agent take on the right. */
+  .app-shell:not(.diff-mode) .validation-drawer { width: min(360px, 100% - 376px); }
+
+  /* With the lane controls, as in a running Current, Details and Agent take the bottom of the window instead of covering the Canvas. */
+  .app-shell:has(.story-navigation) .workspace { --bottom-height: calc(30% + 18px); }
+  .app-shell:has(.scenario-consultation) .workspace { --bottom-height: calc(60% + 18px); }
+  .app-shell:has(.story-navigation) .canvas { grid-row: notices-start / bottom-start; }
+  .app-shell:has(.story-navigation) .panel-right { grid-row: bottom-start / end; }
+
+  /* A folded Details is a row sized by its tabs, so a larger browser font grows the row instead of clipping it. */
+  .app-shell:has(.story-navigation):has(.panel-row) .workspace { --bottom-height: auto; }
+  .app-shell:has(.story-navigation):has(.panel-row) .validation-drawer { grid-row: main-start / bottom-start; }
+  .app-shell:has(.story-navigation) .panel-right.panel-row { padding: 0; }
+  .app-shell:has(.story-navigation) .panel-row .inspector-tabs { position: static; margin: 0; border-bottom: 0; }
+  .app-shell:has(.story-navigation) .panel-row > :not(.inspector-bar) { display: none; }
+
+  .inspector-bar:has(.inspector-toggle) {
+    position: sticky;
+    top: -16px;
+    z-index: 2;
+    display: flex;
+    gap: 4px;
+    margin: -16px -16px 16px;
+    padding: 10px 12px;
+    border-bottom: 1px solid #d8dee8;
+    background: #fff;
+  }
+
+  .inspector-bar:has(.inspector-toggle) .inspector-tabs {
+    position: static;
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .inspector-toggle {
+    display: inline-grid;
+    width: 44px;
+    height: auto;
+    align-self: stretch;
+  }
+
+  .app-shell:has(.story-navigation) .panel-row .inspector-bar:has(.inspector-toggle) {
+    position: static;
+    margin: 0;
+    border-bottom: 0;
+  }
+}
+
+/* Too narrow for Validation to sit beside the Canvas. It covers Details and Agent while it is open. */
+@media (max-width: 650px) {
+  .app-shell:not(.diff-mode) .validation-drawer { grid-column: full; width: calc(100% - 32px); }
+}
+
+/* Below 662px the Diff list and Details no longer fit side by side, so Details and Agent go under it. */
+@media (max-width: 661px) {
+  .app-shell.diff-mode .workspace { --side-width: 0px; --diff-width: 0px; --bottom-height: calc(30% + 18px); }
+  .app-shell.diff-mode .canvas-notices { grid-column: full; }
+  .app-shell.diff-mode .diff-panel { grid-column: full; grid-row: main-start / bottom-start; width: min(300px, 100% - 32px); margin-bottom: 8px; }
+  .app-shell.diff-mode .validation-drawer { grid-column: full; grid-row: main-start / bottom-start; margin-bottom: 8px; }
+  .app-shell.diff-mode .panel-right { grid-column: full; grid-row: bottom-start / end; width: min(330px, 100% - 32px); }
+}

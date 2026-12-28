@@ -100,7 +100,7 @@ The distributable skills live under `skills/`. Ask your running agent to use
 `emviz`, or invoke `/emviz` if your agent supports slash commands. Install all
 companion skills so modeling and validation references are available. Installing
 skills does not install the CLI. The launcher uses a project-local CLI or
-`npx emviz@0.27.5` when package execution is permitted.
+`npx emviz@0.27.6` when package execution is permitted.
 
 ### Display Screen Mocks
 
@@ -386,7 +386,7 @@ event-model/
    - Provides `Copy for LLM` actions for reference, YAML, context, and edit prompt.
 
 4. **Validation drawer**
-   - Open it from the `!` button in the lower-left corner, above the navigation guide when the guide is visible.
+   - Open it from the `!` button: in the lower-left corner above the navigation guide, or in the toolbar on a window up to 850 pixels wide.
    - Use `Focus` on a finding to jump to the related node.
 
 ## Canvas controls
