@@ -95,6 +95,25 @@ On 2026-12-28, for emviz 0.27.7 with the built CLI and Chromium on Linux, the
 check passed. **Turn diff**, `emviz diff`, manual import, a model with a
 Timeline, other browser engines, and physical devices are not in it.
 
+## The end of Details on a short window
+
+In **Current** at 320 by 600 pixels, search for **StartSubscription** and choose
+the command. Scroll **Details** to the end, then the **Source** block. Read
+`type: error`. The **Details** and **Agent** tabs scroll away with the content
+there, because the panel is less than 120 pixels high. Scroll back up and use the
+button next to the tabs to fold and open **Details**. On a taller window, such as
+390 by 844 pixels, the tabs stay in place.
+
+`test:browser:panels` checks the last line at 320 and 360 pixels wide, 600 pixels
+high.
+
+On 2026-12-28, for emviz 0.27.9 with the built CLI and Chromium 149 on Linux, the
+last line of a command and of an event was readable at eight widths from 320 to
+700 pixels in **Current** and at five widths from 320 to 661 pixels in **Session
+diff**, at heights from 568 to 844 pixels. At 480 pixels high it was readable too,
+except that the top edge of the panel cut 1 pixel off the line's box at 320 and
+360 pixels wide in **Current**. Touch input was not checked.
+
 ## Gotchas
 
 At 850 pixels and below, the visual guide is hidden by design and the button is

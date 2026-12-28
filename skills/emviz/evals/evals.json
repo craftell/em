@@ -509,6 +509,12 @@
       "prompt": "In emviz 0.27.11 the white Place order box sticks out of the right side of the blue Buy a book story. Is that slice only half in the story? Do I need to fix the story file?",
       "expected_output": "Says the Slice belongs to the Story whose file lists it and that the model needs no fix. Explains that emviz 0.27.11 and earlier draw every open Story too narrow, so its last Slice runs past the right edge. Says that 0.27.12 or later leaves the same space on both sides. Asks before upgrading and does not edit YAML.",
       "files": []
+    },
+    {
+      "id": 85,
+      "prompt": "In a small window, 320 by 600, I scroll Details in emviz to the end of Source and the Details and Agent tabs disappear. Is that a bug, and how do I get to Agent?",
+      "expected_output": "Says that in emviz 0.27.13 and later the tabs scroll with the content when the panel is less than 120 pixels high, so they do not cover the last line of Source. Says to scroll back up to reach the Agent tab, or to make the window taller to keep the tabs in place. Does not ask to edit the model.",
+      "files": []
     }
   ]
 }
