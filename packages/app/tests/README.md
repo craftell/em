@@ -28,6 +28,8 @@ or **Agent**, the **!** button, and the guide at 18 widths from 320 to 1280 pixe
 600 and 844 pixels high, in Current, Session diff, saved HTML of both, with
 Validation open, and after a failed reload. Only an opened Validation may cover
 another part, where `meantToCover` says.
+Set `EMVIZ_EVERY_WIDTH=1` to run every width from 320 to 1280 pixels, for a change to
+those widths.
 
 ## Folder import journey
 

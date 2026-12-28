@@ -11,7 +11,10 @@ import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
 
 const repo = resolve(import.meta.dirname, "../../..");
-const widths = [320, 360, 390, 450, 600, 650, 651, 661, 662, 700, 701, 768, 850, 851, 991, 992, 1024, 1280];
+// The default widths sit on both sides of every width panels.css changes at. EMVIZ_EVERY_WIDTH runs all 961 instead,
+// which takes too long for every change.
+const widths = process.env.EMVIZ_EVERY_WIDTH ? Array.from({ length: 961 }, (_, index) => 320 + index)
+  : [320, 360, 390, 450, 600, 650, 651, 661, 662, 700, 701, 768, 850, 851, 991, 992, 1024, 1280];
 const sizes = widths.flatMap((width) => [600, 844].map((height) => ({ width, height })));
 
 // Every part on screen, the pairs that overlap, and what is lost off the window.
@@ -179,6 +182,11 @@ test("Viewer parts do not overlap", async (t) => {
 
   await t.test("Session diff, live and saved", async (sub) => {
     const page = await open(sub, url);
+    // The Viewer drops the update notice after 6 seconds, sooner than a sweep of many widths ends.
+    await page.evaluate(() => {
+      const timeout = window.setTimeout.bind(window);
+      window.setTimeout = (handler, delay, ...rest) => delay === 6000 ? 0 : timeout(handler, delay, ...rest);
+    });
     await page.getByRole("tab", { name: "Agent", exact: true }).click();
     await page.getByRole("group", { name: "Model view" }).getByRole("button", { name: "Session diff", exact: true }).click();
     await page.locator(".diff-panel").waitFor({ timeout: 5000 });
