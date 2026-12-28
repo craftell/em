@@ -80,6 +80,7 @@ export function buildGraph(project: Model): Pick<EventModelProject, "nodes" | "e
         actorDefinitions: slice.screen.actors.map((id) => project.actors?.find((actor) => actor.id === id)).filter((actor): actor is NonNullable<typeof actor> => Boolean(actor))
       } : {}),
       ...(slice.screen.url === undefined ? {} : { url: slice.screen.url }),
+      ...(slice.screen.externalIO === undefined ? {} : { externalIO: slice.screen.externalIO }),
       screenType: slice.screen.type
     });
     connect("slice-screen", currentSliceId, currentScreenId);

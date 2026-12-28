@@ -101,6 +101,7 @@ function comparableNode(node: GraphNode) {
     screenType: node.screenType,
     url: node.url,
     domain: node.domain,
+    externalIO: node.externalIO,
     fields: node.fields,
     description: node.description,
     given: node.given,

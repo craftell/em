@@ -49,7 +49,7 @@ import { ConsultationPanel } from "./consultation";
 import { ExampleConsultationPanel } from "./exampleConsultation";
 import { changedAfterReply, diskUpdate, diskUpdateSummary, loadFailure, type DiskUpdate, type DisplayedModel } from "./modelUpdates";
 import { emptyFeedbackWorkspace, reconcileFeedbackQueue, restoreFeedbackWorkspace, serializeFeedbackWorkspace, type FeedbackQueue, type FeedbackWorkspace } from "./feedbackQueue";
-import { diffListEntries, nodeChangeSections } from "./diffReview";
+import { diffListEntries, externalIOLines, nodeChangeSections } from "./diffReview";
 import { changedConnections, connectionsAfter, connectionsBefore, feedbackDraftKey, previousNodeFor, resolveSelection, selectionForNode, selectionForOccurrence, updateFeedbackDraft, type FeedbackView, type NodeSelection } from "./feedbackState";
 import type { EventModelProject, FieldFlow, GraphDiff, GraphDiffStatus, ProjectNode, ValidationFinding, ValidationReport } from "./types";
 import { loadEventModelProjectFromChosenFiles, loadEventModelProjectFromFiles, type InMemoryEventModelFile } from "@emviz/parser/browser";
@@ -940,9 +940,9 @@ function SourcePanel({
       <ActorChips node={selectedNode} />
       <ScreenLink node={selectedNode} />
       {mock ? <ScreenMock mock={mock} detail /> : null}
-      {selectedNode.type === "processor" && project.slices.find((slice) => slice.path === selectedNode.sourcePath)?.screen?.externalIO?.length ? <section aria-label="External input and output">
+      {selectedNode.externalIO?.length ? <section aria-label="External input and output">
         <h3>External input and output</h3>
-        <ul>{project.slices.find((slice) => slice.path === selectedNode.sourcePath)?.screen?.externalIO?.map((entry) => <li key={JSON.stringify([entry.direction, entry.system, entry.signal])}>{entry.direction === "in" ? "Input from" : "Output to"} {entry.system}: {entry.signal}</li>)}</ul>
+        <ul>{externalIOLines(selectedNode).map((line, index) => <li key={index}>{line}</li>)}</ul>
       </section> : null}
       <div className="meta-row"><span>Reference</span><code>{reference}</code></div>
       {selectedNode.sourcePath ? <div className="meta-row"><span>Source</span><code>{selectedNode.sourcePath}</code></div> : null}

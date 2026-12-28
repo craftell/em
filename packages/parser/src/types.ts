@@ -147,6 +147,8 @@ export type GraphNode = {
   url?: string;
   /** On Event nodes only. */
   domain?: string;
+  /** On Processor nodes only. */
+  externalIO?: ExternalIO[];
   fields?: string;
   description?: string;
   given?: GwtItemRef[];

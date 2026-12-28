@@ -53,6 +53,7 @@ const CHANGE_TITLES = {
   storyId: "Story ID",
   sourceName: "Source name",
   domain: "Domain",
+  externalIO: "External input and output",
   description: "Description",
   fields: "Fields",
   given: "Given",
@@ -65,6 +66,8 @@ function valueLines(node: ProjectNode, key: ComparedNodeKey): string[] {
     case "actors":
     case "actorDefinitions":
       return (node.actors ?? []).map((id) => node.actorDefinitions?.find((actor) => actor.id === id)?.name ?? id);
+    case "externalIO":
+      return externalIOLines(node);
     case "given":
     case "when":
     case "then":
@@ -91,6 +94,10 @@ export function nodeChangeSections(before: ProjectNode, after: ProjectNode, conn
   const links = lineChanges([...connections.before], [...connections.after]);
   if (links.length) sections.push({ title: "Connections", lines: links });
   return sections;
+}
+
+export function externalIOLines(node: ProjectNode): string[] {
+  return (node.externalIO ?? []).map(({ direction, system, signal }) => `${direction === "in" ? "Input from" : "Output to"} ${system}: ${signal}`);
 }
 
 function textLines(text: string | undefined): string[] {

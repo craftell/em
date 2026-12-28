@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
-import { resolve } from "node:path";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright";
 import { createServer } from "vite";
-import { loadEventModelProjectFromFiles } from "@emviz/parser";
 import { clickWhereShown, shownText } from "./pointer.mjs";
+import { repositoryModel, withExternalIO } from "./repository-model.mjs";
 
 // Intent: the Diff list names each changed node by name, kind and Slice, and choosing a row
 // opens that node's Details, whose Changes section lists its own added and removed lines,
@@ -91,6 +89,25 @@ test("Diff list shows names, kinds and Slices, and a row opens its Details with 
   }
 });
 
+// Intent: a reported bug. A changed external input or output of a Processor was missing from a diff. Each version lists its own.
+test("A Processor whose external output alone changed is in the Diff list, and Old version lists the old output", async () => {
+  const sending = (signal) => repositoryModel((content) => withExternalIO(content, "Welcome Email Processor", [["in", "mail-provider", "DeliveryStatusReceived"], ["out", "mail-provider", signal]]));
+  const { page, errors } = await openDiff(sending("SendTemplatedEmailRequest"), undefined, sending("SendWelcomeEmailRequest"));
+  try {
+    const rows = page.locator(".diff-list-item");
+    assert.equal(await rows.count(), 1);
+    await rows.filter({ hasText: "Welcome Email Processor" }).click();
+    const details = page.getByRole("complementary", { name: "Node details" });
+    const listed = details.getByRole("region", { name: "External input and output" }).getByRole("listitem");
+    assert.deepEqual(await listed.allTextContents(), ["Input from mail-provider: DeliveryStatusReceived", "Output to mail-provider: SendTemplatedEmailRequest"]);
+    await details.getByRole("button", { name: "Old version", exact: true }).click();
+    assert.deepEqual(await listed.allTextContents(), ["Input from mail-provider: DeliveryStatusReceived", "Output to mail-provider: SendWelcomeEmailRequest"]);
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+});
+
 // Intent: the user's report that on a narrow window the Details panel hides the Diff list, so no row can be clicked.
 test("On a 390px window every Diff row takes a normal click and leaves the node's Details heading uncovered", async () => {
   const { page, errors } = await openDiff(project(), { width: 390, height: 844 });
@@ -150,11 +167,7 @@ for (const [kind, key, oldName, newName] of [
   ["Story", "name: Customer Onboarding", "Register a visitor as a customer with marketing preferences and a verified email address", "Enroll a new customer with marketing preferences and a verified contact address"]
 ]) {
   test(`A ${kind} renamed to "${newName}" shows both names, and nothing in it covers anything else`, async () => {
-    const root = resolve("../..");
-    const files = ["event-model", ".event-modeling"].flatMap((directory) => readdirSync(resolve(root, directory), { recursive: true, withFileTypes: true })
-      .filter((entry) => entry.isFile()).map((entry) => resolve(entry.parentPath, entry.name)))
-      .map((path) => ({ path: path.slice(root.length + 1).replaceAll("\\", "/"), content: readFileSync(path, "utf8") }));
-    const named = (title) => loadEventModelProjectFromFiles(files.map((file) => ({ ...file, content: file.content.replace(key, `${key.split(":")[0]}: ${title}`) })));
+    const named = (title) => repositoryModel((content) => content.replace(key, `${key.split(":")[0]}: ${title}`));
     const { page, errors } = await openDiff(named(newName), undefined, named(oldName));
     try {
       const titles = page.locator(`.group-${kind.toLowerCase()} .group-title`);

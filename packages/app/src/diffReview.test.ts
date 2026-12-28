@@ -97,7 +97,7 @@ describe("nodeChangeSections", () => {
 describe("an Event whose domain alone differs", () => {
   const model = (domain?: string) => loadEventModelProjectFromFiles([
     { path: "event-model/events.yaml", content: `events:\n  PaymentCollectionRequested:\n${domain ? `    domain: ${domain}\n` : ""}    fields: "subscriptionId: uuid"\n  PaymentCollected:\n    domain: payment\n` },
-    { path: "event-model/features/start.slice.yaml", content: "slice: Start Subscription\nscreen:\n  executes: [StartSubscription]\ncommands:\n  - name: StartSubscription\n    produces: [PaymentCollectionRequested]\n" }
+    { path: "src/features/start.slice.yaml", content: "slice: Start Subscription\nscreen:\n  executes: [StartSubscription]\ncommands:\n  - name: StartSubscription\n    produces: [PaymentCollectionRequested]\n" }
   ]);
 
   it.each([
@@ -116,7 +116,7 @@ describe("a Processor whose external inputs and outputs alone differ", () => {
   const resend = { direction: "out", system: "backup-mail-provider", signal: "ResendWelcomeEmailRequest" };
   const model = (external: object[]) => loadEventModelProjectFromFiles([
     { path: "event-model/events.yaml", content: "events: {}\n" },
-    { path: "event-model/features/send.slice.yaml", content: `slice: Send Welcome Email\nscreen:\n  type: system\n  name: Welcome Email Processor\n  external_io: ${JSON.stringify(external)}\n  executes: [SendWelcomeEmail]\ncommands:\n  - name: SendWelcomeEmail\n` }
+    { path: "src/features/send.slice.yaml", content: `slice: Send Welcome Email\nscreen:\n  type: system\n  name: Welcome Email Processor\n  external_io: ${JSON.stringify(external)}\n  executes: [SendWelcomeEmail]\ncommands:\n  - name: SendWelcomeEmail\n` }
   ]);
 
   it.each([
