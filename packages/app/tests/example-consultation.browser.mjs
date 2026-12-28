@@ -157,8 +157,9 @@ for (const width of [1440, 390]) test(`approved Canvas consultation keeps a spec
     const waiting = panel.getByText("Waiting for the isolated Agent.", { exact: false });
     await waiting.waitFor();
     assert.match(await waiting.innerText(), /If the Agent started before emviz was updated, restart it with the current CLI\./);
-    await answer({ kind: "clarification", text: "Which line should be removed?" });
+    // The page stops polling once it reads a reply, so a poll must be held before the reply is sent.
     const releasePoll = await holdFirstConsultationPoll(page, "/api/consultation/example");
+    await answer({ kind: "clarification", text: "Which line should be removed?" });
     await panel.getByLabel("Message about this scenario").fill("Which line remains if L2 is removed?");
     const sent = page.waitForResponse((response) => response.url().endsWith("/api/consultation/example/message") && response.request().method() === "POST");
     await panel.getByRole("button", { name: "Ask about scenario" }).focus();
