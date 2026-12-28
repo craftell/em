@@ -20,12 +20,14 @@ const feature = "event-model/features/customer-onboarding/customer-onboarding.fe
 const register = "event-model/features/customer-onboarding/register-customer/register-customer.slice.yaml";
 const welcome = "event-model/features/customer-onboarding/send-welcome-email/send-welcome-email.slice.yaml";
 const home = "event-model/features/customer-onboarding/view-customer-home/view-customer-home.slice.yaml";
+const start = "event-model/features/subscription-checkout/start-subscription/start-subscription.slice.yaml";
+const collect = "event-model/features/subscription-checkout/collect-payment/collect-payment.slice.yaml";
 const statuses = {
   [register]: "done",
   [welcome]: "doing",
   [home]: "todo",
-  "event-model/features/subscription-checkout/start-subscription/start-subscription.slice.yaml": "done",
-  "event-model/features/subscription-checkout/collect-payment/collect-payment.slice.yaml": "external",
+  [start]: "done",
+  [collect]: "external",
   "event-model/features/layout-stress-test/dense-slice/dense-slice.slice.yaml": "todo"
 };
 const green = "rgb(21, 117, 47)";
@@ -88,6 +90,19 @@ async function opened(dir, page, body) {
     await body(session);
   } finally {
     await execute(process.execPath, [cli, "close", "--url", session.url, "--token", session.token], { cwd: dir });
+  }
+}
+async function diffed(dir, page, body) {
+  const child = spawn(process.execPath, [cli, "diff", "HEAD", dir], { cwd: dir });
+  try {
+    await load(page, await new Promise((resolveUrl, reject) => {
+      let text = "";
+      child.stdout.on("data", (data) => { text += data; const found = text.match(/Local:\s+(\S+)/); if (found) resolveUrl(found[1]); });
+      child.on("exit", (code) => reject(new Error(`diff exited ${code}: ${text}`)));
+    }));
+    await body();
+  } finally {
+    child.kill("SIGINT");
   }
 }
 const summary = (page) => page.locator(".status-summary");
@@ -209,14 +224,7 @@ test("a diff reads status changes as text and draws no status color", { timeout:
     await writeFile(join(dir, path), (await readFile(join(dir, path), "utf8")).replace(`status: ${from}`, `status: ${to}`));
   }
   const { page, errors } = await newPage();
-  const child = spawn(process.execPath, [cli, "diff", "HEAD", dir], { cwd: dir });
-  try {
-    const url = await new Promise((resolveUrl, reject) => {
-      let text = "";
-      child.stdout.on("data", (data) => { text += data; const found = text.match(/Local:\s+(\S+)/); if (found) resolveUrl(found[1]); });
-      child.on("exit", (code) => reject(new Error(`diff exited ${code}: ${text}`)));
-    });
-    await load(page, url);
+  await diffed(dir, page, async () => {
     assert.equal(await summary(page).count(), 0);
     assert.equal(await page.locator(".slice-header-painted, .story-completion, .slice-status-tag").count(), 0);
     const panel = page.getByRole("region", { name: "Status changes" });
@@ -228,11 +236,35 @@ test("a diff reads status changes as text and draws no status color", { timeout:
     await page.getByRole("tab", { name: "Details", exact: true }).click();
     assert.match(await page.getByRole("complementary", { name: "Node details" }).innerText(), /doing → done/);
     await shot(page, "diff");
-    assert.deepEqual(errors, []);
-  } finally {
-    child.kill("SIGINT");
-    await page.close();
+  });
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+// Intent (reported gap): a diff that only changed statuses left the collapsed Stories without a mark, so they read as unchanged.
+test("a collapsed Story says how many of its Slices a diff gave another status, in both lane layouts", { timeout: 120_000 }, async () => {
+  const dir = await model("collapsed-diff", statuses);
+  for (const [path, from, to] of [[welcome, "doing", "done"], [start, "done", "doing"], [collect, "external", "done"]]) {
+    await writeFile(join(dir, path), (await readFile(join(dir, path), "utf8")).replace(`status: ${from}`, `status: ${to}`));
   }
+  const { page, errors } = await newPage();
+  await diffed(dir, page, async () => {
+    await page.getByRole("button", { name: "Collapse all stories", exact: true }).click();
+    for (const layout of ["展開", "集約"]) {
+      await page.getByRole("button", { name: layout, exact: true }).click();
+      await settle(page);
+      await shot(page, `collapsed-diff-${layout === "展開" ? "expanded" : "compact"}`);
+      const marked = await page.locator(".group-story").evaluateAll((items) => items.filter((item) => item.checkVisibility() && (item.querySelector(".story-changes") || getComputedStyle(item).outlineStyle !== "none"))
+        .map((item) => [item.querySelector(".story-toggle").getAttribute("aria-label"), item.querySelector(".story-changes")?.textContent, getComputedStyle(item).outlineStyle]).sort());
+      assert.deepEqual(marked, [
+        ["Expand Send welcome email", "Inside 1 status change", "solid"],
+        ["Expand Subscription Checkout", "Inside 2 status changes", "solid"]
+      ], layout);
+    }
+    assert.equal(await page.locator(".diff-counts button.changed strong").innerText(), "0");
+  });
+  assert.deepEqual(errors, []);
+  await page.close();
 });
 
 test("a session diff shows old statuses and announces a deleted Slice as removed only", { timeout: 120_000 }, async () => {

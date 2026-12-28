@@ -1,3 +1,4 @@
+import { diffEventModelProjects } from "@emviz/graph/browser";
 import { loadEventModelProjectFromFiles } from "@emviz/parser";
 import { describe, expect, it } from "vitest";
 import { toFlow } from "./layout";
@@ -255,6 +256,42 @@ it("numbers on the header of a collapsed Story what a diff changed inside it, in
         const expected = (["added", "removed", "changed"] as const).filter((status) => diffFilter === "all" || diffFilter === status)
           .flatMap((status) => statuses.includes(status) ? [`${statuses.filter((item) => item === status).length} ${status}`] : []);
         expect(numbers, JSON.stringify({ statuses, laneView, diffFilter })).toEqual(expected.length ? [["s0", ...expected].join(" ")] : []);
+      }
+    }
+  }
+}, 60_000);
+
+// Intent: a reported gap. A Slice with only another status left its collapsed Story without a mark, so the Story read as unchanged.
+it("numbers on the header of a collapsed Story the Slices a diff gave another status, in both layouts", () => {
+  const EDITS = ["none", "status", "name", "both", "added", "removed"] as const;
+  const STORY_OF = ["s0", "s0", "s1"];
+  const load = (edits: readonly (typeof EDITS)[number][], version: "old" | "new") => {
+    const missing = version === "old" ? "added" : "removed";
+    const files = yamlFiles(["s0", "s1"], [...STORY_OF, "s0", "s1"].map((story, index) => ({ story, reads: [], produces: [{ name: `Done${index}` }] })));
+    const gone = edits.flatMap((edit, index) => edit === missing ? [path(index)] : []);
+    return loadEventModelProjectFromFiles(files.filter((file) => !gone.includes(file.path)).map((file) => {
+      if (file.path.endsWith("shop.feature.yaml")) return { ...file, content: gone.reduce((text, name) => text.replace(`${name}, `, ""), file.content) };
+      const edit = version === "new" ? edits.find((_, index) => path(index) === file.path) : undefined;
+      // The first Slice has no status in the old version, and each other one has.
+      const status = edit === "status" || edit === "both" ? "status: done\n" : file.path.endsWith(".slice.yaml") && file.path !== path(0) ? "status: todo\n" : "";
+      return { ...file, content: status + (edit === "name" || edit === "both" ? file.content.replace("slice: Step", "slice: Renamed") : file.content) };
+    }));
+  };
+  for (const edits of sequences(EDITS, STORY_OF.length)) {
+    const { project, diff } = diffEventModelProjects(load(edits, "old"), load(edits, "new"));
+    for (const collapsed of [["s0", "s1"], ["s0"], []]) {
+      const collapsedStoryIds = new Set(project.stories.filter((story) => collapsed.includes(story.name)).map((story) => story.id!));
+      for (const laneView of ["compact", "expanded"] as const) {
+        for (const diffFilter of ["all", "added", "removed", "changed"] as const) {
+          const { nodes } = toFlow(project, undefined, { laneView, collapsedStoryIds, diffNodeStatus: diff.nodeStatus, previousNodes: diff.previousNodes, statusChanges: diff.statusChanges, diffFilter });
+          const numbers = nodes.filter((node) => !node.hidden && node.data.insideStatusChanges).map((node) => `${node.data.projectNode.label} ${node.data.insideStatusChanges}`);
+          const shown = diffFilter === "all" ? ["status", "both"] : diffFilter === "changed" ? ["both"] : [];
+          const expected = collapsed.flatMap((story) => {
+            const count = edits.filter((edit, index) => STORY_OF[index] === story && shown.includes(edit)).length;
+            return count ? [`${story} ${count}`] : [];
+          });
+          expect(numbers, JSON.stringify({ edits, collapsed, laneView, diffFilter })).toEqual(expected);
+        }
       }
     }
   }
