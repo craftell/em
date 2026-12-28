@@ -27,7 +27,8 @@ It checks:
   filter and the Slice header.
 - The name, completion and description of a Story stay clear of every Slice, card
   and lane in **展開**, **集約** and **レーンなし**, with Stories open and collapsed,
-  when the completion, the name or the description wraps.
+  when the completion, the name or the description wraps. They stay inside their own
+  Story, also when the name has no spaces.
 - A model without statuses shows none. An unknown status shows `?` and an ST1
   finding, and a configured status set replaces the default one.
 
@@ -46,3 +47,5 @@ grayscale page were not checked, and no agent ran the skill eval cases.
 The Story header step passed ten runs in a row on Linux x64 during the emviz 0.27.8
 change. It failed on the build without the change. A Timeline, `emviz diff`, a window
 390 pixels wide, and an offline saved HTML were checked once with a separate script.
+In the emviz 0.27.9 change the step also reads a Story name without spaces. It failed
+without that change and passed ten runs in a row with it.
