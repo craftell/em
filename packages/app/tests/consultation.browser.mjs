@@ -111,7 +111,16 @@ test("a user saves, restores, reviews and discards the C-17 proposal without wri
       await panel.getByRole("button", { name: "Ask Agent" }).focus();
       await page.keyboard.press("Enter");
       assert.equal((await sent).status(), 200);
+      await panel.getByRole("button", { name: "Discard consultation" }).click();
+      await panel.getByRole("button", { name: "Start consultation" }).waitFor();
+      // Stop the next poll from hiding an old view before the check can see it.
+      await page.clock.pauseAt(Date.now() + 60_000);
       await releasePoll();
+      await assert.rejects(panel.getByText("Waiting for the isolated Agent.").waitFor({ timeout: 1000 }), { name: "TimeoutError" }, "A slow consultation read must not restore a discarded consultation.");
+      await page.clock.resume();
+      await panel.getByRole("button", { name: "Start consultation" }).click();
+      await panel.getByLabel("Consultation message").fill("I want customers to see the payment status.");
+      await panel.getByRole("button", { name: "Ask Agent" }).click();
       await panel.getByText("Waiting for the isolated Agent.").waitFor();
     } finally {
       agent.kill("SIGCONT");

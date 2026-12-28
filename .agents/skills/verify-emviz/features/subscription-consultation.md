@@ -20,7 +20,10 @@ request but not the project path. No real model account or provider is used.
 
 The browser selects `SubscriptionStatusForCustomerAccount.latestFailureReason`,
 changes Canvas selection and returns to the pinned source, asks for the failure
-reason, confirms customer-facing payment status, and saves both proposed cases.
+reason, and discards while an earlier consultation read is held. It stops the
+browser clock, releases that read, and checks that the discarded waiting view
+does not return. It then starts again, confirms customer-facing payment status,
+and saves both proposed cases.
 It closes the server, restores the draft, kills a restarted server, restores it
 again, independently changes the copied YAML, observes the earlier-revision
 warning, discards, and verifies that reopening does not restore the draft. The
