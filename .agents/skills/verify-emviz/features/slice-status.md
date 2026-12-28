@@ -1,0 +1,41 @@
+# Verify Slice status
+
+`packages/app/tests/slice-status.browser.mjs` drives the built CLI and Chromium
+against a disposable copy of the repository model, with a Feature timeline that
+shows the registration Slice twice.
+
+```sh
+pnpm build
+EMVIZ_EVIDENCE_DIR=/path/outside/the/checkout \
+  pnpm --filter @emviz/app test:browser:slice-status
+```
+
+It checks:
+
+- **Current**: header colors and text color for the four default statuses, the
+  unset Slice, the overall and Story completion, and a collapsed Story.
+- **Timeline**: completion in each option, and the repeated Slice counted once.
+- The status filter: unmatched Slices dim, nothing moves, and it combines with
+  the Actor filter. Under an Actor filter, completion stays overall and the
+  status buttons count the Slices on screen.
+- **Details** shows the status.
+- A saved HTML keeps colors, counts, and the filter with the network off.
+- `emviz diff` shows `before → after` and the change count, with no status color.
+- A session diff does not announce a status change for a deleted Slice, and
+  **Details** keeps its old status.
+- At 390 pixels wide, a long status name and a long unknown value wrap inside the
+  filter and the Slice header.
+- A model without statuses shows none. An unknown status shows `?` and an ST1
+  finding, and a configured status set replaces the default one.
+
+Look at the screenshots as well: the test cannot judge whether the marks stay
+apart under color vision deficiency or in grayscale. For that, emulate
+`achromatopsia` and `deuteranopia` through the DevTools protocol
+`Emulation.setEmulatedVisionDeficiency`.
+
+## Run record
+
+The journey passed ten runs in a row on Linux x64 during the emviz 0.27.0
+change. Emulated achromatopsia and deuteranopia screenshots were inspected once
+by hand. Other browsers, operating systems, touch screens, and a printed
+grayscale page were not checked, and no agent ran the skill eval cases.

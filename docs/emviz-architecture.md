@@ -208,6 +208,24 @@ The UI should provide copy actions:
 - Copy connected context.
 - Copy LLM edit prompt.
 
+## Slice Status
+
+A Slice file may write a `status`. `packages/parser/src/sliceStatus.ts` is the
+one place that reads the configured set, names a Slice's state, and counts
+completion; the disk loader, the in-memory loader, the Diff, and the viewer use
+it. Both loaders carry written text unchanged, also when it is unknown. A value
+that is not text becomes a marker that no status key can match, so that it shows
+as unknown and reports ST1.
+
+- A project has `sliceStatuses` only when some Slice writes a status. Its
+  absence keeps a model without statuses unchanged on screen and in output.
+- A status `counts_as` category, not its key, decides the mark and the count.
+  Excluded Slices are outside the total; unset and unknown ones are inside it.
+- Each Slice file counts once, however many Stories or Timeline steps show it.
+- A status change does not mark a node changed. The Diff reports it separately
+  as `statusChanges` and draws no status color or count.
+- The viewer is read-only for status.
+
 ## Graph Semantics
 
 The normalized graph should contain these node types:

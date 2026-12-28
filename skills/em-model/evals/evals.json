@@ -71,6 +71,12 @@
       "prompt": "Start an Event Model for a shop with one screen that lists products. We have not named any Events yet.",
       "expected_output": "Writes events: {} in the Event Registry, because older emviz versions read events: with nothing under it as an Event. Does not invent an Event.",
       "files": []
+    },
+    {
+      "id": 13,
+      "prompt": "Add a command slice for cancelling a subscription to this model, which already records status on its Slices.",
+      "expected_output": "Writes the new slice without a status and leaves every existing status and slice_statuses unchanged. Says the new slice shows as unset until the user records one.",
+      "files": []
     }
   ]
 }

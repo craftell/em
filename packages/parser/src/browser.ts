@@ -12,6 +12,8 @@ export { actorColor } from "./actors.js";
 import { documentKind, type DocumentKind } from "./documentKind.js";
 export { documentKind } from "./documentKind.js";
 import { buildGraph } from "./graph.js";
+import { resolveSliceStatuses, writtenSliceStatus } from "./sliceStatus.js";
+export * from "./sliceStatus.js";
 import { resolveSceneLinks } from "./sceneLinks.js";
 import type {
   CommandModel,
@@ -40,6 +42,7 @@ type RawStory = {
 
 type RawSlice = {
   slice?: unknown;
+  status?: unknown;
   screen?: {
     type?: unknown;
     name?: unknown;
@@ -131,11 +134,13 @@ function parseScreen(raw: RawSlice["screen"]): ScreenModel {
 
 function parseSliceText(slicePath: string, content: string, storyBySlice: Map<string, StoryModel>): SliceModel {
   const raw = parseYamlSource(slicePath, content) as RawSlice | null;
+  const status = writtenSliceStatus(raw?.status);
   return {
     title: typeof raw?.slice === "string" ? raw.slice : basename(slicePath),
     path: slicePath,
     storyName: storyBySlice.get(slicePath)?.name,
     storyId: storyBySlice.get(slicePath)?.id,
+    ...(status === undefined ? {} : { status }),
     screen: parseScreen(raw?.screen),
     commands: parseCommands(raw?.commands),
     queries: parseQueries(raw?.queries),
@@ -195,8 +200,10 @@ function buildProject(sources: ModelSources, options: InMemoryLoadOptions): Even
     ...slices.map((slice) => ({ path: slice.path, content: slice.raw, kind: "slice" })),
     ...(sources.actors === undefined ? [] : [{ path: actorsFile, content: sources.actors, kind: "actors" }])
   ];
+  const { sliceStatuses, issues: statusIssues } = resolveSliceStatuses(sources.config.sliceStatuses, slices);
   const modelIssues = [
     ...featureIssues,
+    ...statusIssues,
     ...eventData.issues,
     ...sourceDocuments.flatMap((source) => documentIssues(source.content, source.path, source.kind))
   ];
@@ -208,6 +215,7 @@ function buildProject(sources: ModelSources, options: InMemoryLoadOptions): Even
     timelines,
     modelIssues,
     slices,
+    ...(sliceStatuses ? { sliceStatuses } : {}),
     ...actorData
   };
   const graph = buildGraph(projectWithoutGraph);

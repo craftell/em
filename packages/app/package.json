@@ -20,7 +20,8 @@
     "test:browser:screen-mock": "node --test tests/screen-mock.browser.mjs",
     "test:browser:folder-mocks": "node --test tests/folder-mocks.browser.mjs",
     "test:browser:screen-mock-https": "node --test tests/screen-mock-https.browser.mjs",
-    "test:browser:external-lanes": "node --test tests/external-lanes.browser.mjs"
+    "test:browser:external-lanes": "node --test tests/external-lanes.browser.mjs",
+    "test:browser:slice-status": "node --test tests/slice-status.browser.mjs"
   },
   "dependencies": {
     "@emviz/graph": "workspace:*",

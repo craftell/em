@@ -35,6 +35,7 @@ One file per slice. Path resolved through the project config:
 | `kind` | no | string | If supplied, use `slice` and supply `schema_version` too. |
 | `schema_version` | no | number | Supported value: `1`. See document headers below. |
 | `slice` | yes | string | Human-readable slice title. Free text in the configured language. |
+| `status` | no | string | A status key, such as `done`. See [Slice status](#slice-status). |
 | `screen` | yes | object | Exactly one. See [Screen block](#screen-block). |
 | `commands` | no | array | Command objects. |
 | `queries` | no | array | Query objects. |
@@ -45,6 +46,20 @@ Any other top-level key produces a parser warning. Two keys are **hard errors**:
 - `events` (top-level array) → `Top-level 'events' is no longer supported; use commands[].produces instead`
 - `external` inside a `commands[]` or `queries[]` item → hard error
 - `external` at the top level → parser warning (not a hard fail, but treat as an error in review)
+
+### Slice status
+
+`status` records progress on a Slice: `external` (outside this system),
+`todo`, `doing`, or `done` by default. A project may change the set with
+`slice_statuses` (see `config-format.md`).
+
+`done` means the change is merged into the main branch and was checked to
+behave as the Slice describes.
+
+Status is the user's record. Write or change it only when the user asks, keep
+it when editing a file, and never infer it from code, commits, or GWT. Once any
+Slice writes one, emviz shows the others as unset (未設定) and counts them as
+not done.
 
 ### Screen block
 

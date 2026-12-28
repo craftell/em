@@ -6,6 +6,18 @@ export const isOccurrenceTimeline = (timeline: TimelineModel): boolean => timeli
 export const viewSliceKey = (slice: { occurrenceId?: string; path: string }): string =>
   slice.occurrenceId ? JSON.stringify([slice.occurrenceId, slice.path]) : slice.path;
 
+const stepSlicePaths = (step: TimelineModel["steps"][number], story: ProjectStory): string[] =>
+  step.slice === undefined ? story.slices : [step.slice];
+
+/** The Slice files a timeline shows, without building its graph. */
+export function timelineSlicePaths(project: EventModelProject, timeline: TimelineModel): Set<string> {
+  const storiesById = new Map(project.stories.map((story) => [storyKey(story), story]));
+  return new Set(timeline.steps.flatMap((step) => {
+    const story = storiesById.get(step.storyId);
+    return story ? stepSlicePaths(step, story) : [];
+  }));
+}
+
 /** A view projection only: canonical graph data remains unchanged. */
 export function projectTimeline(project: EventModelProject, timeline?: TimelineModel): EventModelProject {
   if (!timeline) return project;
@@ -22,7 +34,8 @@ function projectStoryTimeline(project: EventModelProject, timeline: TimelineMode
   });
   const storyIds = new Set(stories.map(storyKey));
   const owners = new Map(stories.flatMap((story) => story.slices.map((path) => [path, story] as const)));
-  const slices = project.slices.filter((slice) => owners.has(slice.path)).map((slice) => {
+  const shown = timelineSlicePaths(project, timeline);
+  const slices = project.slices.filter((slice) => shown.has(slice.path)).map((slice) => {
     const owner = owners.get(slice.path)!;
     return { ...slice, storyName: owner.name, storyId: storyKey(owner) };
   });
@@ -60,7 +73,7 @@ function projectOccurrenceTimeline(project: EventModelProject, timeline: Timelin
     const story = storiesById.get(step.storyId);
     if (!story) continue;
     const occurrenceId = step.occurrenceId ?? JSON.stringify([timeline.id, step.id]);
-    const slicePaths = step.slice === undefined ? story.slices : [step.slice];
+    const slicePaths = stepSlicePaths(step, story);
     const slicePathSet = new Set(slicePaths);
     const examples = project.sceneLinks?.[occurrenceId]?.examples;
     const includedExamples = examples === undefined ? undefined : new Set(examples.flatMap((example) => example.status === "resolved" ? [example.canonicalNodeId] : []));
