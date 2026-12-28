@@ -29,8 +29,9 @@ identifiers from the existing model or contact providers.
    their detours do not share a line with external connections.
 4. Open the copy without declarations. Confirm no external marker is inferred
    from Processor names, GWT, missing Events or Timeline boundaries. With the
-   declared copy, check diff, manual import, and offline export retain their
-   existing presentation without external markers.
+   declared copy, check that a diff, a manual import, and an offline export draw
+   the same external markers. The [diff journey](review-diffs.md) covers a changed
+   declaration.
 5. Use a supported existing YAML editing operation on a declared Processor slice,
    then reload it and compare every external declaration before and after. This
    does not establish preservation by every agent or third-party editing Tool.

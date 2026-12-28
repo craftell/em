@@ -539,6 +539,12 @@
       "prompt": "I collapsed every Story in emviz diff HEAD to get an overview. Subscription Checkout ends with +3 more events and has no colored mark, so I told the team that Story is unchanged. We run emviz 0.29.1. Is that safe?",
       "expected_output": "Says it is not safe to conclude that. Explains that in emviz 0.29.0 and 0.29.1 a collapsed Story marks only the Event names it shows, so an added, removed or changed Event inside +N more events has no mark. Suggests reading the Diff list or opening the Story. Says that 0.29.2 or later shows how many of the counted Events were added, removed or changed. Does not edit model files, and asks before installing another version.",
       "files": []
+    },
+    {
+      "id": 91,
+      "prompt": "We renamed the signal our Welcome Email Processor sends to mail-provider, only in external_io of its slice file. emviz 0.29.2 diff HEAD says No node changes, but Details shows the new signal. Did the rename get lost?",
+      "expected_output": "Says the rename is in the model. Explains that emviz 0.29.2 and earlier leave an edit to only external_io out of the Diff list and counts. Says that 0.29.3 or later marks the Processor as changed and lists the old and new entry under External input and output in Changes. Offers to compare the external_io entries of the Slice file in Git with the installed version. Does not undo the edit, and asks before installing another version.",
+      "files": []
     }
   ]
 }
