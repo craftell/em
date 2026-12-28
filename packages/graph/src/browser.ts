@@ -1,4 +1,4 @@
-import type { EventModelProject, GraphEdge, GraphNode, GraphNodeType } from "@emviz/parser";
+import type { EventModelProject, GraphEdge, GraphNode, GraphNodeType, StoryModel } from "@emviz/parser";
 import { sliceState } from "@emviz/parser/slice-status";
 
 export type GraphDiffStatus = "added" | "removed" | "changed" | "unchanged";
@@ -224,15 +224,36 @@ function uniqueEdgeId(existingIds: Set<string>, id: string): string {
   return next;
 }
 
+/** What identifies a Story without an ID is its file, as in the viewer's layout. Its name can change or repeat. */
+function storyKey(story: StoryModel): string {
+  return story.id ?? story.path;
+}
+
+/**
+ * The base, with every Story under the name it has in the target. Each item in a Story carries the
+ * Story's name, so with the old name a rename would change them all, and a removed Slice would name
+ * a Story that the merged project does not hold.
+ */
+function withCurrentStoryNames(base: EventModelProject, target: EventModelProject): EventModelProject {
+  const currentNames = new Map(target.stories.map((story) => [storyKey(story), story.name]));
+  // The last Story to list a Slice owns it, as in the parser.
+  const nameBySlice = new Map(base.stories.flatMap((story) => story.slices.map((path) => [path, currentNames.get(storyKey(story)) ?? story.name] as const)));
+  return {
+    ...base,
+    slices: base.slices.map((slice) => ({ ...slice, storyName: nameBySlice.get(slice.path) ?? slice.storyName })),
+    nodes: base.nodes.map((node) => ({ ...node, storyName: nameBySlice.get(node.sourcePath ?? "") ?? node.storyName }))
+  };
+}
+
 function mergeRemovedModelContainers(merged: EventModelProject, base: EventModelProject): void {
-  const storyNames = new Set(merged.stories.map((story) => story.id ?? story.name));
+  const storyKeys = new Set(merged.stories.map(storyKey));
   const slicePaths = new Set(merged.slices.map((slice) => slice.path));
   const eventNames = new Set(merged.events.map((event) => event.name));
 
   for (const story of base.stories) {
-    if (storyNames.has(story.id ?? story.name)) continue;
+    if (storyKeys.has(storyKey(story))) continue;
     merged.stories.push({ ...story, slices: [...story.slices] });
-    storyNames.add(story.id ?? story.name);
+    storyKeys.add(storyKey(story));
   }
 
   for (const slice of base.slices) {
@@ -275,17 +296,18 @@ function sliceStatusChanges(base: EventModelProject, target: EventModelProject):
 }
 
 export function diffEventModelProjects(base: EventModelProject, target: EventModelProject, labels: { base?: string; target?: string } = {}): GraphDiffResult {
+  base = withCurrentStoryNames(base, target);
   const merged = cloneProject(target);
   const existingNodeIds = new Set(merged.nodes.map((node) => node.id));
   const existingEdgeIds = new Set(merged.edges.map((edge) => edge.id));
   // Only events are global. Slice-local names can repeat, so keep their source and
-  // occurrence separate when matching nodes and edge endpoints. The file identifies a
-  // Slice, not its title: matched by title, a renamed Slice would be two Slices in one place.
+  // occurrence separate when matching nodes and edge endpoints. The file identifies a Slice,
+  // and a Story without an ID, not its name: matched by name, a renamed one would be two in one place.
   const diffKeys = (project: EventModelProject) => {
     const occurrences = new Map<string, number>();
     return new Map(project.nodes.map((node) => {
       if (node.type === "event") return [node.id, nodeKey(node)];
-      if (node.type === "story" && node.storyId) return [node.id, stableJson({ type: "story", storyId: node.storyId })];
+      if (node.type === "story") return [node.id, stableJson({ type: "story", story: node.storyId ?? node.sourcePath ?? node.label })];
       const { slice: title, ...selector } = selectorForNode(node);
       const key = stableJson({ type: semanticNodeType(node), selector, slice: node.sourcePath ?? title });
       const occurrence = occurrences.get(key) ?? 0;
