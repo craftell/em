@@ -165,8 +165,12 @@ for (const width of [1440, 390]) test(`approved Canvas consultation keeps a spec
     await panel.getByRole("button", { name: "Ask about scenario" }).focus();
     await page.keyboard.press("Enter");
     assert.equal((await sent).status(), 409);
-    await releasePoll();
     await panel.getByText("Which line should be removed?", { exact: true }).waitFor();
+    // While the clock runs, the next poll hides a wrongly shown old view before the check can see it.
+    await page.clock.pauseAt(Date.now() + 60_000);
+    await releasePoll();
+    await assert.rejects(waiting.waitFor({ timeout: 1000 }), { name: "TimeoutError" }, "A slow consultation read must not replace a newer view.");
+    await page.clock.resume();
     await panel.getByRole("button", { name: "Ask about scenario" }).click();
     await panel.getByText("Waiting for the isolated Agent.", { exact: false }).waitFor();
     await answer({ kind: "reply", text: "Line L1 remains." }, { question: "Which line should be removed?", clarification: "Which line should be removed?" });
