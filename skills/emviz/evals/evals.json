@@ -467,6 +467,12 @@
       "prompt": "I renamed the slice Register Customer to Enroll Customer and added one field to its command. In emviz 0.27.0 the Session diff shows two titles on top of each other and says 6 added, 6 removed. Did the rename duplicate the slice, and how do I see what else changed?",
       "expected_output": "Says the model is correct and the Slice is not duplicated. Explains that emviz 0.27.4 and earlier match a Slice by its title in a diff, so a rename draws the old and new Slice in the same place and counts everything in it as added and removed. Says that 0.27.5 or later shows one changed Slice with Old name → New name in its header and marks only the real edits. Offers a way to see the field change in the current version, such as comparing the YAML in Git. Advises against undoing the rename. Asks before upgrading and does not edit YAML.",
       "files": []
+    },
+    {
+      "id": 78,
+      "prompt": "We added status to our slices. In emviz 0.27.1, when I open the story Export the approved invoices for the accountant, the bottom half of its description is hidden behind the blue slice header. Should I shorten the story name or the description?",
+      "expected_output": "Says the model is correct and advises against shortening the name or the description. Explains that in emviz 0.27.5 and earlier the first Slice can cover the lines of a Story header that wrap, and that the completion count can take a line of its own when the Story name is long. Says that 0.27.6 or later moves the Slices below the whole header. Offers to read the description in the Story YAML in the current version. Asks before upgrading and does not edit YAML.",
+      "files": []
     }
   ]
 }
