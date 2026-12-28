@@ -163,6 +163,16 @@
     margin: 0;
     border-bottom: 0;
   }
+
+  /* Size containment drops the content from the height, so the row sized by its tabs is left out. */
+  .panel-right:not(.panel-row) { container: inspector / size; }
+}
+
+/* On a short window a toolbar that wraps can leave the panel less than 120px high, which is 86px inside its padding and border.
+   Pinned tabs would cover the last line at the end of the scroll there, so they scroll away with the content. */
+@container inspector (max-height: 86px) {
+  .inspector-tabs,
+  .inspector-bar:has(.inspector-toggle) { position: static; }
 }
 
 /* Too narrow for Validation to sit beside the Canvas. It covers Details and Agent while it is open. */
