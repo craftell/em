@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { parseConfig } from "./modelConfig.js";
-import type { ModelConfig } from "./types.js";
 
 export { parseConfig };
 
@@ -24,7 +23,7 @@ export function findProjectRoot(startDir: string): string {
   }
 }
 
-export function readConfig(projectRoot: string): ModelConfig {
+export function readConfig(projectRoot: string): ReturnType<typeof parseConfig> {
   const configPath = path.join(projectRoot, ".event-modeling", "config.yaml");
   if (!fs.existsSync(configPath)) {
     throw new Error(`Missing .event-modeling/config.yaml at ${projectRoot}`);

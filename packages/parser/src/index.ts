@@ -1,73 +1,17 @@
 import fs from "node:fs";
 import path from "node:path";
 import fg from "fast-glob";
-import { parseYamlSource } from "./yamlSource.js";
-import { parseEventsText } from "./eventRegistry.js";
+import { buildProject, readStories } from "./browser.js";
 export { ModelSourceError } from "./yamlSource.js";
-import { parseScreenLink } from "./screen-link.js";
-import { parseScreenMock } from "./screen-mock.js";
-import { parseExternalIO } from "./external-io.js";
 export { safeScreenUrl } from "./screen-link.js";
-import { documentIssues, parseFeatureFiles } from "./features.js";
-import { loadActors, parseActorReferences } from "./actors.js";
 export { actorColor } from "./actors.js";
-import { buildGraph } from "./graph.js";
-import { resolveSliceStatuses, writtenSliceStatus } from "./sliceStatus.js";
 export * from "./sliceStatus.js";
-import { resolveSceneLinks } from "./sceneLinks.js";
 import { findProjectRoot, readConfig } from "./config.js";
-import type {
-  CommandModel,
-  EventModelProject,
-  GwtScenario,
-  ModelConfig,
-  QueryModel,
-  ScreenModel,
-  SliceModel,
-  StoryModel
-} from "./types.js";
+import type { EventModelProject, ModelConfig } from "./types.js";
 
 export * from "./config.js";
 export * from "./id.js";
 export * from "./types.js";
-
-type RawStory = {
-  name?: unknown;
-  description?: unknown;
-  slices?: unknown;
-};
-
-type RawSlice = {
-  slice?: unknown;
-  status?: unknown;
-  screen?: {
-    type?: unknown;
-    name?: unknown;
-    url?: unknown;
-    mock?: unknown;
-    external_io?: unknown;
-    actors?: unknown;
-    reads?: unknown;
-    executes?: unknown;
-  };
-  commands?: unknown;
-  queries?: unknown;
-  gwt?: unknown;
-};
-
-function asStringArray(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
-}
-
-function normalizeRelativePath(filePath: string): string {
-  const parts: string[] = [];
-  for (const part of filePath.replaceAll("\\", "/").split("/")) {
-    if (!part || part === ".") continue;
-    if (part === ".." && parts.length > 0 && parts.at(-1) !== "..") parts.pop();
-    else parts.push(part);
-  }
-  return parts.join("/");
-}
 
 function rel(projectRoot: string, filePath: string): string {
   return path.relative(projectRoot, filePath).split(path.sep).join(path.posix.sep);
@@ -77,95 +21,9 @@ function resolveProjectPath(projectRoot: string, relativePath: string): string {
   return path.resolve(projectRoot, relativePath);
 }
 
-function parseEvents(projectRoot: string, eventsPath: string) {
-  const absolutePath = resolveProjectPath(projectRoot, eventsPath);
-  return parseEventsText(rel(projectRoot, absolutePath), fs.readFileSync(absolutePath, "utf8"));
-}
-
-function parseStoryText(storyPath: string, content: string): StoryModel {
-  const raw = parseYamlSource(storyPath, content) as RawStory | null;
-  return {
-    name: typeof raw?.name === "string" ? raw.name : path.basename(storyPath, ".yaml"),
-    description: typeof raw?.description === "string" ? raw.description : "",
-    path: storyPath,
-    slices: asStringArray(raw?.slices).map(normalizeRelativePath)
-  };
-}
-
-function parseStories(projectRoot: string, storiesDir: string): StoryModel[] {
-  const pattern = path.posix.join(storiesDir, "*.yaml");
-  return fg
-    .sync(pattern, { cwd: projectRoot, onlyFiles: true, ignore: ["node_modules/**", ".git/**", "dist/**"] })
-    .sort()
-    .map((storyPath) => parseStoryText(storyPath, fs.readFileSync(resolveProjectPath(projectRoot, storyPath), "utf8")));
-}
-
-function parseCommands(value: unknown): CommandModel[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
-    .map((item) => ({
-      name: typeof item.name === "string" ? item.name : "",
-      fields: typeof item.fields === "string" ? item.fields : undefined,
-      notes: typeof item.notes === "string" ? item.notes : undefined,
-      produces: asStringArray(item.produces)
-    }));
-}
-
-function parseQueries(value: unknown): QueryModel[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
-    .map((item) => ({
-      name: typeof item.name === "string" ? item.name : "",
-      fields: typeof item.fields === "string" ? item.fields : undefined,
-      notes: typeof item.notes === "string" ? item.notes : undefined,
-      fromEvents: asStringArray(item.from_events)
-    }));
-}
-
-function parseGwt(value: unknown): GwtScenario[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
-    .map((item) => ({
-      name: typeof item.name === "string" ? item.name : undefined,
-      description: typeof item.description === "string" ? item.description : undefined,
-      given: Array.isArray(item.given) ? item.given : [],
-      when: Array.isArray(item.when) ? item.when : [],
-      then: Array.isArray(item.then) ? item.then : []
-    }));
-}
-
-function parseScreen(raw: RawSlice["screen"]): ScreenModel {
-  const externalIO = parseExternalIO(raw).entries;
-  return {
-    type: raw?.type === "system" ? "system" : "user",
-    name: typeof raw?.name === "string" ? raw.name : undefined,
-    ...parseActorReferences(raw?.actors),
-    ...parseScreenLink(raw).link,
-    ...parseScreenMock(raw).mock,
-    ...(externalIO.length ? { externalIO } : {}),
-    reads: asStringArray(raw?.reads),
-    executes: asStringArray(raw?.executes)
-  };
-}
-
-function parseSliceText(slicePath: string, content: string, storyBySlice: Map<string, StoryModel>): SliceModel {
-  const raw = parseYamlSource(slicePath, content) as RawSlice | null;
-  const status = writtenSliceStatus(raw?.status);
-  return {
-    title: typeof raw?.slice === "string" ? raw.slice : path.basename(slicePath),
-    path: slicePath,
-    storyName: storyBySlice.get(slicePath)?.name,
-    storyId: storyBySlice.get(slicePath)?.id,
-    ...(status === undefined ? {} : { status }),
-    screen: parseScreen(raw?.screen),
-    commands: parseCommands(raw?.commands),
-    queries: parseQueries(raw?.queries),
-    gwt: parseGwt(raw?.gwt),
-    raw: content
-  };
+function readIfPresent(projectRoot: string, filePath: string): string | undefined {
+  const absolutePath = resolveProjectPath(projectRoot, filePath);
+  return fs.existsSync(absolutePath) ? fs.readFileSync(absolutePath, "utf8") : undefined;
 }
 
 function listedDirectories(root: string, names: ReadonlySet<string>): Partial<fg.FileSystemAdapter> {
@@ -210,58 +68,32 @@ export function discoverSlicePaths(
   });
 }
 
-function parseSlices(projectRoot: string, stories: StoryModel[], discoveredSlices: string[]): SliceModel[] {
-  const storyBySlice = new Map<string, StoryModel>();
-  for (const story of stories) {
-    for (const slicePath of story.slices) {
-      storyBySlice.set(slicePath, story);
-    }
-  }
-
-  const storySlices = stories.flatMap((story) => story.slices);
-  const paths = [...new Set([...storySlices, ...discoveredSlices])].sort();
-  return paths
-    .filter((slicePath) => fs.existsSync(resolveProjectPath(projectRoot, slicePath)))
-    .map((slicePath) => parseSliceText(slicePath, fs.readFileSync(resolveProjectPath(projectRoot, slicePath), "utf8"), storyBySlice));
+function readStoryFiles(root: string, paths: Pick<ModelConfig["paths"], "featuresDir" | "storiesDir">) {
+  const read = (pattern: string, ignore: string[]) => fg
+    .sync(pattern, { cwd: root, onlyFiles: true, ignore })
+    .map((filePath) => ({ path: filePath, content: fs.readFileSync(resolveProjectPath(root, filePath), "utf8") }));
+  return {
+    features: read(path.posix.join(paths.featuresDir, "**/*.feature.yaml"), ["node_modules/**", ".git/**", "dist/**", "build/**"]),
+    stories: read(path.posix.join(paths.storiesDir, "*.yaml"), ["node_modules/**", ".git/**", "dist/**"])
+  };
 }
 
 export function readStorySources(root: string, paths: Pick<ModelConfig["paths"], "featuresDir" | "storiesDir">) {
-  const featureFiles = fg.sync(path.posix.join(paths.featuresDir, "**/*.feature.yaml"), {
-    cwd: root, onlyFiles: true, ignore: ["node_modules/**", ".git/**", "dist/**", "build/**"]
-  }).sort().map((filePath) => ({ path: filePath, content: fs.readFileSync(resolveProjectPath(root, filePath), "utf8") }));
-  const featureData = parseFeatureFiles(featureFiles);
-  return { ...featureData, stories: [...parseStories(root, paths.storiesDir), ...featureData.stories] };
+  return readStories(readStoryFiles(root, paths));
 }
 
 export function loadEventModelProject(startDir: string): EventModelProject {
   const root = findProjectRoot(startDir);
   const config = readConfig(root);
-  const eventData = parseEvents(root, config.paths.eventsFile);
-  const events = eventData.events;
-  const { stories, timelines, modelIssues: featureIssues } = readStorySources(root, config.paths);
-  const slices = parseSlices(root, stories, discoverSlicePaths(root, config.paths));
-  const actorsPath = config.paths.actorsFile ?? path.posix.join(config.paths.eventModelDir, "actors.yaml");
-  const absoluteActorsPath = resolveProjectPath(root, actorsPath);
-  const actorsContent = fs.existsSync(absoluteActorsPath) ? fs.readFileSync(absoluteActorsPath, "utf8") : undefined;
-  const actorData = loadActors(actorsContent, actorsPath, slices);
-  const sourceDocuments = [
-    { path: config.paths.eventsFile, kind: "events" },
-    ...stories.filter((story) => !story.id).map((story) => ({ path: story.path, kind: "story" })),
-    ...slices.map((slice) => ({ path: slice.path, kind: "slice" })),
-    ...(actorsContent === undefined ? [] : [{ path: actorsPath, kind: "actors" }])
-  ];
-  const { sliceStatuses, issues: statusIssues } = resolveSliceStatuses(config.sliceStatuses, slices);
-  const modelIssues = [
-    ...featureIssues,
-    ...statusIssues,
-    ...eventData.issues,
-    ...sourceDocuments.flatMap((source) => documentIssues(fs.readFileSync(resolveProjectPath(root, source.path), "utf8"), source.path, source.kind))
-  ];
-  const projectWithoutGraph = { root, config, events, stories, slices, timelines, modelIssues, ...(sliceStatuses ? { sliceStatuses } : {}), ...actorData };
-  const graph = buildGraph(projectWithoutGraph);
-
-  const { sceneLinks, issues } = resolveSceneLinks({ ...projectWithoutGraph, ...graph });
-  return { ...projectWithoutGraph, ...graph, modelIssues: [...modelIssues, ...issues], ...(Object.keys(sceneLinks).length ? { sceneLinks } : {}) };
+  const eventsPath = resolveProjectPath(root, config.paths.eventsFile);
+  return buildProject({
+    config,
+    events: { path: rel(root, eventsPath), content: fs.readFileSync(eventsPath, "utf8") },
+    actors: readIfPresent(root, config.paths.actorsFile),
+    ...readStoryFiles(root, config.paths),
+    read: (filePath) => readIfPresent(root, filePath),
+    slicePaths: discoverSlicePaths(root, config.paths)
+  }, { root });
 }
 
 export { loadEventModelProjectFromFiles } from "./browser.js";
