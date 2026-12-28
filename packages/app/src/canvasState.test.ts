@@ -115,13 +115,18 @@ describe("lane layout preference", () => {
   });
 
   it("reads back every choice as it was made, for that project and timeline alone", () => {
-    for (const choice of ["off", "compact", "expanded"] as const) {
+    for (const choice of ["compact", "expanded"] as const) {
       const values = new Map<string, string>();
       const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
       expect(writeLaneView("chosen", choice, storage)).toBe(true);
       expect(readLaneView("chosen", storage)).toBe(choice);
       expect(readLaneView("other", storage)).toBe("expanded");
     }
+  });
+
+  // Intent: the user's ask to drop レーンなし. emviz 0.27 and earlier saved that choice as "off".
+  it("opens 展開 where an earlier version saved レーンなし", () => {
+    expect(readLaneView("key", { getItem: () => "off" })).toBe("expanded");
   });
 });
 

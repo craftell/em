@@ -288,7 +288,7 @@ test("long status names wrap inside the header and the filter on a narrow window
 
 // Intent: two reported bugs. The completion count wrapped below a long Story name, and the Slice header covered the
 // description. A long Story name without spaces ran over the next Story, whose header covered the slice count.
-test("every line of a Story header can be read in each lane layout, open and collapsed", { timeout: 120_000 }, async () => {
+test("every line of a Story header can be read in each lane layout and in a saved HTML, open and collapsed", { timeout: 120_000 }, async () => {
   const dir = await model("story-headers", statuses);
   const checkout = "event-model/features/subscription-checkout";
   // The first name leaves no room for the count beside it, the second also wraps itself, and the third has no spaces and a long description.
@@ -302,7 +302,8 @@ test("every line of a Story header can be read in each lane layout, open and col
     await writeFile(join(dir, `event-model/stories/checkout-${index}.yaml`), `name: ${name}\ndescription: ${description}\nslices: [${path}]\n`);
   }
   const { page, errors } = await newPage();
-  await opened(dir, page, async () => {
+  const saved = join(root, "story-headers.html");
+  const readable = async (layout) => {
     const covered = () => page.evaluate(() => {
       const over = [...document.querySelectorAll(".group-slice, .em-node, .em-chip, .lane-band")].map((element) => [element, element.getBoundingClientRect()]);
       const parts = [...document.querySelectorAll(".group-story :is(.story-toggle, .story-completion, .group-description)")];
@@ -320,20 +321,29 @@ test("every line of a Story header can be read in each lane layout, open and col
         }).map((part) => part.textContent)
       };
     });
-    for (const layout of ["展開", "集約", "レーンなし"]) {
+    const open = await covered();
+    for (const [, description] of Object.values(described)) assert.ok(open.descriptions.includes(description), description);
+    assert.deepEqual([open.covers, open.outside], [[], []], layout);
+    await shot(page, `story-headers-${layout}`);
+    await page.getByRole("button", { name: "Collapse all stories" }).click();
+    await settle(page);
+    const collapsed = await covered();
+    assert.deepEqual([collapsed.covers, collapsed.outside], [[], []], `${layout}, collapsed`);
+    await page.getByRole("button", { name: "Expand all stories" }).click();
+  };
+  await opened(dir, page, async () => {
+    for (const layout of ["展開", "集約"]) {
       await page.getByRole("button", { name: layout, exact: true }).click();
       await settle(page);
-      const open = await covered();
-      for (const [, description] of Object.values(described)) assert.ok(open.descriptions.includes(description), description);
-      assert.deepEqual([open.covers, open.outside], [[], []], layout);
-      await shot(page, `story-headers-${layout}`);
-      await page.getByRole("button", { name: "Collapse all stories" }).click();
-      await settle(page);
-      const collapsed = await covered();
-      assert.deepEqual([collapsed.covers, collapsed.outside], [[], []], `${layout}, collapsed`);
-      await page.getByRole("button", { name: "Expand all stories" }).click();
+      await readable(layout);
     }
+    await page.getByLabel("Open menu").click();
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "Export" }).click()]);
+    await download.saveAs(saved);
   });
+  await load(page, pathToFileURL(saved).href);
+  assert.equal(await page.locator(".lane-band").count(), 0, "a saved HTML has no lanes");
+  await readable("saved-html");
   assert.deepEqual(errors, []);
   await page.close();
 });

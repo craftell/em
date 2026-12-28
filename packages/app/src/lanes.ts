@@ -2,8 +2,9 @@ import { actorOptions, screenActors } from "./actors";
 import { ROW_GAP, SLICE_HEADER_HEIGHT, STORY_GAP_Y, STORY_HEADER_HEIGHT, STORY_Y, storyRows, type Columns, type Extent, type ExternalMarker, type LaneBand, type LaneTone, type LayoutCell, type RowPolicy } from "./rows";
 import type { EventModelProject, ProjectNode } from "./types";
 
-export type LaneView = "off" | "compact" | "expanded";
-type LaneMode = Exclude<LaneView, "off">;
+export type LaneMode = "compact" | "expanded";
+/** "off" is the layout of diffs, saved HTML and imported models. Nobody can pick it in Current. */
+export type LaneView = "off" | LaneMode;
 
 export type Lane = { readonly id: string; readonly label: string; readonly tone: LaneTone; readonly color?: string; readonly rank: readonly [number, number] };
 
