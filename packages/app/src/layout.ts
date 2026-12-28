@@ -34,6 +34,7 @@ type NodeData = {
   insideChanges?: readonly CountedChange[];
   /** Slices inside a collapsed Story whose `status` the diff changed. A status is no node change, so it is counted apart. */
   insideStatusChanges?: number;
+  statusChanged?: boolean;
   sliceCount?: number;
   chip?: Chip;
   summary?: boolean;
@@ -532,6 +533,7 @@ export function toFlow(
         collapsed: node.type === "story" ? collapsed : undefined,
         insideChanges: inside && countChanges(inside.map((item) => item.id), options.diffNodeStatus),
         insideStatusChanges: inside?.filter((item) => item.type === "slice" && statusChangePaths.has(item.sourcePath ?? "")).length,
+        statusChanged: node.type === "slice" && statusChangePaths.has(node.sourcePath ?? ""),
         sliceCount: node.type === "story" ? sliceCounts.get(storyId ?? "") ?? 0 : undefined,
         summary: node.type === "story" && story?.summary || undefined,
         chip,

@@ -49,6 +49,10 @@ export function diskUpdate(previous: DisplayedModel | undefined, next: Displayed
   return { added, changed, removed, statusChanges: diff.statusChanges?.length ?? 0, nodeIds };
 }
 
+export function sliceCountText(count: number): string {
+  return count + (count === 1 ? " slice" : " slices");
+}
+
 export function statusChangeCount(count: number): string {
   return count + (count === 1 ? " status change" : " status changes");
 }

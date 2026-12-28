@@ -47,7 +47,7 @@ import { actorOptions, actorVisibility, pruneActorFilter, screenActors, type Act
 import { AgentPanel, useFeedbackSession, type SessionController } from "./feedback";
 import { ConsultationPanel } from "./consultation";
 import { ExampleConsultationPanel } from "./exampleConsultation";
-import { changedAfterReply, diskUpdate, diskUpdateSummary, loadFailure, statusChangeCount, type DiskUpdate, type DisplayedModel } from "./modelUpdates";
+import { changedAfterReply, diskUpdate, diskUpdateSummary, loadFailure, sliceCountText, statusChangeCount, type DiskUpdate, type DisplayedModel } from "./modelUpdates";
 import { emptyFeedbackWorkspace, reconcileFeedbackQueue, restoreFeedbackWorkspace, serializeFeedbackWorkspace, type FeedbackQueue, type FeedbackWorkspace } from "./feedbackQueue";
 import { diffListEntries, externalIOLines, nodeChangeSections } from "./diffReview";
 import { changedConnections, connectionsAfter, connectionsBefore, feedbackDraftKey, previousNodeFor, resolveSelection, selectionForNode, selectionForOccurrence, updateFeedbackDraft, type FeedbackView, type NodeSelection } from "./feedbackState";
@@ -83,6 +83,7 @@ type CustomNodeData = {
   collapsed?: boolean;
   insideChanges?: readonly CountedChange[];
   insideStatusChanges?: number;
+  statusChanged?: boolean;
   sliceCount?: number;
   chip?: Chip;
   summary?: boolean;
@@ -258,7 +259,7 @@ function GroupNode({ id, data }: NodeProps) {
     <div className="group-title">
       {node.type === "story" && nodeData.storyId ? <button type="button" className="story-toggle nodrag nopan" aria-label={`${nodeData.collapsed ? "Expand" : "Collapse"} ${nodeData.previousTitle ? `${nodeData.previousTitle} → ` : ""}${node.label}`} aria-expanded={!nodeData.collapsed} onClick={(event) => { event.stopPropagation(); toggleStory(nodeData.storyId!); }}>
         <span aria-hidden="true">{nodeData.collapsed ? "▸" : "▾"}</span> {title}
-        <span className="story-slice-count">{nodeData.sliceCount ?? 0} slices</span>
+        <span className="story-slice-count">{sliceCountText(nodeData.sliceCount ?? 0)}</span>
       </button> : title}
       {node.type === "slice" && nodeData.actorRelated ? <span className="actor-related-badge">Related</span> : null}
       {state ? <SliceStatusTag definitions={statusView.definitions!} status={node.status} /> : null}
@@ -1259,13 +1260,14 @@ function FlowWorkspace() {
       // Below CANVAS_MIN_ZOOM a lane one card high is too short to show its name, so a wider model opens at its first Story, or a diff at its first change.
       viewport.x = Math.max(viewport.x, LANE_LABEL_GUTTER + 8 - lanesLeft * viewport.zoom);
       viewport.y = Math.max(viewport.y, 24 - top * viewport.zoom);
-      const changes: CanvasBox[] = [], slices: CanvasBox[] = [];
+      const changes: CanvasBox[] = [], statusChanges: CanvasBox[] = [], slices: CanvasBox[] = [];
       for (const node of nodes as Node<CustomNodeData>[]) {
         const box = { ...node.position, width: node.measured?.width ?? node.initialWidth ?? 0, height: node.measured?.height ?? node.initialHeight ?? 0 };
         if (node.data.projectNode.type === "slice") slices.push(box);
         if ((node.data.diffStatus && node.data.diffStatus !== "unchanged") || node.data.insideChanges?.length) changes.push(box);
+        if (node.data.statusChanged || node.data.insideStatusChanges) statusChanges.push(box);
       }
-      Object.assign(viewport, openAtFirstChange(viewport, changes, slices, { width: canvas.clientWidth, height: canvas.clientHeight }, right, LANE_LABEL_GUTTER + 8));
+      Object.assign(viewport, openAtFirstChange(viewport, changes.length ? changes : statusChanges, slices, { width: canvas.clientWidth, height: canvas.clientHeight }, right, LANE_LABEL_GUTTER + 8));
     }
     return setViewport(viewport, { duration: FIT_OPTIONS.duration });
   }, [fitView, getNodes, getNodesBounds, screenToFlowPosition, setViewport]);
@@ -1851,7 +1853,7 @@ function FlowWorkspace() {
         <div className="model-summary">
           <strong>emviz</strong>
           <span>{flow.counts.stories} stories</span>
-          <span>{flow.counts.slices} slices</span>
+          <span>{sliceCountText(flow.counts.slices)}</span>
           {flow.occurrences > 0 ? <span>{flow.occurrences} scenes</span> : null}
           <span>{flow.counts.events} events</span>
         </div>
@@ -1893,7 +1895,7 @@ function FlowWorkspace() {
             <p>{timelineId ? "Timeline order" : "No order specified"}</p>
             <button type="button" onClick={(event) => { travelTo({ kind: "overview" }); event.currentTarget.closest("details")?.removeAttribute("open"); }}>Story overview</button>
             {storySummaries(project, timelineId).map((story) => <button type="button" key={story.id} onClick={(event) => { travelTo({ kind: "story", storyId: story.id }); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
-              {story.name} · {story.sliceCount} slices{story.order.kind === "timeline" && story.order.afterNames.length ? ` · after ${story.order.afterNames.join(", ")}` : ""}
+              {story.name} · {sliceCountText(story.sliceCount)}{story.order.kind === "timeline" && story.order.afterNames.length ? ` · after ${story.order.afterNames.join(", ")}` : ""}
             </button>)}
           </div>
         </details> : null}

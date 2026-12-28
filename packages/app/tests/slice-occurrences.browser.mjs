@@ -120,7 +120,7 @@ for (const width of [1440, 390]) test(`slice occurrence comparison at ${width}px
     assert.equal(await page.locator(".group-slice").count(), 3);
     assert.deepEqual(await page.locator(".occurrence-state strong").allTextContents(), ["追加前", "削除後", "再追加後"]);
     if (width === 1440) {
-      assert.match(await page.locator(".model-summary").innerText(), /1 slices/);
+      assert.match(await page.locator(".model-summary").innerText(), /\b1 slice\b/);
       assert.match(await page.locator(".model-summary").innerText(), /3 scenes/);
     }
 
