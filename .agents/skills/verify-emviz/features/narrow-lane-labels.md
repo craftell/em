@@ -2,7 +2,7 @@
 
 The real-CLI journey passed on Linux with Chromium for emviz 0.18.3, compared
 with a build of 0.18.2, and for 0.18.4 compared with a build of 0.18.3. It does not cover physical phones, touch panning, or
-other browsers. On 2026-12-28 it passed for emviz 0.28.0, compared with a build of 0.27.12.
+other browsers. On 2026-12-28 it passed for emviz 0.28.0, compared with a build of 0.27.13.
 It has started from **展開** since then, because Current no longer hides the lanes.
 
 ## How to get to it (user POV)

@@ -24,8 +24,8 @@ on 0.27.11.
 
 On 2026-12-28, the parts of steps 1 and 4 about the lane buttons passed for emviz 0.28.0
 on Linux x64 with the real CLI and Chromium, at 1440, 1024, 680, and 390 pixels. Browser
-storage from a 0.27.12 page with レーンなし picked opened in 展開. A diff, a saved HTML, and
-both kinds of import had the same cards, lines, and camera as in 0.27.12.
+storage from a 0.27.13 page with レーンなし picked opened in 展開. A diff, a saved HTML, and
+both kinds of import had the same cards, lines, and camera as in 0.27.13.
 
 ## Sub-features
 
