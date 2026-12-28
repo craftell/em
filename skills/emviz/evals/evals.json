@@ -381,7 +381,7 @@
     {
       "id": 63,
       "prompt": "I want to see the whole workflow zoomed out by business domain in emviz: who does what, which Events, and where one Story hands off to the next. How do I get that, and do I need to change my YAML?",
-      "expected_output": "Checks the running version. Explains that in emviz 0.25.0 and later, CLI Current in 展開 lanes shows this with Stories → Story overview or Collapse all stories: actor chips, Event chips in Registry domain rows or Unassigned domain, and lines between Events the model connects through a Query and a command. Mentions +N more events in a full row, opening a Story for detail, and that other layouts, diff, export and import are unchanged. Says domain comes only from the Event Registry, never guesses it from feature names, and edits YAML only if asked to assign domains.",
+      "expected_output": "Checks the running version. Explains that in emviz 0.25.0 and later, CLI Current in 展開 lanes shows this with Stories → Story overview or Collapse all stories: actor chips, Event chips in Registry domain rows or Unassigned domain, and lines between Events the model connects through a Query and a command. Mentions +N more events in a full row, opening a Story for detail, and that from 0.29.0 diff, saved HTML and imports show the same summary, while Stories → Story overview stays in Current. Says domain comes only from the Event Registry, never guesses it from feature names, and edits YAML only if asked to assign domains.",
       "files": []
     },
     {
@@ -519,7 +519,13 @@
     {
       "id": 86,
       "prompt": "I always worked with レーンなし in emviz. After the update to 0.28.0 the button is gone and my project opens with colored rows behind the cards. Did my saved setting break, and how do I get レーンなし back?",
-      "expected_output": "Says nothing is broken and the model files are unchanged. Explains that emviz 0.28.0 removed レーンなし from CLI Current, so a browser that saved it opens in 展開. Says that no button or CLI option brings it back, and suggests 集約 for fewer rows, which the browser keeps for that project and timeline. May mention that diff, a saved HTML and imported folders still have no lanes. Does not edit browser storage or YAML, and asks before installing an earlier version.",
+      "expected_output": "Says nothing is broken and the model files are unchanged. Explains that emviz 0.28.0 removed レーンなし from CLI Current, so a browser that saved it opens in 展開. Says that no button or CLI option brings it back, and suggests 集約 for fewer rows, which the browser keeps for that project and timeline. Says that in 0.29.0 and later diff, saved HTML and imports draw the same lanes too. Does not edit browser storage or YAML, and asks before installing an earlier version.",
+      "files": []
+    },
+    {
+      "id": 88,
+      "prompt": "I ran emviz diff after updating and it did not open at the left edge of the model. Some Stories are off screen to the left and the cards sit in rows. Is the diff wrong, and how do I see the whole thing?",
+      "expected_output": "Checks the running version. Says the diff is not wrong: emviz 0.29.0 and later draw the Current lanes in a diff and open it at the first change, so earlier Stories can be to the left. Suggests panning left or Fit View for the whole model, and 集約 for fewer rows. Says no option brings back the layout without lanes. Does not edit model files.",
       "files": []
     }
   ]

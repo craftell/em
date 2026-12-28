@@ -361,8 +361,8 @@ describe("collapsed story projection", () => {
   it("keeps canonical nodes and edges while projecting cross-story endpoints onto headers", () => {
     const project = projectWithTwoStories();
     const before = JSON.stringify(project);
-    const expanded = toFlow(project, undefined, { edgeVisibility: "all" });
-    const collapsed = toFlow(project, undefined, { edgeVisibility: "all", collapsedStoryIds: new Set(["checkout"]) });
+    const expanded = toFlow(project, undefined, { edgeVisibility: "all", laneView: "compact" });
+    const collapsed = toFlow(project, undefined, { edgeVisibility: "all", collapsedStoryIds: new Set(["checkout"]), laneView: "compact" });
     const header = collapsed.nodes.find((node) => node.id === "story_checkout")!;
     expect(header.data).toMatchObject({ collapsed: true, storyId: "checkout", sliceCount: 1 });
     expect(header.style?.height).toBe(92);
@@ -375,7 +375,7 @@ describe("collapsed story projection", () => {
       data: { kind: "event-query", sourceNodeId: "event_checkout_started", targetNodeId: "query_checkout_status", proxy: true }
     });
     expect(JSON.stringify(project)).toBe(before);
-    expect(toFlow(project, undefined, { edgeVisibility: "all" })).toEqual(expanded);
+    expect(toFlow(project, undefined, { edgeVisibility: "all", laneView: "compact" })).toEqual(expanded);
   });
 
   it("does not synthesize domain edges from timeline ordering or collapse", () => {
@@ -384,12 +384,12 @@ describe("collapsed story projection", () => {
       { id: "one", storyId: "checkout", after: [] }, { id: "two", storyId: "status", after: ["one"] }
     ] }];
     const flow = toFlow(project, undefined, {
-      timelineId: "journey", edgeVisibility: "all", collapsedStoryIds: new Set(["checkout", "status"])
+      timelineId: "journey", edgeVisibility: "all", collapsedStoryIds: new Set(["checkout", "status"]), laneView: "compact"
     });
     expect(flow.edges).toHaveLength(1);
     expect(flow.edges[0]).toMatchObject({ id: "event_query", source: "story_checkout", target: "story_status", data: { kind: "event-query" } });
     project.edges = [];
-    expect(toFlow(project, undefined, { timelineId: "journey", edgeVisibility: "all", collapsedStoryIds: new Set(["checkout", "status"]) }).edges).toEqual([]);
+    expect(toFlow(project, undefined, { timelineId: "journey", edgeVisibility: "all", collapsedStoryIds: new Set(["checkout", "status"]), laneView: "compact" }).edges).toEqual([]);
   });
 
   it("keeps Auto and Intra-slice visibility rules when endpoints are collapsed", () => {
@@ -467,24 +467,24 @@ describe("collapsed story projection", () => {
     const project = legacyStoriesWithDuplicateNames();
     const firstId = project.stories[0].path;
     const secondId = project.stories[1].path;
-    const expanded = toFlow(project, undefined, { edgeVisibility: "all" });
+    const expanded = toFlow(project, undefined, { edgeVisibility: "all", laneView: "compact" });
     const firstHeader = expanded.nodes.find((node) => node.id === "story_checkout")!;
     const secondHeader = expanded.nodes.find((node) => node.id === "story_status")!;
     expect(firstHeader.data).toMatchObject({ storyId: firstId, collapsed: false, sliceCount: 1 });
     expect(secondHeader.data).toMatchObject({ storyId: secondId, collapsed: false, sliceCount: 1 });
-    expect(secondHeader.position.y).toBeGreaterThan(firstHeader.position.y + Number(firstHeader.style?.height));
+    expect(secondHeader.position.x).toBeGreaterThan(firstHeader.position.x + Number(firstHeader.style?.width));
     for (const [collapsedId, hiddenId, visibleId, source, target] of [
       [firstId, "command_start_checkout", "query_checkout_status", "story_checkout", "query_checkout_status"],
       [secondId, "query_checkout_status", "command_start_checkout", "event_checkout_started", "story_status"]
     ]) {
-      const flow = toFlow(project, undefined, { edgeVisibility: "all", collapsedStoryIds: new Set([collapsedId]) });
+      const flow = toFlow(project, undefined, { edgeVisibility: "all", collapsedStoryIds: new Set([collapsedId]), laneView: "compact" });
       expect(flow.nodes.find((node) => node.id === hiddenId)?.hidden).toBe(true);
       expect(flow.nodes.find((node) => node.id === visibleId)?.hidden).toBe(false);
       expect(flow.nodes.find((node) => node.id === "story_checkout")?.data.collapsed).toBe(collapsedId === firstId);
       expect(flow.nodes.find((node) => node.id === "story_status")?.data.collapsed).toBe(collapsedId === secondId);
       expect(flow.edges.find((edge) => edge.id === "event_query")).toMatchObject({ source, target, data: { proxy: true } });
     }
-    const collapsed = toFlow(project, undefined, { edgeVisibility: "all", collapsedStoryIds: new Set([firstId, secondId]) });
+    const collapsed = toFlow(project, undefined, { edgeVisibility: "all", collapsedStoryIds: new Set([firstId, secondId]), laneView: "compact" });
     expect(collapsed.edges).toHaveLength(1);
     expect(collapsed.edges[0]).toMatchObject({ id: "event_query", source: "story_checkout", target: "story_status" });
   });
@@ -501,7 +501,7 @@ describe("collapsed story projection", () => {
       if (node.type === "story") node.label = "Renamed";
     }
     const before = JSON.stringify(project);
-    const flow = toFlow(project, undefined, { edgeVisibility: "all", collapsedStoryIds: new Set([firstId]) });
+    const flow = toFlow(project, undefined, { edgeVisibility: "all", collapsedStoryIds: new Set([firstId]), laneView: "compact" });
     expect(flow.nodes.find((node) => node.id === "story_checkout")?.data).toMatchObject({ storyId: firstId, collapsed: true });
     expect(flow.nodes.find((node) => node.id === "story_status")?.data.collapsed).toBe(false);
     expect(flow.nodes.find((node) => node.id === "event_checkout_started")?.hidden).toBe(true);
@@ -514,13 +514,13 @@ describe("collapsed story projection", () => {
     const project = legacyStoriesWithDuplicateNames();
     const collapsedStoryIds = new Set(project.stories.map((story) => story.path));
     expect(toFlow(project, undefined, {
-      collapsedStoryIds, edgeVisibility: "all", actorFilter: { actorIds: ["missing"], includeUnassigned: false }
+      collapsedStoryIds, edgeVisibility: "all", laneView: "compact", actorFilter: { actorIds: ["missing"], includeUnassigned: false }
     }).edges).toEqual([]);
     expect(toFlow(project, undefined, {
-      collapsedStoryIds, edgeVisibility: "all", scope: "story", focusedStory: "Other"
+      collapsedStoryIds, edgeVisibility: "all", laneView: "compact", scope: "story", focusedStory: "Other"
     }).edges).toEqual([]);
     const flow = toFlow(project, undefined, {
-      collapsedStoryIds, edgeVisibility: "all", diffFilter: "changed",
+      collapsedStoryIds, edgeVisibility: "all", laneView: "compact", diffFilter: "changed",
       diffNodeStatus: { event_checkout_started: "changed", query_checkout_status: "changed" },
       diffEdgeStatus: { event_query: "changed" }
     });

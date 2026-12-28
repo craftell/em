@@ -133,7 +133,7 @@ definition IDs, and a list of other occurrences of the same definition.
 Selecting an occurrence or moving through that list preserves the camera.
 
 The state name and ID stand under the slice title. A long name wraps, and the
-cards of the slice start below it. With lanes on, slices in the same row start
+cards of the slice start below it. Slices in the same row start
 their first lane at one height, below the tallest title and state among them.
 
 Story and timeline identity combines the feature ID with the local ID.
@@ -299,6 +299,6 @@ the allocation, omitted count, and broken or malformed references. Given, When,
 and Then remain unchanged and are not executed.
 
 Compact and expanded lane views use the same first three scenario cards and
-`+N more` as the layout without lanes. Switching views preserves selection and camera.
+`+N more`. Switching views preserves selection and camera.
 Older CLI versions do not interpret `examples`; keep this in mind when sharing
 a feature file with someone using an earlier release.

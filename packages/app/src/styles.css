@@ -1549,18 +1549,21 @@ pre {
 
 
 .em-node.diff-node-added,
+.em-chip.diff-node-added,
 .group-node.diff-node-added {
   outline: 3px solid #15803d;
   outline-offset: 3px;
 }
 
 .em-node.diff-node-changed,
+.em-chip.diff-node-changed,
 .group-node.diff-node-changed {
   outline: 3px solid #b45309;
   outline-offset: 3px;
 }
 
 .em-node.diff-node-removed,
+.em-chip.diff-node-removed,
 .group-node.diff-node-removed {
   border: 2px dashed #b91c1c;
   opacity: 0.68;

@@ -291,7 +291,9 @@ As of 0.27.8, Slices also start below the drawn height of their Story's header, 
 
 As of 0.27.12, an open Story leaves the same space right of its last Slice as left of its first one.
 
-As of 0.28.0, CLI Current always draws compact or expanded lanes. A browser that kept the earlier choice to hide the lanes opens with expanded lanes. The layout without lanes remains for diff, offline export, and manual import, which have no lane buttons.
+As of 0.28.0, CLI Current always draws compact or expanded lanes. A browser that kept the earlier choice to hide the lanes opens with expanded lanes. Diff, offline export, and manual import kept the layout without lanes.
+
+As of 0.29.0, every view draws compact or expanded lanes and the layout without lanes is removed; the notes above about it describe earlier releases. The Stories menu, Open producer and links between places stay in CLI Current. A diff opens at its leftmost changed node unless the whole diagram already fits, and switching to Session diff or Turn diff leaves the camera. Outside a diff, a window up to 700 pixels wide puts Details and Agent below the Canvas, so that they do not cover lane names.
 
 Unrelated stories do not need strict left-to-right semantic alignment with each other.
 

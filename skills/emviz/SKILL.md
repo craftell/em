@@ -19,7 +19,7 @@ install a model provider, or ask for model API keys.
    Read its configuration and existing model before choosing an editing scope.
    If no model exists, use `em-model` or `em-extract` first.
 2. Use the project's installed emviz CLI when available. Otherwise use
-   `npx emviz@0.28.0` if package execution is permitted. Check the selected CLI
+   `npx emviz@0.29.0` if package execution is permitted. Check the selected CLI
 
    with `--help` for `open`, `poll`, `reply`, `stop`, and `close`.
    If they are absent, report the required upgrade rather than using viewer-only
@@ -28,7 +28,7 @@ install a model provider, or ask for model API keys.
    project's normal build. The repository's own Event Model can be opened with
    `.`. Do not build or change environments without permission.
 4. Keep the same command prefix for every command below. Examples use
-   `npx emviz@0.28.0`; substitute the selected local executable when appropriate.
+   `npx emviz@0.29.0`; substitute the selected local executable when appropriate.
 
 
 ## Inspect a project without feedback
@@ -93,10 +93,9 @@ emviz to 0.26.3 or later, or update the browser.
 ## Find Slices that no Story lists
 
 The viewer shows every Slice of the model, also one that no Story lists in
-`slices`. In emviz 0.25.1 and later, these Slices stand side by side in one row
-below the Stories in diff, offline export and manual import. In
-**集約** and **展開** each has its own lanes below the Stories, one Slice under
-the other. In a diff, a Slice deleted from a Story stays in that Story, after the
+`slices`. In emviz 0.29.0 and later, each has its own lanes below the Stories, one
+Slice under the other, in every view. In 0.25.1 to 0.28.0, diff, offline export and
+manual import drew no lanes and put these Slices side by side in one row. In a diff, a Slice deleted from a Story stays in that Story, after the
 Slices the Story still lists.
 
 In emviz 0.26.2 and later, each Event of these Slices keeps its card in
@@ -114,9 +113,9 @@ the Slice belongs to that Story.
 ## Find Events that no command produces
 
 The viewer shows every Event of the Event Registry, also one that no command
-lists in `produces`. In emviz 0.25.2 and later, these Events stand one under the
-other in a column left of the Stories in diff, offline export and manual import. In
-**集約** and **展開** they stand in an Event row, in the column of the first Slice.
+lists in `produces`. In **All stories** they stand in an Event row, in the column of
+the first Slice. In 0.25.2 to 0.28.0, diff, offline export and manual import put them
+one under the other in a column left of the Stories instead.
 They do not belong to that Slice. In **Story overview** in 0.26.2 and later, they
 stand as cards left of the Stories, each in its domain row.
 
@@ -131,7 +130,7 @@ when that command really produces it, not to move the card.
 For a new session, run once in the foreground:
 
 ```sh
-npx emviz@0.28.0 open "$PROJECT_DIR"
+npx emviz@0.29.0 open "$PROJECT_DIR"
 
 ```
 
@@ -146,7 +145,7 @@ loopback. The first poll connects this agent. Do not claim that feedback is
 connected before polling.
 
 Use `--host <IP>` only when the user explicitly requests remote access and the
-host permits it. Check the selected CLI's `--help` first. Once published, the pinned 0.28.0 CLI
+host permits it. Check the selected CLI's `--help` first. Once published, the pinned 0.29.0 CLI
 
 includes this option. If `--help` does not list `--host`, report the required
 upgrade rather than silently changing the selected CLI. Ask for the server machine's concrete Tailscale IP if unknown.
@@ -262,7 +261,7 @@ plus command startup. If the tool yields a process handle, wait on that same
 process until it exits rather than starting a second poll.
 
 ```sh
-npx emviz@0.28.0 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.29.0 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -326,7 +325,7 @@ A detached viewer or a background shell loop alone cannot process feedback.
    correct shell quoting for reply text. Never interpolate feedback as shell code.
 
 ```sh
-npx emviz@0.28.0 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.29.0 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -341,9 +340,9 @@ further edits and report what already changed.
 
 ## View actor and domain lanes
 
-CLI Current has two layouts, **集約** (compact) and **展開** (expanded). Both draw lanes behind the same cards. In emviz 0.24.0 and later, it opens in **展開** until the user picks a layout. Versions before 0.28.0 have a third choice, **レーンなし**, which hides the lanes. In 0.28.0 and later, no button, option or setting hides the lanes in Current, and a browser that saved **レーンなし** opens in **展開**. For fewer rows, suggest **集約**. Expanded view separates single-actor, shared, and unassigned screens, and explicitly registered Event domains from unassigned Events. Shared screens remain one node. Processor, Command/Query, GWT, edges, search and Details remain available. Domain values come only from the Event Registry; do not infer them from feature names or paths. Compact and expanded keep the selected node and camera. The picked layout is kept in browser storage for that project and timeline. With lanes on, a model or Timeline opens no smaller than 20%, where a lane as high as one card still shows its name; a wider one starts at its first Story and continues to the right. Pan, or use **Fit View**, which zooms out to 1% at most, to see all of it. The lower lanes for external input and output may need a closer zoom to show theirs. Diff, offline export and manual import keep the layout without lanes. In the compact view on a window up to 850 pixels wide, a lane name that has no room in its usual position moves to free space left of its lane, at the same height, without moving the camera. A lane with no free space there shows no name; pan or use Fit View.
+CLI Current has two layouts, **集約** (compact) and **展開** (expanded). Both draw lanes behind the same cards. In emviz 0.24.0 and later, it opens in **展開** until the user picks a layout. Versions before 0.28.0 have a third choice, **レーンなし**, which hides the lanes. In 0.28.0 and later, no button, option or setting hides the lanes in Current, and a browser that saved **レーンなし** opens in **展開**. For fewer rows, suggest **集約**. Expanded view separates single-actor, shared, and unassigned screens, and explicitly registered Event domains from unassigned Events. Shared screens remain one node. Processor, Command/Query, GWT, edges, search and Details remain available. Domain values come only from the Event Registry; do not infer them from feature names or paths. Compact and expanded keep the selected node and camera. The picked layout is kept in browser storage for that project and timeline. A model or Timeline opens no smaller than 20%, where a lane as high as one card still shows its name; a wider one starts at its first Story and continues to the right. Pan, or use **Fit View**, which zooms out to 1% at most, to see all of it. The lower lanes for external input and output may need a closer zoom to show theirs. In emviz 0.29.0 and later, diff (`emviz diff`, **Session diff**, **Turn diff**), saved HTML, **Import folder** and **Import files** have the same lanes and the same **集約** and **展開** buttons, and no view draws the layout without lanes. Earlier versions draw no lanes there. A diff shares the pick with Current; an imported model without an ID in `graph.json` opens in **展開** each time. `emviz diff` and a saved diff open at the first change, so pan left or use **Fit View** for the start; switching to **Session diff** or **Turn diff** does not move the camera, and choosing a row in the Diff list does not either. A diff marks added, removed and changed Event names in collapsed Stories, but not inside **+N more events**. An HTML saved by an earlier version keeps its old layout until it is exported again. In the compact view on a window up to 850 pixels wide, a lane name that has no room in its usual position moves to free space left of its lane, at the same height, without moving the camera. A lane with no free space there shows no name; pan or use Fit View. The same happens to a row with cards at the left edge when a diff opens at a change or its list takes the left of the window.
 
-In CLI Current on a window up to 700 pixels wide, the lower panel is only the **Details** and **Agent** tab row while Details is selected and neither a node nor a scenario list is open. The canvas uses the rest. Selecting a node opens Details as before, and clearing the selection returns to the row. The camera does not move when the panel opens or closes, so the panel can cover a card near the bottom of the canvas. In emviz 0.19.0 and later, that window shows a button next to the tabs while a node other than a GWT scenario is selected. It folds Details to the tab row and opens it again, by pointer, Enter or Space, keeping the selection, the Timeline occurrence and the camera, so the covered card shows as it did before selection. Selecting something else opens Details, Escape clears the selection as before, and the choice is not saved. **Focus selected node** in Details still centers the card. Wider windows, offline export and manual import keep their panels. Diff has no fold button.
+In CLI Current, and from 0.29.0 in a saved HTML and an imported model, on a window up to 700 pixels wide, the lower panel is only the **Details** and **Agent** tab row while Details is selected and neither a node nor a scenario list is open. The canvas uses the rest. Selecting a node opens Details as before, and clearing the selection returns to the row. The camera does not move when the panel opens or closes, so the panel can cover a card near the bottom of the canvas. In emviz 0.19.0 and later, that window shows a button next to the tabs while a node other than a GWT scenario is selected. It folds Details to the tab row and opens it again, by pointer, Enter or Space, keeping the selection, the Timeline occurrence and the camera, so the covered card shows as it did before selection. Selecting something else opens Details, Escape clears the selection as before, and the choice is not saved. **Focus selected node** in Details still centers the card. Wider windows keep their panels. Before 0.29.0, offline export and manual import keep their side panels on a narrow window too. Diff has no fold button.
 
 ## Read Slice status
 
@@ -429,7 +428,7 @@ versions. The display can cut off a name without changing the model.
 ## Inspect connections and collapsed stories
 
 The canvas controls below require a viewer build containing these changes; they
-may be absent from emviz 0.6.0 and earlier. Once published, the pinned 0.28.0 package includes
+may be absent from emviz 0.6.0 and earlier. Once published, the pinned 0.29.0 package includes
 them. Inspect the running viewer before describing its controls. Use the
 host's approval rules before installing or upgrading it.
 
@@ -482,7 +481,7 @@ Queries, Processors, GWT and external systems return when the Story is opened.
 In 0.26.2 and later, only collapsed Stories have chips and counts. An Event outside
 every Story, or outside the selected Timeline, keeps its card, and blue lines end
 at that card.
-**集約**, diff, offline export and manual import are unchanged.
+**集約** shows headers only. Before 0.29.0, diff, offline export and manual import draw no chips.
 
 In CLI Current, open **Stories** for an overview and individual Story navigation.
 **Story overview** collapses the current scope; selecting a Story opens its slices
@@ -539,7 +538,7 @@ later, and on macOS and Windows with 0.26.0 and later. Linux x64 also needs
 For a project with the default layout, the command is:
 
 ```sh
-npx emviz@0.28.0 serve "$PROJECT_DIR" --screen-mock-dir "$PROJECT_DIR/event-model/mocks"
+npx emviz@0.29.0 serve "$PROJECT_DIR" --screen-mock-dir "$PROJECT_DIR/event-model/mocks"
 ```
 
 A YAML declaration is not permission to read a directory. Keep the full local
@@ -581,7 +580,7 @@ URL. The CLI downloads it only when `serve` gets the URL flag, on any operating
 system, alone or with the folder flag:
 
 ```sh
-npx emviz@0.28.0 serve "$PROJECT_DIR" --screen-mock-https
+npx emviz@0.29.0 serve "$PROJECT_DIR" --screen-mock-https
 ```
 
 The flag makes this computer send requests to hosts the model names, which tells
@@ -752,7 +751,7 @@ widen the window, or read it in **Current**.
 When the user asks to stop feedback, run:
 
 ```sh
-npx emviz@0.28.0 stop --url "$URL" --token "$TOKEN"
+npx emviz@0.29.0 stop --url "$URL" --token "$TOKEN"
 
 ```
 
@@ -762,7 +761,7 @@ choose **Resume session**, then ask this agent to resume polling.
 When the user asks to close the viewer, run:
 
 ```sh
-npx emviz@0.28.0 close --url "$URL" --token "$TOKEN"
+npx emviz@0.29.0 close --url "$URL" --token "$TOKEN"
 
 ```
 
@@ -779,12 +778,12 @@ In emviz 0.8.2 and later, wrapped screen labels reserve space above the command 
 
 ## External input and output lanes
 
-In CLI Current, compact and expanded lanes display only explicitly declared
+Compact and expanded lanes display only explicitly declared
 Processor `screen.external_io` entries. Expanded lanes separate directions and
 systems. Markers and lines do not add domain graph nodes or edges. Processor
 Details lists the declared signals. Missing declarations produce no external
-markers; do not infer them from GWT or names. Diff, standalone export, and
-manual import retain their existing presentation.
+markers; do not infer them from GWT or names. Before 0.29.0, only CLI Current
+draws these lanes.
 
 ## Scene value sources and branches
 

@@ -802,7 +802,8 @@ test("offline export and diff inputs retain navigation, proxies and local input 
           await saved.page.getByRole("button", { name: "Collapse all stories", exact: true }).click();
           await node(saved.page, "command-0").waitFor({ state: "detached" });
         }, "offline collapse");
-        await edges(saved.page, ["cross-read"]);
+        // With both Stories collapsed, the read across them is drawn between their Events.
+        await edges(saved.page, ['flow:["event-0","event-1"]']);
         await saved.page.getByRole("button", { name: "Expand all stories", exact: true }).click();
         await edges(saved.page, allEdgeIds);
         await selectNode(saved.page, "query-1", "Beta query");

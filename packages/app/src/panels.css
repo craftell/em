@@ -117,18 +117,18 @@
   /* Validation stops short of the width Details and Agent take on the right. */
   .app-shell:not(.diff-mode) .validation-drawer { width: min(360px, 100% - 376px); }
 
-  /* With the lane controls, as in a running Current, Details and Agent take the bottom of the window instead of covering the Canvas. */
-  .app-shell:has(.story-navigation) .workspace { --bottom-height: calc(30% + 18px); }
+  /* Outside a diff, Details and Agent take the bottom of the window instead of covering the lane names. */
+  .app-shell:not(.diff-mode) .workspace { --bottom-height: calc(30% + 18px); }
   .app-shell:has(.scenario-consultation) .workspace { --bottom-height: calc(60% + 18px); }
-  .app-shell:has(.story-navigation) .canvas { grid-row: notices-start / bottom-start; }
-  .app-shell:has(.story-navigation) .panel-right { grid-row: bottom-start / end; }
+  .app-shell:not(.diff-mode) .canvas { grid-row: notices-start / bottom-start; }
+  .app-shell:not(.diff-mode) .panel-right { grid-row: bottom-start / end; }
 
   /* A folded Details is a row sized by its tabs, so a larger browser font grows the row instead of clipping it. */
-  .app-shell:has(.story-navigation):has(.panel-row) .workspace { --bottom-height: auto; }
-  .app-shell:has(.story-navigation):has(.panel-row) .validation-drawer { grid-row: main-start / bottom-start; }
-  .app-shell:has(.story-navigation) .panel-right.panel-row { padding: 0; }
-  .app-shell:has(.story-navigation) .panel-row .inspector-tabs { position: static; margin: 0; border-bottom: 0; }
-  .app-shell:has(.story-navigation) .panel-row > :not(.inspector-bar) { display: none; }
+  .app-shell:not(.diff-mode):has(.panel-row) .workspace { --bottom-height: auto; }
+  .app-shell:not(.diff-mode):has(.panel-row) .validation-drawer { grid-row: main-start / bottom-start; }
+  .app-shell:not(.diff-mode) .panel-right.panel-row { padding: 0; }
+  .app-shell:not(.diff-mode) .panel-row .inspector-tabs { position: static; margin: 0; border-bottom: 0; }
+  .app-shell:not(.diff-mode) .panel-row > :not(.inspector-bar) { display: none; }
 
   .inspector-bar:has(.inspector-toggle) {
     position: sticky;
@@ -158,7 +158,7 @@
     align-self: stretch;
   }
 
-  .app-shell:has(.story-navigation) .panel-row .inspector-bar:has(.inspector-toggle) {
+  .app-shell:not(.diff-mode) .panel-row .inspector-bar:has(.inspector-toggle) {
     position: static;
     margin: 0;
     border-bottom: 0;
@@ -183,6 +183,8 @@
 /* Below 662px the Diff list and Details no longer fit side by side, so Details and Agent go under it. */
 @media (max-width: 661px) {
   .app-shell.diff-mode .workspace { --side-width: 0px; --diff-width: 0px; --bottom-height: calc(30% + 18px); }
+  /* At 320x600 the toolbar and Details leave less than the Diff list's usual height under a notice, which it then covered. */
+  .app-shell.diff-mode .workspace:not(:has(.validation-drawer)) { --below-notices: 96px; }
   .app-shell.diff-mode .canvas-notices { grid-column: full; }
   .app-shell.diff-mode .diff-panel { grid-column: full; grid-row: main-start / bottom-start; width: min(300px, 100% - 32px); margin-bottom: 8px; }
   .app-shell.diff-mode .validation-drawer { grid-column: full; grid-row: main-start / bottom-start; margin-bottom: 8px; }

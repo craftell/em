@@ -1,5 +1,5 @@
 import { nodeStoryKey, storyKey, viewSliceKey } from "./timeline";
-import type { LaneMode } from "./lanes";
+import type { LaneView } from "./lanes";
 import type { EventModelProject, ProjectEdge, ProjectNode, ProjectStory } from "./types";
 
 export type EdgeVisibility = "auto" | "intra-slice" | "all";
@@ -142,7 +142,7 @@ export function writeCollapsedStories(key: string, ids: ReadonlySet<string>, sto
 }
 
 /** Only an explicit choice is stored. A browser may still hold "off" from emviz 0.27 or earlier, which opens the default. */
-export function readLaneView(key: string, storage?: ReadStorage): LaneMode {
+export function readLaneView(key: string, storage?: ReadStorage): LaneView {
   try {
     const raw = (storage ?? window.localStorage).getItem(key);
     return raw === "compact" ? raw : "expanded";
@@ -151,7 +151,7 @@ export function readLaneView(key: string, storage?: ReadStorage): LaneMode {
   }
 }
 
-export function writeLaneView(key: string, view: LaneMode, storage?: WriteStorage): boolean {
+export function writeLaneView(key: string, view: LaneView, storage?: WriteStorage): boolean {
   try {
     (storage ?? window.localStorage).setItem(key, view);
     return true;

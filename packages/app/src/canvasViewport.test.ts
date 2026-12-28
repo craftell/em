@@ -3,6 +3,7 @@ import {
   CANVAS_MAX_ZOOM,
   CANVAS_MIN_ZOOM,
   normalizeWheelDelta,
+  openAtFirstChange,
   panCanvasViewport,
   wheelCanvasViewport,
   zoomCanvasViewport,
@@ -98,5 +99,27 @@ describe("space drag and cursor anchoring", () => {
     const next = zoomCanvasViewport(viewport, anchor, 1.4);
     expect((anchor.x - next.x) / next.zoom).toBeCloseTo((anchor.x - viewport.x) / viewport.zoom, 12);
     expect((anchor.y - next.y) / next.zoom).toBeCloseTo((anchor.y - viewport.y) / viewport.zoom, 12);
+  });
+});
+
+// Intent (user's pick): a diff opens at its first change, and at the start of the diagram when nothing changed.
+describe("diff opening position", () => {
+  const start = { x: 200, y: 100, zoom: 0.2 };
+  const pane = { width: 800, height: 600 };
+  const slices = [{ x: 0, y: 0, width: 1000, height: 2000 }, { x: 5000, y: 0, width: 1000, height: 2000 }];
+  const change = (x: number, y: number) => ({ x, y, width: 300, height: 100 });
+
+  it("starts the Slice of the leftmost change where the lane names end", () => {
+    expect(openAtFirstChange(start, [change(5600, 100), change(5200, 500)], slices, pane, 9000, 176))
+      .toEqual({ x: 176 - 5000 * 0.2, y: 100, zoom: 0.2 });
+  });
+
+  it("stays at the start of the diagram without a change, or when the whole width already shows", () => {
+    expect(openAtFirstChange(start, [], slices, pane, 9000, 176)).toEqual(start);
+    expect(openAtFirstChange(start, [change(2000, 100)], slices, pane, 3000, 176)).toEqual(start);
+  });
+
+  it("scrolls down to a change below the window", () => {
+    expect(openAtFirstChange(start, [change(100, 4000)], [], pane, 500, 176)).toEqual({ x: 200, y: 600 - 24 - 4100 * 0.2, zoom: 0.2 });
   });
 });

@@ -400,6 +400,17 @@ async function assertNoFold(page, name, parts) {
   assertSameBoxes(name, parts);
 }
 
+/** A saved view and an import fold like CLI Current: a selected node opens Details with the button. */
+async function assertOpensFoldable(page, name) {
+  await search(page, "RegisterCustomer", "command");
+  await settle(page);
+  const state = await observe(page, name);
+  assert.equal(state.heading, "RegisterCustomer");
+  if (recordOnly) return;
+  assertFullPanel(state, name);
+  assert.equal(await toggle(page).count(), 1, `${name}: has no button`);
+}
+
 await mkdir(evidence, { recursive: true });
 try {
   for (const file of orderingFiles) {
@@ -573,11 +584,11 @@ try {
 
     const offline = await load(pathToFileURL(exported).href, { width: 390, height: 844 });
     const state = await observe(offline.page, "export-idle");
-    assert.ok(state.guidanceShown, "the export keeps the guidance");
+    assertRow(state, "offline export idle");
     assertSameBoxes("export-idle");
-    await assertNoFold(offline.page, "export-selected");
+    await assertOpensFoldable(offline.page, "export-selected");
     await offline.context.close();
-    pass("offline export keeps its panel");
+    pass("offline export: one tab row, a selected node opens Details with the button");
   }
 
   {
@@ -603,11 +614,11 @@ try {
     await page.locator(".react-flow__node").first().waitFor();
     await settle(page);
     const state = await observe(page, "import-idle");
-    assert.ok(state.guidanceShown, "manual import keeps the guidance");
+    assertRow(state, "manual import idle");
     assertSameBoxes("import-idle");
-    await assertNoFold(page, "import-selected");
+    await assertOpensFoldable(page, "import-selected");
     await context.close();
-    pass("manual import keeps its panel");
+    pass("manual import: one tab row, a selected node opens Details with the button");
   }
 
   {

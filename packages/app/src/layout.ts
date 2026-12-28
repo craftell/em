@@ -122,13 +122,13 @@ function buildSliceMetrics(project: EventModelProject, nodeById: Map<string, Pro
   );
 }
 
-function storyStages(project: EventModelProject, timeline: TimelineModel | undefined, laneView: LaneView): (story: EventModelProject["stories"][number]) => number {
+function storyStages(project: EventModelProject, timeline: TimelineModel | undefined): (story: EventModelProject["stories"][number]) => number {
   if (timeline) {
     const ranks = timelineRanks(timeline);
     return (story) => ranks.get(storyKey(story)) ?? 0;
   }
   const order = new Map(project.stories.map((story, index) => [story, index]));
-  return laneView !== "off" ? (story) => order.get(story)! : () => 0;
+  return (story) => order.get(story)!;
 }
 
 function placeStories(project: EventModelProject, sliceMetrics: Map<string, SliceMetrics>, ownerBySlice: ReadonlyMap<string, string>, stageOf: (story: EventModelProject["stories"][number]) => number, collapsedStoryIds: ReadonlySet<string>, summarized: ReadonlySet<string>, drawnHeader: (storyId: string) => number | undefined): Map<string, LayoutStory> {
@@ -338,10 +338,10 @@ export function toFlow(
     if (node.type === "story" && storyId) storyNodeIds.set(storyId, node.id);
   }
   const sliceKey = (node?: ProjectNode) => node?.occurrenceId && node.sourcePath ? viewSliceKey({ occurrenceId: node.occurrenceId, path: node.sourcePath }) : node?.sourcePath ?? project.slices.find((slice) => slice.title === (node?.sliceTitle ?? node?.label))?.path ?? "";
-  const laneView = options.laneView ?? "off";
+  const laneView = options.laneView ?? "expanded";
   const summarized = laneView === "expanded" ? collapsedStoryIds : new Set<string>();
   const overview = summarized.size > 0 && layoutProject.stories.every((story) => summarized.has(stableStoryId(story)));
-  const storyLayouts = placeStories(layoutProject, sliceMetrics, membership.stableStoryBySlice, storyStages(layoutProject, timeline, laneView), collapsedStoryIds, summarized,
+  const storyLayouts = placeStories(layoutProject, sliceMetrics, membership.stableStoryBySlice, storyStages(layoutProject, timeline), collapsedStoryIds, summarized,
     (id) => options.headerHeights?.get(headerKey(storyNodeIds.get(id) ?? "", collapsedStoryIds.has(id))));
   const positions = new Map<string, { x: number; y: number }>();
   const rects = new Map<string, Rect>();
@@ -375,8 +375,6 @@ export function toFlow(
     const members = layoutProject.slices.filter((slice) => membership.stableStoryBySlice.get(viewSliceKey(slice)) === storyId);
     placeRow(members.sort((a, b) => rank(a) - rank(b)), storyLayouts.get(storyId)!.x);
   }
-  // Without lanes, Slices outside every Story share one row. Lanes keep them at one X, where each gets its own set.
-  if (laneView === "off") placeRow(layoutProject.slices.filter((slice) => !sliceX.has(viewSliceKey(slice))), STORY_X);
   const sliceNodeIds = new Map(layoutProject.nodes.filter((node) => node.type === "slice").map((node) => [sliceKey(node), node.id]));
   const slices: LayoutSlice[] = layoutProject.slices.map((slice) => {
     const key = viewSliceKey(slice);
@@ -396,7 +394,7 @@ export function toFlow(
       ids: members.map((member) => member.id) as [string, ...string[]], node, sliceKey: key, origin, x,
       hidden: Boolean(storyId && collapsedStoryIds.has(storyId)),
       width: node.type === "gwt" ? GWT_WIDTH : NODE_WIDTH,
-      height: node.type === "gwt" ? GWT_HEIGHT : node.type === "screen" || origin === "boundary" || (laneView !== "off" && ["processor", "command", "query", "event"].includes(node.type)) ? Math.max(minHeight, options.screenHeights?.get(node.id) ?? minHeight) : minHeight
+      height: node.type === "gwt" ? GWT_HEIGHT : Math.max(minHeight, options.screenHeights?.get(node.id) ?? minHeight)
     });
     for (const member of members) placed.add(member.id);
   };
@@ -422,7 +420,7 @@ export function toFlow(
   for (const event of layoutProject.nodes.filter((node) => node.type === "event" && !placed.has(node.id))) {
     const producerEdge = layoutProject.edges.find((edge) => edge.kind === "command-event" && edge.target === event.id);
     const producer = producerEdge ? layoutNodesById.get(producerEdge.source) : undefined;
-    if ((timeline || actorFiltered || laneView === "off" || overview) && !producer) {
+    if ((timeline || actorFiltered || overview) && !producer) {
       addCell([event], STORY_X - NODE_WIDTH - SLICE_GAP_X, "boundary");
       continue;
     }
@@ -450,27 +448,25 @@ export function toFlow(
   }
 
   const externalMarkers: ExternalMarker[] = [];
-  if (laneView !== "off") {
-    const slicesByPath = new Map(project.slices.map((slice) => [slice.path, slice]));
-    for (const cell of cells) {
-      if (cell.node.type !== "processor" || !cell.sliceKey) continue;
-      const slicePath = sliceByKey.get(cell.sliceKey)?.path ?? "";
-      const declared = slicesByPath.get(slicePath)?.screen?.externalIO ?? [];
-      const groups = new Map<string, typeof declared>();
-      for (const entry of declared) {
-        const key = JSON.stringify([entry.direction, entry.system]);
-        const group = groups.get(key) ?? [];
-        group.push(entry);
-        groups.set(key, group);
-      }
-      for (const entries of groups.values()) {
-        const { direction, system } = entries[0];
-        const story = membership.storyByNode.get(cell.node.id);
-        const filtered = Boolean(story && !visibleStories.has(story)) || Boolean(options.diffFilter && options.diffFilter !== "all" && options.diffNodeStatus?.[cell.node.id] !== options.diffFilter);
-        externalMarkers.push({ processorId: cell.node.id, processorWidth: cell.width, processorHeight: options.screenHeights?.get(cell.node.id) ?? NODE_HEIGHT, sliceKey: cell.sliceKey, direction, system,
-          signals: entries.map((entry) => entry.signal), x: cell.x + (direction === "in" ? -95 : 123),
-          width: 150, height: 42, hidden: cell.hidden || filtered });
-      }
+  const slicesByPath = new Map(project.slices.map((slice) => [slice.path, slice]));
+  for (const cell of cells) {
+    if (cell.node.type !== "processor" || !cell.sliceKey) continue;
+    const slicePath = sliceByKey.get(cell.sliceKey)?.path ?? "";
+    const declared = slicesByPath.get(slicePath)?.screen?.externalIO ?? [];
+    const groups = new Map<string, typeof declared>();
+    for (const entry of declared) {
+      const key = JSON.stringify([entry.direction, entry.system]);
+      const group = groups.get(key) ?? [];
+      group.push(entry);
+      groups.set(key, group);
+    }
+    for (const entries of groups.values()) {
+      const { direction, system } = entries[0];
+      const story = membership.storyByNode.get(cell.node.id);
+      const filtered = Boolean(story && !visibleStories.has(story)) || Boolean(options.diffFilter && options.diffFilter !== "all" && options.diffNodeStatus?.[cell.node.id] !== options.diffFilter);
+      externalMarkers.push({ processorId: cell.node.id, processorWidth: cell.width, processorHeight: options.screenHeights?.get(cell.node.id) ?? NODE_HEIGHT, sliceKey: cell.sliceKey, direction, system,
+        signals: entries.map((entry) => entry.signal), x: cell.x + (direction === "in" ? -95 : 123),
+        width: 150, height: 42, hidden: cell.hidden || filtered });
     }
   }
   const rows = rowPolicy(project, laneView, overview)({ stories: [...storyLayouts.values()], slices, cells, externalMarkers });

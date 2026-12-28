@@ -342,7 +342,7 @@ test("every line of a Story header can be read in each lane layout and in a save
     await download.saveAs(saved);
   });
   await load(page, pathToFileURL(saved).href);
-  assert.equal(await page.locator(".lane-band").count(), 0, "a saved HTML has no lanes");
+  assert.ok(await page.locator(".lane-band").count() > 0, "a saved HTML has the lanes");
   await readable("saved-html");
   assert.deepEqual(errors, []);
   await page.close();
