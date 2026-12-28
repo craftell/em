@@ -47,7 +47,7 @@ import { actorOptions, actorVisibility, pruneActorFilter, screenActors, type Act
 import { AgentPanel, useFeedbackSession, type SessionController } from "./feedback";
 import { ConsultationPanel } from "./consultation";
 import { ExampleConsultationPanel } from "./exampleConsultation";
-import { changedAfterReply, diskUpdate, diskUpdateSummary, loadFailure, type DiskUpdate, type DisplayedModel } from "./modelUpdates";
+import { changedAfterReply, diskUpdate, diskUpdateSummary, loadFailure, statusChangeCount, type DiskUpdate, type DisplayedModel } from "./modelUpdates";
 import { emptyFeedbackWorkspace, reconcileFeedbackQueue, restoreFeedbackWorkspace, serializeFeedbackWorkspace, type FeedbackQueue, type FeedbackWorkspace } from "./feedbackQueue";
 import { diffListEntries, externalIOLines, nodeChangeSections } from "./diffReview";
 import { changedConnections, connectionsAfter, connectionsBefore, feedbackDraftKey, previousNodeFor, resolveSelection, selectionForNode, selectionForOccurrence, updateFeedbackDraft, type FeedbackView, type NodeSelection } from "./feedbackState";
@@ -82,6 +82,7 @@ type CustomNodeData = {
   storyId?: string;
   collapsed?: boolean;
   insideChanges?: readonly CountedChange[];
+  insideStatusChanges?: number;
   sliceCount?: number;
   chip?: Chip;
   summary?: boolean;
@@ -248,9 +249,10 @@ function GroupNode({ id, data }: NodeProps) {
   const state = node.type === "slice" && statusView.definitions ? sliceState(statusView.definitions, node.status) : undefined;
   const statusChange = node.type === "slice" ? statusView.changes.get(node.sourcePath ?? "") : undefined;
   const storyTally = node.type === "story" ? statusView.storyTallies.get(nodeData.storyId ?? "") : undefined;
-  const { insideChanges = [] } = nodeData;
+  const { insideChanges = [], insideStatusChanges = 0 } = nodeData;
+  const changedInside = insideChanges.length > 0 || insideStatusChanges > 0;
   // Green and red keep saying that the Story itself was added or removed.
-  const outline = insideChanges.length > 0 && nodeData.diffStatus === "unchanged" ? "changed" : nodeData.diffStatus;
+  const outline = changedInside && nodeData.diffStatus === "unchanged" ? "changed" : nodeData.diffStatus;
   const title = nodeData.previousTitle ? <span><span className="previous-title">{nodeData.previousTitle}</span> → {node.label}</span> : node.label;
   const header = <>
     <div className="group-title">
@@ -263,7 +265,7 @@ function GroupNode({ id, data }: NodeProps) {
       {statusChange ? <span className="slice-status-change">{statusChange.before} → {statusChange.after}</span> : null}
       {storyTally && storyTally.states.length > 0 ? <StoryCompletion tally={storyTally} /> : null}
     </div>
-    {insideChanges.length > 0 ? <div className="story-changes">Inside <ChangeCounts changes={insideChanges} /></div> : null}
+    {changedInside ? <div className="story-changes">Inside <ChangeCounts changes={insideChanges} />{insideStatusChanges > 0 ? <span className="slice-status-change">{statusChangeCount(insideStatusChanges)}</span> : null}</div> : null}
     {node.description && !nodeData.collapsed ? <div className="group-description">{node.description}</div> : null}
     {node.type === "slice" && node.screenState ? <div className="occurrence-state" aria-label={`Screen state ${node.screenState.name}`}>
       <strong>{node.screenState.name}</strong>
@@ -1444,10 +1446,11 @@ function FlowWorkspace() {
       diffFilter,
       actorFilter,
       previousNodes: diff?.previousNodes,
+      statusChanges: diff?.statusChanges,
       laneView,
       selectedOccurrenceId
     }) : { nodes: [], edges: [], bands: [], externalMarkers: [], counts: { stories: 0, slices: 0, events: 0 }, occurrences: 0 },
-    [laneView, screenHeights, headerHeights, mockView, timelineId, edgeVisibility, collapsedStoryIds, actorFilter, diff?.previousNodes, diff?.edgeStatus, diff?.nodeStatus, diffFilter, fieldFlows, focusedEdgeIds, focusCanonicalEdges, project, selectedFieldName, selectedId, selectedOccurrenceId]
+    [laneView, screenHeights, headerHeights, mockView, timelineId, edgeVisibility, collapsedStoryIds, actorFilter, diff?.previousNodes, diff?.statusChanges, diff?.edgeStatus, diff?.nodeStatus, diffFilter, fieldFlows, focusedEdgeIds, focusCanonicalEdges, project, selectedFieldName, selectedId, selectedOccurrenceId]
   );
   const [statusFilter, setStatusFilter] = useState<string>();
   // A diff draws no status color or count, only the changes.

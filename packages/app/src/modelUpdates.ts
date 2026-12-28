@@ -49,11 +49,15 @@ export function diskUpdate(previous: DisplayedModel | undefined, next: Displayed
   return { added, changed, removed, statusChanges: diff.statusChanges?.length ?? 0, nodeIds };
 }
 
+export function statusChangeCount(count: number): string {
+  return count + (count === 1 ? " status change" : " status changes");
+}
+
 export function diskUpdateSummary(update: DiskUpdate): string {
   const parts = ([["changed", update.changed], ["added", update.added], ["removed", update.removed]] as const)
     .filter(([, count]) => count > 0)
     .map(([label, count]) => count + " " + label);
-  if (update.statusChanges > 0) parts.push(update.statusChanges + (update.statusChanges === 1 ? " status change" : " status changes"));
+  if (update.statusChanges > 0) parts.push(statusChangeCount(update.statusChanges));
   return parts.length ? parts.join(", ") : "no node changes";
 }
 
