@@ -112,7 +112,8 @@ export function laneRows(laneOf: (node: ProjectNode) => Lane, mode: LaneMode): R
       const summaries = columns.stories.every((story) => trackOfStory.get(story.id) !== track || story.summary) &&
         orphanSlices.every((slice) => trackOfSlice.get(slice.key) !== track);
       const bandPadding = summaries ? SUMMARY_BAND_PADDING_X : BAND_PADDING_X;
-      const sliceY = trackY + STORY_HEADER_HEIGHT;
+      const storyHeader = Math.max(STORY_HEADER_HEIGHT, ...columns.stories.filter((story) => trackOfStory.get(story.id) === track).map((story) => story.headerHeight));
+      const sliceY = trackY + storyHeader;
       const header = Math.max(SLICE_HEADER_HEIGHT, ...columns.slices.filter((slice) => trackOfSlice.get(slice.key) === track).map((slice) => slice.headerHeight));
       let y = sliceY + (summaries ? 0 : header);
       for (const { lane, cells: laneCells } of [...lanes.values()].sort((a, b) => a.lane.rank[0] - b.lane.rank[0] || (a.lane.rank[1] === b.lane.rank[1] ? 0 : a.lane.rank[1] - b.lane.rank[1]))) {
@@ -128,9 +129,9 @@ export function laneRows(laneOf: (node: ProjectNode) => Lane, mode: LaneMode): R
         bands.push({ key: track + "/" + lane.id, laneId: lane.id, label: lane.label, tone: lane.tone, color: lane.color, x: left - bandPadding, width: right - left + bandPadding * 2, y, height });
         y += height;
       }
-      const height = lanes.size ? y - trackY + LANE_PADDING_Y : STORY_HEADER_HEIGHT;
+      const height = lanes.size ? y - trackY + LANE_PADDING_Y : storyHeader;
       for (const story of columns.stories) {
-        if (trackOfStory.get(story.id) === track) stories.set(story.id, { y: trackY, height: story.collapsed && !story.summary ? STORY_HEADER_HEIGHT : Math.max(height, STORY_HEADER_HEIGHT) });
+        if (trackOfStory.get(story.id) === track) stories.set(story.id, { y: trackY, height: story.collapsed && !story.summary ? story.headerHeight : height });
       }
       for (const slice of columns.slices) {
         if (trackOfSlice.get(slice.key) === track) slices.set(slice.key, { y: sliceY, height: Math.max(y - sliceY, SLICE_HEADER_HEIGHT) });

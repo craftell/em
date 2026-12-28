@@ -286,6 +286,51 @@ test("long status names wrap inside the header and the filter on a narrow window
   await page.close();
 });
 
+// Intent: a reported bug. The completion count wrapped below a long Story name, and the Slice header covered the description.
+test("every line of a Story header can be read in each lane layout, open and collapsed", { timeout: 120_000 }, async () => {
+  const dir = await model("story-headers", statuses);
+  const checkout = "event-model/features/subscription-checkout";
+  // The first name leaves no room for the count beside it, the second also wraps itself, and the third has a long description.
+  const described = {
+    [`${checkout}/start-subscription/start-subscription.slice.yaml`]: ["Start a paid subscription from a trial", "A trial customer picks a plan."],
+    [`${checkout}/collect-payment/collect-payment.slice.yaml`]: ["Collect the first payment before the trial period ends", "The payment provider charges the saved card."],
+    [`${checkout}/view-subscription-status/view-subscription-status.slice.yaml`]: ["View status", "The customer sees the current plan, the next payment date and the last four digits of the saved card. A failed payment shows its reason here, with the date of the next attempt and a link to change the card."]
+  };
+  await rm(join(dir, "event-model/stories/subscription-checkout.yaml"));
+  for (const [index, [path, [name, description]]] of Object.entries(described).entries()) {
+    await writeFile(join(dir, `event-model/stories/checkout-${index}.yaml`), `name: ${name}\ndescription: ${description}\nslices: [${path}]\n`);
+  }
+  const { page, errors } = await newPage();
+  await opened(dir, page, async () => {
+    const covered = () => page.evaluate(() => {
+      const over = [...document.querySelectorAll(".group-slice, .em-node, .em-chip, .lane-band")].map((element) => [element, element.getBoundingClientRect()]);
+      const parts = [...document.querySelectorAll(".group-story :is(.story-toggle, .story-completion, .group-description)")];
+      return {
+        descriptions: parts.filter((part) => part.matches(".group-description")).map((part) => part.textContent),
+        covers: parts.flatMap((part) => {
+          const line = part.getBoundingClientRect();
+          return over.filter(([, box]) => line.left < box.right && box.left < line.right && line.top < box.bottom && box.top < line.bottom)
+            .map(([element]) => `${element.className} covers ${part.textContent}`);
+        })
+      };
+    });
+    for (const layout of ["展開", "集約", "レーンなし"]) {
+      await page.getByRole("button", { name: layout, exact: true }).click();
+      await settle(page);
+      const open = await covered();
+      for (const [, description] of Object.values(described)) assert.ok(open.descriptions.includes(description), description);
+      assert.deepEqual(open.covers, [], layout);
+      await shot(page, `story-headers-${layout}`);
+      await page.getByRole("button", { name: "Collapse all stories" }).click();
+      await settle(page);
+      assert.deepEqual((await covered()).covers, [], `${layout}, collapsed`);
+      await page.getByRole("button", { name: "Expand all stories" }).click();
+    }
+  });
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
 test("a model without statuses shows none, and an unknown status shows as ? with a finding", { timeout: 120_000 }, async () => {
   const plain = await model("plain", {});
   const { page, errors } = await newPage();
