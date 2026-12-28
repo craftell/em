@@ -100,7 +100,7 @@ The distributable skills live under `skills/`. Ask your running agent to use
 `emviz`, or invoke `/emviz` if your agent supports slash commands. Install all
 companion skills so modeling and validation references are available. Installing
 skills does not install the CLI. The launcher uses a project-local CLI or
-`npx emviz@0.27.4` when package execution is permitted.
+`npx emviz@0.27.5` when package execution is permitted.
 
 ### Display Screen Mocks
 
@@ -334,6 +334,8 @@ except that importing chosen files there rejects a config that holds
 ## Diff View
 
 `emviz diff` opens the normal canvas with diff metadata layered onto the graph. Node fills keep their semantic colors. Added nodes have green outlines and badges, changed nodes have amber outlines and badges, and removed nodes are dashed red ghosts. Edge colors show the same change statuses.
+
+A renamed Slice is one changed Slice whose header reads `Old name → New name`. The cards inside it are marked only when they changed themselves. A Slice whose file moved shows as removed and added.
 
 ![emviz diff overview](docs/images/emviz-diff-overview.png)
 

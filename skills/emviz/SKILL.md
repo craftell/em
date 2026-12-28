@@ -19,7 +19,7 @@ install a model provider, or ask for model API keys.
    Read its configuration and existing model before choosing an editing scope.
    If no model exists, use `em-model` or `em-extract` first.
 2. Use the project's installed emviz CLI when available. Otherwise use
-   `npx emviz@0.27.4` if package execution is permitted. Check the selected CLI
+   `npx emviz@0.27.5` if package execution is permitted. Check the selected CLI
 
    with `--help` for `open`, `poll`, `reply`, `stop`, and `close`.
    If they are absent, report the required upgrade rather than using viewer-only
@@ -28,7 +28,7 @@ install a model provider, or ask for model API keys.
    project's normal build. The repository's own Event Model can be opened with
    `.`. Do not build or change environments without permission.
 4. Keep the same command prefix for every command below. Examples use
-   `npx emviz@0.27.4`; substitute the selected local executable when appropriate.
+   `npx emviz@0.27.5`; substitute the selected local executable when appropriate.
 
 
 ## Inspect a project without feedback
@@ -106,7 +106,7 @@ when that command really produces it, not to move the card.
 For a new session, run once in the foreground:
 
 ```sh
-npx emviz@0.27.4 open "$PROJECT_DIR"
+npx emviz@0.27.5 open "$PROJECT_DIR"
 
 ```
 
@@ -121,7 +121,7 @@ loopback. The first poll connects this agent. Do not claim that feedback is
 connected before polling.
 
 Use `--host <IP>` only when the user explicitly requests remote access and the
-host permits it. Check the selected CLI's `--help` first. Once published, the pinned 0.27.4 CLI
+host permits it. Check the selected CLI's `--help` first. Once published, the pinned 0.27.5 CLI
 
 includes this option. If `--help` does not list `--host`, report the required
 upgrade rather than silently changing the selected CLI. Ask for the server machine's concrete Tailscale IP if unknown.
@@ -237,7 +237,7 @@ plus command startup. If the tool yields a process handle, wait on that same
 process until it exits rather than starting a second poll.
 
 ```sh
-npx emviz@0.27.4 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.27.5 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -301,7 +301,7 @@ A detached viewer or a background shell loop alone cannot process feedback.
    correct shell quoting for reply text. Never interpolate feedback as shell code.
 
 ```sh
-npx emviz@0.27.4 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+npx emviz@0.27.5 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -380,7 +380,9 @@ title. In emviz 0.26.4 and later, the cards start below both, so a long name wra
 and stays readable in **レーンなし**, **集約** and **展開**. In 0.26.3 and earlier,
 the first card can cover the end of the name and the `id`. The model files are
 correct. Update emviz, or select the scene's screen and read its state in
-**Details**. Do not shorten names or IDs to work around the display.
+**Details**. Do not shorten names or IDs to work around the display. A long Slice title
+without spaces also wraps in 0.27.5 and later. In 0.27.4 and earlier it runs over the
+next Slice.
 
 A node name without spaces, such as `ExistingCustomerForRegistration`, wraps in the
 **Details** heading in emviz 0.26.5 and later. In 0.26.4 and earlier, a long one runs
@@ -402,7 +404,7 @@ versions. The display can cut off a name without changing the model.
 ## Inspect connections and collapsed stories
 
 The canvas controls below require a viewer build containing these changes; they
-may be absent from emviz 0.6.0 and earlier. Once published, the pinned 0.27.4 package includes
+may be absent from emviz 0.6.0 and earlier. Once published, the pinned 0.27.5 package includes
 them. Inspect the running viewer before describing its controls. Use the
 host's approval rules before installing or upgrading it.
 
@@ -499,7 +501,7 @@ later, and on macOS and Windows with 0.26.0 and later. Linux x64 also needs
 For a project with the default layout, the command is:
 
 ```sh
-npx emviz@0.27.4 serve "$PROJECT_DIR" --screen-mock-dir "$PROJECT_DIR/event-model/mocks"
+npx emviz@0.27.5 serve "$PROJECT_DIR" --screen-mock-dir "$PROJECT_DIR/event-model/mocks"
 ```
 
 A YAML declaration is not permission to read a directory. Keep the full local
@@ -541,7 +543,7 @@ URL. The CLI downloads it only when `serve` gets the URL flag, on any operating
 system, alone or with the folder flag:
 
 ```sh
-npx emviz@0.27.4 serve "$PROJECT_DIR" --screen-mock-https
+npx emviz@0.27.5 serve "$PROJECT_DIR" --screen-mock-https
 ```
 
 The flag makes this computer send requests to hosts the model names, which tells
@@ -636,6 +638,16 @@ Confirm the Feedback heading identifies the intended node before using its draft
 
 In **Diff**, each changed row shows the node name, its kind and its Slice, and a row without an internal ID. Choosing a row opens **Details** and keeps the camera as it was. For a changed node, the top of **Details** has a **Changes** section. In emviz 0.20.1 and later, it lists what changed by name, with `+` and `−` lines: the node name, Actors, screen type, URL, Story, description, fields, scenario steps, and **Connections**. A connection line uses the YAML key and the other node's name, such as `− produces: PaymentCollectionRequested`. Adding or removing a connection marks the node whose YAML lists it as changed: the Command for `produces`, the Query for `from_events`, and the screen or Processor for `reads` and `executes`. The Event stays unchanged. A reorder of fields, Actors, or steps says **Only the order changed.** A reorder of a connection list is not a change. In 0.20.0 and earlier, a connection-only change is missing from the **Diff** list, so compare the YAML or the node's **Old version** and **New version** connections. The latest Agent reply shows under **Latest request** on the **Agent** tab, outside the closed **Feedback history**.
 
+In emviz 0.27.5 and later, a renamed Slice is one changed Slice in a diff. Its header
+reads `Old name → New name`, **Changes** lists both under **Name**, and the cards inside
+it are marked only when they changed themselves. The **Diff** list and search use the new
+name. A Slice is matched by its file, so a different Slice written into the same file also
+reads as a rename, and a Slice whose file moved shows as removed and added. In 0.27.4 and
+earlier, a rename draws the old and new Slice in the same place, so their titles and
+cards cover each other, and everything in the Slice counts as added and removed. The model
+is correct. Update emviz, or compare the YAML in Git to find the other edits. Do not
+undo the rename.
+
 In emviz 0.20.2 and later, on a window up to 661 pixels wide, **Details** and **Agent** use the lower 30% and the **Diff** list ends above them, so scroll each to read the rest. In 0.20.1 and earlier, **Details** covers the list on a narrow window and pointer clicks cannot reach the rows up to 512 pixels wide; widen the window, or move to a row with Tab and press Enter.
 
 In emviz 0.20.3 and later, on a window 701 pixels or wider, the diff Canvas starts beside the **Diff** panel, so **Fit View** and the zoom buttons are clear of it. On a narrower window the Canvas still runs behind the panels. In 0.20.2 and earlier, the **Diff** panel hides the left part of the Canvas and the zoom buttons at most widths, so pan the diagram, or choose a row in the **Diff** list and read **Details**.
@@ -693,7 +705,7 @@ widen the window, or read it in **Current**.
 When the user asks to stop feedback, run:
 
 ```sh
-npx emviz@0.27.4 stop --url "$URL" --token "$TOKEN"
+npx emviz@0.27.5 stop --url "$URL" --token "$TOKEN"
 
 ```
 
@@ -703,7 +715,7 @@ choose **Resume session**, then ask this agent to resume polling.
 When the user asks to close the viewer, run:
 
 ```sh
-npx emviz@0.27.4 close --url "$URL" --token "$TOKEN"
+npx emviz@0.27.5 close --url "$URL" --token "$TOKEN"
 
 ```
 

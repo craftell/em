@@ -71,6 +71,7 @@ type CustomNodeData = {
   connected: boolean;
   actorRelated?: boolean;
   diffStatus?: GraphDiffStatus;
+  previousTitle?: string;
   scenarios?: ProjectNode[];
   scenarioStatus?: Record<string, GraphDiffStatus>;
   selectedScenarioId?: string;
@@ -231,14 +232,14 @@ function GroupNode({ id, data }: NodeProps) {
   const node = nodeData.projectNode;
   const statusView = React.useContext(SliceStatusViewContext);
   const state = node.type === "slice" && statusView.definitions ? sliceState(statusView.definitions, node.status) : undefined;
-  const statusChange = node.type === "slice" && nodeData.diffStatus !== "removed" ? statusView.changes.get(node.sourcePath ?? "") : undefined;
+  const statusChange = node.type === "slice" ? statusView.changes.get(node.sourcePath ?? "") : undefined;
   const storyTally = node.type === "story" ? statusView.storyTallies.get(nodeData.storyId ?? "") : undefined;
   const header = <>
     <div className="group-title">
       {node.type === "story" && nodeData.storyId ? <button type="button" className="story-toggle nodrag nopan" aria-label={`${nodeData.collapsed ? "Expand" : "Collapse"} ${node.label}`} aria-expanded={!nodeData.collapsed} onClick={(event) => { event.stopPropagation(); toggleStory(nodeData.storyId!); }}>
         <span aria-hidden="true">{nodeData.collapsed ? "▸" : "▾"}</span> {node.label}
         <span className="story-slice-count">{nodeData.sliceCount ?? 0} slices</span>
-      </button> : node.label}
+      </button> : nodeData.previousTitle ? <><span className="slice-previous-title">{nodeData.previousTitle}</span> → {node.label}</> : node.label}
       {node.type === "slice" && nodeData.actorRelated ? <span className="actor-related-badge">Related</span> : null}
       {state ? <SliceStatusTag definitions={statusView.definitions!} status={node.status} /> : null}
       {statusChange ? <span className="slice-status-change">{statusChange.before} → {statusChange.after}</span> : null}

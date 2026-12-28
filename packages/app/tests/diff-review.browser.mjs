@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { resolve } from "node:path";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright";
 import { createServer } from "vite";
-import { clickWhereShown } from "./pointer.mjs";
+import { loadEventModelProjectFromFiles } from "@emviz/parser";
+import { clickWhereShown, shownText } from "./pointer.mjs";
 
 // Intent: the Diff list names each changed node by name, kind and Slice, and choosing a row
 // opens that node's Details, whose Changes section lists its own added and removed lines,
@@ -44,9 +47,8 @@ function diffFixture(target) {
   return base;
 }
 
-async function openDiff(target, viewport = { width: 1440, height: 1000 }) {
+async function openDiff(target, viewport = { width: 1440, height: 1000 }, base = diffFixture(target)) {
   const { diffEventModelProjects } = await server.ssrLoadModule("../graph/src/index.ts");
-  const base = diffFixture(target);
   const { project: merged, diff } = diffEventModelProjects(base, target, { base: "before", target: "after" });
   const page = await browser.newPage({ viewport });
   const errors = [];
@@ -131,6 +133,54 @@ for (const width of [390, 680]) {
       await close.waitFor();
       await clickWhereShown(page, close);
       await close.waitFor({ state: "detached", timeout: 5000 });
+      assert.deepEqual(errors, []);
+    } finally {
+      await page.close();
+    }
+  });
+}
+
+// Intent: the report that a renamed Slice draws its old and new titles on the same spot, so neither can be read.
+for (const [oldName, newName] of [
+  ["Register Customer", "Enroll Customer"],
+  ["Register a visitor as a customer with marketing preferences and a verified email address", "Enroll a new customer with marketing preferences and a verified contact address"],
+  ["RegisterVisitorAsCustomerWithMarketingPreferencesAndVerifiedEmailAddress", "EnrollNewCustomerWithMarketingPreferencesAndVerifiedContactAddress"]
+]) {
+  test(`A Slice renamed to "${newName}" shows both names, and nothing in it covers anything else`, async () => {
+    const root = resolve("../..");
+    const files = ["event-model", ".event-modeling"].flatMap((directory) => readdirSync(resolve(root, directory), { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile()).map((entry) => resolve(entry.parentPath, entry.name)))
+      .map((path) => ({ path: path.slice(root.length + 1).replaceAll("\\", "/"), content: readFileSync(path, "utf8") }));
+    const named = (title) => loadEventModelProjectFromFiles(files.map((file) => ({ ...file, content: file.content.replace("slice: Register Customer", `slice: ${title}`) })));
+    const { page, errors } = await openDiff(named(newName), undefined, named(oldName));
+    try {
+      const titles = page.locator(".group-slice .group-title");
+      const drawn = await titles.evaluateAll((items, names) => names.map((name) => items.flatMap((item) => {
+        const start = item.textContent.indexOf(name);
+        if (start < 0) return [];
+        const range = document.createRange();
+        const texts = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+        let passed = 0;
+        while (texts.nextNode()) {
+          const { length } = texts.currentNode.data;
+          if (start >= passed && start < passed + length) range.setStart(texts.currentNode, start - passed);
+          if (start + name.length > passed && start + name.length <= passed + length) range.setEnd(texts.currentNode, start + name.length - passed);
+          passed += length;
+        }
+        return [[...range.getClientRects()].map(({ left, right, top, bottom }) => ({ left, right, top, bottom }))];
+      })), [oldName, newName]);
+      assert.deepEqual(drawn.map((places) => places.length), [1, 1], "each name is drawn once");
+      const covers = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+      assert.ok(!drawn[0][0].some((a) => drawn[1][0].some((b) => covers(a, b))), "the old and new names are drawn on the same spot");
+
+      const seen = (await Promise.all((await titles.all()).map(shownText))).join("\n");
+      assert.ok(seen.includes(oldName) && seen.includes(newName), seen);
+
+      const boxes = await page.locator(".slice-header, .em-node").evaluateAll((items) => items.map((item) => {
+        const { left, right, top, bottom } = item.getBoundingClientRect();
+        return { left, right, top, bottom, text: item.textContent };
+      }));
+      assert.deepEqual(boxes.flatMap((a, index) => boxes.slice(index + 1).filter((b) => covers(a, b)).map((b) => [a.text, b.text])), []);
       assert.deepEqual(errors, []);
     } finally {
       await page.close();
