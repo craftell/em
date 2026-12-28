@@ -47,7 +47,6 @@ describe("explicit external lanes (approved Canvas design)", () => {
         expect(identity(compact)).toEqual(identity(toFlow(original, undefined, { ...base, laneView: "compact" })));
         expect(compact.externalMarkers).toHaveLength(collapsed ? 0 : declarations.filter((_, index) => mask & (1 << index)).length);
         expect(expanded.externalMarkers).toHaveLength(compact.externalMarkers.length);
-        expect(toFlow(project, undefined, { ...base, laneView: "off" }).externalMarkers).toEqual([]);
       }
     }
   });

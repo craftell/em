@@ -26,34 +26,19 @@ describe("approved lane projection invariants", () => {
           for (const collapsedStoryIds of [new Set<string>(), new Set(project.stories.map((story) => story.id ?? story.path))]) {
            for (const screenHeights of [undefined, new Map(project.nodes.filter((node) => ["screen", "processor", "command", "query", "event"].includes(node.type)).map((node) => [node.id, 152]))]) {
             const options = { timelineId, actorFilter, collapsedStoryIds, screenHeights, edgeVisibility: "all" as const };
-            const off = toFlow(project, undefined, { ...options, laneView: "off" });
             const compact = toFlow(project, undefined, { ...options, laneView: "compact" });
             const expanded = toFlow(project, undefined, { ...options, laneView: "expanded" });
-            expect(identity(compact)).toEqual(identity(off));
             // Collapsed Stories differ on purpose in expanded lanes: see overview.test.ts.
             if (collapsedStoryIds.size === 0) {
-              expect(identity(expanded)).toEqual(identity(off));
+              expect(identity(expanded)).toEqual(identity(compact));
               expect(geometry(compact)).toEqual(geometry(expanded));
+              expect(expanded.edges.map((edge) => [edge.id, edge.source, edge.target, edge.hidden])).toEqual(compact.edges.map((edge) => [edge.id, edge.source, edge.target, edge.hidden]));
+              expect(expanded.counts).toEqual(compact.counts);
             }
-            if (timelineId) expect(geometry(compact)).toEqual(geometry(off));
-            expect(compact.edges.map((edge) => [edge.id, edge.source, edge.target, edge.hidden])).toEqual(off.edges.map((edge) => [edge.id, edge.source, edge.target, edge.hidden]));
-            expect(compact.counts).toEqual(off.counts);
             if (!timelineId && actorFilter.actorIds.length === 0 && !actorFilter.includeUnassigned && collapsedStoryIds.size === 0) {
               const stories = project.stories.map((story) => compact.nodes.find((node) => node.data.projectNode.type === "story" && node.data.storyId === (story.id ?? story.path))!);
               expect(stories.every(Boolean)).toBe(true);
               for (let i = 1; i < stories.length; i++) expect(stories[i].position.x).toBeGreaterThan(stories[i - 1].position.x);
-            }
-            const shifts = new Map<string, number>();
-            for (const node of compact.nodes) {
-              const before = off.nodes.find((candidate) => candidate.id === node.id)!;
-              if (node.data.projectNode.type === "event" && before.position.x === -128) {
-                expect(node.position.x).toBe(-128);
-              } else if (!timelineId && !node.hidden && node.data.storyId) {
-                const shift = node.position.x - before.position.x;
-                const previous = shifts.get(node.data.storyId);
-                if (previous !== undefined) expect(shift).toBe(previous);
-                else shifts.set(node.data.storyId, shift);
-              }
             }
             for (const flow of [compact, expanded]) {
               const cards = flow.nodes.filter((node) => !node.hidden && !["story", "slice"].includes(node.data.projectNode.type));

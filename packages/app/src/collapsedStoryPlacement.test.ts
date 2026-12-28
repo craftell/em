@@ -4,7 +4,7 @@ import { actorOptions } from "./actors";
 import { stableStoryId } from "./canvasState";
 import type { LaneView } from "./lanes";
 import { toFlow } from "./layout";
-import inputs from "./layoutBaseline.inputs.json";
+import inputs from "./repositoryModel.inputs.json";
 
 const project = loadEventModelProjectFromFiles(inputs[1]);
 
@@ -15,7 +15,7 @@ function subsets<T>(values: readonly T[]): T[][] {
 it("keeps collapsed Story headers separate under Actor filtering", () => {
   const actorSelections = subsets(actorOptions(project).map((actor) => actor.id));
   const storyIds = project.stories.map(stableStoryId);
-  const laneViews: LaneView[] = ["off", "compact", "expanded"];
+  const laneViews: LaneView[] = ["compact", "expanded"];
   for (const timelineId of [undefined, ...(project.timelines ?? []).map((timeline) => timeline.id)]) {
     for (const collapsed of subsets(storyIds)) {
       for (const actorIds of actorSelections) {

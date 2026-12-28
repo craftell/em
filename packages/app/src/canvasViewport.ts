@@ -50,3 +50,21 @@ export function wheelCanvasViewport(viewport: CanvasViewport, wheel: CanvasWheel
   const y = wheel.shiftKey ? 0 : delta.y;
   return panCanvasViewport(viewport, { x: -x, y: -y });
 }
+
+/** A node or Slice in flow units. */
+export type CanvasBox = CanvasPoint & CanvasSize;
+
+/**
+ * The camera a diff opens with: its leftmost change, with that change's Slice starting `gutter` pixels in, where the lane names end.
+ * `viewport` shows the start of the diagram and `right` is where the diagram ends. A change that already shows leaves that axis alone.
+ */
+export function openAtFirstChange(viewport: CanvasViewport, changes: readonly CanvasBox[], slices: readonly CanvasBox[], pane: CanvasSize, right: number, gutter: number): CanvasViewport {
+  const [first] = [...changes].sort((a, b) => a.x - b.x || a.y - b.y);
+  if (!first) return viewport;
+  const { zoom } = viewport;
+  const slice = slices.find((item) => item.x <= first.x && first.x < item.x + item.width);
+  const x = viewport.x + right * zoom <= pane.width ? viewport.x : Math.min(viewport.x, gutter - (slice ?? first).x * zoom);
+  // A change taller than the window keeps its top in view rather than its bottom.
+  const y = Math.min(viewport.y, Math.max(pane.height - 24 - (first.y + first.height) * zoom, 24 - first.y * zoom));
+  return { x, y, zoom };
+}

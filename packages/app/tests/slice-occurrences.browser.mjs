@@ -266,7 +266,7 @@ timelines:
       await readable(page, layout);
     }
     const saved = await openSavedView(context, url, model, timelineId);
-    assert.equal(await saved.locator(".lane-band").count(), 0, "a saved view has no lanes");
+    assert.ok(await saved.locator(".lane-band").count() > 0, "a saved view has the lanes");
     await readable(saved, "saved view");
   } finally { await context.close(); }
 });

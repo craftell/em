@@ -1,10 +1,8 @@
 import { actorOptions, screenActors } from "./actors";
-import { ROW_GAP, SLICE_HEADER_HEIGHT, STORY_GAP_Y, STORY_HEADER_HEIGHT, STORY_Y, storyRows, type Columns, type Extent, type ExternalMarker, type LaneBand, type LaneTone, type LayoutCell, type RowPolicy } from "./rows";
+import { ROW_GAP, SLICE_HEADER_HEIGHT, STORY_GAP_Y, STORY_HEADER_HEIGHT, STORY_Y, type Columns, type Extent, type ExternalMarker, type LaneBand, type LaneTone, type LayoutCell, type RowPolicy } from "./rows";
 import type { EventModelProject, ProjectNode } from "./types";
 
-export type LaneMode = "compact" | "expanded";
-/** "off" is the layout of diffs, saved HTML and imported models. Nobody can pick it in Current. */
-export type LaneView = "off" | LaneMode;
+export type LaneView = "compact" | "expanded";
 
 export type Lane = { readonly id: string; readonly label: string; readonly tone: LaneTone; readonly color?: string; readonly rank: readonly [number, number] };
 
@@ -13,7 +11,7 @@ const BAND_PADDING_X = 40;
 const SUMMARY_BAND_PADDING_X = 20;
 
 /** With every Story collapsed there are no screens to tell actors apart by place, so their chips share one lane. */
-export function laneResolver(project: EventModelProject, mode: LaneMode, overview = false): (node: ProjectNode) => Lane {
+export function laneResolver(project: EventModelProject, mode: LaneView, overview = false): (node: ProjectNode) => Lane {
   const actorRank = new Map(actorOptions(project).map((actor, index) => [actor.id, index]));
   const domainRank = new Map<string, number>();
   const domains = new Map(project.events.map((event) => [event.name, event.domain]));
@@ -65,7 +63,7 @@ export function packRows<T extends Span>(items: readonly T[]): Map<T, number> {
 }
 
 /** Stories that do not overlap in X share one set of lanes, so a timeline reads across its ranks. */
-export function laneRows(laneOf: (node: ProjectNode) => Lane, mode: LaneMode): RowPolicy {
+export function laneRows(laneOf: (node: ProjectNode) => Lane, mode: LaneView): RowPolicy {
   return (columns: Columns) => {
     const stories = new Map<string, Extent>();
     const slices = new Map<string, Extent>();
@@ -145,5 +143,5 @@ export function laneRows(laneOf: (node: ProjectNode) => Lane, mode: LaneMode): R
 }
 
 export function rowPolicy(project: EventModelProject, view: LaneView, overview = false): RowPolicy {
-  return view === "off" ? storyRows : laneRows(laneResolver(project, view, overview), view);
+  return laneRows(laneResolver(project, view, overview), view);
 }

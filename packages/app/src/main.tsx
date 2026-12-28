@@ -13,6 +13,7 @@ import {
   useReactFlow,
   useStore,
   type EdgeProps,
+  type Node,
   type NodeProps,
   type NodeChange,
   Position
@@ -26,10 +27,10 @@ import { buildFieldFlows, fieldFlowEdgeIdsForField, parseFieldNames } from "./fi
 import { headerKey, toFlow } from "./layout";
 import { LaneBands, LANE_LABEL_GUTTER } from "./LaneBands";
 import { ExternalMarkers } from "./ExternalMarkers";
-import type { LaneMode, LaneView } from "./lanes";
+import type { LaneView } from "./lanes";
 import { OVERVIEW_READABLE_ZOOM, type Chip } from "./overview";
 import { CanvasNavigation } from "./CanvasNavigation";
-import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM } from "./canvasViewport";
+import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM, openAtFirstChange, type CanvasBox } from "./canvasViewport";
 import { ScreenLink } from "./ScreenLink";
 import { jsonForScript, standaloneMocks } from "./standalone";
 import { optionalScreenMocks } from "@emviz/parser/screen-mock-view";
@@ -183,9 +184,11 @@ function ActorChips({ node }: { node: ProjectNode }) {
 function ChipNode({ nodeData, chip }: { nodeData: CustomNodeData; chip: Chip }) {
   const toggleStory = React.useContext(StoryActions);
   const node = nodeData.projectNode;
+  const status = chip.kind === "event" && nodeData.diffStatus !== "unchanged" ? nodeData.diffStatus : undefined;
   return (
-    <div className={`em-chip em-chip-${chip.kind} ${nodeData.selected ? "selected" : ""} ${nodeData.connected ? "connected" : ""}`}>
+    <div className={`em-chip em-chip-${chip.kind} ${status ? `diff-node-${status}` : ""} ${nodeData.selected ? "selected" : ""} ${nodeData.connected ? "connected" : ""}`}>
       <NodeHandles />
+      {status ? <div className={`diff-badge diff-badge-${status}`}>{status}</div> : null}
       {chip.kind === "actors" ? <span className="em-chip-label">
         {chip.actors.length === 0 ? "Unassigned actor" : chip.actors.map((actor) => <span key={actor.id} data-actor-id={actor.id}><i className="actor-swatch" aria-hidden="true" style={{ backgroundColor: actor.color }} /> {actor.name} </span>)}
       </span> : chip.kind === "more" ? <button type="button" className="nodrag nopan" title="Open this Story" onClick={(event) => { event.stopPropagation(); toggleStory(chip.storyId); }}>+{chip.count} more events</button>
@@ -729,7 +732,7 @@ function SceneLinkDetails({ project, node, occurrenceId, onScene }: { project: E
 
 function SourcePanel({
   project,
-  showExternal,
+  showScenes,
   collapsible,
   selectedNode: currentNode,
   occurrenceNode,
@@ -756,7 +759,7 @@ function SourcePanel({
   onVersion
 }: {
   project: EventModelProject;
-  showExternal: boolean;
+  showScenes: boolean;
   collapsible: boolean;
   selectedNode?: ProjectNode;
   occurrenceNode?: ProjectNode;
@@ -930,11 +933,11 @@ function SourcePanel({
           </button>)}
         </div>
       </section> : null}
-      {showExternal && occurrenceNode?.occurrenceId ? <SceneLinkDetails project={project} node={selectedNode} occurrenceId={occurrenceNode.occurrenceId} onScene={onScene} /> : null}
+      {showScenes && occurrenceNode?.occurrenceId ? <SceneLinkDetails project={project} node={selectedNode} occurrenceId={occurrenceNode.occurrenceId} onScene={onScene} /> : null}
       <ActorChips node={selectedNode} />
       <ScreenLink node={selectedNode} />
       {mock ? <ScreenMock mock={mock} detail /> : null}
-      {showExternal && selectedNode.type === "processor" && project.slices.find((slice) => slice.path === selectedNode.sourcePath)?.screen?.externalIO?.length ? <section aria-label="External input and output">
+      {selectedNode.type === "processor" && project.slices.find((slice) => slice.path === selectedNode.sourcePath)?.screen?.externalIO?.length ? <section aria-label="External input and output">
         <h3>External input and output</h3>
         <ul>{project.slices.find((slice) => slice.path === selectedNode.sourcePath)?.screen?.externalIO?.map((entry) => <li key={JSON.stringify([entry.direction, entry.system, entry.signal])}>{entry.direction === "in" ? "Input from" : "Output to"} {entry.system}: {entry.signal}</li>)}</ul>
       </section> : null}
@@ -1132,9 +1135,9 @@ function CanvasOverlays({
   );
 }
 
-function fitOptions(view: LaneView) {
-  return view === "off" ? { padding: 0.18, duration: 300 } : { padding: { left: `${LANE_LABEL_GUTTER + 8}px` as const, right: "24px" as const, y: "24px" as const }, duration: 300 };
-}
+const FIT_OPTIONS = { padding: { left: `${LANE_LABEL_GUTTER + 8}px` as const, right: "24px" as const, y: "24px" as const }, duration: 300 };
+/** Below CANVAS_MIN_ZOOM so that Fit View can show a wide model whole. */
+const LANE_MIN_ZOOM = 0.01;
 
 function FlowWorkspace() {
   const [project, setProject] = useState<EventModelProject>();
@@ -1159,15 +1162,15 @@ function FlowWorkspace() {
   }, [changeCollapsedStories, collapsedStoryIds]);
   const [sourceMode, setSourceMode] = useState<"remote" | "local">("remote");
   const [importedMocks, setImportedMocks] = useState<CurrentMockTable>();
-  const [laneViewByScope, setLaneViewByScope] = useState<Map<string, LaneMode>>(() => new Map());
-  const lanesAvailable = sourceMode === "remote" && !diff && !window.__EMVIZ_EXPORT__;
+  const [laneViewByScope, setLaneViewByScope] = useState<Map<string, LaneView>>(() => new Map());
+  // The Stories menu and links between places work only on a running Current.
+  const runningCurrent = sourceMode === "remote" && !diff && !window.__EMVIZ_EXPORT__;
   const laneViewFor = useCallback((timeline: string | undefined): LaneView => {
-    if (!project || !lanesAvailable) return "off";
+    if (!project) return "expanded";
     const key = canvasStorageKey(project, timeline, "lane-view");
     return laneViewByScope.get(key) ?? readLaneView(key);
-  }, [laneViewByScope, lanesAvailable, project]);
-  const laneView = laneViewFor(timelineId);
-  const minZoom = laneView === "off" ? CANVAS_MIN_ZOOM : 0.01;
+  }, [laneViewByScope, project]);
+  const laneView = laneViewFor(timelineForView(timelineId, Boolean(diff)));
   const [diffFilter, setDiffFilter] = useState<DiffFilter>("all");
   const [actorFilter, setActorFilter] = useState<ActorFilter>({ actorIds: [], includeUnassigned: false });
   const actorProjectRoot = useRef<string | undefined>(undefined);
@@ -1219,11 +1222,10 @@ function FlowWorkspace() {
   const [selectedFieldName, setSelectedFieldName] = useState<string>();
   const [validationOpen, setValidationOpen] = useState(false);
   const { setCenter, fitView, getNodes, getNodesBounds, screenToFlowPosition, getInternalNode, getViewport, setViewport } = useReactFlow();
-  const fitCanvas = useCallback((options: ReturnType<typeof fitOptions>, opening = false, floor = CANVAS_MIN_ZOOM) => {
+  const fitCanvas = useCallback((opening = false, floor = CANVAS_MIN_ZOOM) => {
     const labels = [...document.querySelectorAll<HTMLElement>(".scene-branch-label")];
     const nodes = getNodes().filter((node) => !node.hidden);
-    const openingLanes = opening && typeof options.padding !== "number";
-    if ((!labels.length && !openingLanes) || !nodes.length) return fitView(options);
+    if ((!labels.length && !opening) || !nodes.length) return fitView(FIT_OPTIONS);
     const bounds = getNodesBounds(nodes);
     let left = bounds.x, top = bounds.y, right = bounds.x + bounds.width, bottom = bounds.y + bounds.height;
     const paths = [...document.querySelectorAll<SVGPathElement>(".react-flow__edge.scene-branch .react-flow__edge-path")];
@@ -1235,16 +1237,23 @@ function FlowWorkspace() {
       right = Math.max(right, b.x); bottom = Math.max(bottom, b.y);
     }
     const canvas = document.querySelector<HTMLElement>(".react-flow");
-    if (!canvas) return fitView(options);
-    const viewport = getViewportForBounds({ x: left, y: top, width: right - left, height: bottom - top }, canvas.clientWidth, canvas.clientHeight, openingLanes || typeof options.padding === "number" ? floor : 0.01, CANVAS_MAX_ZOOM, options.padding);
-    if (openingLanes) {
+    if (!canvas) return fitView(FIT_OPTIONS);
+    const viewport = getViewportForBounds({ x: left, y: top, width: right - left, height: bottom - top }, canvas.clientWidth, canvas.clientHeight, opening ? floor : LANE_MIN_ZOOM, CANVAS_MAX_ZOOM, FIT_OPTIONS.padding);
+    if (opening) {
       // The lanes of an open Slice start left of every node, and a name with no room beside its lane may not be drawn.
       const lanesLeft = Math.min(left, ...[...document.querySelectorAll(".lane-band")].map((band) => screenToFlowPosition({ x: band.getBoundingClientRect().left, y: 0 }).x));
-      // Below CANVAS_MIN_ZOOM a lane one card high is too short to show its name, so a wider model opens at its first Story.
+      // Below CANVAS_MIN_ZOOM a lane one card high is too short to show its name, so a wider model opens at its first Story, or a diff at its first change.
       viewport.x = Math.max(viewport.x, LANE_LABEL_GUTTER + 8 - lanesLeft * viewport.zoom);
       viewport.y = Math.max(viewport.y, 24 - top * viewport.zoom);
+      const changes: CanvasBox[] = [], slices: CanvasBox[] = [];
+      for (const node of nodes as Node<CustomNodeData>[]) {
+        const box = { ...node.position, width: node.measured?.width ?? node.initialWidth ?? 0, height: node.measured?.height ?? node.initialHeight ?? 0 };
+        if (node.data.projectNode.type === "slice") slices.push(box);
+        if (node.data.diffStatus && node.data.diffStatus !== "unchanged") changes.push(box);
+      }
+      Object.assign(viewport, openAtFirstChange(viewport, changes, slices, { width: canvas.clientWidth, height: canvas.clientHeight }, right, LANE_LABEL_GUTTER + 8));
     }
-    return setViewport(viewport, { duration: options.duration });
+    return setViewport(viewport, { duration: FIT_OPTIONS.duration });
   }, [fitView, getNodes, getNodesBounds, screenToFlowPosition, setViewport]);
   const [travelNotice, setTravelNotice] = useState<string>();
   const pendingViewport = useRef<CanvasPlace | undefined>(undefined);
@@ -1282,7 +1291,7 @@ function FlowWorkspace() {
       setReport(window.__EMVIZ_EXPORT__.report);
       setDiff(window.__EMVIZ_EXPORT__.diff);
       setLoadState("ready");
-      window.setTimeout(() => void fitCanvas({ padding: 0.18, duration: 300 }), 50);
+      window.setTimeout(() => void fitCanvas(true), 50);
       return;
     }
 
@@ -1299,8 +1308,7 @@ function FlowWorkspace() {
       setReport(validation);
       setDiff(diffPayload);
       setLoadState("ready");
-      const restoredView = !diffPayload ? readLaneView(canvasStorageKey(model, undefined, "lane-view")) : "off";
-      window.setTimeout(() => void fitCanvas(fitOptions(restoredView), true), 50);
+      window.setTimeout(() => void fitCanvas(true), 50);
     }).catch(() => {
       if (!cancelled) setLoadState("import");
     });
@@ -1332,8 +1340,7 @@ function FlowWorkspace() {
     setLoadState("ready");
     setHoveredEdgeId(undefined);
     if (firstSnapshot) {
-      const restoredView = !snapshot.diff ? readLaneView(canvasStorageKey(snapshot.project, undefined, "lane-view")) : "off";
-      window.setTimeout(() => void fitCanvas(fitOptions(restoredView), true), 50);
+      window.setTimeout(() => void fitCanvas(true), 50);
     }
   }, [fitCanvas, currentMocks, session.snapshot, session.snapshotView, snapshotKey, view]);
 
@@ -1702,7 +1709,7 @@ function FlowWorkspace() {
       if (pane) void setViewport({ x: pane.width / 2 - (card.position.x + 89) * zoom, y: pane.height / 2 - (card.position.y + 46) * zoom, zoom });
     }
     if (destination.kind === "overview" && laneViewFor(nextTimeline) === "expanded") {
-      window.setTimeout(() => void fitCanvas(fitOptions("expanded"), true, OVERVIEW_READABLE_ZOOM), 50);
+      window.setTimeout(() => void fitCanvas(true, OVERVIEW_READABLE_ZOOM), 50);
     }
   };
 
@@ -1799,7 +1806,7 @@ function FlowWorkspace() {
       setForwardStack([]);
       setLoadState("ready");
       setImportError(undefined);
-      window.setTimeout(() => void fitCanvas({ padding: 0.18, duration: 300 }), 50);
+      window.setTimeout(() => void fitCanvas(true), 50);
     }).catch((error) => {
       if (signal.aborted) return;
       setImportError(error instanceof Error ? error.message : String(error));
@@ -1807,9 +1814,9 @@ function FlowWorkspace() {
     });
   }, [fitCanvas]);
 
-  const changeLaneView = (next: LaneMode) => {
+  const changeLaneView = (next: LaneView) => {
     if (!project || next === laneView) return;
-    const key = canvasStorageKey(project, timelineId, "lane-view");
+    const key = canvasStorageKey(project, timelineForView(timelineId, Boolean(diff)), "lane-view");
     setLaneViewByScope((current) => new Map(current).set(key, next));
     writeLaneView(key, next);
   };
@@ -1824,7 +1831,7 @@ function FlowWorkspace() {
 
   return (
     <MockViewContext.Provider value={mockView}>
-    <div className={`app-shell ${diff ? "diff-mode" : ""} ${laneView !== "off" ? "lanes-active" : ""}`} data-standalone={window.__EMVIZ_EXPORT__ ? "" : undefined}>
+    <div className={`app-shell ${diff ? "diff-mode" : ""}`} data-standalone={window.__EMVIZ_EXPORT__ ? "" : undefined}>
       <header className="toolbar">
         <div className="model-summary">
           <strong>emviz</strong>
@@ -1843,7 +1850,7 @@ function FlowWorkspace() {
             setForwardStack([]);
             setHoveredEdgeId(undefined);
             setSelectedFieldName(undefined);
-            window.setTimeout(() => void fitCanvas(fitOptions(laneViewFor(event.target.value || undefined)), true), 50);
+            window.setTimeout(() => void fitCanvas(true), 50);
           }}>
             <option value="">All stories{timelineCompletion.get("")}</option>
             {project.timelines?.map((timeline) => <option key={timeline.id} value={timeline.id}>{timeline.name}{timelineCompletion.get(timeline.id)} · {timeline.path}</option>)}
@@ -1857,15 +1864,15 @@ function FlowWorkspace() {
             <option value="all">All</option>
           </select>
         </label>
-        {lanesAvailable ? <div className="segmented lane-controls" role="group" aria-label="Lanes">
+        <div className="segmented lane-controls" role="group" aria-label="Lanes">
           {([["compact", "集約"], ["expanded", "展開"]] as const).map(([value, label]) =>
             <button key={value} type="button" aria-pressed={laneView === value} className={laneView === value ? "active" : ""} onClick={() => changeLaneView(value)}>{label}</button>)}
-        </div> : null}
+        </div>
         <div className="segmented story-controls" aria-label="Story visibility">
           <button type="button" onClick={() => changeCollapsedStories(new Set())}>Expand all stories</button>
           <button type="button" onClick={() => changeCollapsedStories(new Set(projectedProject?.stories.map(stableStoryId) ?? []))}>Collapse all stories</button>
         </div>
-        {lanesAvailable ? <details className="story-navigation">
+        {runningCurrent ? <details className="story-navigation">
           <summary>Stories</summary>
           <div className="story-navigation-menu">
             <p>{timelineId ? "Timeline order" : "No order specified"}</p>
@@ -2002,10 +2009,10 @@ function FlowWorkspace() {
         onGwtList={showGwtList}
         onClose={clearFocus}
         onFocusNode={(id) => focusNode(id, true, true)}
-        onOpenProducer={lanesAvailable ? (eventId, producer) => travelTo({ kind: "event", eventId, producer }) : undefined}
+        onOpenProducer={runningCurrent ? (eventId, producer) => travelTo({ kind: "event", eventId, producer }) : undefined}
         project={project}
-        showExternal={lanesAvailable}
-        collapsible={lanesAvailable}
+        showScenes={runningCurrent}
+        collapsible={!diff}
         selectedNode={selectedNode}
         occurrenceNode={selectedOccurrenceNode}
         occurrenceNodes={occurrenceNodes}
@@ -2034,7 +2041,7 @@ function FlowWorkspace() {
           <button type="button" aria-label="Dismiss update notice" onClick={() => setDiskNotice(undefined)}>×</button>
         </section> : null}
       </div> : null}
-      <CanvasNavigation minZoom={minZoom} inDiff={Boolean(diff)}>
+      <CanvasNavigation minZoom={LANE_MIN_ZOOM} inDiff={Boolean(diff)}>
         {travelNotice ? <div role="status" className="actor-empty">{travelNotice}</div> : null}
         {(actorFilter.actorIds.length > 0 || actorFilter.includeUnassigned) && !flow.nodes.some((node) => !node.hidden && ((node.data.projectNode.type !== "story" && node.data.projectNode.type !== "slice") || (node.data.collapsed && (node.data.sliceCount ?? 0) > 0))) ? <div className="actor-empty" role="status">No screens match the selected actors and current filters.</div> : null}
         <SliceStatusViewContext.Provider value={statusView}>
@@ -2049,8 +2056,8 @@ function FlowWorkspace() {
           onNodesChange={onNodesChange}
           onNodeClick={(_, node) => focusNode(node.id)}
           fitView
-          {...(laneView !== "off" ? { fitViewOptions: fitOptions(laneView) } : {})}
-          minZoom={minZoom}
+          fitViewOptions={FIT_OPTIONS}
+          minZoom={LANE_MIN_ZOOM}
           maxZoom={CANVAS_MAX_ZOOM}
           nodesDraggable={false}
           panOnScroll={false}
@@ -2066,10 +2073,10 @@ function FlowWorkspace() {
           <LaneBands bands={flow.bands} markers={flow.externalMarkers} compact={laneView === "compact"} />
           <ExternalMarkers markers={flow.externalMarkers} dimmedNodeIds={dimmedNodeIds} />
           {flow.edges.some((edge) => edge.type === "sceneBranchEdge" && !edge.hidden && !edge.data?.dashed) ? <Controls showFitView={false}>
-            <ControlButton aria-label="Fit View" title="Fit View" onClick={() => void fitCanvas(fitOptions(laneView))}>
+            <ControlButton aria-label="Fit View" title="Fit View" onClick={() => void fitCanvas()}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5v2H6v3H4zm11-5h5v5h-2V6h-3V4zM4 15h2v3h3v2H4v-5zm14 0h2v5h-5v-2h3v-3z" /></svg>
             </ControlButton>
-          </Controls> : <Controls {...(laneView !== "off" ? { fitViewOptions: fitOptions(laneView) } : {})} />}
+          </Controls> : <Controls fitViewOptions={FIT_OPTIONS} />}
         </ReactFlow>
         </HeaderContext.Provider>
         </GwtActions.Provider>

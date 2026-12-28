@@ -1004,7 +1004,6 @@ test("actor chips and OR filters retain one neighboring system flow in live and 
       const processor = page.locator('[data-id="system-screen"]');
       assert.equal(await processor.locator(".actor-chip").count(), 0);
       assert.equal(await processor.locator(".em-node-processor").evaluate((element) => getComputedStyle(element).backgroundColor), "rgb(31, 41, 55)");
-      const initial = new Map((await geometry(page)).nodes.map(([id, transform]) => [id, transform]));
       const filter = page.locator(".actor-filter");
       await filter.locator("summary").click();
       await filter.getByRole("checkbox", { name: "Customer (customer)", exact: true }).check();
@@ -1018,8 +1017,6 @@ test("actor chips and OR filters retain one neighboring system flow in live and 
       assert.equal(await page.locator('[data-id="system"] .actor-related-badge').textContent(), "Related");
       assert.equal(await processor.locator(".actor-chip").count(), 0);
       assert.equal(await page.locator('[data-id="system-command"]').evaluate((element) => element.style.opacity), "0.72");
-      // The live view has lanes. They drop the rows of hidden actors, which moves cards.
-      if (page === saved.page) for (const [id, transform] of (await geometry(page)).nodes) assert.equal(transform, initial.get(id), id + " keeps its position");
       const visibleIds = new Set(await page.locator(".react-flow__node").evaluateAll((nodes) => nodes.map((node) => node.dataset.id)));
       const edgeIds = await page.locator(".react-flow__edge").evaluateAll((edges) => edges.map((edge) => edge.dataset.id));
       for (const edge of project.edges.filter((edge) => edgeIds.includes(edge.id))) {

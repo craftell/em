@@ -94,7 +94,7 @@ test("Story overview opens with every Event outside a Story in its lane and ever
 });
 
 test("a Timeline without a chosen layout opens with every expanded lane named on a phone-width window", async () => {
-  const { page, context } = await openPage(loadEventModelProjectFromFiles(JSON.parse(readFileSync(resolve("src/layoutBaseline.inputs.json"), "utf8"))[1]), 390);
+  const { page, context } = await openPage(loadEventModelProjectFromFiles(JSON.parse(readFileSync(resolve("src/repositoryModel.inputs.json"), "utf8"))[1]), 390);
   try {
     const timeline = page.getByLabel("Timeline", { exact: true });
     await timeline.selectOption(await timeline.locator("option").filter({ hasText: "Onboarding overview" }).getAttribute("value"));
@@ -221,7 +221,7 @@ test("lane views preserve selection and camera and fit the repository model", as
 });
 
 test("lane labels remain readable beside Canvas controls and between Branch/Join cards", async () => {
-  const input = JSON.parse(readFileSync(resolve("src/layoutBaseline.inputs.json"), "utf8"))[1];
+  const input = JSON.parse(readFileSync(resolve("src/repositoryModel.inputs.json"), "utf8"))[1];
   const feature = input.find((file) => file.path === "event-model/features/customer-onboarding/customer-onboarding.feature.yaml");
   feature.content = feature.content.replace("timelines:\n", "  - id: subscription\n    name: Start subscription\n    slices:\n      - event-model/features/subscription-checkout/start-subscription/start-subscription.slice.yaml\ntimelines:\n").replace("  - id: customer-view\n", "      - id: subscribe\n        story: subscription\n        after: [email, dashboard]\n  - id: customer-view\n");
   const model = loadEventModelProjectFromFiles(input);

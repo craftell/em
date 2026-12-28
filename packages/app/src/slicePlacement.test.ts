@@ -7,7 +7,7 @@ import { headerKey, toFlow } from "./layout";
 
 // Intent: a reported bug. Slices that no Story lists were drawn on top of each other, so only one could be read.
 
-const VIEWS: LaneView[] = ["off", "compact", "expanded"];
+const VIEWS: LaneView[] = ["compact", "expanded"];
 /** Pixels above a Slice's first card, where its title is drawn, unless a test gives the Slice a taller header. */
 const TITLE_HEIGHT = 42;
 
