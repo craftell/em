@@ -3,7 +3,7 @@ import { loadEventModelProjectFromFiles } from "@emviz/parser";
 import { expect, it } from "vitest";
 import { stableStoryId } from "./canvasState";
 import type { LaneView } from "./lanes";
-import { toFlow } from "./layout";
+import { headerKey, toFlow } from "./layout";
 
 // Intent: a reported bug. Slices that no Story lists were drawn on top of each other, so only one could be read.
 
@@ -105,9 +105,34 @@ it("starts every card below its Slice's header, however tall the headers of up t
     const [buy, back] = project.stories.map(stableStoryId);
     for (const laneView of VIEWS) {
       for (const collapsed of [[], [buy], [buy, back]]) {
-        const shown = drawn(toFlow(project, undefined, { laneView, sliceHeaderHeights: headers, collapsedStoryIds: new Set(collapsed) }), new Map());
+        const shown = drawn(toFlow(project, undefined, { laneView, headerHeights: headers, collapsedStoryIds: new Set(collapsed) }), new Map());
         expect(problems(shown, headers), JSON.stringify({ slices, laneView, collapsed })).toEqual([]);
       }
+    }
+  }
+}, 60_000);
+
+// Intent: a reported bug. A Slice header covered the Story description, because rows assumed a Story header without wrapped lines.
+it("draws nothing over a Story's header, however tall the headers of two Stories are", () => {
+  // Chromium drew these for one line per part, with the completion count below the name, and with a description that wraps to three lines.
+  const storyHeaders = sequences([85, 109, 143], 2);
+  for (const slices of [1, 2, 3].flatMap((length) => sequences(["Buy", "Return", undefined] as const, length))) {
+    const project = load(slices.map((story) => ({ story, kind: "plain" })));
+    const [buy, back] = project.stories.map(stableStoryId);
+    const nodes = project.nodes.filter((node) => node.type === "story");
+    for (const open of storyHeaders) for (const closed of storyHeaders) for (const laneView of VIEWS) for (const collapsed of [[], [buy], [back], [buy, back]]) {
+      const isCollapsed = (index: number) => collapsed.includes([buy, back][index]);
+      const headerHeights = new Map(nodes.flatMap((node, index) => [[headerKey(node.id), open[index]], [headerKey(node.id, true), closed[index]]] as const));
+      const flow = toFlow(project, undefined, { laneView, headerHeights, collapsedStoryIds: new Set(collapsed) });
+      const shown = drawn(flow, new Map());
+      const at = JSON.stringify({ slices, open, closed, laneView, collapsed });
+      expect(shown.stories.map((story) => story.id), at).toEqual(nodes.map((node) => node.id));
+      const headers = shown.stories.map((story, index) => ({ ...story, height: isCollapsed(index) ? closed[index] : open[index] }));
+      const bands = flow.bands.map((band) => ({ ...band, id: `lane ${band.laneId}` }));
+      expect(headers.flatMap((header, index) => [
+        ...[...shown.slices, ...shown.cards, ...bands, ...shown.stories.filter((story) => story.id !== header.id)].filter((box) => overlap(box, header)).map((box) => `${box.id} over the header of ${header.id}`),
+        ...(inside(header, shown.stories[index]) ? [] : [`the header of ${header.id} leaves its Story`])
+      ]), at).toEqual([]);
     }
   }
 }, 60_000);

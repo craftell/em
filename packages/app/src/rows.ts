@@ -3,6 +3,7 @@ import type { ProjectNode } from "./types";
 
 export const STORY_Y = 80;
 export const STORY_GAP_Y = 80;
+/** The least distance from a Story's top to its Slices or lanes. A name, count and description on one line each fit in it. */
 export const STORY_HEADER_HEIGHT = 92;
 export const NODE_HEIGHT = 92;
 export const GWT_HEIGHT = 170;
@@ -42,8 +43,11 @@ export type ExternalMarker = {
 };
 /** `headerHeight` runs from the Slice's top to its first row and is at least `SLICE_HEADER_HEIGHT`. */
 export type LayoutSlice = { readonly key: string; readonly path: string; readonly storyId?: string; readonly x: number; readonly width: number; readonly headerHeight: number };
-/** `summary` marks a collapsed Story that still shows its chips, so it stands as tall as its lanes. */
-export type LayoutStory = { readonly id: string; readonly x: number; readonly width: number; readonly collapsed: boolean; readonly summary?: boolean };
+/**
+ * `summary` marks a collapsed Story that still shows its chips, so it stands as tall as its lanes.
+ * `headerHeight` runs from the Story's top to its Slices or lanes and is at least `STORY_HEADER_HEIGHT`.
+ */
+export type LayoutStory = { readonly id: string; readonly x: number; readonly width: number; readonly headerHeight: number; readonly collapsed: boolean; readonly summary?: boolean };
 
 export type Columns = {
   readonly stories: readonly LayoutStory[];
@@ -100,20 +104,21 @@ export const storyRows: RowPolicy = (columns) => {
   }
 
   const stories = new Map<string, Extent>();
+  const sliceY = new Map<string, number>();
   const nextY = new Map<number, number>();
   for (const story of columns.stories) {
     const inner = Math.max(MIN_SLICE_HEIGHT, ...columns.slices.filter((slice) => slice.storyId === story.id).map((slice) => sliceHeight.get(slice.key)!));
     const y = nextY.get(story.x) ?? STORY_Y;
-    const height = story.collapsed ? STORY_HEADER_HEIGHT : STORY_HEADER_HEIGHT + inner + STORY_PADDING_BOTTOM;
+    const height = story.collapsed ? story.headerHeight : story.headerHeight + inner + STORY_PADDING_BOTTOM;
     stories.set(story.id, { y, height });
+    sliceY.set(story.id, y + story.headerHeight);
     nextY.set(story.x, y + height + STORY_GAP_Y);
   }
 
   const belowStories = Math.max(STORY_Y, ...nextY.values());
   const slices = new Map<string, Extent>();
   for (const slice of columns.slices) {
-    const story = stories.get(slice.storyId ?? "");
-    slices.set(slice.key, { y: story ? story.y + STORY_HEADER_HEIGHT : belowStories, height: sliceHeight.get(slice.key)! });
+    slices.set(slice.key, { y: sliceY.get(slice.storyId ?? "") ?? belowStories, height: sliceHeight.get(slice.key)! });
   }
 
   let boundaryY = STORY_Y;

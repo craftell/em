@@ -21,7 +21,7 @@ import "@xyflow/react/dist/style.css";
 import "./styles.css";
 import { apiFetch } from "./api";
 import { buildFieldFlows, fieldFlowEdgeIdsForField, parseFieldNames } from "./fieldFlow";
-import { toFlow } from "./layout";
+import { headerKey, toFlow } from "./layout";
 import { LaneBands, LANE_LABEL_GUTTER } from "./LaneBands";
 import { ExternalMarkers } from "./ExternalMarkers";
 import type { LaneView } from "./lanes";
@@ -211,11 +211,11 @@ function EventModelNode({ data }: NodeProps) {
   );
 }
 
-const SliceHeaderContext = React.createContext<(id: string, height: number) => void>(() => {});
+const HeaderContext = React.createContext<(id: string, height: number) => void>(() => {});
 
-/** Reports how far the header reaches below the Slice's top, because titles and scene states wrap. */
-function SliceHeader({ id, color, children }: { id: string; color?: string; children: React.ReactNode }) {
-  const report = React.useContext(SliceHeaderContext);
+/** Reports how far the header reaches below the top of its Story or Slice, because its lines wrap. */
+function GroupHeader({ id, type, color, children }: { id: string; type: ProjectNode["type"]; color?: string; children: React.ReactNode }) {
+  const report = React.useContext(HeaderContext);
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const header = ref.current!;
@@ -223,7 +223,7 @@ function SliceHeader({ id, color, children }: { id: string; color?: string; chil
     observer.observe(header);
     return () => observer.disconnect();
   }, [id, report]);
-  return <div className={`slice-header ${color ? "slice-header-painted" : ""}`} style={color ? paintFor(color) : undefined} ref={ref}>{children}</div>;
+  return <div className={`${type}-header ${color ? "slice-header-painted" : ""}`} style={color ? paintFor(color) : undefined} ref={ref}>{children}</div>;
 }
 
 function GroupNode({ id, data }: NodeProps) {
@@ -255,7 +255,7 @@ function GroupNode({ id, data }: NodeProps) {
     <div className={`group-node group-${node.type} ${nodeData.summary ? "group-summary" : ""} ${nodeData.selected ? "selected" : ""} ${nodeData.diffStatus ? `diff-node-${nodeData.diffStatus}` : ""} ${state ? (state.color ? "slice-status-colored" : "slice-status-open") : ""}`} style={state?.color ? { "--slice-status": state.color } as React.CSSProperties : undefined}>
       {nodeData.diffStatus && nodeData.diffStatus !== "unchanged" ? <div className={`diff-badge diff-badge-${nodeData.diffStatus}`}>{nodeData.diffStatus}</div> : null}
       {node.type === "story" ? <NodeHandles /> : null}
-      {node.type === "slice" ? <SliceHeader id={id} color={state?.color}>{header}</SliceHeader> : header}
+      <GroupHeader id={headerKey(id, nodeData.collapsed)} type={node.type} color={state?.color}>{header}</GroupHeader>
     </div>
   );
 }
@@ -1452,9 +1452,9 @@ function FlowWorkspace() {
   }, [fieldEdgeIds, hoveredEdgeId, projectedProject, selectedViewNode]);
   const [nodeMeasurements, setNodeMeasurements] = useState<ReadonlyMap<string, { width: number; height: number }>>(new Map());
   const screenHeights = useMemo(() => new Map([...nodeMeasurements].map(([id, size]) => [id, size.height])), [nodeMeasurements]);
-  const [sliceHeaderHeights, setSliceHeaderHeights] = useState<ReadonlyMap<string, number>>(new Map());
-  const reportSliceHeader = useCallback((id: string, height: number) =>
-    setSliceHeaderHeights((current) => current.get(id) === height ? current : new Map(current).set(id, height)), []);
+  const [headerHeights, setHeaderHeights] = useState<ReadonlyMap<string, number>>(new Map());
+  const reportHeader = useCallback((id: string, height: number) =>
+    setHeaderHeights((current) => current.get(id) === height ? current : new Map(current).set(id, height)), []);
   const onNodesChange = useCallback((changes: NodeChange[]) => {
     const measuredIds = new Set(projectedProject?.nodes.filter((node) => ["screen", "processor", "command", "query", "event"].includes(node.type)).map((node) => node.id));
     setNodeMeasurements((current) => {
@@ -1471,7 +1471,7 @@ function FlowWorkspace() {
   const flow = useMemo(
     () => project ? toFlow(project, selectedId, {
       screenHeights,
-      sliceHeaderHeights,
+      headerHeights,
       extraScreenHeight: (node) => mockForNode(mockView, node) ? canvasMockSpace : 0,
       timelineId: timelineForView(timelineId, Boolean(diff)),
       edgeVisibility,
@@ -1489,7 +1489,7 @@ function FlowWorkspace() {
       laneView,
       selectedOccurrenceId
     }) : { nodes: [], edges: [], bands: [], externalMarkers: [], counts: { stories: 0, slices: 0, events: 0 }, occurrences: 0 },
-    [laneView, screenHeights, sliceHeaderHeights, mockView, timelineId, edgeVisibility, collapsedStoryIds, actorFilter, diff?.previousNodes, diff?.edgeStatus, diff?.nodeStatus, diffFilter, fieldFlows, focusedEdgeIds, focusCanonicalEdges, project, selectedFieldName, selectedId, selectedOccurrenceId]
+    [laneView, screenHeights, headerHeights, mockView, timelineId, edgeVisibility, collapsedStoryIds, actorFilter, diff?.previousNodes, diff?.edgeStatus, diff?.nodeStatus, diffFilter, fieldFlows, focusedEdgeIds, focusCanonicalEdges, project, selectedFieldName, selectedId, selectedOccurrenceId]
   );
   const [statusFilter, setStatusFilter] = useState<string>();
   // A diff draws no status color or count, only the changes.
@@ -1577,7 +1577,7 @@ function FlowWorkspace() {
       setTimelineId(undefined);
       const allKey = canvasStorageKey(project, undefined);
       const allCollapsed = collapsedByScope.get(allKey) ?? readCollapsedStories(allKey);
-      destinationNodes = toFlow(project, undefined, { laneView: laneViewFor(undefined), screenHeights, sliceHeaderHeights, collapsedStoryIds: allCollapsed, actorFilter }).nodes;
+      destinationNodes = toFlow(project, undefined, { laneView: laneViewFor(undefined), screenHeights, headerHeights, collapsedStoryIds: allCollapsed, actorFilter }).nodes;
       node = destinationNodes.find((candidate) => candidate.id === nodeId);
     }
     setHoveredEdgeId(undefined);
@@ -1603,7 +1603,7 @@ function FlowWorkspace() {
       if (leaveTimeline) window.setTimeout(() => void setCenter(center.x, center.y, { zoom: 1.2, duration: 350 }), 50);
       else void setCenter(center.x, center.y, { zoom: 1.2, duration: 350 });
     }
-  }, [actorFilter, collapsedByScope, flow.nodes, laneViewFor, project, projectedProject, screenHeights, sliceHeaderHeights, selection, selectedId, selectedOccurrenceId, selectedViewNode, setCenter, timelineId]);
+  }, [actorFilter, collapsedByScope, flow.nodes, laneViewFor, project, projectedProject, screenHeights, headerHeights, selection, selectedId, selectedOccurrenceId, selectedViewNode, setCenter, timelineId]);
 
   const clearFocus = useCallback(() => {
     setSelection(undefined);
@@ -1690,7 +1690,7 @@ function FlowWorkspace() {
     const validTimeline = !place.timelineId || project.timelines?.some((item) => item.id === place.timelineId);
     const nextTimeline = validTimeline ? place.timelineId : undefined;
     const key = canvasStorageKey(project, nextTimeline);
-    const nodes = toFlow(project, undefined, { timelineId: nextTimeline, laneView: laneViewFor(nextTimeline), screenHeights, sliceHeaderHeights, collapsedStoryIds: new Set(), actorFilter }).nodes;
+    const nodes = toFlow(project, undefined, { timelineId: nextTimeline, laneView: laneViewFor(nextTimeline), screenHeights, headerHeights, collapsedStoryIds: new Set(), actorFilter }).nodes;
     const validStories = new Set(projectTimeline(project, project.timelines?.find((item) => item.id === nextTimeline)).stories.map(stableStoryId));
     const collapsed = new Set([...place.collapsed].filter((id) => validStories.has(id)));
     const visibleIds = new Set(nodes.filter((node) => !node.hidden).map((node) => node.id));
@@ -1738,7 +1738,7 @@ function FlowWorkspace() {
       const eventOwner = canvasMembership(project).stableStoryByNode.get(destination.eventId);
       if (eventOwner) collapsed.delete(eventOwner);
     }
-    const nodes = toFlow(project, undefined, { timelineId: nextTimeline, laneView: laneViewFor(nextTimeline), screenHeights, sliceHeaderHeights, collapsedStoryIds: collapsed, actorFilter }).nodes;
+    const nodes = toFlow(project, undefined, { timelineId: nextTimeline, laneView: laneViewFor(nextTimeline), screenHeights, headerHeights, collapsedStoryIds: collapsed, actorFilter }).nodes;
     const target = destination.kind === "scene" ? nodes.find((node) => node.data.projectNode.occurrenceId === destination.occurrenceId && node.data.projectNode.canonicalId === destination.canonicalNodeId) : destination.kind === "story" ? nodes.find((node) => node.data.projectNode.type === "story" && node.data.storyId === destination.storyId) : destination.kind === "event" ? nodes.find((node) => node.id === destination.eventId) : undefined;
     // Only the first scenario of a slice owns the visible card. Travel to that card while selecting the exact scenario.
     const card = destination.kind === "scene" && target?.hidden && target.data.projectNode.type === "gwt" ? nodes.find((node) => !node.hidden && node.data.projectNode.type === "gwt" && node.data.projectNode.occurrenceId === destination.occurrenceId && node.data.projectNode.sourcePath === target.data.projectNode.sourcePath) : target;
@@ -1779,7 +1779,7 @@ function FlowWorkspace() {
     const matches = project?.nodes.filter((node) => node.type === "gwt" && node.sourcePath === ref.sourcePath && node.sourceName === ref.name) ?? [];
     if (matches.length !== 1) { setTravelNotice("The scenario could not be located uniquely."); return; }
     if (ref.occurrenceId === null) {
-      const nodes = toFlow(project!, undefined, { laneView: laneViewFor(undefined), screenHeights, sliceHeaderHeights, collapsedStoryIds: new Set(), actorFilter }).nodes;
+      const nodes = toFlow(project!, undefined, { laneView: laneViewFor(undefined), screenHeights, headerHeights, collapsedStoryIds: new Set(), actorFilter }).nodes;
       const slice = nodes.find((node) => node.data.projectNode.type === "slice" && node.data.projectNode.sourcePath === ref.sourcePath);
       if (!slice || slice.hidden) {
         setTravelNotice("The destination is unavailable or hidden by the Actor filter. Clear the filter to open it.");
@@ -2099,7 +2099,7 @@ function FlowWorkspace() {
         <SliceStatusViewContext.Provider value={statusView}>
         <StoryActions.Provider value={toggleStory}>
         <GwtActions.Provider value={gwtActions}>
-        <SliceHeaderContext.Provider value={reportSliceHeader}>
+        <HeaderContext.Provider value={reportHeader}>
         <ReactFlow
           nodes={flowNodes}
           edges={flowEdges}
@@ -2130,7 +2130,7 @@ function FlowWorkspace() {
             </ControlButton>
           </Controls> : <Controls {...(laneView !== "off" ? { fitViewOptions: fitOptions(laneView) } : {})} />}
         </ReactFlow>
-        </SliceHeaderContext.Provider>
+        </HeaderContext.Provider>
         </GwtActions.Provider>
         </StoryActions.Provider>
         </SliceStatusViewContext.Provider>

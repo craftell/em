@@ -1482,6 +1482,11 @@ pre {
   border-color: #0f62fe;
 }
 
+.story-header {
+  /* The gap below a wrapped header. A header with each part on one line still ends inside STORY_HEADER_HEIGHT. */
+  padding-bottom: 12px;
+}
+
 .slice-header {
   /* Keeps the first card off a wrapped title. A title on one line still ends inside SLICE_HEADER_HEIGHT. */
   padding-bottom: 3px;
