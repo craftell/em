@@ -21,7 +21,7 @@ function seeded(seed: number) {
 }
 
 type EventSpec = { name: string; domain?: string };
-type Slice = { story?: string; users?: string[]; reads: string[]; produces: EventSpec[] };
+type Slice = { story?: string; users?: string[]; reads: string[]; produces: EventSpec[]; scenarios?: string[] };
 
 const path = (index: number) => `${FEATURES}/step${index}.slice.yaml`;
 
@@ -38,7 +38,8 @@ function yamlFiles(stories: string[], slices: Slice[], unproduced: EventSpec[] =
         (slice.reads.length ? `  reads: [View${index}]\n` : "") +
         `  executes: [Do${index}]\n` +
         (slice.reads.length ? `queries:\n  - name: View${index}\n    fields: 'id: uuid'\n    from_events: [${slice.reads.join(", ")}]\n` : "") +
-        `commands:\n  - name: Do${index}\n    fields: 'id: uuid'\n    produces: [${slice.produces.map((event) => event.name).join(", ")}]\n`
+        `commands:\n  - name: Do${index}\n    fields: 'id: uuid'\n    produces: [${slice.produces.map((event) => event.name).join(", ")}]\n` +
+        (slice.scenarios ? "gwt:\n" + slice.scenarios.map((name) => `  - name: ${name}\n    when: [{ type: command, name: Do${index} }]\n`).join("") : "")
     })),
     {
       path: `${FEATURES}/shop.feature.yaml`,
@@ -228,6 +229,32 @@ it("accounts for every changed Event of a collapsed Story by a marked name or by
           const inView = (status: "added" | "removed" | "changed") => diffFilter === "all" || diffFilter === status ? statuses.filter((item) => item === status).length : 0;
           expect({ ...marked, wrongMarks }, JSON.stringify({ statuses, diffFilter, selected })).toEqual({ added: inView("added"), removed: inView("removed"), changed: inView("changed"), wrongMarks: 0 });
         }
+      }
+    }
+  }
+}, 60_000);
+
+// Intent: a reported gap. A change to a screen, Command, Query or scenario had no mark on a collapsed Story, and no change had one in 集約, so the Story read as unchanged.
+it("numbers on the header of a collapsed Story what a diff changed inside it, in both layouts", () => {
+  const STATUSES = ["unchanged", "added", "removed", "changed"] as const;
+  const project = loadEventModelProjectFromFiles(yamlFiles(["s0", "s1"], [
+    { story: "s0", users: ["Customer"], reads: ["Paid"], produces: [{ name: "Ordered" }], scenarios: ["Accepted", "Refused"] },
+    { story: "s1", users: ["Customer"], reads: ["Ordered"], produces: [{ name: "Paid" }], scenarios: ["Declined"] }
+  ]));
+  const idOf = (label: string) => project.nodes.find((node) => node.label === label)!.id;
+  const inside = ["Step 0", "Screen 0", "View0", "Do0", "Ordered", "Accepted", "Refused"].map(idOf);
+  const openStory = Object.fromEntries(["Step 1", "Screen 1", "View1", "Do1", "Paid", "Declined"].map((label) => [idOf(label), "added" as const]));
+  const collapsedStoryIds = new Set([project.stories.find((story) => story.name === "s0")!.id!]);
+  for (const statuses of sequences(STATUSES, inside.length)) {
+    const diffNodeStatus = { ...openStory, ...Object.fromEntries(inside.map((id, index) => [id, statuses[index]])) };
+    for (const laneView of ["compact", "expanded"] as const) {
+      for (const diffFilter of ["all", "added", "removed", "changed"] as const) {
+        const { nodes } = toFlow(project, undefined, { laneView, collapsedStoryIds, diffNodeStatus, diffFilter });
+        const numbers = nodes.filter((node) => !node.hidden && node.data.insideChanges?.length)
+          .map((node) => [node.data.projectNode.label, ...node.data.insideChanges!.map(({ status, count }) => `${count} ${status}`)].join(" "));
+        const expected = (["added", "removed", "changed"] as const).filter((status) => diffFilter === "all" || diffFilter === status)
+          .flatMap((status) => statuses.includes(status) ? [`${statuses.filter((item) => item === status).length} ${status}`] : []);
+        expect(numbers, JSON.stringify({ statuses, laneView, diffFilter })).toEqual(expected.length ? [["s0", ...expected].join(" ")] : []);
       }
     }
   }
