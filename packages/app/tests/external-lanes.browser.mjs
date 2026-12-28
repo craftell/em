@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { resolve } from "node:path";
 import { chromium } from "playwright";
 import { createServer } from "vite";
-import { loadEventModelProject } from "@emviz/parser";
+import { repositoryModel, withExternalIO } from "./repository-model.mjs";
 
 async function waitForViewport(page) {
   await page.evaluate(() => new Promise((resolve) => {
@@ -72,12 +71,13 @@ async function pathsHaveSeparateTrunks(page) {
   });
 }
 
+// Intent (approved Canvas design): external inputs and outputs have their own markers and lines, which cover nothing and change neither the graph nor the selection.
 test("approved external lanes keep Processor selection and existing graph separate", async () => {
-  const project = loadEventModelProject(resolve("../.."));
-  const email = project.slices.find((slice) => slice.title === "Send Welcome Email");
-  const payment = project.slices.find((slice) => slice.title === "Collect Payment");
-  email.screen.externalIO = [{ direction: "in", system: "mail-provider", signal: "DeliveryStatusReceived" }, { direction: "out", system: "mail-provider", signal: "SendWelcomeEmailRequest" }, { direction: "out", system: "backup-mail-provider", signal: "SendWelcomeEmailRequest" }];
-  payment.screen.externalIO = [{ direction: "out", system: "payment-provider", signal: "CollectPaymentRequest" }];
+  const project = repositoryModel((content) => withExternalIO(
+    withExternalIO(content, "Payment Collection Processor", [["out", "payment-provider", "CollectPaymentRequest"]]),
+    "Welcome Email Processor",
+    [["in", "mail-provider", "DeliveryStatusReceived"], ["out", "mail-provider", "SendWelcomeEmailRequest"], ["out", "backup-mail-provider", "SendWelcomeEmailRequest"]]
+  ));
   const server = await createServer({ server: { host: "127.0.0.1", port: 0 } });
   let browser;
   try {
@@ -142,7 +142,8 @@ test("approved external lanes keep Processor selection and existing graph separa
     await page.getByLabel("Search event model").fill("Welcome Email Processor");
     await page.locator(".search-results button").filter({ hasText: "Welcome Email Processor" }).click();
     await page.getByRole("heading", { name: "Welcome Email Processor" }).waitFor();
-    assert.match(await page.locator(".panel-right").innerText(), /SendWelcomeEmailRequest/);
+    assert.deepEqual(await page.getByRole("region", { name: "External input and output" }).getByRole("listitem").allTextContents(),
+      ["Input from mail-provider: DeliveryStatusReceived", "Output to mail-provider: SendWelcomeEmailRequest", "Output to backup-mail-provider: SendWelcomeEmailRequest"]);
     assert.equal(await graphPathsAvoidMarkers(page), true, "compact existing connections must not run underneath external markers");
     assert.equal(await pathsHaveSeparateTrunks(page), true, "compact graph and external connections must not share a trunk");
     const selection = await page.locator(".react-flow__node:has(.em-node.selected)").first().getAttribute("data-id");

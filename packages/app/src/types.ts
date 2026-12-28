@@ -32,6 +32,7 @@ export type ProjectNode = {
   screenType?: "user" | "system";
   url?: string;
   domain?: string;
+  externalIO?: ExternalIO[];
   fields?: string;
   description?: string;
   given?: GwtItemRef[];
