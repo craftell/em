@@ -1,6 +1,6 @@
 {
   "name": "emviz",
-  "version": "0.27.5",
+  "version": "0.27.6",
 
   "description": "Interactive Event Modeling visualizer CLI.",
   "type": "module",
@@ -46,7 +46,7 @@
     "@emviz/validator": "workspace:*",
     "esbuild": "0.27.7",
     "typescript": "5.9.3",
-    "vitest": "3.2.6",
+    "vitest": "4.1.12",
     "yaml": "2.9.0"
   }
 }

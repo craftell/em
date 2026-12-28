@@ -147,7 +147,7 @@ export function validateEventModelProject(project: EventModelProject, snapshot?:
       );
     }
     for (const slicePath of story.slices) {
-      if (snapshot ? !snapshot.sourcePaths.has(slicePath) : !fs.existsSync(path.join(project.root, slicePath))) {
+      if (snapshot ? !snapshot.sourcePaths.has(slicePath) : !fs.statSync(path.join(project.root, slicePath), { throwIfNoEntry: false })?.isFile()) {
         findings.push(finding("error", "S2", `Story "${story.name}" lists missing slice "${slicePath}".`, story.path));
       }
     }

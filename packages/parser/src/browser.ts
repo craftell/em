@@ -1,4 +1,5 @@
 import { normalizePath, parseConfig } from "./modelConfig.js";
+export { parseConfig };
 import { parseYamlSource } from "./yamlSource.js";
 import { parseEventsText } from "./eventRegistry.js";
 export { ModelSourceError } from "./yamlSource.js";
@@ -203,7 +204,7 @@ export function buildProject(sources: ModelSources, options: InMemoryLoadOptions
   });
   const actorData = loadActors(sources.actors, actorsFile, slices);
   const sourceDocuments = [
-    { path: eventsFile, content: sources.events.content, kind: "events" },
+    { ...sources.events, kind: "events" },
     ...[...sources.stories].sort(byPath).map((story) => ({ ...story, kind: "story" })),
     ...slices.map((slice) => ({ path: slice.path, content: slice.raw, kind: "slice" })),
     ...(sources.actors === undefined ? [] : [{ path: actorsFile, content: sources.actors, kind: "actors" }])
@@ -242,7 +243,9 @@ export function loadEventModelProjectFromFiles(files: InMemoryEventModelFile[], 
   if (events === undefined) throw new Error(`Missing events file: ${eventsFile}`);
   // The CLI skips names that start with a dot, such as an editor's lock file or the ._ copies that macOS makes.
   const hidden = /(^|\/)\./;
-  const inFeatures = (filePath: string) => (featuresDir === "" || filePath.startsWith(`${featuresDir}/`)) && !hidden.test(filePath.slice(featuresDir.length));
+  // A build or an install leaves copies in these folders of the project. A features_dir inside one is the author's choice.
+  const inFeatures = (filePath: string) => (featuresDir === "" ? !/^(node_modules|dist|build)\//.test(filePath) : filePath.startsWith(`${featuresDir}/`))
+    && !hidden.test(filePath.slice(featuresDir.length));
 
   return buildProject({
     config,
