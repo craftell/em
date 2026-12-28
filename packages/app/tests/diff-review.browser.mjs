@@ -140,21 +140,24 @@ for (const width of [390, 680]) {
   });
 }
 
-// Intent: the report that a renamed Slice draws its old and new titles on the same spot, so neither can be read.
-for (const [oldName, newName] of [
-  ["Register Customer", "Enroll Customer"],
-  ["Register a visitor as a customer with marketing preferences and a verified email address", "Enroll a new customer with marketing preferences and a verified contact address"],
-  ["RegisterVisitorAsCustomerWithMarketingPreferencesAndVerifiedEmailAddress", "EnrollNewCustomerWithMarketingPreferencesAndVerifiedContactAddress"]
+// Intent: the reports that a renamed Slice, and a renamed Story without an ID, draw their old and new names on the same
+// spot, so neither can be read.
+for (const [kind, key, oldName, newName] of [
+  ["Slice", "slice: Register Customer", "Register Customer", "Enroll Customer"],
+  ["Slice", "slice: Register Customer", "Register a visitor as a customer with marketing preferences and a verified email address", "Enroll a new customer with marketing preferences and a verified contact address"],
+  ["Slice", "slice: Register Customer", "RegisterVisitorAsCustomerWithMarketingPreferencesAndVerifiedEmailAddress", "EnrollNewCustomerWithMarketingPreferencesAndVerifiedContactAddress"],
+  ["Story", "name: Customer Onboarding", "Customer Onboarding", "Customer Sign Up"],
+  ["Story", "name: Customer Onboarding", "Register a visitor as a customer with marketing preferences and a verified email address", "Enroll a new customer with marketing preferences and a verified contact address"]
 ]) {
-  test(`A Slice renamed to "${newName}" shows both names, and nothing in it covers anything else`, async () => {
+  test(`A ${kind} renamed to "${newName}" shows both names, and nothing in it covers anything else`, async () => {
     const root = resolve("../..");
     const files = ["event-model", ".event-modeling"].flatMap((directory) => readdirSync(resolve(root, directory), { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile()).map((entry) => resolve(entry.parentPath, entry.name)))
       .map((path) => ({ path: path.slice(root.length + 1).replaceAll("\\", "/"), content: readFileSync(path, "utf8") }));
-    const named = (title) => loadEventModelProjectFromFiles(files.map((file) => ({ ...file, content: file.content.replace("slice: Register Customer", `slice: ${title}`) })));
+    const named = (title) => loadEventModelProjectFromFiles(files.map((file) => ({ ...file, content: file.content.replace(key, `${key.split(":")[0]}: ${title}`) })));
     const { page, errors } = await openDiff(named(newName), undefined, named(oldName));
     try {
-      const titles = page.locator(".group-slice .group-title");
+      const titles = page.locator(`.group-${kind.toLowerCase()} .group-title`);
       const drawn = await titles.evaluateAll((items, names) => names.map((name) => items.flatMap((item) => {
         const start = item.textContent.indexOf(name);
         if (start < 0) return [];
@@ -176,7 +179,7 @@ for (const [oldName, newName] of [
       const seen = (await Promise.all((await titles.all()).map(shownText))).join("\n");
       assert.ok(seen.includes(oldName) && seen.includes(newName), seen);
 
-      const boxes = await page.locator(".slice-header, .em-node").evaluateAll((items) => items.map((item) => {
+      const boxes = await page.locator(".story-toggle, .slice-header, .em-node").evaluateAll((items) => items.map((item) => {
         const { left, right, top, bottom } = item.getBoundingClientRect();
         return { left, right, top, bottom, text: item.textContent };
       }));
