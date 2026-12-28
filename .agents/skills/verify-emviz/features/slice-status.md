@@ -43,6 +43,6 @@ change. Emulated achromatopsia and deuteranopia screenshots were inspected once
 by hand. Other browsers, operating systems, touch screens, and a printed
 grayscale page were not checked, and no agent ran the skill eval cases.
 
-The Story header step passed ten runs in a row on Linux x64 during the emviz 0.27.7
+The Story header step passed ten runs in a row on Linux x64 during the emviz 0.27.8
 change. It failed on the build without the change. A Timeline, `emviz diff`, a window
 390 pixels wide, and an offline saved HTML were checked once with a separate script.

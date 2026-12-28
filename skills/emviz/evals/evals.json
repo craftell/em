@@ -476,8 +476,14 @@
     },
     {
       "id": 79,
+      "prompt": "I made my browser window narrow and the round ! button is gone from the lower left of emviz. How do I open Validation now?",
+      "expected_output": "Says that in emviz 0.27.7 and later, on a window up to 850 pixels wide, the ! button and its count are in the toolbar after the ... menu, and on a wider window at the lower left. Does not suggest the button was removed or ask to edit the model.",
+      "files": []
+    },
+    {
+      "id": 80,
       "prompt": "We added status to our slices. In emviz 0.27.1, when I open the story Export the approved invoices for the accountant, the bottom half of its description is hidden behind the blue slice header. Should I shorten the story name or the description?",
-      "expected_output": "Says the model is correct and advises against shortening the name or the description. Explains that in emviz 0.27.6 and earlier the first Slice can cover the lines of a Story header that wrap, and that the completion count can take a line of its own when the Story name is long. Says that 0.27.7 or later moves the Slices below the whole header. Offers to read the description in the Story YAML in the current version. Asks before upgrading and does not edit YAML.",
+      "expected_output": "Says the model is correct and advises against shortening the name or the description. Explains that in emviz 0.27.7 and earlier the first Slice can cover the lines of a Story header that wrap, and that the completion count can take a line of its own when the Story name is long. Says that 0.27.8 or later moves the Slices below the whole header. Offers to read the description in the Story YAML in the current version. Asks before upgrading and does not edit YAML.",
       "files": []
     }
   ]
