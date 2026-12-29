@@ -38,6 +38,9 @@ Mock flag, so another machine on your private network can see the images:
 npx emviz serve . --host "$TAILSCALE_IP" --screen-mock-dir event-model/mocks
 ```
 
+On macOS and Windows, the files come from a weaker reader, so use `--host` there only with a folder
+that nobody else can change while the server runs.
+
 ## Viewer commands
 
 ```sh

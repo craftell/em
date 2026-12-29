@@ -32,7 +32,7 @@ Token there. It opens the Viewer, checks the Current table and Viewer using thre
 formats, selects an occurrence Timeline, checks unreadable references and an
 HTTPS URL declared without `--screen-mock-https`, exports Current and both
 Session/Turn comparisons, and opens the existing Git-ref
-comparison. It holds a Current response while switching to Session, checks
+comparison. It holds a Current image download while switching to Session, checks
 Export before and after attempting late delivery, and releases the same Session
 request to check the settled Viewer and Export. For a separate cancellation,
 attach the tracer to the server after the launcher has granted the folder and

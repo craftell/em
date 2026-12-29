@@ -93,6 +93,21 @@ test('real Feedback handler gives only fresh authorized Current the private tabl
   }
 });
 
+// Intent: docs/screen-mock-retrieval.md, Remote access. The viewer polls without the bytes.
+test('a poll that omits images names their revision without their bytes', { timeout: 10000 }, async () => {
+  const connection = await setup({ mock: 'cart.svg' });
+  try {
+    const full = await connection.get();
+    const polled = await connection.get('current&images=omit');
+    assert.ok(full.mockRevision);
+    assert.equal(polled.mockRevision, full.mockRevision);
+    assert.equal(polled.mocks, undefined);
+    assert.equal(JSON.stringify(polled).includes(fixture.toString('base64')), false);
+  } finally {
+    await connection.close();
+  }
+});
+
 // An invalid Mock is an L12 issue, not a reason for the Screen to disappear or stop updating.
 test('invalid structured declarations preserve the fresh model at startup and after an edit', async () => {
   const connection = await setup({ mock: '[cart.jpg]' });

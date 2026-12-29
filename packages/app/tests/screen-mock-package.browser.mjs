@@ -438,7 +438,7 @@ try {
   assert.deepEqual(sources, Array(2).fill(`data:${known.get('Cart')[0]};base64,${known.get('Cart')[1]}`));
   observations.timelineOccurrences = sources.length;
   await timeline.selectOption('');
-  phase = 'switch while a real Current response is held';
+  phase = 'switch while a real Current image download is held';
   const heldCurrent = deferred(), releaseCurrent = deferred(), attemptedDelivery = deferred();
   const heldSession = deferred(), releaseSession = deferred(), continuedSession = deferred();
   let currentIntercepted = false, sessionIntercepted = false;
@@ -449,7 +449,8 @@ try {
   const holdView = view => url => url.origin === origin && url.pathname === '/api/session' && url.searchParams.get('view') === view;
   await page.getByRole('tab', { name: 'Agent', exact: true }).click();
   // Removing a one-shot Playwright route while another is held can continue the held request early.
-  await page.route(holdView('current'), async route => {
+  const holdDownload = url => holdView('current')(url) && !url.searchParams.has('images');
+  await page.route(holdDownload, async route => {
     if (currentIntercepted) return route.fallback();
     currentIntercepted = true;
     try {
@@ -494,9 +495,12 @@ try {
     observations[view + 'Viewer'] = { frames: 0, embeddedImages: 0, responseToken: false };
     await page.screenshot({ path: join(evidence, `${view}.png`), animations: 'disabled', timeout: 5000 });
   }
+  // The viewer downloads images only when their revision changes, so a changed image starts the held download.
+  await writeFile(join(mocks, 'cart.jpg'), Buffer.from(known.get('Payment')[1], 'base64'));
   try {
     const held = await heldCurrent.wait('an installed CLI Current response', 6000);
     assert.ifError(held.error);
+    await page.getByRole('status', { name: 'Loading images' }).waitFor({ timeout: 6000 });
     const failed = page.waitForEvent('requestfailed', { predicate: item => item === held.request, timeout: 6500 });
     void failed.catch(() => {});
     await page.getByRole('button', { name: 'Session diff', exact: true }).click({ timeout: 5000 });
@@ -519,6 +523,7 @@ try {
   } finally {
     releaseCurrent.release();
     releaseSession.release();
+    await writeFile(join(mocks, 'cart.jpg'), Buffer.from(known.get('Cart')[1], 'base64'));
   }
   phase = 'Viewer and HTML in Turn diff';
   await page.getByRole('tab', { name: 'Agent', exact: true }).click({ timeout: 5000 });

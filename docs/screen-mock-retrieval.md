@@ -113,6 +113,15 @@ feedback session. The server uses plain HTTP, so use an encrypted private
 network such as Tailscale, and keep the URL private. The
 [host rules](../packages/cli/README.md#host-and-security) apply.
 
+On macOS and Windows, local files are read by the weaker reader described above, and with `--host`
+what it reads reaches remote viewers. Use `--host` there only with a folder that nobody else can
+change while the server runs.
+
+The viewer polls the model without the images and downloads them apart, only when they change. On a
+slow link the diagram and its reloads still arrive. Until the images of the current model have
+arrived, Screens show none, a **Loading images** notice stays on the canvas, and an HTML export
+made then has no images.
+
 ## Public HTTPS images
 
 `emviz serve . --screen-mock-https` lets the CLI download the `https://` URLs

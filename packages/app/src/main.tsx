@@ -1302,16 +1302,18 @@ function FlowWorkspace() {
   const currentMocks = sourceMode === "remote" && session.snapshotView === "current" && !session.snapshot?.stale
     ? session.snapshot?.mocks : undefined;
   const mockRevision = currentMocks && (session.snapshot?.mockRevision ?? true);
-  const appliedSnapshot = useRef<({ key: string; mocks?: CurrentMockTable } & DisplayedModel) | undefined>(undefined);
+  const appliedSnapshot = useRef<({ key: string } & DisplayedModel) | undefined>(undefined);
+  // State, because images that arrive after their model change nothing else that would redraw.
+  const [appliedMocks, setAppliedMocks] = useState<CurrentMockTable>();
   const importController = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => importController.current?.abort(), []);
   const mockView = useMemo<MockView>(() => {
     const savedView = window.__EMVIZ_EXPORT__;
     if (diff || savedView?.diff || view !== "current") return { kind: "diff" };
     if (sourceMode === "local") return { kind: "current", mocks: importedMocks };
-    const liveMocks = mockRevision && project === appliedSnapshot.current?.project ? appliedSnapshot.current?.mocks : undefined;
+    const liveMocks = mockRevision && project === appliedSnapshot.current?.project ? appliedMocks : undefined;
     return { kind: "current", mocks: savedView ? (project === savedView.project ? savedView.mocks : undefined) : liveMocks };
-  }, [diff, importedMocks, mockRevision, project, sourceMode, view]);
+  }, [appliedMocks, diff, importedMocks, mockRevision, project, sourceMode, view]);
   useEffect(() => {
     if (session.snapshot) setQueue((current) => reconcileFeedbackQueue(current, session.snapshot!));
   }, [session.snapshot, setQueue]);
@@ -1373,7 +1375,8 @@ function FlowWorkspace() {
     const displayedModel: DisplayedModel = { sessionId: snapshot.sessionId, view, displayedRevision: snapshot.displayedRevision, project: snapshot.project, diff: snapshot.diff };
     const update = diskUpdate(appliedSnapshot.current, displayedModel);
     if (update) setDiskNotice(update);
-    appliedSnapshot.current = { key, ...displayedModel, ...(view === "current" && currentMocks ? { mocks: currentMocks } : {}) };
+    appliedSnapshot.current = { key, ...displayedModel };
+    setAppliedMocks(view === "current" ? currentMocks : undefined);
     setProject(snapshot.project);
     setReport(snapshot.validation);
     setDiff(snapshot.diff);
@@ -2067,7 +2070,7 @@ function FlowWorkspace() {
         onPreviewConnection={previewConnection}
         onClearPreview={clearPreviewConnection}
       />
-      {failure || showTurnNotice || diskNotice ? <div className="canvas-notices">
+      {failure || showTurnNotice || diskNotice || session.imagesPending ? <div className="canvas-notices">
         {failure ? <section className="canvas-notice canvas-notice-error" role="alert" aria-label="Model reload failed">
           <strong>Model reload failed. The diagram shows the last valid model.</strong>
           {failure.location ? <code className="canvas-notice-location">{failure.location}</code> : null}
@@ -2076,6 +2079,9 @@ function FlowWorkspace() {
         {showTurnNotice ? <section className="canvas-notice canvas-notice-turn" role="status" aria-label="Changed after reply">
           <span>Files changed after the agent replied. Turn diff stays at the reply.</span>
           <button type="button" onClick={() => { setView("current"); setDiffFilter("all"); }}>Show Current</button>
+        </section> : null}
+        {session.imagesPending ? <section className="canvas-notice canvas-notice-images" role="status" aria-label="Loading images">
+          <span>Loading images. HTML exported now has no images.</span>
         </section> : null}
         {diskNotice ? <section className="canvas-notice canvas-notice-update" role="status" aria-label="Updated from disk">
           <span>Updated from disk · {diskUpdateSummary(diskNotice)}</span>

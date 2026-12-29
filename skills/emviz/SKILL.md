@@ -572,7 +572,11 @@ permission.
 From emviz 0.30.0, `serve` also accepts `--host <IP>` with either Screen Mock
 flag, under the same rules as `--host` in **Open or resume**: only when the user
 asks for remote access, with the server machine's concrete Tailscale IP. The
-images are then visible to anyone who has the complete `viewerUrl`. Earlier
+images are then visible to anyone who has the complete `viewerUrl`. When the
+server machine runs macOS or Windows, say that its folder reader is weaker and
+that nobody else should be able to change the folder while the server runs. The
+viewer downloads images apart from the model, so on a slow link the diagram shows
+first and **Loading images** stays until they arrive. Earlier
 versions accept only `127.0.0.1` with these flags; report the required upgrade
 instead of exporting and publishing the images by another route.
 

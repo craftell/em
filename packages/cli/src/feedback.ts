@@ -616,7 +616,8 @@ export async function handleFeedback(
           if (res.destroyed) return true;
           if (mocks) {
             const mockRevision = createHash("sha256").update(JSON.stringify(mocks)).digest("hex");
-            send({ ...visible, mocks, mockRevision });
+            // The viewer polls without the bytes and loads them apart, so a slow link cannot hold back the model.
+            send(url.searchParams.get("images") === "omit" ? { ...visible, mockRevision } : { ...visible, mocks, mockRevision });
             return true;
           }
         } finally {

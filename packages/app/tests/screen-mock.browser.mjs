@@ -215,7 +215,7 @@ test('choosing Session diff hides the same prepared Current image before the dif
   const token = 'a55d1c25-7d54-4b11-8fd0-48b7ad33e8a9';
   let stopped = false;
   const snapshot = {
-    sessionId: 'checkout-session', revision: 'cart-v2', displayedRevision: 'cart-v2',
+    sessionId: 'checkout-session', revision: 'cart-v2', displayedRevision: 'cart-v2', mockRevision: 'cart-images',
     project, validation: { findings: [], errors: 0, warnings: 0 },
     currentNodeIds: Object.fromEntries(project.nodes.map(({ id }) => [id, id])),
     feedback: { status: 'idle', history: [], agent: { connected: true } },
@@ -234,7 +234,7 @@ test('choosing Session diff hides the same prepared Current image before the dif
           await reply.promise;
           return route.fulfill({ json: { ...snapshot, diff, feedback: { ...snapshot.feedback, status: stopped ? 'stopped' : 'idle' } } });
         }
-        return route.fulfill({ json: { ...snapshot, mocks } });
+        return route.fulfill({ json: url.searchParams.get('images') === 'omit' ? snapshot : { ...snapshot, mocks } });
       }
       if (url.pathname === '/api/consultation' || url.pathname === '/api/consultation/example') {
         return route.fulfill({ json: { comparisonUnavailable: false } });
@@ -244,6 +244,7 @@ test('choosing Session diff hides the same prepared Current image before the dif
   });
   try {
     await select(page);
+    await page.locator('#inspector-details .screen-mock img').waitFor({ timeout: 8000 });
     assert.equal(await decoded(page, '.react-flow__node .screen-mock img'), 1);
     assert.equal(await decoded(page, '#inspector-details .screen-mock img'), 1);
     await page.getByRole('tab', { name: 'Agent', exact: true }).click();
@@ -276,6 +277,46 @@ test('choosing Session diff hides the same prepared Current image before the dif
     console.log(JSON.stringify(evidence));
   } finally {
     reply.resolve();
+    await context.close();
+  }
+});
+
+// Intent: a model change stays live while images load (docs/screen-mock-retrieval.md, Remote access).
+test('a model change reaches the screen while its images are still downloading', { timeout: 45000 }, async (t) => {
+  const browser = await chromium.launch({ args: ['--disable-background-networking'] });
+  t.after(() => browser.close());
+  const download = gate();
+  const token = 'a55d1c25-7d54-4b11-8fd0-48b7ad33e8a9';
+  let snapshot = {
+    sessionId: 'checkout-session', revision: 'cart-v1', displayedRevision: 'cart-v1', mockRevision: 'cart-images',
+    project, validation: { findings: [], errors: 0, warnings: 0 },
+    currentNodeIds: Object.fromEntries(project.nodes.map(({ id }) => [id, id])),
+    feedback: { status: 'idle', history: [], agent: { connected: true } },
+    baseline: { kind: 'startup', label: 'Startup snapshot' }, stale: false
+  };
+  const { page, context } = await open(browser, undefined, {
+    token,
+    async api(route, url) {
+      if (url.pathname !== '/api/session') return route.fulfill({ json: { comparisonUnavailable: false } });
+      if (url.searchParams.get('images') === 'omit') return route.fulfill({ json: snapshot });
+      await download.promise;
+      return route.fulfill({ json: { ...snapshot, mocks } });
+    }
+  });
+  try {
+    const loading = page.getByRole('status', { name: 'Loading images' });
+    await loading.waitFor({ timeout: 8000 });
+    assert.equal(await page.locator('.screen-mock').count(), 0);
+    const renamed = project.nodes.map((node) => node.id === screen.id ? { ...node, label: 'Basket' } : node);
+    snapshot = { ...snapshot, revision: 'cart-v2', displayedRevision: 'cart-v2', project: { ...project, nodes: renamed } };
+    await page.locator('.react-flow__node').getByText('Basket', { exact: true }).first().waitFor({ timeout: 8000 });
+    await capture(page, 'screen-mock-images-loading');
+    download.resolve();
+    await page.locator('.react-flow__node .screen-mock img').waitFor({ timeout: 8000 });
+    await loading.waitFor({ state: 'detached', timeout: 5000 });
+    assert.deepEqual(errors, []);
+  } finally {
+    download.resolve();
     await context.close();
   }
 });

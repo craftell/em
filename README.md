@@ -127,6 +127,9 @@ another machine of your private network. This also works with
 npx emviz serve . --host "$TAILSCALE_IP" --screen-mock-dir event-model/mocks
 ```
 
+On macOS and Windows, the files come from a weaker reader, so use `--host` there only with a folder
+that nobody else can change while the server runs.
+
 Anyone with the complete printed URL can then see the images. See
 [Access from another machine](#access-from-another-machine).
 
