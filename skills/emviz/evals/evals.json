@@ -623,6 +623,18 @@
       "prompt": "I need to keep my Actor filter. Why does a search result show Outside the Actor filter instead of 移動? Will confirming Japanese text take me away or will Escape drop my selection? My colleague's older saved HTML has no 移動 anywhere.",
       "expected_output": "Explains that the excluded Slice can be inspected by name but the viewer will not jump to it or clear the filter. IME confirmation does not navigate, and Escape dismisses results first. Distinguishes the filter from an older export: before 0.31.0-rc.1 select the name, use Focus and pan as needed, or re-export with a supporting viewer.",
       "files": []
+    },
+    {
+      "id": 105,
+      "prompt": "In emviz 0.31.0-rc.2 I jumped to a Slice, then used Fit View. Its name is tiny but visible. How do I read it, return to actual size and still get back in one step? What if the name is outside the window?",
+      "expected_output": "Uses + on the canvas or in the lower-left controls to keep the visible selection in view and reach at least 75% in at most six presses. Click the percentage once for 100%. Distinguishes Shift+1 (Fit View) from Shift+2 (focus an offscreen selection). These zoom actions do not add Back entries. Back once undoes the jump.",
+      "files": []
+    },
+    {
+      "id": 106,
+      "prompt": "Why does sliding two fingers on my trackpad move the diagram? Can I zoom at the cursor, pan after a pinch on my phone and type + in search? The HTML I saved from 0.31.0-rc.1 has no percentage.",
+      "expected_output": "Distinguishes two-axis trackpad scrolling from cursor-centered pinch or Cmd/Ctrl with wheel. On touchscreens the midpoint follows both fingers; leave one down to pan. Canvas shortcuts leave search, browser shortcuts and the sidebar alone. Re-export with 0.31.0-rc.2 or later for the new controls. Does not claim physical device testing.",
+      "files": []
     }
   ]
 }

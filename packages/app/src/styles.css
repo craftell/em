@@ -342,6 +342,28 @@ button[aria-pressed="true"] {
   line-height: 1;
 }
 
+.canvas .react-flow__controls {
+  border-radius: 7px;
+  background: #fff;
+}
+
+.canvas .react-flow__controls-button {
+  width: 44px;
+  height: 30px;
+  border-radius: 0;
+  font-size: 18px;
+}
+
+.canvas .react-flow__controls-button:first-child { border-radius: 7px 7px 0 0; }
+.canvas .react-flow__controls-button:last-child { border-radius: 0 0 7px 7px; }
+
+.canvas .zoom-level {
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .canvas-navigation-help {
   padding: 4px 8px;
   border-radius: 4px;

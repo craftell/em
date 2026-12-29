@@ -12,6 +12,9 @@ export type CanvasWheel = {
 
 export const CANVAS_MIN_ZOOM = 0.2;
 export const CANVAS_MAX_ZOOM = 1.8;
+export const FIT_MIN_ZOOM = 0.01;
+const zoomStops = [FIT_MIN_ZOOM, 0.03, 0.07, 0.15, 0.3, 0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, CANVAS_MAX_ZOOM];
+const descendingZoomStops = [...zoomStops].reverse();
 const LINE_HEIGHT = 16;
 const ZOOM_SPEED = 0.0025;
 
@@ -37,6 +40,14 @@ export function zoomCanvasViewport(viewport: CanvasViewport, anchor: CanvasPoint
   };
 }
 
+export type TouchFrame = CanvasPoint & { distance: number };
+
+export function touchCanvasViewport(view: CanvasViewport, start: TouchFrame, current: TouchFrame): CanvasViewport {
+  const scale = start.distance > 0 ? current.distance / start.distance : 1;
+  const zoomed = zoomCanvasViewport(view, start, view.zoom * scale, FIT_MIN_ZOOM);
+  return panCanvasViewport(zoomed, { x: current.x - start.x, y: current.y - start.y });
+}
+
 export function wheelCanvasViewport(viewport: CanvasViewport, wheel: CanvasWheel, size: CanvasSize, anchor: CanvasPoint, minZoom = CANVAS_MIN_ZOOM): CanvasViewport {
   const delta = normalizeWheelDelta(wheel, size);
   if (!Number.isFinite(delta.x) || !Number.isFinite(delta.y)) return viewport;
@@ -53,6 +64,36 @@ export function wheelCanvasViewport(viewport: CanvasViewport, wheel: CanvasWheel
 
 /** A node or Slice in flow units. */
 export type CanvasBox = CanvasPoint & CanvasSize;
+
+export type ZoomAction = "in" | "out" | "reset";
+
+/** The selection is the visible text or card in pane pixels, not the full height of its Slice. */
+export function stepCanvasZoom(view: CanvasViewport, action: ZoomAction, pane: CanvasSize, selection?: CanvasBox & { heading?: boolean }): CanvasViewport {
+  // A fractional wheel zoom can already display the next stop's percentage.
+  const displayed = Math.round(view.zoom * 100) / 100;
+  const zoom = action === "reset" ? 1 : action === "in"
+    ? zoomStops.find((level) => level > displayed) ?? CANVAS_MAX_ZOOM
+    : descendingZoomStops.find((level) => level < displayed) ?? FIT_MIN_ZOOM;
+  if (zoom === view.zoom) return view;
+  const center = { x: pane.width / 2, y: pane.height / 2 };
+  if (!selection || selection.x >= pane.width || selection.y >= pane.height ||
+    selection.x + selection.width <= 0 || selection.y + selection.height <= 0) {
+    return zoomCanvasViewport(view, center, zoom, FIT_MIN_ZOOM);
+  }
+  const anchor = { x: selection.x + selection.width / 2, y: selection.y + selection.height / 2 };
+  const next = zoomCanvasViewport(view, anchor, zoom, FIT_MIN_ZOOM);
+  // Bring the selection in from the edge while zooming out of the overview. Leave space below a heading for its cards.
+  const approach = zoom > view.zoom && view.zoom < 0.75 ? 1 - view.zoom / zoom : 0;
+  const shift = (point: number, length: number, available: number, target: number) => {
+    const margin = Math.min(available / 2, length * zoom / view.zoom / 2 + 12);
+    const position = point + approach * (target - point);
+    return Math.max(margin, Math.min(position, available - margin)) - point;
+  };
+  return panCanvasViewport(next, {
+    x: shift(anchor.x, selection.width, pane.width, center.x),
+    y: shift(anchor.y, selection.height, pane.height, selection.heading ? 24 : center.y)
+  });
+}
 
 /**
  * The camera a diff opens with: its leftmost change, with that change's Slice starting `gutter` pixels in, where the lane names end.
