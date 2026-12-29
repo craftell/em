@@ -12,6 +12,7 @@
     "test:browser:import": "node --test tests/import-folder.browser.mjs",
     "test:browser:timelines": "node --test tests/timelines.browser.mjs",
     "test:browser:navigation": "node --test tests/navigation.browser.mjs",
+    "test:browser:zoom": "node --test tests/zoom.browser.mjs",
     "test:browser:slice-jump": "node --test tests/slice-jump.browser.mjs",
     "test:browser:chapter": "node --test tests/chapter-navigation.browser.mjs",
     "test:browser:occurrences": "node --test tests/slice-occurrences.browser.mjs",

@@ -3,8 +3,6 @@ import { createRoot } from "react-dom/client";
 import {
   Background,
   BaseEdge,
-  Controls,
-  ControlButton,
   EdgeLabelRenderer,
   Handle,
   getViewportForBounds,
@@ -31,8 +29,8 @@ import { ExternalMarkers } from "./ExternalMarkers";
 import type { LaneView } from "./lanes";
 import { OVERVIEW_READABLE_ZOOM, type Chip, type CountedChange } from "./overview";
 import { ModelSearch } from "./ModelSearch";
-import { CanvasNavigation } from "./CanvasNavigation";
-import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM, openAtFirstChange, sliceViewport, type CanvasBox } from "./canvasViewport";
+import { CanvasControls, CanvasNavigation } from "./CanvasNavigation";
+import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM, FIT_MIN_ZOOM, openAtFirstChange, sliceViewport, type CanvasBox } from "./canvasViewport";
 import { ScreenLink } from "./ScreenLink";
 import { jsonForScript, standaloneMocks } from "./standalone";
 import { checkBrowserImage, folderSelection, prepareFolderMocks } from "./folderMocks";
@@ -943,7 +941,7 @@ function SourcePanel({
           className="icon-button"
           onClick={() => onFocusNode(selectedNode.id)}
           aria-label="Focus selected node"
-          title="Focus selected node"
+          title="Focus selected node (Shift+2 on the canvas)"
         >
           <span className="target-icon" aria-hidden="true" />
         </button>
@@ -1140,7 +1138,7 @@ function CanvasOverlays({
     <>
       {narrow ? null : <div className="canvas-corner">
         <ValidationButton report={report} open={open} onOpen={onOpen} />
-        <div className="canvas-navigation-help" aria-hidden="true">Space + drag to pan · Scroll to pan · Shift to pan sideways · ⌘/Ctrl + scroll to zoom</div>
+        <div className="canvas-navigation-help" aria-hidden="true">Space + drag to pan · Scroll to pan · Shift to pan sideways · ⌘/Ctrl + scroll to zoom<br />+ / − Zoom · Shift+1 Fit View · Shift+2 Focus selection</div>
       </div>}
       {open ? (
         <aside className="panel validation-drawer" id="validation-panel">
@@ -1176,9 +1174,11 @@ function CanvasOverlays({
   );
 }
 
-const FIT_OPTIONS = { padding: { left: `${LANE_LABEL_GUTTER + 8}px` as const, right: "24px" as const, y: "24px" as const }, duration: 300 };
-/** Below CANVAS_MIN_ZOOM so that Fit View can show a wide model whole. */
-const LANE_MIN_ZOOM = 0.01;
+const FIT_OPTIONS = { padding: { left: `${LANE_LABEL_GUTTER + 8}px` as const, right: "24px" as const, y: "24px" as const } };
+
+function motionDuration(ms: number) {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ms;
+}
 
 function FlowWorkspace() {
   const [project, setProject] = useState<EventModelProject>();
@@ -1265,7 +1265,7 @@ function FlowWorkspace() {
   const fitCanvas = useCallback((opening = false, floor = CANVAS_MIN_ZOOM) => {
     const labels = [...document.querySelectorAll<HTMLElement>(".scene-branch-label")];
     const nodes = getNodes().filter((node) => !node.hidden);
-    if ((!labels.length && !opening) || !nodes.length) return fitView(FIT_OPTIONS);
+    if (!nodes.length) return;
     const bounds = getNodesBounds(nodes);
     let left = bounds.x, top = bounds.y, right = bounds.x + bounds.width, bottom = bounds.y + bounds.height;
     const paths = [...document.querySelectorAll<SVGPathElement>(".react-flow__edge.scene-branch .react-flow__edge-path")];
@@ -1278,7 +1278,7 @@ function FlowWorkspace() {
     }
     const canvas = document.querySelector<HTMLElement>(".react-flow");
     if (!canvas) return fitView(FIT_OPTIONS);
-    const viewport = getViewportForBounds({ x: left, y: top, width: right - left, height: bottom - top }, canvas.clientWidth, canvas.clientHeight, opening ? floor : LANE_MIN_ZOOM, CANVAS_MAX_ZOOM, FIT_OPTIONS.padding);
+    const viewport = getViewportForBounds({ x: left, y: top, width: right - left, height: bottom - top }, canvas.clientWidth, canvas.clientHeight, opening ? floor : FIT_MIN_ZOOM, CANVAS_MAX_ZOOM, FIT_OPTIONS.padding);
     if (opening) {
       // The lanes of an open Slice start left of every node, and a name with no room beside its lane may not be drawn.
       const lanesLeft = Math.min(left, ...[...document.querySelectorAll(".lane-band")].map((band) => screenToFlowPosition({ x: band.getBoundingClientRect().left, y: 0 }).x));
@@ -1294,7 +1294,7 @@ function FlowWorkspace() {
       }
       Object.assign(viewport, openAtFirstChange(viewport, changes.length ? changes : statusChanges, slices, { width: canvas.clientWidth, height: canvas.clientHeight }, right, LANE_LABEL_GUTTER + 8));
     }
-    return setViewport(viewport, { duration: FIT_OPTIONS.duration });
+    return setViewport(viewport, { duration: motionDuration(220), interpolate: "linear" });
   }, [fitView, getNodes, getNodesBounds, screenToFlowPosition, setViewport]);
   const [travelNotice, setTravelNotice] = useState<string>();
   const pendingViewport = useRef<CanvasPlace | { sliceId: string } | undefined>(undefined);
@@ -1590,8 +1590,8 @@ function FlowWorkspace() {
         node = destinationNodes.find((candidate) => candidate.data.collapsed && candidate.data.storyId === node!.data.storyId) ?? node;
       }
       const center = { x: node.position.x + (node.initialWidth ?? 178) / 2, y: node.position.y + (node.initialHeight ?? 92) / 2 };
-      if (leaveTimeline) window.setTimeout(() => void setCenter(center.x, center.y, { zoom: 1.2, duration: 350 }), 50);
-      else void setCenter(center.x, center.y, { zoom: 1.2, duration: 350 });
+      if (leaveTimeline) window.setTimeout(() => void setCenter(center.x, center.y, { zoom: 1.2, duration: motionDuration(350) }), 50);
+      else void setCenter(center.x, center.y, { zoom: 1.2, duration: motionDuration(350) });
     }
   }, [actorFilter, collapsedByScope, flow.nodes, laneViewFor, project, projectedProject, screenHeights, headerHeights, selection, selectedId, selectedOccurrenceId, selectedViewNode, setCenter, timelineId]);
 
@@ -1734,7 +1734,7 @@ function FlowWorkspace() {
         // React Flow's default curve zooms out past the overview on long trips.
         void setViewport(viewport, {
           interpolate: "linear",
-          duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 220
+          duration: motionDuration(220)
         });
       });
       return () => cancelAnimationFrame(frame);
@@ -1750,7 +1750,13 @@ function FlowWorkspace() {
     void setViewport(viewport);
   }, [flowNodes, flow.nodes, selection, setViewport, slicesById, timelineId]);
 
-  const travelTo = (destination: { kind: "slice"; id: string } | { kind: "overview" } | { kind: "story"; storyId: string } | { kind: "event"; eventId: string; producer: EventProducer } | { kind: "scene"; timelineId: string; occurrenceId: string; canonicalNodeId: string }) => {
+  const focusSelection = (id: string, recordHistory = true) => {
+    const slice = selectedViewNode && slicesById.get(selectedViewNode.id);
+    if (slice && (!slice.hidden || slice.data.filteredBy)) travelTo({ kind: "slice", id: slice.id }, recordHistory);
+    else focusNode(slice?.id ?? id, recordHistory, true);
+  };
+
+  const travelTo = (destination: { kind: "slice"; id: string } | { kind: "overview" } | { kind: "story"; storyId: string } | { kind: "event"; eventId: string; producer: EventProducer } | { kind: "scene"; timelineId: string; occurrenceId: string; canonicalNodeId: string }, recordHistory = true) => {
     if (!project) return;
     if (destination.kind === "slice") {
       const slice = slicesById.get(destination.id);
@@ -1759,7 +1765,7 @@ function FlowWorkspace() {
         setTravelNotice(reason ?? "This Slice is no longer available.");
         return;
       }
-      rememberPlace();
+      if (recordHistory) rememberPlace();
       if (slice.data.storyId && collapsedStoryIds.has(slice.data.storyId)) toggleStory(slice.data.storyId);
       setInspectorTab("details");
       focusNode(slice.id, false);
@@ -2086,11 +2092,7 @@ function FlowWorkspace() {
         gwtList={gwtList}
         onGwtList={showGwtList}
         onClose={clearFocus}
-        onFocusNode={(id) => {
-          const slice = selectedViewNode && slicesById.get(selectedViewNode.id);
-          if (slice && (!slice.hidden || slice.data.filteredBy)) travelTo({ kind: "slice", id: slice.id });
-          else focusNode(slice?.id ?? id, true, true);
-        }}
+        onFocusNode={focusSelection}
         onOpenProducer={runningCurrent ? (eventId, producer) => travelTo({ kind: "event", eventId, producer }) : undefined}
         project={project}
         showScenes={runningCurrent}
@@ -2124,7 +2126,7 @@ function FlowWorkspace() {
           <button type="button" aria-label="Dismiss update notice" onClick={() => setDiskNotice(undefined)}>×</button>
         </section> : null}
       </div> : null}
-      <CanvasNavigation minZoom={LANE_MIN_ZOOM} inDiff={Boolean(diff)}>
+      <CanvasNavigation inDiff={Boolean(diff)}>
         {travelNotice ? <div role="status" className="actor-empty">{travelNotice}</div> : null}
         {(actorFilter.actorIds.length > 0 || actorFilter.includeUnassigned) && !flow.nodes.some((node) => !node.hidden && ((node.data.projectNode.type !== "story" && node.data.projectNode.type !== "slice") || (node.data.collapsed && (node.data.sliceCount ?? 0) > 0))) ? <div className="actor-empty" role="status">No screens match the selected actors and current filters.</div> : null}
         <SliceStatusViewContext.Provider value={statusView}>
@@ -2140,7 +2142,7 @@ function FlowWorkspace() {
           onNodeClick={(_, node) => focusNode(node.id)}
           fitView
           fitViewOptions={FIT_OPTIONS}
-          minZoom={LANE_MIN_ZOOM}
+          minZoom={FIT_MIN_ZOOM}
           maxZoom={CANVAS_MAX_ZOOM}
           nodesDraggable={false}
           panOnScroll={false}
@@ -2155,11 +2157,7 @@ function FlowWorkspace() {
           <Background gap={18} size={1} />
           <LaneBands bands={flow.bands} markers={flow.externalMarkers} compact={laneView === "compact"} />
           <ExternalMarkers markers={flow.externalMarkers} dimmedNodeIds={dimmedNodeIds} />
-          {flow.edges.some((edge) => edge.type === "sceneBranchEdge" && !edge.hidden && !edge.data?.dashed) ? <Controls showFitView={false}>
-            <ControlButton aria-label="Fit View" title="Fit View" onClick={() => void fitCanvas()}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5v2H6v3H4zm11-5h5v5h-2V6h-3V4zM4 15h2v3h3v2H4v-5zm14 0h2v5h-5v-2h3v-3z" /></svg>
-            </ControlButton>
-          </Controls> : <Controls fitViewOptions={FIT_OPTIONS} />}
+          <CanvasControls onFit={() => void fitCanvas()} onFocus={selectedId ? () => focusSelection(selectedId, false) : undefined} />
         </ReactFlow>
         </HeaderContext.Provider>
         </GwtActions.Provider>

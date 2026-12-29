@@ -62,9 +62,16 @@ Covered: timeline selection, sibling stacking, successor placement, a join step 
 ```sh
 pnpm build
 pnpm --filter @emviz/app test:browser:navigation
+pnpm --filter @emviz/app test:browser:zoom
 ```
 
-Status: all 19 Chromium cases passed on 2026-10-19 at `af8f7c8`, including all
+The zoom suite starts the built CLI with a disposable copy of the repository
+model. It checks a moving two-touch midpoint at 390px, then single-finger pan
+and a tap. At 320px it checks the selected heading after each zoom step, the
+percentage reset, keyboard scope, Fit View, Focus and Back. These are Chromium
+inputs, not physical touchscreen tests.
+
+Navigation status: all 19 Chromium cases passed on 2026-10-19 at `af8f7c8`, including all
 original nine cases. Set `EMVIZ_EVIDENCE_DIR` to an outside-worktree directory to
 save per-page videos, screenshots, ARIA snapshots and viewport measurements.
 `captures.json` maps artifact IDs to test names. Set `EMVIZ_HEADED=1` to watch.
