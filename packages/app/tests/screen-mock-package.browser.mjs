@@ -15,6 +15,9 @@ if (![bin, scratch, evidence].every(value => value?.startsWith('/')) || process.
   throw new Error('Pass a packed CLI bin, disposable directory, and evidence directory in a separate network namespace.');
 }
 assert.deepEqual(JSON.parse(execFileSync('ip', ['-j', 'link', 'show'])).map(item => item.ifname), ['lo']);
+// A documentation address added to the isolated loopback link stands in for a private network address.
+const remoteHost = '192.0.2.1';
+execFileSync('ip', ['addr', 'add', `${remoteHost}/32`, 'dev', 'lo']);
 const project = join(scratch, 'Checkout');
 const mocks = join(project, 'event-model/mocks');
 const home = join(scratch, 'home');
@@ -46,7 +49,7 @@ async function startCli(args, traceFile = 'native.trace', extraTraceOptions = []
     return await new Promise((resolve, reject) => {
       cli.stdout.setEncoding('utf8').on('data', chunk => {
         output += chunk;
-        const offered = /Local:[ \t]+(http:\/\/127\.0\.0\.1:\d+\/[^\s]*)\r?\n/.exec(output)?.[1];
+        const offered = /(?:Local|Remote):[ \t]+(http:\/\/(?:127\.0\.0\.1|192\.0\.2\.1):\d+\/[^\s]*)\r?\n/.exec(output)?.[1];
         if (offered) resolve(new URL(offered));
         if (output.length > 8192) reject(new Error('CLI startup output exceeded the receipt limit.'));
       });
@@ -283,8 +286,6 @@ try {
   phase = 'seed disposable checkout'; await seed();
   phase = 'start the packed CLI with the operator folder';
   const url = await startCli(['serve', project, '--screen-mock-dir', './event-model/mocks/']);
-  assert.throws(() => execFileSync(process.execPath, [bin, 'serve', project, '--screen-mock-dir', mocks, '--host', '192.0.2.1'],
-    { cwd: project, timeout: 2000, stdio: 'pipe' }), error => error.status === 1 && /requires --host 127\.0\.0\.1/.test(String(error.stderr)));
   assert.throws(() => execFileSync(process.execPath, [bin, 'serve', project, '--screen-mock-dir', './linked archive/../event-model/mocks'],
     { cwd: project, timeout: 2000, stdio: 'pipe' }), error => error.status === 1 && /must not contain parent components/.test(String(error.stderr)));
   const token = new URLSearchParams(url.hash.slice(1)).get('token');
@@ -437,7 +438,7 @@ try {
   assert.deepEqual(sources, Array(2).fill(`data:${known.get('Cart')[0]};base64,${known.get('Cart')[1]}`));
   observations.timelineOccurrences = sources.length;
   await timeline.selectOption('');
-  phase = 'switch while a real Current response is held';
+  phase = 'switch while a real Current image download is held';
   const heldCurrent = deferred(), releaseCurrent = deferred(), attemptedDelivery = deferred();
   const heldSession = deferred(), releaseSession = deferred(), continuedSession = deferred();
   let currentIntercepted = false, sessionIntercepted = false;
@@ -448,13 +449,15 @@ try {
   const holdView = view => url => url.origin === origin && url.pathname === '/api/session' && url.searchParams.get('view') === view;
   await page.getByRole('tab', { name: 'Agent', exact: true }).click();
   // Removing a one-shot Playwright route while another is held can continue the held request early.
-  await page.route(holdView('current'), async route => {
+  const holdDownload = url => holdView('current')(url) && !url.searchParams.has('images');
+  await page.route(holdDownload, async route => {
     if (currentIntercepted) return route.fallback();
-    currentIntercepted = true;
     try {
       const response = await route.fetch({ maxRedirects: 0, timeout: 3500 });
       assert.equal(response.status(), 200);
-      assert.ok((await response.json()).mocks);
+      // Only a response that carries new image bytes is a download worth holding.
+      if (currentIntercepted || !(await response.json()).mocks) return await route.fulfill({ response });
+      currentIntercepted = true;
       heldCurrent.release({ request: route.request() });
       await releaseCurrent.ready;
       await route.fulfill({ response });
@@ -493,9 +496,12 @@ try {
     observations[view + 'Viewer'] = { frames: 0, embeddedImages: 0, responseToken: false };
     await page.screenshot({ path: join(evidence, `${view}.png`), animations: 'disabled', timeout: 5000 });
   }
+  // The server sends bytes again only when an image changes, so a changed image starts the held download.
+  await writeFile(join(mocks, 'cart.jpg'), Buffer.from(known.get('Payment')[1], 'base64'));
   try {
     const held = await heldCurrent.wait('an installed CLI Current response', 6000);
     assert.ifError(held.error);
+    assert.ok(await page.locator('.screen-mock img').count() > 0, 'the images already shown stay until the new ones arrive');
     const failed = page.waitForEvent('requestfailed', { predicate: item => item === held.request, timeout: 6500 });
     void failed.catch(() => {});
     await page.getByRole('button', { name: 'Session diff', exact: true }).click({ timeout: 5000 });
@@ -518,6 +524,7 @@ try {
   } finally {
     releaseCurrent.release();
     releaseSession.release();
+    await writeFile(join(mocks, 'cart.jpg'), Buffer.from(known.get('Cart')[1], 'base64'));
   }
   phase = 'Viewer and HTML in Turn diff';
   await page.getByRole('tab', { name: 'Agent', exact: true }).click({ timeout: 5000 });
@@ -606,6 +613,26 @@ try {
   assert.ok(!ordinaryBody.includes(mocks));
   assert.ok(!Object.hasOwn(JSON.parse(ordinaryBody), 'mocks'));
   assert.deepEqual(imageOperations(await readFile(join(scratch, 'ordinary.trace'), 'utf8')), []);
+  await stopCli();
+  phase = 'serve with --host shows the images on that address and still requires the Token';
+  const remoteUrl = await startCli(['serve', project, '--screen-mock-dir', mocks, '--host', remoteHost], 'remote.trace');
+  assert.equal(remoteUrl.hostname, remoteHost);
+  assert.ok(remoteUrl.hash.startsWith('#token='), 'the remote viewer URL must carry its session token');
+  const remoteToken = new URLSearchParams(remoteUrl.hash.slice(1)).get('token');
+  const sameLength = remoteToken.slice(0, -1) + (remoteToken.endsWith('0') ? '1' : '0');
+  for (const headers of [{}, { 'X-Emviz-Token': 'wrong' }, { 'X-Emviz-Token': sameLength }]) {
+    const refused = await fetch(remoteUrl.origin + '/api/session?view=current', { headers });
+    assert.equal(refused.status, 403);
+    assert.ok(!(await refused.text()).includes(known.get('Cart')[1]));
+  }
+  origin = remoteUrl.origin;
+  const remote = await openPage(remoteUrl.href, false);
+  try {
+    observations.remote = {};
+    for (const name of known.keys()) observations.remote[name] = await display(remote.page, name);
+    await remote.page.screenshot({ path: join(evidence, 'remote.png'), animations: 'disabled', timeout: 5000 });
+  } finally { await remote.context.close(); }
+  assert.ok(!imageOperations(await readFile(join(scratch, 'remote.trace'), 'utf8')).some(line => line.includes('outside.png')));
   await stopCli();
   phase = 'missing Reader reports unavailable without access';
   const helper = join(dirname(bin), 'screen-mock-launch');

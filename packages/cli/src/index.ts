@@ -13,7 +13,7 @@ import { validateEventModelProject } from "@emviz/validator";
 import { FeedbackSession, handleFeedback, ProjectionError, readSnapshot } from "./feedback.js";
 import { consultationHandler } from "./consultationHttp.js";
 import { runConsultationAgent } from "./consultationAgent.js";
-import { apiRequestAuthorized, isLoopbackHost, parseHostArgs, serverOrigin, trustedRequest, validToken } from "./network.js";
+import { apiRequestAuthorized, isLoopbackHost, parseHost, parseHostArgs, serverOrigin, trustedRequest, validToken } from "./network.js";
 import { openProject, runAgentCommand } from "./agent-cli.js";
 import { projectPrivateMockYaml } from "../screen-mock/screen-mock-projection.mjs";
 import type { ScreenMockConnection } from "../screen-mock/screen-mock-feedback.mjs";
@@ -217,15 +217,16 @@ function listenWithFallback(server: http.Server, port: number, host: string): Pr
   });
 }
 
-async function runMockServer(targetDir: string, https: boolean, grant?: ScreenMockGrant): Promise<void> {
+async function runMockServer(host: string, targetDir: string, https: boolean, grant?: ScreenMockGrant): Promise<void> {
   let connection: ScreenMockConnection | undefined;
   try {
     connection = await connectScreenMockServe(targetDir, https, grant);
-    await runServer("127.0.0.1", targetDir, undefined, connection);
+    await runServer(host, targetDir, undefined, connection);
   } catch (error) {
     try { await connection?.close(); }
     catch { throw new Error("The Screen Mock server could not release its folder after startup failed."); }
-    if (error instanceof ProjectionError) throw error;
+    // A listen failure on an address the operator chose names only that address and port, so it can be shown.
+    if (error instanceof ProjectionError || (host !== "127.0.0.1" && (error as NodeJS.ErrnoException).syscall === "listen")) throw error;
     throw new Error(`The Screen Mock server could not start. Use an event-modeling project directory${https ? "" : " and --screen-mock-dir"}.`);
   }
 }
@@ -348,9 +349,9 @@ async function runServer(host: string, targetDir?: string, diffState?: DiffServe
 async function main(): Promise<void> {
   const rawArgs = process.argv.slice(2);
   if (rawArgs[0] === grantedServe) {
-    const https = rawArgs.length === 3 && rawArgs[2] === httpsFlag;
-    if ((rawArgs.length !== 2 && !https) || !path.isAbsolute(rawArgs[1])) throw new Error("Invalid Screen Mock launch.");
-    await runMockServer(rawArgs[1], https);
+    const https = rawArgs.length === 4 && rawArgs[3] === httpsFlag;
+    if ((rawArgs.length !== 3 && !https) || !path.isAbsolute(rawArgs[1])) throw new Error("Invalid Screen Mock launch.");
+    await runMockServer(parseHost(rawArgs[2]), rawArgs[1], https);
     return;
   }
   const help = helpText(rawArgs);
@@ -377,13 +378,13 @@ async function main(): Promise<void> {
     return;
   }
   if (command === "serve") {
-    const mock = parseScreenMockServe(args.slice(1), host);
+    const mock = parseScreenMockServe(args.slice(1));
     if (mock) {
       projectTarget([mock.project], command);
       // Without a folder there is no grant to launch, so URLs work on every platform.
       const grant: ScreenMockGrant | undefined = mock.directory === undefined ? { unavailable: "folder-not-given" }
-        : await launchScreenMockServer(mock.project, mock.directory, mock.https);
-      if (grant) await runMockServer(mock.project, mock.https, grant);
+        : await launchScreenMockServer(mock.project, mock.directory, host, mock.https);
+      if (grant) await runMockServer(host, mock.project, mock.https, grant);
       return;
     }
     await runServer(host, projectTarget(args.slice(1), command));

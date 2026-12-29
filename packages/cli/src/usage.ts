@@ -6,7 +6,7 @@ const commandUsage = {
   open: ["emviz open [project-dir] [--host <ip>]"],
   serve: [
     "emviz serve [project-dir] [--host <ip>]",
-    "emviz serve [project-dir] [--screen-mock-dir <directory>] [--screen-mock-https]"
+    "emviz serve [project-dir] [--host <ip>] [--screen-mock-dir <directory>] [--screen-mock-https]"
   ],
   "consult-agent": ["emviz consult-agent --url <url> --project <project> --agent <codex-executable>"],
   poll: ["emviz poll --url <url> --token <token> --agent <id>"],

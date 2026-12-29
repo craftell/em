@@ -26,11 +26,13 @@ node packages/app/tests/screen-mock-package.browser.mjs "$EXTRACTED_BIN" "$SCRAT
 ```
 
 The script creates images and a baseline commit only inside the temporary
-Checkout. It opens the Viewer, checks the Current table and Viewer using three
+Checkout. It also adds `192.0.2.1` to the isolated loopback link, serves with
+`--host` on that address, and checks the images and the refusal without the
+Token there. It opens the Viewer, checks the Current table and Viewer using three
 formats, selects an occurrence Timeline, checks unreadable references and an
 HTTPS URL declared without `--screen-mock-https`, exports Current and both
 Session/Turn comparisons, and opens the existing Git-ref
-comparison. It holds a Current response while switching to Session, checks
+comparison. It holds a Current image download while switching to Session, checks
 Export before and after attempting late delivery, and releases the same Session
 request to check the settled Viewer and Export. For a separate cancellation,
 attach the tracer to the server after the launcher has granted the folder and
@@ -45,6 +47,35 @@ the saved HTML in an offline Chromium context.
 Keep the screenshots and redacted observation JSON. Remove the entire scratch
 directory and all processes when done. A successful test of missing helpers on
 Linux is not a test on Mac, Windows, or ARM64.
+
+## Remote address journey
+
+Linux only. Run it on the built CLI against a disposable copy of a project that
+declares Screen Mocks, on the address the change is meant for, such as this
+computer's Tailscale IP:
+
+```sh
+pnpm build
+PUBLIC_IMAGE_URL=<public https image> node .agents/skills/verify-emviz/scripts/screen-mock-remote-journey.mjs \
+  packages/cli/dist/index.js "$PROJECT" event-model/mocks "$HOST_IP" "$EVIDENCE"
+```
+
+It reads the declared Screen Mocks from the Slice files itself and requires one
+bound node with a ready image for each, shown on the Canvas and in Details, both
+with and without `--host`. It also checks the listening address, a 403 with no
+image and no Token on the listed API routes without the exact Token, outside
+files that are neither served nor read, and both HTTPS flag forms.
+
+For slow images it holds the image download back in the browser, requires the
+model to show with **Loading images** and no image, edits a Slice and waits for
+the new name, then releases the download and requires the images.
+
+`PUBLIC_IMAGE_URL` downloads that image; without it the HTTPS part is skipped.
+The script copies the project, edits only a regular file inside the copy, and
+leaves the original unchanged. It does not show access from another device.
+
+It passed on Linux x64 with a second loopback address standing in for the
+remote one.
 
 ## Browser folder journey
 

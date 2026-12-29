@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GraphDiff, ProjectNode } from "./types";
 import { apiFetch, createClientRequestId } from "./api";
 import { checkBrowserImage, checkServedMocks } from "./folderMocks";
-import type { MockEntry } from "@emviz/parser/screen-mock-view";
+import type { CurrentMockTable, MockEntry, ServedMockTable } from "@emviz/parser/screen-mock-view";
 import {
   feedbackTargetUnavailableReason,
   feedbackDraftKey,
@@ -41,6 +41,7 @@ export type SessionController = {
   error?: string;
   changedSession: boolean;
   pending: boolean;
+  imagesPending: boolean;
   refresh: () => void;
   command: (action: SessionCommand, body: Record<string, unknown>) => Promise<void>;
 };
@@ -73,6 +74,9 @@ export function useFeedbackSession(enabled: boolean, view: FeedbackView): Sessio
   const commandBusy = useRef(false);
   const mounted = useRef(true);
   const commandController = useRef<AbortController | null>(null);
+  const [images, setImages] = useState<{ model: string; shownRevision?: string; mocks?: CurrentMockTable }>();
+  const servedImages = useRef<{ revision: string; mocks: ServedMockTable } | undefined>(undefined);
+  const checkedMocks = useRef(new Map<string, MockEntry>());
   const refresh = useCallback(() => setRefreshVersion((version) => version + 1), []);
 
   useEffect(() => {
@@ -88,7 +92,6 @@ export function useFeedbackSession(enabled: boolean, view: FeedbackView): Sessio
     let disposed = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let activeController: AbortController | undefined;
-    const checkedMocks = new Map<string, MockEntry>();
     setConnection("checking");
 
     const poll = async () => {
@@ -97,7 +100,7 @@ export function useFeedbackSession(enabled: boolean, view: FeedbackView): Sessio
       const timeout = setTimeout(() => controller.abort(), 5000);
       let unavailable = false;
       try {
-        const response = await apiFetch("/api/session?view=" + view, { signal: controller.signal, cache: "no-store" });
+        const response = await apiFetch("/api/session?view=" + view + "&images=omit", { signal: controller.signal, cache: "no-store" });
         if (response.status === 404 && !sessionId.current) {
           unavailable = true;
           if (!disposed) setConnection("unavailable");
@@ -111,25 +114,8 @@ export function useFeedbackSession(enabled: boolean, view: FeedbackView): Sessio
         }
         const next: unknown = await response.json();
         if (!isFeedbackSession(next)) throw new Error("The project server returned an invalid session snapshot.");
-        // Only here do served images enter the viewer, so nothing unchecked reaches the canvas or an export.
-        if (next.mocks) {
-          // Not AbortSignal.any: browsers without it must still open the model.
-          const deadline = new AbortController();
-          const expire = () => deadline.abort();
-          const expiry = setTimeout(expire, 2000);
-          controller.signal.addEventListener("abort", expire, { once: true });
-          if (controller.signal.aborted) expire();
-          const table = await checkServedMocks(next.mocks, checkBrowserImage, checkedMocks, deadline.signal);
-          clearTimeout(expiry);
-          next.mocks = table;
-          const unanswered = Object.keys(table.entries).filter((id) => {
-            const entry = table.entries[id]!;
-            return entry.status === "unavailable" && entry.reason === "check-timeout";
-          });
-          // An image cut short is checked again by the next poll. The viewer redraws by revision, which must
-          // therefore differ from the one of the finished table.
-          if (unanswered.length) next.mockRevision = `${next.mockRevision}:${unanswered.join()}`;
-        }
+        // Images enter the viewer only through the checked download below.
+        delete next.mocks;
         if (disposed) return;
         if (sessionId.current && sessionId.current !== next.sessionId) {
           setChangedSession(true);
@@ -160,6 +146,66 @@ export function useFeedbackSession(enabled: boolean, view: FeedbackView): Sessio
       if (timer) clearTimeout(timer);
     };
   }, [enabled, view, refreshVersion]);
+
+  const wantsImages = enabled && view === "current" && snapshotView === view && Boolean(snapshot?.mockImages);
+  useEffect(() => {
+    if (!wantsImages) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // The download has no time limit: on a slow link a full table takes longer than any poll may. A new session
+    // or model revision restarts this effect, so a stalled request cannot hold back the newer model's images.
+    const load = async () => {
+      try {
+        const held = servedImages.current;
+        const response = await apiFetch("/api/session?view=current" + (held ? "&have=" + held.revision : ""),
+          { signal: controller.signal, cache: "no-store" });
+        const next: unknown = response.ok ? await response.json() : undefined;
+        // No revision means the server did not finish preparing in time, so what is shown, or awaited, stays.
+        if (isFeedbackSession(next) && next.displayedRevision && next.mockRevision) {
+          if (next.mocks) servedImages.current = { revision: next.mockRevision, mocks: next.mocks };
+          const served = servedImages.current?.revision === next.mockRevision ? servedImages.current : undefined;
+          let shownRevision = served?.revision;
+          let table: CurrentMockTable | undefined;
+          if (served) {
+            // Only here do served images enter the viewer, so nothing unchecked reaches the canvas or an export.
+            // Not AbortSignal.any: browsers without it must still open the model.
+            const deadline = new AbortController();
+            const expire = () => deadline.abort();
+            const expiry = setTimeout(expire, 2000);
+            controller.signal.addEventListener("abort", expire, { once: true });
+            table = await checkServedMocks(served.mocks, checkBrowserImage, checkedMocks.current, deadline.signal);
+            clearTimeout(expiry);
+            controller.signal.removeEventListener("abort", expire);
+            const unanswered = Object.keys(table.entries).filter((id) => {
+              const entry = table!.entries[id]!;
+              return entry.status === "unavailable" && entry.reason === "check-timeout";
+            });
+            // An image cut short is checked again. The viewer redraws by revision, which must therefore differ
+            // from the one of the finished table.
+            if (unanswered.length) shownRevision += ":" + unanswered.join();
+          }
+          if (controller.signal.aborted) return;
+          const model = next.displayedRevision;
+          setImages((previous) => previous?.model === model && previous.shownRevision === shownRevision
+            ? previous : { model, shownRevision, mocks: table });
+        }
+      } catch {
+        // The poll reports a server that does not answer. This download only tries again.
+      }
+      if (!controller.signal.aborted) timer = setTimeout(() => void load(), 1000);
+    };
+    void load();
+    return () => {
+      controller.abort();
+      if (timer) clearTimeout(timer);
+    };
+  }, [wantsImages, snapshot?.sessionId, snapshot?.displayedRevision]);
+
+  // A model never shows images of another revision, so it has none until its own have arrived.
+  const shownSnapshot = useMemo(() => snapshot?.mockImages && images && images.model === snapshot.displayedRevision
+    ? { ...snapshot, mocks: images.mocks, mockRevision: images.shownRevision }
+    : snapshot, [images, snapshot]);
+  const imagesPending = wantsImages && images?.model !== snapshot?.displayedRevision;
 
   const command = useCallback(async (action: SessionCommand, body: Record<string, unknown>) => {
     if (!snapshot || !enabled || connection !== "live" || snapshotView !== view) {
@@ -194,7 +240,7 @@ export function useFeedbackSession(enabled: boolean, view: FeedbackView): Sessio
     }
   }, [connection, enabled, pending, refresh, snapshot, snapshotView, view]);
 
-  return { snapshot, snapshotView, connection, error, changedSession, pending, refresh, command };
+  return { snapshot: shownSnapshot, snapshotView, connection, error, changedSession, pending, imagesPending, refresh, command };
 }
 
 const statusLabels = {

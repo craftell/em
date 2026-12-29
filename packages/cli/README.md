@@ -12,7 +12,7 @@ grant a directory you manage:
 npx emviz serve . --screen-mock-dir event-model/mocks
 ```
 
-Use the complete local viewer URL. `screen.mock: checkout.svg` resolves below
+Use the complete viewer URL. `screen.mock: checkout.svg` resolves below
 `paths.event_model_dir/mocks/`. The flag is required, and emviz does not read
 outside its argument. The macOS and Windows reader has a weaker guarantee against
 files replaced during a read. On an unsupported system or with a missing reader or image
@@ -30,6 +30,16 @@ With emviz 0.22.0 or later, **Import folder** in Chrome or Edge also shows the
 chosen folder's Screen Mocks, without the flag. See the
 [Screen Mock boundary](https://github.com/craftell/em/blob/main/docs/screen-mock-retrieval.md)
 for OS and tool requirements.
+
+With emviz 0.30.0 or later, `serve` also takes `--host <IP>` with either Screen
+Mock flag, so another machine on your private network can see the images:
+
+```sh
+npx emviz serve . --host "$TAILSCALE_IP" --screen-mock-dir event-model/mocks
+```
+
+On macOS and Windows, the files come from a weaker reader, so use `--host` there only with a folder
+that nobody else can change while the server runs.
 
 ## Viewer commands
 

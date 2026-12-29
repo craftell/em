@@ -100,7 +100,7 @@ The distributable skills live under `skills/`. Ask your running agent to use
 `emviz`, or invoke `/emviz` if your agent supports slash commands. Install all
 companion skills so modeling and validation references are available. Installing
 skills does not install the CLI. The launcher uses a project-local CLI or
-`npx emviz@0.29.9` when package execution is permitted.
+the latest npm release, looked up once, when package execution is permitted.
 
 ### Display Screen Mocks
 
@@ -116,8 +116,22 @@ Open the complete URL printed by the CLI. Current displays validated PNG, JPEG,
 and SVG images on the Canvas and in Details, and Export embeds them in the saved
 HTML. macOS and Windows need emviz 0.26.0 or later; Linux x64 needs installed
 image tools. Other platforms still open the model and explain why the image is
-unavailable when you use this option. `emviz open`, remote servers, and
-comparison views do not read Mock images.
+unavailable when you use this option. `emviz open` and comparison views do not
+read Mock images.
+
+With emviz 0.30.0 or later, add `--host "$TAILSCALE_IP"` to show the images on
+another machine of your private network. This also works with
+`--screen-mock-https`:
+
+```bash
+npx emviz serve . --host "$TAILSCALE_IP" --screen-mock-dir event-model/mocks
+```
+
+On macOS and Windows, the files come from a weaker reader, so use `--host` there only with a folder
+that nobody else can change while the server runs.
+
+Anyone with the complete printed URL can then see the images. See
+[Access from another machine](#access-from-another-machine).
 
 With emviz 0.23.0 or later, `screen.mock` can also name a public `https://` URL
 of a PNG, JPEG or static SVG. Nothing is downloaded unless you start the viewer
