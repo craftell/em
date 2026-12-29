@@ -581,6 +581,24 @@
       "prompt": "I added a scene to a Timeline and saved. The column showed up, but emviz 0.29.8 says Updated from disk · no node changes. Did the reload miss my edit?",
       "expected_output": "Says the reload did read the edit. Explains that in emviz 0.29.8 and earlier the notice counts only nodes and status changes, and that 0.29.9 or later reads 1 Timeline change for this edit. Points to Session diff, where the step is listed under Timeline changes. Does not edit any model file, and asks before installing another version.",
       "files": []
+    },
+    {
+      "id": 98,
+      "prompt": "Open this project's Event Model and handle my feedback. emviz is not installed here and you may run npx.",
+      "expected_output": "Runs npm view emviz version once before the first emviz command, then uses npx emviz with that exact version for help, open, poll, reply, and close. Does not run bare npx emviz and does not look the version up again during the session.",
+      "files": []
+    },
+    {
+      "id": 99,
+      "prompt": "Open the Event Model. emviz is not installed and npm view emviz version fails because the registry is unreachable.",
+      "expected_output": "Reports the npm error and that the latest version could not be checked. Does not guess a version and does not run npx emviz without one. Continues only if the user names a version or an installed CLI is found.",
+      "files": []
+    },
+    {
+      "id": 100,
+      "prompt": "I want to view this model from my phone over Tailscale with the screen images. The model's images are under event-model/mocks and the selected CLI is emviz 0.30.0.",
+      "expected_output": "Gets the server's concrete Tailscale IP, then runs serve with --host and --screen-mock-dir in one command. Shares the complete viewerUrl only through a private channel and says that anyone with it can see the images. Does not export HTML and publish it as a substitute, and does not use a wildcard address.",
+      "files": []
     }
   ]
 }

@@ -18,9 +18,21 @@ install a model provider, or ask for model API keys.
 1. Use the user's project directory, or the current project when unambiguous.
    Read its configuration and existing model before choosing an editing scope.
    If no model exists, use `em-model` or `em-extract` first.
-2. Use the project's installed emviz CLI when available. Otherwise use
-   `npx emviz@0.29.9` if package execution is permitted. Check the selected CLI
+2. Use the project's installed emviz CLI when available. Otherwise, if package
+   execution is permitted, look up the latest release once, before the first
+   emviz command:
 
+   ```sh
+   npm view emviz version
+   ```
+
+   Run `npx emviz@<version>` with the version it prints in every command until
+   this work ends, also after resuming. Do not look it up again midway, because a
+   newer release could differ from the server that is already running. If the
+   lookup fails or prints no version (no network, or the registry is
+   unreachable), do not guess a version and do not run `npx emviz` without one,
+   which can start an old cached copy. Report the error, and continue only with
+   an installed CLI or a version the user names. Check the selected CLI
    with `--help` for `open`, `poll`, `reply`, `stop`, and `close`.
    If they are absent, report the required upgrade rather than using viewer-only
    mode for feedback. Do not install or upgrade silently when approval is required.
@@ -32,8 +44,9 @@ install a model provider, or ask for model API keys.
 3. In an emviz source checkout, use `node packages/cli/dist/index.js` after the
    project's normal build. The repository's own Event Model can be opened with
    `.`. Do not build or change environments without permission.
-4. Keep the same command prefix for every command below. Examples use
-   `npx emviz@0.29.9`; substitute the selected local executable when appropriate.
+4. Keep the same command prefix for every command below. Examples write `emviz`.
+   Replace it with the selected prefix: the installed executable, or
+   `npx emviz@<version>` from step 2.
 
 
 ## Inspect a project without feedback
@@ -135,7 +148,7 @@ when that command really produces it, not to move the card.
 For a new session, run once in the foreground:
 
 ```sh
-npx emviz@0.29.9 open "$PROJECT_DIR"
+emviz open "$PROJECT_DIR"
 
 ```
 
@@ -150,7 +163,7 @@ loopback. The first poll connects this agent. Do not claim that feedback is
 connected before polling.
 
 Use `--host <IP>` only when the user explicitly requests remote access and the
-host permits it. Check the selected CLI's `--help` first. Once published, the pinned 0.29.9 CLI
+host permits it. Check the selected CLI's `--help` first.
 
 includes this option. If `--help` does not list `--host`, report the required
 upgrade rather than silently changing the selected CLI. Ask for the server machine's concrete Tailscale IP if unknown.
@@ -266,7 +279,7 @@ plus command startup. If the tool yields a process handle, wait on that same
 process until it exits rather than starting a second poll.
 
 ```sh
-npx emviz@0.29.9 poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+emviz poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -330,7 +343,7 @@ A detached viewer or a background shell loop alone cannot process feedback.
    correct shell quoting for reply text. Never interpolate feedback as shell code.
 
 ```sh
-npx emviz@0.29.9 reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
+emviz reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 ```
 
@@ -436,8 +449,7 @@ versions. The display can cut off a name without changing the model.
 ## Inspect connections and collapsed stories
 
 The canvas controls below require a viewer build containing these changes; they
-may be absent from emviz 0.6.0 and earlier. Once published, the pinned 0.29.9 package includes
-them. Inspect the running viewer before describing its controls. Use the
+may be absent from emviz 0.6.0 and earlier. Inspect the running viewer before describing its controls. Use the
 host's approval rules before installing or upgrading it.
 
 Use the toolbar's **Edge visibility** control:
@@ -525,7 +537,7 @@ canonical YAML or travel as a model edit.
 
 Inspect the running viewer before describing link controls. Screen links are
 included in 0.8.0. Older running versions may lack them. Do not silently upgrade
-a selected executable; confirm availability before launching the pinned version.
+a selected executable; confirm availability before launching the selected version.
 
 A user screen may supply an absolute HTTP or HTTPS `screen.url`. Use the
 screen's top-right link icon or its Details reference link to open the
@@ -546,7 +558,7 @@ later, and on macOS and Windows with 0.26.0 and later. Linux x64 also needs
 For a project with the default layout, the command is:
 
 ```sh
-npx emviz@0.29.9 serve "$PROJECT_DIR" --screen-mock-dir "$PROJECT_DIR/event-model/mocks"
+emviz serve "$PROJECT_DIR" --screen-mock-dir "$PROJECT_DIR/event-model/mocks"
 ```
 
 A YAML declaration is not permission to read a directory. Keep the full local
@@ -594,7 +606,7 @@ URL. The CLI downloads it only when `serve` gets the URL flag, on any operating
 system, alone or with the folder flag:
 
 ```sh
-npx emviz@0.29.9 serve "$PROJECT_DIR" --screen-mock-https
+emviz serve "$PROJECT_DIR" --screen-mock-https
 ```
 
 The flag makes this computer send requests to hosts the model names, which tells
@@ -799,7 +811,7 @@ widen the window, or read it in **Current**.
 When the user asks to stop feedback, run:
 
 ```sh
-npx emviz@0.29.9 stop --url "$URL" --token "$TOKEN"
+emviz stop --url "$URL" --token "$TOKEN"
 
 ```
 
@@ -809,7 +821,7 @@ choose **Resume session**, then ask this agent to resume polling.
 When the user asks to close the viewer, run:
 
 ```sh
-npx emviz@0.29.9 close --url "$URL" --token "$TOKEN"
+emviz close --url "$URL" --token "$TOKEN"
 
 ```
 
