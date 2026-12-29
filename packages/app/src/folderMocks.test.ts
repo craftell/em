@@ -161,8 +161,8 @@ describe("images served without decoding", () => {
         d: sent("image/svg+xml", "svg"), e: ready, f: missing
       }
     }, check, new Map(), new AbortController().signal);
-    expect(table.bindings).toEqual({ cart: "a", pay: "b", receipt: "c", done: "d", old: "e", gone: "f" });
-    expect(table.entries).toEqual({
+    expect(table?.bindings).toEqual({ cart: "a", pay: "b", receipt: "c", done: "d", old: "e", gone: "f" });
+    expect(table?.entries).toEqual({
       a: { status: "ready", mime: "image/png", base64: "cG5n" },
       b: { status: "ready", mime: "image/jpeg", base64: "anBn" },
       c: { status: "unavailable", reason: "invalid-image" },

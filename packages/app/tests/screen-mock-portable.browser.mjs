@@ -281,7 +281,7 @@ try {
   await select(reopened, 'Cart');
   await shot(reopened, 'saved-html');
   await expectRefusal(reopened, 'Corrupt');
-  console.log(`passed on ${process.platform} ${process.arch}: ${Object.keys(good).length} images shown and saved, ${Object.keys(refused).length} refused with a reason`);
+  console.log(`passed on ${process.platform} ${process.arch}: ${Object.keys(good).length} images shown and saved, ${large.length} large ones shown, ${Object.keys(refused).length} refused with a reason`);
 } finally {
   await browser?.close();
   if (cli && cli.exitCode === null && cli.signalCode === null) {
