@@ -1981,7 +1981,7 @@ function FlowWorkspace() {
           <button type="button" disabled={forwardStack.length === 0} onClick={() => moveHistory("forward")} aria-label="Forward" title="Forward">→</button>
         </div>
         <ModelSearch nodes={projectedProject?.nodes ?? []} blockedBy={sliceBlockedBy}
-          onSelect={(id) => { setInspectorTab("details"); focusNode(id); }}
+          onSelect={focusNode}
           onJump={(id) => travelTo({ kind: "slice", id })} />
         <details className="actor-filter" onKeyDown={(event) => {
           if (event.key === "Escape") {
