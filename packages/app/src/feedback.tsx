@@ -160,8 +160,9 @@ export function useFeedbackSession(enabled: boolean, view: FeedbackView): Sessio
         const response = await apiFetch("/api/session?view=current" + (held ? "&have=" + held.revision : ""),
           { signal: controller.signal, cache: "no-store" });
         const next: unknown = response.ok ? await response.json() : undefined;
-        if (isFeedbackSession(next) && next.displayedRevision) {
-          if (next.mocks && next.mockRevision) servedImages.current = { revision: next.mockRevision, mocks: next.mocks };
+        // No revision means the server did not finish preparing in time, so what is shown, or awaited, stays.
+        if (isFeedbackSession(next) && next.displayedRevision && next.mockRevision) {
+          if (next.mocks) servedImages.current = { revision: next.mockRevision, mocks: next.mocks };
           const served = servedImages.current?.revision === next.mockRevision ? servedImages.current : undefined;
           let shownRevision = served?.revision;
           let table: CurrentMockTable | undefined;

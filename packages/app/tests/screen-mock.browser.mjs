@@ -285,7 +285,8 @@ test('choosing Session diff hides the same prepared Current image before the dif
 test('a model change reaches the screen while its images are still downloading', { timeout: 45000 }, async (t) => {
   const browser = await chromium.launch({ args: ['--disable-background-networking'] });
   t.after(() => browser.close());
-  const download = gate();
+  const download = gate(), askedAgain = gate(), arrive = gate();
+  let prepared = 0;
   const token = 'a55d1c25-7d54-4b11-8fd0-48b7ad33e8a9';
   let snapshot = {
     sessionId: 'checkout-session', revision: 'cart-v1', displayedRevision: 'cart-v1', mockRevision: 'cart-images',
@@ -301,6 +302,9 @@ test('a model change reaches the screen while its images are still downloading',
       if (url.searchParams.get('images') === 'omit') return route.fulfill({ json: { ...snapshot, mockRevision: undefined, mockImages: true } });
       // The first revision's download never answers until the test ends, as on a stalled link.
       if (snapshot.displayedRevision === 'cart-v1') await download.promise;
+      // The server runs out of preparation time once, answering with neither a table nor its revision.
+      else if (++prepared === 1) return route.fulfill({ json: { ...snapshot, mockRevision: undefined } });
+      else { askedAgain.resolve(); await arrive.promise; }
       return route.fulfill({ json: { ...snapshot, mocks } }).catch(() => {});
     }
   });
@@ -314,11 +318,15 @@ test('a model change reaches the screen while its images are still downloading',
     const renamed = project.nodes.map((node) => node.id === screen.id ? { ...node, label: 'Basket' } : node);
     snapshot = { ...snapshot, revision: 'cart-v2', displayedRevision: 'cart-v2', project: { ...project, nodes: renamed } };
     await page.locator('.react-flow__node').getByText('Basket', { exact: true }).first().waitFor({ timeout: 8000 });
+    await askedAgain.promise;
+    assert.equal(await loading.count(), 1, 'images that were not prepared in time are still awaited');
+    arrive.resolve();
     await page.locator('.react-flow__node .screen-mock img').waitFor({ timeout: 8000 });
     await loading.waitFor({ state: 'detached', timeout: 5000 });
     assert.deepEqual(errors, []);
   } finally {
     download.resolve();
+    arrive.resolve();
     await context.close();
   }
 });

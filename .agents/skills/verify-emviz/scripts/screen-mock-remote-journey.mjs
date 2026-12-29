@@ -1,6 +1,7 @@
 // Observes `serve --host` with Screen Mocks on a real address. Linux only: it reads `ss` and `strace`.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
 import { once } from 'node:events';
 import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -71,14 +72,21 @@ async function declared(project) {
   return screens;
 }
 
-async function current(url) {
-  const response = await fetch(`${url.origin}/api/session?view=current`, { headers: { 'X-Emviz-Token': tokenOf(url) } });
-  assert.equal(response.status, 200);
-  const text = await response.text();
-  const { project, mocks } = JSON.parse(text);
-  const screens = project.nodes.filter(node => node.type === 'screen' && mocks.bindings[node.id])
-    .map(node => ({ id: node.id, label: node.label, path: node.sourcePath, entry: mocks.entries[mocks.bindings[node.id]] }));
-  return { text, screens };
+const allReady = screens => screens.length > 0 && screens.every(screen => screen.entry.status === 'ready');
+
+// The server answers without a table, or with images not yet checked, when preparation outlasts one request.
+// The viewer then asks again each second, so this waits the same way and returns the last answer at its deadline.
+async function current(url, settled = allReady) {
+  for (const deadline = Date.now() + 90000; ;) {
+    const response = await fetch(`${url.origin}/api/session?view=current`, { headers: { 'X-Emviz-Token': tokenOf(url) } });
+    assert.equal(response.status, 200);
+    const text = await response.text();
+    const { project, mocks } = JSON.parse(text);
+    const screens = project.nodes.filter(node => node.type === 'screen' && mocks?.bindings[node.id])
+      .map(node => ({ id: node.id, label: node.label, path: node.sourcePath, entry: mocks.entries[mocks.bindings[node.id]] }));
+    if (settled(screens) || Date.now() > deadline) return { text, screens };
+    await delay(1000);
+  }
 }
 
 // Each declared screen has exactly one bound node with a ready image, and there is no other.
@@ -87,7 +95,7 @@ function matched(inventory, screens) {
   return inventory.map(({ path, name }) => {
     const found = screens.filter(screen => screen.path === path && screen.label === name);
     assert.equal(found.length, 1, `${path}: ${name}`);
-    assert.equal(found[0].entry.status, 'ready', name);
+    assert.equal(found[0].entry.status, 'ready', `${name}: ${found[0].entry.reason}`);
     return found[0];
   });
 }
@@ -235,7 +243,7 @@ try {
   await symlink(join(outside, 'linked-secret.png'), join(guarded, 'event-model/mocks/link.png'));
   const trace = join(scratch, 'guarded.trace');
   const fenced = await start(guarded, ['--screen-mock-dir', join(guarded, 'event-model/mocks'), '--host', host], trace);
-  const answer = await current(fenced);
+  const answer = await current(fenced, screens => screens.some(screen => screen.label === 'InsideScreen' && screen.entry.status === 'ready'));
   observations.outside = Object.fromEntries(answer.screens.map(screen => [screen.label, screen.entry.status]));
   // A parent path is not accepted as a declaration, so its screen has no entry at all.
   assert.deepEqual(observations.outside, { InsideScreen: 'ready', AbsoluteScreen: 'unavailable', LinkScreen: 'unavailable' });
