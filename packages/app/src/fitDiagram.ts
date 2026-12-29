@@ -18,7 +18,8 @@ export function fitDiagram(bounds: CanvasBox, pane: CanvasSize, tallestLane: num
 
   const margin = Math.min(16, pane.width / 4, pane.height / 4);
   const fit = (left: number, bottom: number) => {
-    const zoom = Math.min((pane.width - left - 2 * margin) / bounds.width, (bottom - 2 * margin) / bounds.height, CANVAS_MAX_ZOOM);
+    const verticalMargin = Math.min(24, pane.height / 4);
+    const zoom = Math.min((pane.width - left - 2 * margin) / bounds.width, (bottom - 2 * verticalMargin) / bounds.height, CANVAS_MAX_ZOOM);
     return {
       x: (pane.width + left - bounds.width * zoom) / 2 - bounds.x * zoom,
       y: (bottom - bounds.height * zoom) / 2 - bounds.y * zoom,

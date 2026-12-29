@@ -34,15 +34,18 @@ export function StoryGuide({ nodes, pane, view, branchTop, obstacles, actions }:
     const rect = project(node);
     return visible(rect) ? [{ ...rect, id: node.data.storyId, nodeId: node.id, name: node.data.projectNode.label }] : [];
   }).sort((a, b) => a.left - b.left || a.top - b.top);
-  if (!stories.length || pane.width < 80) return null;
+  if (pane.width < 80) return null;
   const selected = nodes.find((node) => node.data.selected && !node.data.filteredBy);
   const owner = stories.find((story) => story.id === selected?.data.storyId);
   const mark = selected && !selected.hidden ? project(selected) : owner;
-  const target = selected && owner && mark && visible(mark) ? { ...owner, left: mark.left, right: mark.right, name: selected.data.projectNode.label } : undefined;
+  const target = selected && mark && visible(mark) ? {
+    ...mark, id: owner?.id ?? selected.id, nodeId: selected.id, name: selected.data.projectNode.label
+  } : undefined;
+  if (!stories.length && !target) return null;
   const distance = (story: StorySpan) => Math.hypot((story.left + story.right - pane.width) / 2, (story.top + story.bottom - pane.height) / 2);
   const current = stories.find((story) => story.id === preview) ?? target ?? stories.reduce((a, b) => distance(a) <= distance(b) ? a : b);
   // Stacked scenes share the strip above the branches. The gap between scenes may be only a few pixels high.
-  const row = Math.min(branchTop, ...stories.map((story) => story.top));
+  const row = Math.min(branchTop, ...stories.map((story) => story.top), target?.top ?? Infinity);
   const names = guideNames(stories, current, pane.width, [...obstacles, ...stories], row);
   return <div className="story-guide">
     {stories.map((story) => <button key={story.id} type="button" tabIndex={-1} aria-label={`Show Story name: ${story.name}`}
@@ -67,7 +70,8 @@ export function StoryGuide({ nodes, pane, view, branchTop, obstacles, actions }:
           }
           if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
           event.preventDefault();
-          const next = stories.findIndex((item) => item.id === story.id) + (event.key === "ArrowLeft" ? -1 : 1);
+          const index = stories.findIndex((item) => item.id === story.id);
+          const next = event.key === "ArrowLeft" ? (index < 0 ? stories.length : index) - 1 : index + 1;
           setPreview(stories[next]?.id ?? story.id);
           primary.current?.focus();
         }}><span>{story.name}</span></button>

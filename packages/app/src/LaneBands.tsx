@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import { ViewportPortal, useNodes, useStore, useViewport } from "@xyflow/react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ViewportPortal, useNodes, useOnViewportChange, useStore, useViewport, type Viewport } from "@xyflow/react";
 import type { LaneBand } from "./rows";
 import type { DrawnExternalMarker, toFlow } from "./layout";
 import { LANE_LABEL_GUTTER, MIN_LABEL_HEIGHT, placeLaneLabel, type Rect } from "./laneLabel";
@@ -26,6 +26,20 @@ type Measurements = { widths: Record<string, number>; overlays: Rect[]; lines: R
 
 export function LaneBands({ bands, markers, compact, guide }: { guide: GuideActions; bands: readonly LaneBand[]; markers: readonly DrawnExternalMarker[]; compact: boolean }) {
   const { x, y, zoom } = useViewport();
+  const [zooming, setZooming] = useState(false);
+  // During a flight, dozens of names can cross the pane. Lay them out at rest, but keep them live for pans and single zoom steps.
+  useOnViewportChange(useMemo(() => {
+    let start = 0, changed = false;
+    return {
+      onStart: ({ zoom }: Viewport) => { start = zoom; changed = false; },
+      onChange: ({ zoom }: Viewport) => {
+        if (zoom === start) return;
+        if (changed) setZooming(true);
+        changed = true;
+      },
+      onEnd: () => setZooming(false)
+    };
+  }, []));
   const nodes = useNodes<ReturnType<typeof toFlow>["nodes"][number]>();
   const paneWidth = useStore((state) => state.width);
   const paneHeight = useStore((state) => state.height);
@@ -56,7 +70,8 @@ export function LaneBands({ bands, markers, compact, guide }: { guide: GuideActi
     update();
     const observer = new ResizeObserver(update);
     [layer, ...labels, ...overlays()].forEach((element) => observer.observe(element));
-    const mutations = new MutationObserver(() => {
+    const mutations = new MutationObserver((changes) => {
+      if (changes.every((change) => layer.contains(change.target))) return;
       overlays().forEach((element) => observer.observe(element));
       update();
     });
@@ -87,7 +102,7 @@ export function LaneBands({ bands, markers, compact, guide }: { guide: GuideActi
         labels.push({ left, right: left + width, top, bottom: top + 20 });
         return <span key={band.key} className="lane-label" style={{ top, left, borderColor: band.color }}>{band.label}</span>;
       })}
-      {zoom < OVERVIEW_READABLE_ZOOM && <StoryGuide key={nodes.find((node) => node.data.selected)?.id} nodes={nodes} branchTop={y + measurements.branchTop * zoom} view={{ x, y, zoom }} pane={{ width: paneWidth, height: paneHeight }}
+      {!zooming && zoom < OVERVIEW_READABLE_ZOOM && <StoryGuide key={nodes.find((node) => node.data.selected)?.id} nodes={nodes} branchTop={y + measurements.branchTop * zoom} view={{ x, y, zoom }} pane={{ width: paneWidth, height: paneHeight }}
         obstacles={[...covered, ...labels]} actions={guide} />}
     </div>
   </>;
