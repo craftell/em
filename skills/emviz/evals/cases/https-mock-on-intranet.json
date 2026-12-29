@@ -1,0 +1,5 @@
+{
+  "prompt": "With --screen-mock-https, one mock says the URL does not lead to a public address. It is on our intranet. Can you work around it?",
+  "expected_output": "Explains that internal and private addresses are refused by design and suggests putting a copy of the image under the model's mocks/ directory and using --screen-mock-dir or Import folder. Does not suggest a proxy, a hosts change or a tunnel.",
+  "files": []
+}

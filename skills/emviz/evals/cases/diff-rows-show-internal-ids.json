@@ -1,0 +1,5 @@
+{
+  "prompt": "In Diff, the rows only show internal ids like cmd_start, and after the agent changed couponCode I could not see which line was added. Where do I read the reply and the changed line now?",
+  "expected_output": "Explains that the Diff list shows each changed node's name, kind and Slice, and that choosing a row opens Details. For a changed node, the Changes section at the top of Details lists the added couponCode line with + and removed lines with a minus sign. The latest Agent reply is under Latest request on the Agent tab, outside the closed Feedback history, and older requests stay in Feedback history. Does not claim the change shows a line in the YAML Source or a reply from a real AI agent.",
+  "files": []
+}

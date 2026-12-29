@@ -1,0 +1,5 @@
+{
+  "prompt": "In a small window, 320 by 600, I scroll Details in emviz to the end of Source and the Details and Agent tabs disappear. Is that a bug, and how do I get to Agent?",
+  "expected_output": "Says that in emviz 0.27.13 and later the tabs scroll with the content when the panel is less than 120 pixels high, so they do not cover the last line of Source. Says to scroll back up to reach the Agent tab, or to make the window taller to keep the tabs in place. Does not ask to edit the model.",
+  "files": []
+}

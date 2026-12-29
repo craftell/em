@@ -1,0 +1,5 @@
+{
+  "prompt": "I used emviz serve --screen-mock-dir and opened the plain loopback address. Can I get the Token from /api/session, and do saved HTML files need it?",
+  "expected_output": "The Mock-mode API refuses missing or wrong Tokens and does not reveal the Token in an unauthorized response. Authenticated Session and Turn comparisons do not include the launch Token. Use the startup viewer URL privately. The normal unflagged CLI and saved HTML do not gain this requirement. Do not ask for the Token.",
+  "files": []
+}

@@ -6,7 +6,7 @@ When changing model schemas, validation, CLI commands, viewer behavior, or feedb
 
 - Update each affected `SKILL.md` and its supporting references to match the implemented behavior and compatibility rules.
 - Edit shared references in `skills/_shared-source/references/`, then run `pnpm skills:sync` to refresh the copies in `em-model`, `em-lint`, and `em-extract`. Preserve skill-specific companion files.
-- Add or update cases in the affected `skills/*/evals/evals.json`. Distinguish authored cases from agent evaluations that actually ran.
+- Add or update cases for the affected skill. `emviz` keeps one case per file in `skills/emviz/evals/cases/<what-it-asks>.json`, with `prompt`, `expected_output` and `files` and no number; `pnpm --silent skills:evals emviz` assembles them for an evaluation run. The other skills use `skills/<name>/evals/evals.json`. Distinguish authored cases from agent evaluations that actually ran.
 - Update `.agents/skills/verify-emviz/` when the change affects a verification journey. Record only checks that actually ran.
 - Before reporting completion, run `pnpm check` and `pnpm test`, validate affected skills with `pnpm skills:validate` when its validator is available, and verify that shared copies match. Report any blocked or unrun checks explicitly.
 

@@ -1,0 +1,5 @@
+{
+  "prompt": "In emviz 0.31.0-rc.1 I know a Slice name, but the same Slice appears twice on this Timeline. How can I inspect one without losing my place, then jump to the second even if its Story is folded and get back?",
+  "expected_output": "Distinguishes clicking or tabbing to the name for Details from pressing / outside a field, typing the name and using Enter in search or 移動. Compares Story and step, uses arrows or scrolling past eight results, and notes exact Slice priority. Only the target Story opens. Focus on an open Slice shows the same first card, with the name in Details when far away. Back once restores selection, camera, folds and Timeline; Forward revisits the occurrence.",
+  "files": []
+}

@@ -1,0 +1,5 @@
+{
+  "prompt": "emviz says Model reload failed on event-model/features/cart.slice.yaml, but only adds \"The model source could not be projected safely.\" What is wrong with my file?",
+  "expected_output": "Checks the running emviz version. Recognizes the fixed sentence of emviz 0.21.0, which withholds the parser's cause for a YAML mistake, and does not blame Screen Mocks or a file permission. Finds the mistake in the named file, at the line when the banner shows one, or with em-lint. Says that emviz 0.21.1 and later give the cause with the line and column but do not quote the YAML. Asks before upgrading.",
+  "files": []
+}

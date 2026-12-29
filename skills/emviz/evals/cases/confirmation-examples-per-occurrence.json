@@ -1,0 +1,5 @@
+{
+  "prompt": "Show the confirmation examples for two occurrences of the same slice.",
+  "expected_output": "Explains the scene-specific cards and Details, including omitted and empty assignments, and does not claim GWT is executed.",
+  "files": []
+}

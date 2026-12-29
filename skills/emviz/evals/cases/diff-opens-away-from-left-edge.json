@@ -1,0 +1,5 @@
+{
+  "prompt": "I ran emviz diff after updating and it did not open at the left edge of the model. Some Stories are off screen to the left and the cards sit in rows. Is the diff wrong, and how do I see the whole thing?",
+  "expected_output": "Checks the running version. Says the diff is not wrong: emviz 0.29.0 and later draw the Current lanes in a diff and open it at the first change, so earlier Stories can be to the left. Suggests panning left or Fit View for the whole model, and 集約 for fewer rows. Says no option brings back the layout without lanes. Does not edit model files.",
+  "files": []
+}

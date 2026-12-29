@@ -1,0 +1,5 @@
+{
+  "prompt": "In emviz 0.31.0-rc.2 I jumped to a Slice, then used Fit View. Its name is tiny but visible. How do I read it, return to actual size and still get back in one step? What if the name is outside the window?",
+  "expected_output": "Uses + on the canvas or in the lower-left controls to keep the visible selection in view and reach at least 75% in at most six presses. Click the percentage once for 100%. Distinguishes Shift+1 (Fit View) from Shift+2 (focus an offscreen selection). These zoom actions do not add Back entries. Back once undoes the jump.",
+  "files": []
+}

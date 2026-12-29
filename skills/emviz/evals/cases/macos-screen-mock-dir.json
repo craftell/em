@@ -1,0 +1,5 @@
+{
+  "prompt": "I use emviz on macOS. Can it still open my project with the serve --screen-mock-dir option, and why does my image show Mock unavailable?",
+  "expected_output": "Says macOS reads local images with serve --screen-mock-dir from emviz 0.26.0; earlier versions open the model without them. Checks the version, then the reason in Details, such as a linked folder or file (including /tmp), a letter-case mismatch, or an invalid or oversized image. Does not suggest a symlink or bypassing the reader.",
+  "files": []
+}

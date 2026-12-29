@@ -1,0 +1,5 @@
+{
+  "prompt": "We only moved one slice to done. emviz diff HEAD on 0.29.5 opens on a part of the diagram where nothing is marked. Is the change lost?",
+  "expected_output": "Says the change is not lost: in 0.29.5 and earlier a status change does not move the opening position, so the changed Slice can start outside the window. Points to Status changes in the Diff list, or to panning to the Slice. Says that 0.29.6 or later opens a diff with only status changes at the first of them. Does not edit any model file, and asks before installing another version.",
+  "files": []
+}

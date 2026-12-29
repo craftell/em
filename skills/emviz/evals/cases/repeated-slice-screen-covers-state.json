@@ -1,0 +1,5 @@
+{
+  "prompt": "Our cart Timeline uses the same Slice three times. In emviz 0.26.0 the Screen card covers the end of the state label under each Slice title, so I can't tell the scenes apart. Should I shorten the state names and ids in the YAML?",
+  "expected_output": "Says the model is correct and advises against shortening names or ids for the display. Explains that in emviz 0.26.3 and earlier the first card of a Slice can cover the state name and id, with and without lanes, and that 0.26.4 or later starts the cards below them. Offers a way to read them in the current version: select the scene's screen and read Screen state in Details. Asks before upgrading and does not edit YAML.",
+  "files": []
+}

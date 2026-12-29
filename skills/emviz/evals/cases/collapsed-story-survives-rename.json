@@ -1,0 +1,5 @@
+{
+  "prompt": "Collapse a story in one feature timeline, rename only its display name, and refresh. Explain what should persist when I switch timelines or projects. Another timeline's after relation places two stories next to each other without a domain connection; should their collapsed cards be connected? Browser storage may be malformed or unavailable.",
+  "expected_output": "Describes story accordion slice counts and Expand all stories/Collapse all stories, project-and-timeline-scoped browser-local state using stable IDs, persistence across display-name changes and refresh, and isolation from other projects and timelines. Malformed or unavailable storage falls back safely without breaking viewer toggles. Collapsed proxy edges represent actual domain edges subject to visibility mode; after chronology creates none. Does not alter canonical YAML for display preferences.",
+  "files": []
+}

@@ -1,11 +1,18 @@
-import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { test } from 'node:test';
+// Intent: each emviz eval case is its own file, so that parallel branches cannot collide on a number.
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { readdir } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { test } from "node:test";
 
-// Two branches can each add a case with the same next id, and Git merges both without a conflict. That is how main got two cases with id 58.
-test('every emviz skill eval has its own id', async () => {
-  const { evals } = JSON.parse(await readFile(new URL('../skills/emviz/evals/evals.json', import.meta.url), 'utf8'));
-  const ids = evals.map(({ id }) => id);
-  const repeated = ids.filter((id, index) => ids.indexOf(id) !== index);
-  assert.deepEqual(repeated, [], 'Give each repeated id in skills/emviz/evals/evals.json an unused number');
+const run = promisify(execFile);
+const script = fileURLToPath(new URL("./skill-evals.mjs", import.meta.url));
+
+test("every emviz eval case file is assembled for an evaluation run", async () => {
+  const files = await readdir(new URL("../skills/emviz/evals/cases/", import.meta.url));
+  const { stdout } = await run(process.execPath, [script, "emviz"], { maxBuffer: 16 * 1024 * 1024 });
+  const { skill_name, evals } = JSON.parse(stdout);
+  assert.equal(skill_name, "emviz");
+  assert.deepEqual(evals.map(({ name }) => `${name}.json`).sort(), files.sort());
 });

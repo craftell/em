@@ -1,0 +1,5 @@
+{
+  "prompt": "On my phone the emviz Diff view shows a Details panel on top of the changed nodes list, so I cannot tap any row. How do I open a changed node?",
+  "expected_output": "Checks the running version. Explains that emviz 0.20.1 and earlier cover the Diff list with Details on a narrow window, so widening the window or moving to a row with Tab and Enter opens it. In emviz 0.20.2 and later, on a window up to 661 pixels wide, Details and Agent sit in the lower 30% and the list ends above them, and each scrolls. Does not claim a fold button exists in Diff or that physical phones or touch input were tested.",
+  "files": []
+}

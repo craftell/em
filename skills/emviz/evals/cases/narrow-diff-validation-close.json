@@ -1,0 +1,5 @@
+{
+  "prompt": "I opened Validation in the emviz Session diff on a narrow browser window and I cannot reach its Close button. The changed nodes on the left are also hidden. What can I do?",
+  "expected_output": "Checks the running version. Explains that in a diff in emviz 0.20.2 and earlier Close is off screen or behind Details on a narrow window, and the Diff panel hides the left part of the Canvas, so widening the window or reading the findings in Current works. In emviz 0.20.3 and later Validation opens over the Diff panel up to 991 pixels wide and closes with a normal click, and from 701 pixels the Canvas starts beside the Diff panel. States that up to 700 pixels the Canvas still runs behind the panels. Does not force-click Close or claim that physical phones or touch input were tested.",
+  "files": []
+}

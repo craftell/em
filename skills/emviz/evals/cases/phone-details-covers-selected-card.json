@@ -1,0 +1,5 @@
+{
+  "prompt": "On my phone CLI Current, Details covers the PlaceOrder card I just selected. I want to see the card without losing the selection or moving the diagram.",
+  "expected_output": "Checks the running version. Explains that in emviz 0.19.0 and later, on a window up to 700 pixels wide, the button next to the Details and Agent tabs folds the Details body to the tab row and opens it again, keeping the selected node, the Timeline occurrence and the camera. Selecting something else opens Details, and Escape clears the selection. Does not claim the camera refits, that the choice is saved, or that GWT scenarios or wider windows have the button.",
+  "files": []
+}

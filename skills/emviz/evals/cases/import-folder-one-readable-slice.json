@@ -1,0 +1,5 @@
+{
+  "prompt": "I opened my project in emviz with Import folder. The toolbar says 3 slices, but I can only read one, and its title looks like two titles printed on top of each other. Only one of the Slices is in a Story so far. Should I add the other two to a Story?",
+  "expected_output": "Checks the running version. Explains that emviz 0.25.0 and earlier draw Slices that no Story lists on the same spot in the layout without lanes, which Import folder, diff and offline export use, and that the model files are correct. Suggests emviz 0.25.1 or later, where they stand in one row below the Stories, or opening the project with the CLI in 展開 lanes. Advises adding the Slices to a Story only if they belong to it, not to work around the display, and does not edit YAML unasked.",
+  "files": []
+}

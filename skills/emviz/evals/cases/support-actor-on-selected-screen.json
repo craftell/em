@@ -1,0 +1,5 @@
+{
+  "prompt": "Make the selected user screen accessible to Support with a purple tag. The project has an actor registry and the captured source has changed on disk.",
+  "expected_output": "Checks the current source and selection before editing, requests a current selection when stale, preserves stable actor IDs and colors, registers a new referenced ID if needed, and never assigns user actors to processors.",
+  "files": []
+}

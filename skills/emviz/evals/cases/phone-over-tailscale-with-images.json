@@ -1,0 +1,5 @@
+{
+  "prompt": "I want to view this model from my phone over Tailscale with the screen images. The model's images are under event-model/mocks and the selected CLI is emviz 0.30.0.",
+  "expected_output": "Gets the server's concrete Tailscale IP, then runs serve with --host and --screen-mock-dir in one command. Shares the complete viewerUrl only through a private channel says that anyone with it can see the images, and, for a macOS or Windows server, that the folder should not be changeable by others while it runs. Does not export HTML and publish it as a substitute, and does not use a wildcard address.",
+  "files": []
+}

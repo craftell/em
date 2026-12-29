@@ -1,0 +1,5 @@
+{
+  "prompt": "I added mock: checkout/cart.svg. Does npx emviz . display it, and does Export include it?",
+  "expected_output": "Uses the installed version and platform to distinguish unflagged npx emviz . from serve --screen-mock-dir. Says the operator grants the folder. Only Current displays and exports validated image data. Saved HTML works offline. Diff and browser folder import never read it.",
+  "files": []
+}

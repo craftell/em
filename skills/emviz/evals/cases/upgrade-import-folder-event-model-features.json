@@ -1,0 +1,5 @@
+{
+  "prompt": "I upgraded emviz to 0.24.1. My Slices are in event-model/features and Import folder used to show them. Now the canvas is empty and there is no error. My config.yaml only has language: en.",
+  "expected_output": "Explains that the default for paths.features_dir is src/features, that Import folder used event-model/features by mistake up to 0.24.0, and that the CLI never found these Slices. Suggests adding paths.features_dir: event-model/features to .event-modeling/config.yaml and importing the project root again. Asks before editing the file. Does not suggest downgrading or moving the Slices as the only way.",
+  "files": []
+}

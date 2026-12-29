@@ -1,0 +1,5 @@
+{
+  "prompt": "The new viewer hides lines between slices until I click a slice. Explain Auto, Intra-slice only, and All. I selected a slice with several incoming and outgoing connections, then selected just one command. The Details sidebar still lists connections whose lines are hidden. Should I add the missing connections to YAML?",
+  "expected_output": "Explains that Auto defaults to intra-slice edges, selected slices reveal every incident incoming and outgoing cross-slice domain edge, and selected ordinary nodes reveal only their own incident cross-slice edges. Intra-slice only suppresses cross-slice edges regardless of selection; All shows eligible domain edges within the active filters. Sidebar connections remain canonical and usable. Does not edit YAML or infer a missing domain connection from canvas visibility, and checks that the running viewer supports the controls.",
+  "files": []
+}

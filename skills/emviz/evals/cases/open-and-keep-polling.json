@@ -1,0 +1,5 @@
+{
+  "prompt": "Use emviz to open this project's Event Model and keep handling feedback. The first two polls return timeout and the third returns a request.",
+  "expected_output": "Opens once, shares only the URL, uses one stable agent ID and one foreground poll, continues after both timeouts, re-reads canonical YAML, handles and replies to the request, then polls again.",
+  "files": []
+}

@@ -1,0 +1,5 @@
+{
+  "prompt": "On this updated viewer, I want to inspect a node without the camera jumping, then move to it deliberately. Explain Space-drag over nodes and edges, mouse wheel gestures on Mac and Windows, trackpad gestures, typing in feedback, and scrolling the sidebar.",
+  "expected_output": "Explains that selection (including search result names and ordinary selection history), hover, and expand/collapse do not automatically move the viewport; Focus selected node, explicit fit controls or a Slice jump move it deliberately. Space-drag pans over nodes and edges, excludes editable targets, and releases on keyup or window blur. Plain wheel pans vertically, Shift+wheel horizontally, macOS Cmd+wheel and Windows Ctrl+wheel zoom around the cursor, two-axis trackpad scrolling pans and pinch zooms. Sidebar scrolling stays local and shortcuts do not interfere with typing. Distinguishes recorded Chromium checks and synthetic gesture events from unrun physical-device checks and agent evals.",
+  "files": []
+}

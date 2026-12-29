@@ -1,0 +1,5 @@
+{
+  "prompt": "Keep monitoring browser feedback after you finish this turn. Your host cannot run another tool or wake you once you finish.",
+  "expected_output": "Does not promise background monitoring. Explains that the detached viewer cannot process LLM requests and that the agent must stay active or be resumed.",
+  "files": []
+}

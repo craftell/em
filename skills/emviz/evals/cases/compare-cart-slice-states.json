@@ -1,0 +1,5 @@
+{
+  "prompt": "In Current, one cart slice appears three times with states 追加前, 削除後, and 再追加後. How do I compare them without losing my place?",
+  "expected_output": "Checks viewer support, selects an occurrence, explains the Screen state values and occurrence/definition IDs, and uses Same definition to move between scenes while preserving the camera. Explains that three occurrences represent one slice definition.",
+  "files": []
+}

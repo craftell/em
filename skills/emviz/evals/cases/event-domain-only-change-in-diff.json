@@ -1,0 +1,5 @@
+{
+  "prompt": "I only changed domain: payment to domain: subscription on one Event in events.yaml. emviz 0.29.0 diff HEAD draws the Event in the subscription row but says No node changes. Which one is right, and how do I see the change?",
+  "expected_output": "Says the model is correct and the domain did change. Explains that emviz 0.29.0 and earlier leave a domain-only edit out of the Diff list and counts. Says that 0.29.1 or later marks the Event as changed and lists the old and new value under Domain in Changes. Offers to compare the domain lines of events.yaml in Git with the installed version. Does not undo the edit, and asks before installing another version.",
+  "files": []
+}
