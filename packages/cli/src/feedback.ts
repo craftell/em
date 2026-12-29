@@ -9,7 +9,7 @@ import { validateEventModelProject } from "@emviz/validator";
 import { projectPrivateMockYaml } from "../screen-mock/screen-mock-projection.mjs";
 import { validToken } from "./network.js";
 import { stringify } from "yaml";
-import { optionalScreenMocks, type ServedMockTable } from "@emviz/parser/screen-mock-view";
+import type { ServedMockTable } from "@emviz/parser/screen-mock-view";
 export { trustedRequest, validToken } from "./network.js";
 
 export class FeedbackError extends Error {
@@ -619,7 +619,12 @@ export async function handleFeedback(
         const cancel = () => controller.abort();
         res.once("close", cancel);
         try {
-          const mocks = await optionalScreenMocks((signal) => currentMocks(snapshot.project, snapshot.displayedRevision, signal), controller.signal);
+          let mocks: ServedMockTable | undefined;
+          try {
+            mocks = await currentMocks(snapshot.project, snapshot.displayedRevision, controller.signal);
+          } catch {
+            // A source failure is not a model failure and may include host paths.
+          }
           if (res.destroyed) return true;
           if (mocks) {
             const mockRevision = createHash("sha256").update(JSON.stringify(mocks)).digest("hex");

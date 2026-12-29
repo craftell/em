@@ -38,6 +38,14 @@ On Linux x64 the flag leaves the model usable when a reader or validator is
 missing and does not fall back to another reader. The regular viewer and
 unflagged CLI do not require these components.
 
+Many images, or a slow computer, make the check take longer. The model does not
+wait for it, and no limit applies to the whole set: the images appear once all of
+them are checked. On Linux x64 the CLI remembers the images it accepted until the
+server stops, and checks one again only when its bytes change. There, the check of
+one image stops after two seconds. That image shows `File could not be read`, and
+the next request checks it again. In emviz 0.30.0 and earlier, a set that took
+more than three seconds showed no image at all.
+
 ## macOS and Windows
 
 The CLI reads only a regular file of at most 2 MiB inside the chosen folder,
@@ -180,6 +188,11 @@ Types, the static SVG subset and the size limits match the CLI's. PNG and JPEG
 are decoded by the browser, which accepts some damaged files that ffmpeg
 refuses. Absolute mock paths are never read, and URLs are never downloaded;
 Details names the CLI flag instead.
+
+The model opens before its images are checked. Until they are, the toolbar says
+**Loading images** and an HTML export has none. In emviz 0.30.0 and earlier the
+model waited up to three seconds, and a folder whose images took longer showed
+none.
 
 **Import files** reads no image, because chosen files carry no folder path.
 Details shows the reason.

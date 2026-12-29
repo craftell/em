@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { accessSync, constants } from 'node:fs';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { createImageVerifier } from './screen-mock-image.mjs';
@@ -78,4 +81,25 @@ test('the SVG policy refuses external references and content outside static imag
     const bytes = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg">${inner}</svg>`);
     assert.equal(await validate('cart.svg', bytes, signal), 'invalid-image');
   }
+});
+// Intent: docs/screen-mock-retrieval.md, Runtime and packages. An edit restarts the images, so a check that passed must count
+// the next time, or a model edited more often than its images take to check never shows them.
+test('an accepted image is not decoded again until its bytes change', { skip: missing('python', 'limitProcess') }, async t => {
+  const folder = await mkdtemp(join(tmpdir(), 'emviz-verifier-'));
+  t.after(() => rm(folder, { recursive: true }));
+  const log = join(folder, 'decodes');
+  const limitProcess = join(folder, 'prlimit');
+  await writeFile(log, '');
+  await writeFile(limitProcess, `#!/bin/sh\necho decode >> '${log}'\nexec ${tools.limitProcess} "$@"\n`, { mode: 0o755 });
+  const check = createImageVerifier({ ...tools, limitProcess });
+  const decodes = async () => (await readFile(log, 'utf8')).split('\n').length - 1;
+  const damaged = Buffer.from('<svg');
+
+  assert.equal((await check('cart.svg', svg, signal)).mime, 'image/svg+xml');
+  const again = await check('copy.svg', svg, signal);
+  assert.ok(again.bytes.equals(svg));
+  assert.equal(await decodes(), 1);
+  assert.equal(await check('cart.svg', damaged, signal), 'invalid-image');
+  assert.equal(await check('cart.png', svg, signal), 'invalid-image');
+  assert.equal(await decodes(), 2);
 });

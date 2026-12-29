@@ -87,7 +87,9 @@ EMVIZ_EVIDENCE_DIR=/path/outside/the/checkout pnpm --filter @emviz/app test:brow
 The check imports a disposable folder with PNG, JPEG, SVG, refused, damaged and
 missing Mocks, saves Current, removes the SVG and reopens the saved HTML
 offline. A second run with a Firefox user agent shows the reason and saves no
-image. It also gives 6,005 generated SVG files to the CLI policy and the browser
+image. A third run holds the image check back for a minute of page time and
+requires the model with **Loading images** first and every image afterwards. It
+also gives 6,005 generated SVG files to the CLI policy and the browser
 check and requires the same answers; it needs `python3`.
 
 Playwright fills the folder input itself, so it does not show which entries a

@@ -84,7 +84,7 @@ export function downloadMock(url, signal, { resolve = lookup, isPublic = isPubli
 
 const tableLimit = 8 * 1024 * 1024;
 
-// The viewer asks every second and waits three seconds at most, so a read never waits for the network.
+// A read never waits for the network, so a slow host does not hold back the other images. The viewer asks again.
 export function createRemoteMocks({ download = downloadMock, timeout = 10_000, retryAfter = 30_000, parallel = 4,
   now = Date.now } = {}) {
   const lifetime = new AbortController();

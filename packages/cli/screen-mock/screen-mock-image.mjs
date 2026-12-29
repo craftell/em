@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { maxMockBytes } from './screen-mock-reader.mjs';
 
 const pngStart = Buffer.from('89504e470d0a1a0a', 'hex');
@@ -58,22 +59,31 @@ export function createImageVerifier({ ffmpeg, python, svgPolicy, limitProcess })
     return validateProcess(limitProcess, ['--as=1073741824', '--cpu=2:3', '--', program, ...args], input,
       AbortSignal.any([signal, AbortSignal.timeout(2000)]));
   }
-  const verify = async (name, bytes, signal) => {
-    if (signal.aborted) return 'unreadable';
-    const image = inspect(name, bytes);
-    if (typeof image === 'string') return image;
-    const { mime, input, codec } = image;
+  function refusal({ input, codec }, signal) {
     if (!codec) {
       if (typeof svgPolicy !== 'string' || !svgPolicy.startsWith('/')) return 'unreadable';
-      const failure = await decode(python, ['-I', '-S', svgPolicy], input, signal);
-      return failure ?? { mime, bytes: input };
+      return decode(python, ['-I', '-S', svgPolicy], input, signal);
     }
-    const failure = await decode(ffmpeg, [
+    return decode(ffmpeg, [
       '-nostdin', '-hide_banner', '-loglevel', 'error', '-xerror', '-abort_on', 'empty_output+empty_output_stream',
       '-protocol_whitelist', 'pipe', '-threads', '1', '-max_pixels', '16777216', '-err_detect', 'crccheck+explode',
       '-f', codec.format, '-c:v', codec.name, '-i', 'pipe:0', '-map', '0:v:0', '-f', 'null', '-',
     ], input, signal);
-    return failure ?? { mime, bytes: input };
+  }
+  // Refusals are left out: a busy computer can cause one, and the next check may accept the image.
+  const accepted = new Set();
+  const verify = async (name, bytes, signal) => {
+    if (signal.aborted) return 'unreadable';
+    const image = inspect(name, bytes);
+    if (typeof image === 'string') return image;
+    const { mime, input } = image;
+    const content = `${mime} ${createHash('sha256').update(input).digest('hex')}`;
+    if (!accepted.has(content)) {
+      const failure = await refusal(image, signal);
+      if (failure) return failure;
+      accepted.add(content);
+    }
+    return { mime, bytes: input };
   };
   verify.unavailableFor = name => !limitProcess || (extensionOf(name) === 'svg' ? !python || !svgPolicy : !ffmpeg)
     ? 'decoder-unavailable' : undefined;

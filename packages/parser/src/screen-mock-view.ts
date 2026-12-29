@@ -22,29 +22,3 @@ export function isMockUrl(value: unknown): value is string {
     return false;
   }
 }
-
-export async function optionalScreenMocks<Table extends ServedMockTable = CurrentMockTable>(
-  prepare: (signal: AbortSignal) => Table | undefined | Promise<Table | undefined>,
-  parentSignal: AbortSignal
-): Promise<Table | undefined> {
-  if (parentSignal.aborted) return;
-  // Not AbortSignal.any: Chrome and Edge below 116 lack it, and the viewer prepares imported folders here.
-  const controller = new AbortController();
-  const { signal } = controller;
-  const cancel = () => controller.abort();
-  const cancelled = new Promise<undefined>((resolve) => {
-    signal.addEventListener("abort", () => resolve(undefined), { once: true });
-  });
-  const expiry = setTimeout(cancel, 3000);
-  parentSignal.addEventListener("abort", cancel, { once: true });
-  try {
-    const table = await Promise.race([prepare(signal), cancelled]);
-    return signal.aborted ? undefined : table;
-  } catch {
-    // A source failure is not a model failure and may include host paths.
-    return undefined;
-  } finally {
-    clearTimeout(expiry);
-    parentSignal.removeEventListener("abort", cancel);
-  }
-}

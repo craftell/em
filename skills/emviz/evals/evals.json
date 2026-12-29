@@ -599,6 +599,12 @@
       "prompt": "I want to view this model from my phone over Tailscale with the screen images. The model's images are under event-model/mocks and the selected CLI is emviz 0.30.0.",
       "expected_output": "Gets the server's concrete Tailscale IP, then runs serve with --host and --screen-mock-dir in one command. Shares the complete viewerUrl only through a private channel says that anyone with it can see the images, and, for a macOS or Windows server, that the folder should not be changeable by others while it runs. Does not export HTML and publish it as a substitute, and does not use a wildcard address.",
       "files": []
+    },
+    {
+      "id": 101,
+      "prompt": "I run emviz 0.30.0 serve with --screen-mock-dir on a model with 90 PNG screens. The diagram is there, but the toolbar says Loading images and nothing ever appears. A small model shows its images.",
+      "expected_output": "Explains that emviz 0.30.0 and earlier drop every image when checking the whole set takes more than three seconds, so waiting or reloading does not help, and that 0.30.1 or later shows them once the check ends. Asks before installing another version. Does not suggest removing Mocks from the model, an unrestricted reader, or publishing exported HTML instead.",
+      "files": []
     }
   ]
 }

@@ -33,7 +33,6 @@ import { CanvasNavigation } from "./CanvasNavigation";
 import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM, openAtFirstChange, type CanvasBox } from "./canvasViewport";
 import { ScreenLink } from "./ScreenLink";
 import { jsonForScript, standaloneMocks } from "./standalone";
-import { optionalScreenMocks } from "@emviz/parser/screen-mock-view";
 import { checkBrowserImage, folderSelection, prepareFolderMocks } from "./folderMocks";
 import { sliceState, tallySlices } from "@emviz/parser/slice-status";
 import { completionText, paintFor, SliceStatusTag, SliceStatusViewContext, StatusSummary, StoryCompletion, storyTallies } from "./sliceStatusView";
@@ -1200,7 +1199,7 @@ function FlowWorkspace() {
     changeCollapsedStories(ids);
   }, [changeCollapsedStories, collapsedStoryIds]);
   const [sourceMode, setSourceMode] = useState<"remote" | "local">("remote");
-  const [importedMocks, setImportedMocks] = useState<CurrentMockTable>();
+  const [importedMocks, setImportedMocks] = useState<CurrentMockTable | "loading">();
   const [laneViewByScope, setLaneViewByScope] = useState<Map<string, LaneView>>(() => new Map());
   // The Stories menu and links between places work only on a running Current.
   const runningCurrent = sourceMode === "remote" && !diff && !window.__EMVIZ_EXPORT__;
@@ -1310,7 +1309,7 @@ function FlowWorkspace() {
   const mockView = useMemo<MockView>(() => {
     const savedView = window.__EMVIZ_EXPORT__;
     if (diff || savedView?.diff || view !== "current") return { kind: "diff" };
-    if (sourceMode === "local") return { kind: "current", mocks: importedMocks };
+    if (sourceMode === "local") return { kind: "current", mocks: importedMocks === "loading" ? undefined : importedMocks };
     const liveMocks = mockRevision && project === appliedSnapshot.current?.project ? appliedMocks : undefined;
     return { kind: "current", mocks: savedView ? (project === savedView.project ? savedView.mocks : undefined) : liveMocks };
   }, [appliedMocks, diff, importedMocks, mockRevision, project, sourceMode, view]);
@@ -1824,10 +1823,9 @@ function FlowWorkspace() {
         }
       };
       // Read now: a file replaced after the selection can still be read through the old list.
-      const mocks = await optionalScreenMocks((mockSignal) => prepareFolderMocks(importedProject,
-        kind === "files" ? { unavailable: "folder-required" } : folderSelection(fileList, navigator.userAgent), checkBrowserImage, mockSignal), signal);
-      if (signal.aborted) return;
-      setImportedMocks(mocks);
+      const images = prepareFolderMocks(importedProject,
+        kind === "files" ? { unavailable: "folder-required" } : folderSelection(fileList, navigator.userAgent), checkBrowserImage, signal).catch(() => undefined);
+      setImportedMocks("loading");
       setTimelineId(undefined);
       setView("current");
       setSourceMode("local");
@@ -1851,6 +1849,8 @@ function FlowWorkspace() {
       setLoadState("ready");
       setImportError(undefined);
       window.setTimeout(() => void fitCanvas(true), 50);
+      const mocks = await images;
+      if (!signal.aborted) setImportedMocks(mocks);
     }).catch((error) => {
       if (signal.aborted) return;
       setImportError(error instanceof Error ? error.message : String(error));
@@ -2001,7 +2001,7 @@ function FlowWorkspace() {
         {narrow ? <ValidationButton report={report} open={validationOpen} onOpen={() => setValidationOpen(true)} /> : null}
         {viewTally ? <StatusSummary tally={viewTally} shown={shownTally} filter={activeStatusFilter} onFilter={setStatusFilter} /> : null}
         {exportError ? <div className="toolbar-error" role="alert">{exportError}</div> : null}
-        {session.imagesPending ? <div className="toolbar-images" role="status" aria-label="Loading images">Loading images. HTML exported now has no images.</div> : null}
+        {session.imagesPending || importedMocks === "loading" ? <div className="toolbar-images" role="status" aria-label="Loading images">Loading images. HTML exported now has no images.</div> : null}
       </header>
       <div className="workspace">
       <CanvasOverlays
