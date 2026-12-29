@@ -34,6 +34,8 @@ export type FeedbackSession = {
   token?: string;
   revision: string;
   displayedRevision?: string;
+  /** The server has images for this model, asked for apart from it. */
+  mockImages?: boolean;
   mocks?: CurrentMockTable;
   mockRevision?: string;
   currentNodeIds?: Record<string, string>;

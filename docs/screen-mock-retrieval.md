@@ -118,7 +118,7 @@ what it reads reaches remote viewers. Use `--host` there only with a folder that
 change while the server runs.
 
 The viewer polls the model without the images and downloads them apart, only when they change. On a
-slow link the diagram and its reloads still arrive. Until the images of the current model have
+slow link, or while the server is still preparing images, the diagram and its reloads still arrive. Until the images of the current model have
 arrived, Screens show none, a **Loading images** notice stays on the canvas, and an HTML export
 made then has no images.
 

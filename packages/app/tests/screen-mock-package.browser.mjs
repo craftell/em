@@ -452,11 +452,12 @@ try {
   const holdDownload = url => holdView('current')(url) && !url.searchParams.has('images');
   await page.route(holdDownload, async route => {
     if (currentIntercepted) return route.fallback();
-    currentIntercepted = true;
     try {
       const response = await route.fetch({ maxRedirects: 0, timeout: 3500 });
       assert.equal(response.status(), 200);
-      assert.ok((await response.json()).mocks);
+      // Only a response that carries new image bytes is a download worth holding.
+      if (currentIntercepted || !(await response.json()).mocks) return await route.fulfill({ response });
+      currentIntercepted = true;
       heldCurrent.release({ request: route.request() });
       await releaseCurrent.ready;
       await route.fulfill({ response });
@@ -495,12 +496,12 @@ try {
     observations[view + 'Viewer'] = { frames: 0, embeddedImages: 0, responseToken: false };
     await page.screenshot({ path: join(evidence, `${view}.png`), animations: 'disabled', timeout: 5000 });
   }
-  // The viewer downloads images only when their revision changes, so a changed image starts the held download.
+  // The server sends bytes again only when an image changes, so a changed image starts the held download.
   await writeFile(join(mocks, 'cart.jpg'), Buffer.from(known.get('Payment')[1], 'base64'));
   try {
     const held = await heldCurrent.wait('an installed CLI Current response', 6000);
     assert.ifError(held.error);
-    await page.getByRole('status', { name: 'Loading images' }).waitFor({ timeout: 6000 });
+    assert.ok(await page.locator('.screen-mock img').count() > 0, 'the images already shown stay until the new ones arrive');
     const failed = page.waitForEvent('requestfailed', { predicate: item => item === held.request, timeout: 6500 });
     void failed.catch(() => {});
     await page.getByRole('button', { name: 'Session diff', exact: true }).click({ timeout: 5000 });

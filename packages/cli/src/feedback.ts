@@ -608,6 +608,8 @@ export async function handleFeedback(
       const snapshot = session.snapshot(view);
       const visible = { ...snapshot, project: session.publicProject(snapshot.project) };
       if (currentMocks && view === "current" && !snapshot.stale && validToken(req, session.token)) {
+        // The viewer asks for images apart, so neither preparing nor sending them holds back the model.
+        if (url.searchParams.get("images") === "omit") { send({ ...visible, mockImages: true }); return true; }
         const controller = new AbortController();
         const cancel = () => controller.abort();
         res.once("close", cancel);
@@ -616,8 +618,7 @@ export async function handleFeedback(
           if (res.destroyed) return true;
           if (mocks) {
             const mockRevision = createHash("sha256").update(JSON.stringify(mocks)).digest("hex");
-            // The viewer polls without the bytes and loads them apart, so a slow link cannot hold back the model.
-            send(url.searchParams.get("images") === "omit" ? { ...visible, mockRevision } : { ...visible, mocks, mockRevision });
+            send(url.searchParams.get("have") === mockRevision ? { ...visible, mockRevision } : { ...visible, mocks, mockRevision });
             return true;
           }
         } finally {

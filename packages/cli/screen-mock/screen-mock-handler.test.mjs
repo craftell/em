@@ -21,7 +21,7 @@ const { build } = require('esbuild');
 const bundle = build({ entryPoints: [fileURLToPath(new URL('../src/feedback.ts', import.meta.url))],
   bundle: true, platform: 'node', format: 'cjs', write: false, target: 'node20' });
 
-async function setup({ modelDir = 'event-model', mock = "'cart.svg'", verify, close = async () => {}, remote } = {}) {
+async function setup({ modelDir = 'event-model', mock = "'cart.svg'", verify, close = async () => {}, remote, image = () => fixture } = {}) {
   const approvedDirectory = join(root, modelDir, 'mocks');
   const files = new Map([
     [join(root, '.event-modeling/config.yaml'), `paths: {event_model_dir: ${modelDir}, events_file: event-model/events.yaml, features_dir: event-model/features}\n`],
@@ -37,7 +37,7 @@ async function setup({ modelDir = 'event-model', mock = "'cart.svg'", verify, cl
   const read = [], requested = [];
   const connection = await createScreenMockFeedback(FeedbackSession, {
     projectRoot: root, approvedDirectory, executable: '/tools/private-reader', handle: { fd: 17, close },
-  }, tools, { platform: 'linux', verifyImage: verify, async transport(_binary, _fd, name) { read.push(name); return fixture; }, remote });
+  }, tools, { platform: 'linux', verifyImage: verify, async transport(_binary, _fd, name) { read.push(name); return image(); }, remote });
   const { session, prepareCurrent } = connection;
   const get = async (view = 'current', token = session.token) => {
     const response = new EventEmitter();
@@ -93,16 +93,46 @@ test('real Feedback handler gives only fresh authorized Current the private tabl
   }
 });
 
-// Intent: docs/screen-mock-retrieval.md, Remote access. The viewer polls without the bytes.
-test('a poll that omits images names their revision without their bytes', { timeout: 10000 }, async () => {
-  const connection = await setup({ mock: 'cart.svg' });
+// Intent: docs/screen-mock-retrieval.md, Remote access. The model does not wait for its images.
+test('a poll that omits images reaches the edited model while the image provider is still held', { timeout: 10000 }, async () => {
+  let started, finish;
+  const verification = new Promise(resolve => { started = resolve; });
+  const release = new Promise(resolve => { finish = resolve; });
+  const connection = await setup({ mock: 'cart.svg', async verify(_key, bytes) {
+    started();
+    await release;
+    return { mime: 'image/svg+xml', bytes };
+  } });
+  const images = connection.get();
   try {
-    const full = await connection.get();
+    await verification;
+    connection.edit(source('New Cart', 'cart.svg'));
     const polled = await connection.get('current&images=omit');
-    assert.ok(full.mockRevision);
-    assert.equal(polled.mockRevision, full.mockRevision);
+    assert.equal(screen(polled).label, 'New Cart');
+    assert.equal(polled.mockImages, true);
     assert.equal(polled.mocks, undefined);
-    assert.equal(JSON.stringify(polled).includes(fixture.toString('base64')), false);
+    assert.equal(connection.requested.length, 1, 'the poll asked the provider for nothing');
+  } finally {
+    finish();
+    await images;
+    await connection.close();
+  }
+});
+
+// Intent: the same section. An image that changes on disk still reaches a viewer that already holds the table.
+test('a request naming the images it holds gets their bytes again only after they change', { timeout: 10000 }, async () => {
+  let bytes = fixture;
+  const connection = await setup({ mock: 'cart.svg', image: () => bytes });
+  try {
+    const first = await connection.get();
+    const held = `current&have=${first.mockRevision}`;
+    const same = await connection.get(held);
+    assert.equal(same.mockRevision, first.mockRevision);
+    assert.equal(same.mocks, undefined);
+    bytes = Buffer.from(fixture.toString().replace('#264578', '#578264'));
+    const changed = await connection.get(held);
+    assert.notEqual(changed.mockRevision, first.mockRevision);
+    assert.equal(changed.mocks.entries[changed.mocks.bindings[screen(changed).id]].base64, bytes.toString('base64'));
   } finally {
     await connection.close();
   }

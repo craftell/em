@@ -140,7 +140,7 @@ async function open(url, held) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   if (held) await page.route(image => image.pathname === '/api/session' && image.searchParams.get('view') === 'current' &&
-    !image.searchParams.has('images'), async route => { await held; await route.continue(); });
+    !image.searchParams.has('images'), async route => { await held; await route.continue().catch(() => {}); });
   await page.goto(url.href);
   await page.locator('.react-flow__node').first().waitFor();
   return { page, errors };
@@ -273,6 +273,11 @@ try {
   }
   observations.result = 'passed';
   console.log(JSON.stringify(observations));
+} catch (error) {
+  // A failed navigation names the launch URL, whose fragment holds the Token.
+  observations.result = 'failed';
+  console.error(String(error?.stack).replace(/https?:\/\/\S+|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/gi, '[redacted]'));
+  process.exitCode = 1;
 } finally {
   await stop();
   await browser?.close();

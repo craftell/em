@@ -74,8 +74,9 @@ export function useFeedbackSession(enabled: boolean, view: FeedbackView): Sessio
   const commandBusy = useRef(false);
   const mounted = useRef(true);
   const commandController = useRef<AbortController | null>(null);
-  const [images, setImages] = useState<{ revision: string; shownRevision: string; mocks: CurrentMockTable }>();
-  const completeImages = useRef<string | undefined>(undefined);
+  const [images, setImages] = useState<{ model: string; shownRevision?: string; mocks?: CurrentMockTable }>();
+  const servedImages = useRef<{ revision: string; mocks: ServedMockTable } | undefined>(undefined);
+  const loadImagesNow = useRef<(() => void) | undefined>(undefined);
   const checkedMocks = useRef(new Map<string, MockEntry>());
   const refresh = useCallback(() => setRefreshVersion((version) => version + 1), []);
 
@@ -147,66 +148,71 @@ export function useFeedbackSession(enabled: boolean, view: FeedbackView): Sessio
     };
   }, [enabled, view, refreshVersion]);
 
-  const wantedImages = enabled && view === "current" && snapshotView === view ? snapshot?.mockRevision : undefined;
+  const wantsImages = enabled && view === "current" && snapshotView === view && Boolean(snapshot?.mockImages);
   useEffect(() => {
-    if (!wantedImages || completeImages.current === wantedImages) return;
+    if (!wantsImages) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let served: { revision: string; mocks: ServedMockTable } | undefined;
     // The download has no time limit: on a slow link a full table takes longer than any poll may.
     const load = async () => {
+      timer = undefined;
       try {
-        if (!served) {
-          const response = await apiFetch("/api/session?view=current", { signal: controller.signal, cache: "no-store" });
-          const next: unknown = response.ok ? await response.json() : undefined;
-          if (isFeedbackSession(next) && next.mocks && next.mockRevision) served = { revision: next.mockRevision, mocks: next.mocks };
-        }
-        if (served) {
-          // Only here do served images enter the viewer, so nothing unchecked reaches the canvas or an export.
-          // Not AbortSignal.any: browsers without it must still open the model.
-          const deadline = new AbortController();
-          const expire = () => deadline.abort();
-          const expiry = setTimeout(expire, 2000);
-          controller.signal.addEventListener("abort", expire, { once: true });
-          const table = await checkServedMocks(served.mocks, checkBrowserImage, checkedMocks.current, deadline.signal);
-          clearTimeout(expiry);
-          controller.signal.removeEventListener("abort", expire);
-          if (controller.signal.aborted) return;
-          const unanswered = Object.keys(table.entries).filter((id) => {
-            const entry = table.entries[id]!;
-            return entry.status === "unavailable" && entry.reason === "check-timeout";
-          });
-          // An image cut short is checked again. The viewer redraws by revision, which must therefore differ
-          // from the one of the finished table.
-          const shownRevision = unanswered.length ? `${served.revision}:${unanswered.join()}` : served.revision;
-          setImages({ revision: served.revision, shownRevision, mocks: table });
-          if (!unanswered.length) {
-            completeImages.current = served.revision;
-            if (served.revision === wantedImages) return;
-            served = undefined;
+        const held = servedImages.current;
+        const response = await apiFetch("/api/session?view=current" + (held ? "&have=" + held.revision : ""),
+          { signal: controller.signal, cache: "no-store" });
+        const next: unknown = response.ok ? await response.json() : undefined;
+        if (isFeedbackSession(next) && next.displayedRevision) {
+          if (next.mocks && next.mockRevision) servedImages.current = { revision: next.mockRevision, mocks: next.mocks };
+          const served = servedImages.current?.revision === next.mockRevision ? servedImages.current : undefined;
+          let shownRevision = served?.revision;
+          let table: CurrentMockTable | undefined;
+          if (served) {
+            // Only here do served images enter the viewer, so nothing unchecked reaches the canvas or an export.
+            // Not AbortSignal.any: browsers without it must still open the model.
+            const deadline = new AbortController();
+            const expire = () => deadline.abort();
+            const expiry = setTimeout(expire, 2000);
+            controller.signal.addEventListener("abort", expire, { once: true });
+            table = await checkServedMocks(served.mocks, checkBrowserImage, checkedMocks.current, deadline.signal);
+            clearTimeout(expiry);
+            controller.signal.removeEventListener("abort", expire);
+            const unanswered = Object.keys(table.entries).filter((id) => {
+              const entry = table!.entries[id]!;
+              return entry.status === "unavailable" && entry.reason === "check-timeout";
+            });
+            // An image cut short is checked again. The viewer redraws by revision, which must therefore differ
+            // from the one of the finished table.
+            if (unanswered.length) shownRevision += ":" + unanswered.join();
           }
+          if (controller.signal.aborted) return;
+          const model = next.displayedRevision;
+          setImages((previous) => previous?.model === model && previous.shownRevision === shownRevision
+            ? previous : { model, shownRevision, mocks: table });
         }
       } catch {
         // The poll reports a server that does not answer. This download only tries again.
-        served = undefined;
       }
       if (!controller.signal.aborted) timer = setTimeout(() => void load(), 1000);
+    };
+    loadImagesNow.current = () => {
+      if (!timer) return;
+      clearTimeout(timer);
+      void load();
     };
     void load();
     return () => {
       controller.abort();
+      loadImagesNow.current = undefined;
       if (timer) clearTimeout(timer);
     };
-  }, [wantedImages]);
+  }, [wantsImages]);
+  useEffect(() => { loadImagesNow.current?.(); }, [snapshot?.displayedRevision]);
 
   // A model never shows images of another revision, so it has none until its own have arrived.
-  const shownSnapshot = useMemo(() => {
-    if (!snapshot?.mockRevision) return snapshot;
-    return images?.revision === snapshot.mockRevision
-      ? { ...snapshot, mocks: images.mocks, mockRevision: images.shownRevision }
-      : { ...snapshot, mockRevision: undefined };
-  }, [images, snapshot]);
-  const imagesPending = Boolean(wantedImages) && images?.revision !== wantedImages;
+  const shownSnapshot = useMemo(() => snapshot?.mockImages && images && images.model === snapshot.displayedRevision
+    ? { ...snapshot, mocks: images.mocks, mockRevision: images.shownRevision }
+    : snapshot, [images, snapshot]);
+  const imagesPending = wantsImages && images?.model !== snapshot?.displayedRevision;
 
   const command = useCallback(async (action: SessionCommand, body: Record<string, unknown>) => {
     if (!snapshot || !enabled || connection !== "live" || snapshotView !== view) {

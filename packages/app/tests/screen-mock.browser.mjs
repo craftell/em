@@ -234,7 +234,7 @@ test('choosing Session diff hides the same prepared Current image before the dif
           await reply.promise;
           return route.fulfill({ json: { ...snapshot, diff, feedback: { ...snapshot.feedback, status: stopped ? 'stopped' : 'idle' } } });
         }
-        return route.fulfill({ json: url.searchParams.get('images') === 'omit' ? snapshot : { ...snapshot, mocks } });
+        return route.fulfill({ json: url.searchParams.get('images') === 'omit' ? { ...snapshot, mockRevision: undefined, mockImages: true } : { ...snapshot, mocks } });
       }
       if (url.pathname === '/api/consultation' || url.pathname === '/api/consultation/example') {
         return route.fulfill({ json: { comparisonUnavailable: false } });
@@ -298,7 +298,7 @@ test('a model change reaches the screen while its images are still downloading',
     token,
     async api(route, url) {
       if (url.pathname !== '/api/session') return route.fulfill({ json: { comparisonUnavailable: false } });
-      if (url.searchParams.get('images') === 'omit') return route.fulfill({ json: snapshot });
+      if (url.searchParams.get('images') === 'omit') return route.fulfill({ json: { ...snapshot, mockRevision: undefined, mockImages: true } });
       await download.promise;
       return route.fulfill({ json: { ...snapshot, mocks } });
     }
