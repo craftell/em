@@ -97,15 +97,6 @@ const load = (edits: Edit[] = []) => {
   return loadEventModelProjectFromFiles(Object.entries(next).map(([path, content]) => ({ path, content })));
 };
 
-const loads = (model: Record<string, string>) => {
-  try {
-    loadEventModelProjectFromFiles(Object.entries(model).map(([path, content]) => ({ path, content })));
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 /** Every place the diff names: a node, or an entry of Timeline changes and Other changes. */
 function named(...edits: Edit[]): string[] {
   const { project, diff } = diffEventModelProjects(load(), load(edits));
@@ -257,24 +248,33 @@ it("names nothing between two loads of one model", () => {
   let state = SEED;
   const random = () => (state = (state * 48271) % 2147483647) / 2147483647;
   const edits = Object.values(probes).flatMap(([, ...list]) => list);
-  for (let index = 0; index < CASES; index++) {
-    let model = { ...files };
+  let index = 0;
+  // Bounded so that a model that never loads fails here; a test timeout cannot stop a synchronous loop.
+  for (let attempt = 0; index < CASES && attempt < CASES * 2; attempt++) {
+    const model = { ...files };
     for (const [file, from, to] of edits) {
       if (random() >= 0.1 || from === "" || !model[file]?.includes(from)) continue;
-      const next = { ...model, [file]: model[file].replace(from, to) };
-      // Two edits can write one YAML key twice, which no model on disk can hold; the later one is left out.
-      if (loads(next)) model = next;
+      model[file] = model[file].replace(from, to);
     }
     const entries = Object.entries(model).map(([path, content]) => ({ path, content }));
     const shuffled = entries.map((entry) => ({ entry, at: random() })).sort((a, b) => a.at - b.at).map(({ entry }) => entry);
-    const { diff } = diffEventModelProjects(loadEventModelProjectFromFiles(entries), loadEventModelProjectFromFiles(shuffled));
+    let loaded;
+    try {
+      loaded = loadEventModelProjectFromFiles(entries);
+    } catch {
+      // Two edits can write one YAML key twice, which no model on disk can hold; another case takes its place.
+      continue;
+    }
+    const { diff } = diffEventModelProjects(loaded, loadEventModelProjectFromFiles(shuffled));
     const seen = {
       list: diff.modelChanges,
       nodes: Object.entries(diff.nodeStatus).filter(([, status]) => status !== "unchanged"),
       edges: Object.entries(diff.edgeStatus).filter(([, status]) => status !== "unchanged")
     };
     expect(seen, `case ${index} of seed ${SEED}`).toEqual({ list: [], nodes: [], edges: [] });
+    index++;
   }
+  expect(index).toBe(CASES);
 });
 
 // Intent: the chosen review of value sources: old and new scene and field, candidate order not a change,
