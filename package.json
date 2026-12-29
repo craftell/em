@@ -10,9 +10,7 @@
     "emviz": "pnpm --filter emviz start",
     "release:dry": "pnpm install --frozen-lockfile && pnpm check && pnpm test && npm pack --dry-run ./packages/cli",
     "release:pack": "mkdir -p artifacts && npm pack --pack-destination ./artifacts ./packages/cli",
-    "release:patch": "node scripts/release.mjs patch",
-    "release:minor": "node scripts/release.mjs minor",
-    "release:major": "node scripts/release.mjs major",
+    "release:prepare": "node scripts/release.mjs",
     "skills:evals": "node scripts/skill-evals.mjs",
     "skills:sync": "node scripts/sync-skill-references.mjs",
     "skills:validate": "python ~/.codex/skills/.system/skill-creator/scripts/quick_validate.py skills/em-model && python ~/.codex/skills/.system/skill-creator/scripts/quick_validate.py skills/em-lint && python ~/.codex/skills/.system/skill-creator/scripts/quick_validate.py skills/em-extract && python ~/.codex/skills/.system/skill-creator/scripts/quick_validate.py skills/em-feedback && python ~/.codex/skills/.system/skill-creator/scripts/quick_validate.py skills/emviz"

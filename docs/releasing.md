@@ -7,12 +7,29 @@ Use `pnpm release:pack` to create the archive with `npm pack`. Do not use
 helpers, which are not CLI bin entries. The publish workflow checks both
 executable files before staging the archive.
 
-## Normal release from a versioned PR
+## Change notes
 
-Each fix or feature PR includes the appropriate version bump, current CLI pins,
-and release notes. Merge that PR before preparing its release tag. Do not run
-`pnpm release:patch`, `pnpm release:minor`, or `pnpm release:major` after merging
-an already bumped version. Those commands bump it again.
+Fix and feature pull requests do not change the version or `docs/releases/`. Each adds one
+note under `.changes/`, in the format described in [AGENTS.md](../AGENTS.md).
+
+## Prepare the release
+
+On a new branch from an up-to-date `main`, with a clean worktree:
+
+```sh
+pnpm release:prepare
+pnpm release:dry
+```
+
+`release:prepare` takes the largest `bump` of the pending notes, updates
+`packages/cli/package.json`, writes `docs/releases/<version>.md` from the notes, and removes
+them. It does not commit, tag, push or publish. From a prerelease such as `0.31.0-rc.1`, it
+produces `0.31.0` and links the prerelease's note.
+
+Read the release note, edit it where the combined text repeats or contradicts itself, update
+any pinned CLI references, and merge the result through its own pull request.
+
+## Tag the release
 
 From an up-to-date, clean `main` worktree, inspect the version and verify the
 release artifact:
@@ -32,21 +49,12 @@ git tag emviz-vX.Y.Z
 git push origin emviz-vX.Y.Z
 ```
 
-For a PR that prepared 0.8.0, the matching tag is `emviz-v0.8.0`; do not bump to
+For a release that prepared 0.8.0, the matching tag is `emviz-v0.8.0`; do not bump to
 0.8.1 just to create that tag. Never move an existing published tag.
 
 Pushing the tag triggers npm staged publishing. Merging the PR alone does not
 trigger publishing. A GitHub Release is optional and does not approve npm
 publication.
-
-## Legacy local version preparation
-
-The `release:patch`, `release:minor`, and `release:major` scripts remain available
-for explicitly requested local preparation when the version has not already
-been bumped. They require a clean `main` worktree, bump the CLI version, refresh
-the lockfile, run `release:dry`, create a commit and tag, and print a push command.
-They do not push automatically. Do not use them for the normal versioned-PR
-flow above. Review and update release notes and CLI pins before any publication.
 
 ## Approve staged package
 
