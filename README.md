@@ -397,7 +397,7 @@ event-model/
 
 1. **Toolbar**
    - Shows story, slice, and event counts, and completion with a status filter when Slices have a status.
-   - Provides back / forward selection history.
+   - Provides Back and Forward for selections and places on the canvas.
    - Searches nodes by name, type, or source path.
    - Sets edge visibility and expands or collapses all stories in the current view.
 
@@ -463,9 +463,22 @@ connections. **Open producer** on an Event opens its producer in All stories
 and selects that Event. If an Actor filter hides the destination, clear it first.
 Back and Forward restore the previous place after an explicit move.
 
-Selection, search, ordinary selection history, connection clicks/hover, and story
-toggles do not move the camera. Use **Focus selected node** to center the selection,
-including its story summary when collapsed, or use the canvas fit control.
+To open a Slice, press **/** or click **Search event model**, type its name, then
+press **Enter** in the search box or choose **移動** beside the result. Exact Slice
+names come first. Use the arrow keys or scroll to see more matches. Check the
+Story and Timeline step when a name occurs more than once. If a filter excludes
+the Slice, the result names the filter instead of offering **移動**.
+
+A jump opens just the Story it needs. **Back** restores the selection, position,
+zoom, Story folds and Timeline, even on the first jump. **Forward** revisits it.
+**Focus selected node** on an open Slice shows the same view: the heading and
+first card together, or the card with the name in **Details** if they are far apart.
+Focus on a folded Story's contents still centers the Story summary.
+
+To inspect a result without moving, click its name or use **Tab** and **Enter**
+on the name. This keeps an open **Agent** tab in place. **Escape** dismisses
+results first. Ordinary selection history, connection clicks, hover and Story
+toggles still leave the camera in place.
 
 - **Space + drag** pans from the canvas, nodes, or edges. Releasing Space or
   leaving the window clears pan mode; typing fields retain normal behavior.
