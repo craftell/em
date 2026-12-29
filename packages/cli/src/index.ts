@@ -225,8 +225,8 @@ async function runMockServer(host: string, targetDir: string, https: boolean, gr
   } catch (error) {
     try { await connection?.close(); }
     catch { throw new Error("The Screen Mock server could not release its folder after startup failed."); }
-    // A listen failure names only the address and port, which the operator chose, so it can be shown.
-    if (error instanceof ProjectionError || (error as NodeJS.ErrnoException).syscall === "listen") throw error;
+    // A listen failure on an address the operator chose names only that address and port, so it can be shown.
+    if (error instanceof ProjectionError || (host !== "127.0.0.1" && (error as NodeJS.ErrnoException).syscall === "listen")) throw error;
     throw new Error(`The Screen Mock server could not start. Use an event-modeling project directory${https ? "" : " and --screen-mock-dir"}.`);
   }
 }

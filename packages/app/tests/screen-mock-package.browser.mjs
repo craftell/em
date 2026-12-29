@@ -612,7 +612,9 @@ try {
   const remoteUrl = await startCli(['serve', project, '--screen-mock-dir', mocks, '--host', remoteHost], 'remote.trace');
   assert.equal(remoteUrl.hostname, remoteHost);
   assert.ok(remoteUrl.hash.startsWith('#token='), 'the remote viewer URL must carry its session token');
-  for (const headers of [{}, { 'X-Emviz-Token': 'wrong' }]) {
+  const remoteToken = new URLSearchParams(remoteUrl.hash.slice(1)).get('token');
+  const sameLength = remoteToken.slice(0, -1) + (remoteToken.endsWith('0') ? '1' : '0');
+  for (const headers of [{}, { 'X-Emviz-Token': 'wrong' }, { 'X-Emviz-Token': sameLength }]) {
     const refused = await fetch(remoteUrl.origin + '/api/session?view=current', { headers });
     assert.equal(refused.status, 403);
     assert.ok(!(await refused.text()).includes(known.get('Cart')[1]));

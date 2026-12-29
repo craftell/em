@@ -20,13 +20,14 @@ install a model provider, or ask for model API keys.
    If no model exists, use `em-model` or `em-extract` first.
 2. Use the project's installed emviz CLI when available. Otherwise, if package
    execution is permitted, look up the latest release once, before the first
-   emviz command:
+   emviz command. Ask with a new, empty cache folder, because npm otherwise
+   answers from its cache when the registry is unreachable:
 
    ```sh
-   npm view emviz version
+   npm view emviz@latest version --cache <new-empty-temporary-folder>
    ```
 
-   Run `npx emviz@<version>` with the version it prints in every command until
+   Remove that folder afterwards. Run `npx emviz@<version>` with the version it prints in every command until
    this work ends, also after resuming. Do not look it up again midway, because a
    newer release could differ from the server that is already running. If the
    lookup fails or prints no version (no network, or the registry is

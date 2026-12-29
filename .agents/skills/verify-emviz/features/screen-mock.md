@@ -48,6 +48,28 @@ Keep the screenshots and redacted observation JSON. Remove the entire scratch
 directory and all processes when done. A successful test of missing helpers on
 Linux is not a test on Mac, Windows, or ARM64.
 
+## Remote address journey
+
+Linux only. Run it on the built CLI against a disposable copy of a project that
+declares Screen Mocks, on the address the change is meant for, such as this
+computer's Tailscale IP:
+
+```sh
+pnpm build
+PUBLIC_IMAGE_URL=<public https image> node .agents/skills/verify-emviz/scripts/screen-mock-remote-journey.mjs \
+  packages/cli/dist/index.js "$PROJECT" event-model/mocks "$HOST_IP" "$EVIDENCE"
+```
+
+It checks the listening address with and without `--host`, the 403 without the
+exact Token, each declared image in Details, a YAML edit reaching the open page,
+outside files that are neither served nor read, and both HTTPS flag forms.
+`PUBLIC_IMAGE_URL` downloads that image; without it the HTTPS part is skipped.
+The script copies the project and leaves the original unchanged. It does not
+show access from another device.
+
+It passed on Linux x64 with a second loopback address standing in for the
+remote one.
+
 ## Browser folder journey
 
 ```sh

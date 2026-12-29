@@ -185,7 +185,7 @@ test('packaged CLI serve starts the projected Current with the launcher grant', 
 
 // Intent: a key is always required, also when --host opens the Screen Mock server to another computer.
 // Bounded check: every host below, every API route, both methods, and each way to hold no valid Token.
-test('Screen Mock API requires the launch Token on every listening address before loading a model or Mock', { timeout: 20000 }, async () => {
+test('the listed Screen Mock API routes require the exact launch Token on loopback and other addresses before loading a model or Mock', { timeout: 20000 }, async () => {
   for (const [bind, authority] of [
     ['127.0.0.1', '127.0.0.1:5173'], ['::1', '[::1]:5173'],
     ['100.64.0.7', '100.64.0.7:5173'], ['fd7a:115c:a1e0::7', '[fd7a:115c:a1e0::7]:5173'],
@@ -204,7 +204,8 @@ test('Screen Mock API requires the launch Token on every listening address befor
         ...['poll', 'request', 'batch', 'reply', 'stop', 'start', 'close'].map(name => `/api/feedback/${name}`),
       ]) {
         for (const method of ['GET', 'POST']) {
-          for (const token of [null, '', 'wrong', viewerToken.slice(0, -1), `${viewerToken}0`]) {
+          const sameLength = viewerToken.slice(0, -1) + (viewerToken.endsWith('0') ? '1' : '0');
+          for (const token of [null, '', 'wrong', sameLength, viewerToken.slice(0, -1), `${viewerToken}0`]) {
             const { status, text, headers } = await cli.request(route, { token, method, host: authority });
             assert.equal(status, 403, `${bind} ${method} ${route}`);
             assert.equal(text.includes(viewerToken), false, 'An unauthorized response cannot contain the Token');
@@ -245,6 +246,8 @@ test('the Screen Mock CLI releases the grant when projection or listening fails'
   for (const [options, reason] of [
     [{ brokenModel: true }, /^event-model\/features\/cart\.slice\.yaml: /],
     [{ failListen: true }, /^The Screen Mock server could not start\. Use an event-modeling project directory and --screen-mock-dir\.$/],
+    // Without --host the message stays the general one.
+    [{ failListen: 'listen' }, /^The Screen Mock server could not start\. Use an event-modeling project directory and --screen-mock-dir\.$/],
     // With --host, an address this computer does not have is the likely failure, so it is named.
     [{ failListen: 'listen', bind: '100.64.0.7' }, /^listen EADDRNOTAVAIL: 100\.64\.0\.7$/],
   ]) {

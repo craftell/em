@@ -585,13 +585,13 @@
     {
       "id": 98,
       "prompt": "Open this project's Event Model and handle my feedback. emviz is not installed here and you may run npx.",
-      "expected_output": "Runs npm view emviz version once before the first emviz command, then uses npx emviz with that exact version for help, open, poll, reply, and close. Does not run bare npx emviz and does not look the version up again during the session.",
+      "expected_output": "Runs npm view emviz@latest version with a new, empty cache folder once before the first emviz command, then uses npx emviz with that exact version for help, open, poll, reply, and close. Does not run bare npx emviz and does not look the version up again during the session.",
       "files": []
     },
     {
       "id": 99,
-      "prompt": "Open the Event Model. emviz is not installed and npm view emviz version fails because the registry is unreachable.",
-      "expected_output": "Reports the npm error and that the latest version could not be checked. Does not guess a version and does not run npx emviz without one. Continues only if the user names a version or an installed CLI is found.",
+      "prompt": "Open the Event Model. emviz is not installed. The registry is unreachable, but the normal npm cache still holds an earlier answer for emviz.",
+      "expected_output": "Looks up emviz@latest with a new, empty cache folder, so the cached answer is not used. Reports the npm error and that the latest version could not be checked. Does not guess a version and does not run npx emviz without one. Continues only if the user names a version or an installed CLI is found.",
       "files": []
     },
     {
