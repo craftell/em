@@ -2407,3 +2407,62 @@ pre {
 .external-connections path.status-dimmed {
   opacity: 0.22;
 }
+
+.story-guide-segment {
+  position: absolute;
+  height: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: auto;
+}
+
+.story-guide-segment::after {
+  content: "";
+  position: absolute;
+  inset: auto 1px 0;
+  height: 3px;
+  border-radius: 2px;
+  background: #94a3b8;
+}
+
+.story-guide-segment.is-current::after { background: #2563eb; }
+.story-guide-mark {
+  position: absolute;
+  border: 2px solid #2563eb;
+  background: #2563eb0c;
+  border-radius: 3px;
+  min-width: 4px;
+  min-height: 4px;
+}
+
+.story-guide-slot { display: flex; position: absolute; }
+
+.story-guide-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  height: 100%;
+  padding: 0 10px;
+  color: #334155;
+  font-weight: 600;
+  pointer-events: auto;
+}
+
+.story-guide-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.story-guide-name::after {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+}
+
+.story-guide-name:is(:hover, :focus-visible, .is-selected) {
+  border-color: #93b9fc;
+  background: #eff6ff;
+  color: #1d4ed8;
+}

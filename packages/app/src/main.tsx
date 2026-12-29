@@ -440,7 +440,7 @@ function SceneBranchEdge(props: EdgeProps) {
   const path = data.dashed ? `M ${a} C ${b} ${c} ${d}` : `M ${props.sourceX} ${props.sourceY} C ${sourceLaneX} ${props.sourceY}, ${sourceLaneX} ${props.sourceY}, ${sourceLaneX} ${props.sourceY - 24} L ${sourceLaneX} ${laneY} L ${targetLaneX} ${laneY} L ${targetLaneX} ${props.targetY - 24} C ${targetLaneX} ${props.targetY}, ${targetLaneX} ${props.targetY}, ${props.targetX} ${props.targetY}`;
   return <>
     <BaseEdge path={path} markerEnd={props.markerEnd} style={{ stroke: "#7c3aed", strokeWidth: 2, strokeDasharray: data.dashed ? "6 4" : undefined }} />
-    {!data.dashed ? <EdgeLabelRenderer><div className="scene-branch-label nodrag nopan" data-edge-id={props.id} style={{ transform: `translate(-50%, -100%) translate(${(sourceLaneX + targetLaneX) / 2}px, ${laneY - 3}px)` }}>{data.condition}</div></EdgeLabelRenderer> : null}
+    {!data.dashed ? <EdgeLabelRenderer><div className="scene-branch-label nodrag nopan" data-edge-id={props.id} data-bottom={laneY - 3} style={{ transform: `translate(-50%, -100%) translate(${(sourceLaneX + targetLaneX) / 2}px, ${laneY - 3}px)` }}>{data.condition}</div></EdgeLabelRenderer> : null}
   </>;
 }
 
@@ -2180,9 +2180,24 @@ function FlowWorkspace() {
           colorMode="light"
         >
           <Background gap={18} size={1} />
-          <LaneBands bands={flow.bands} markers={flow.externalMarkers} compact={laneView === "compact"} />
-          <ExternalMarkers markers={flow.externalMarkers} dimmedNodeIds={dimmedNodeIds} />
           <CanvasControls onFit={() => void fitCanvas()} onFocus={selectedId ? () => focusSelection(selectedId, false) : undefined} />
+          <LaneBands bands={flow.bands} markers={flow.externalMarkers} compact={laneView === "compact"} guide={{
+            onFocus: () => {
+              if (selectedViewNode?.type === "slice") travelTo({ kind: "slice", id: selectedViewNode.id });
+              else if (selectedId) {
+                rememberPlace();
+                focusSelection(selectedId, false);
+              }
+            },
+            onStory: (storyId, nodeId) => {
+              if (runningCurrent) travelTo({ kind: "story", storyId });
+              else {
+                rememberPlace();
+                focusNode(nodeId, false, true);
+              }
+            }
+          }} />
+          <ExternalMarkers markers={flow.externalMarkers} dimmedNodeIds={dimmedNodeIds} />
         </ReactFlow>
         </HeaderContext.Provider>
         </GwtActions.Provider>

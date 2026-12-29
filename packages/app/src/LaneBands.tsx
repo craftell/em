@@ -1,8 +1,10 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { ViewportPortal, useNodes, useStore, useViewport } from "@xyflow/react";
 import type { LaneBand } from "./rows";
-import type { DrawnExternalMarker } from "./layout";
+import type { DrawnExternalMarker, toFlow } from "./layout";
 import { LANE_LABEL_GUTTER, MIN_LABEL_HEIGHT, placeLaneLabel, type Rect } from "./laneLabel";
+import { StoryGuide, type GuideActions } from "./StoryGuide";
+import { OVERVIEW_READABLE_ZOOM } from "./overview";
 import { useNarrowWindow } from "./narrowWindow";
 
 /** Flow units between the points an edge is sampled at; small enough that a box per step hugs the curve. */
@@ -20,15 +22,15 @@ function lineBoxes(path: SVGPathElement): Rect[] {
 }
 
 /** `overlays` are pane pixels; `lines` are flow coordinates, so they stay true while the camera moves. */
-type Measurements = { widths: Record<string, number>; overlays: Rect[]; lines: Rect[] };
+type Measurements = { widths: Record<string, number>; overlays: Rect[]; lines: Rect[]; branchTop: number };
 
-export function LaneBands({ bands, markers, compact }: { bands: readonly LaneBand[]; markers: readonly DrawnExternalMarker[]; compact: boolean }) {
+export function LaneBands({ bands, markers, compact, guide }: { guide: GuideActions; bands: readonly LaneBand[]; markers: readonly DrawnExternalMarker[]; compact: boolean }) {
   const { x, y, zoom } = useViewport();
-  const nodes = useNodes();
+  const nodes = useNodes<ReturnType<typeof toFlow>["nodes"][number]>();
   const paneWidth = useStore((state) => state.width);
   const paneHeight = useStore((state) => state.height);
   const layerRef = useRef<HTMLDivElement>(null);
-  const [measurements, setMeasurements] = useState<Measurements>({ widths: {}, overlays: [], lines: [] });
+  const [measurements, setMeasurements] = useState<Measurements>({ widths: {}, overlays: [], lines: [], branchTop: Infinity });
   const drawn = useRef<{ paths: string; boxes: Rect[] }>({ paths: "", boxes: NO_LINES });
   // Only a movable name needs the drawn lines, and sampling every edge is not free.
   const movable = useNarrowWindow() && compact;
@@ -44,11 +46,12 @@ export function LaneBands({ bands, markers, compact }: { bands: readonly LaneBan
       const paths = edges.map((edge) => edge.getAttribute("d")).join("\n");
       if (paths !== drawn.current.paths) drawn.current = { paths, boxes: edges.flatMap(lineBoxes) };
       const next: Measurements = {
+        branchTop: Math.min(...[...workspace.querySelectorAll<HTMLElement>(".scene-branch-label")].map((label) => Number(label.dataset.bottom) - label.offsetHeight)),
         lines: movable ? drawn.current.boxes : NO_LINES,
         widths: Object.fromEntries(labels.map((label) => [label.dataset.laneMeasure!, label.getBoundingClientRect().width])),
         overlays: overlays().map((element) => element.getBoundingClientRect()).filter((rect) => rect.width && rect.height).map((rect) => ({ left: rect.left - origin.left, right: rect.right - origin.left, top: rect.top - origin.top, bottom: rect.bottom - origin.top }))
       };
-      setMeasurements((previous) => previous.lines === next.lines && JSON.stringify([previous.widths, previous.overlays]) === JSON.stringify([next.widths, next.overlays]) ? previous : next);
+      setMeasurements((previous) => previous.lines === next.lines && previous.branchTop === next.branchTop && JSON.stringify([previous.widths, previous.overlays]) === JSON.stringify([next.widths, next.overlays]) ? previous : next);
     };
     update();
     const observer = new ResizeObserver(update);
@@ -57,15 +60,15 @@ export function LaneBands({ bands, markers, compact }: { bands: readonly LaneBan
       overlays().forEach((element) => observer.observe(element));
       update();
     });
-    mutations.observe(workspace, { childList: true, subtree: true, ...(movable ? { attributes: true, attributeFilter: ["d"] } : {}) });
+    mutations.observe(workspace, { childList: true, subtree: true, attributes: true, attributeFilter: movable ? ["d", "data-bottom"] : ["data-bottom"] });
     return () => { mutations.disconnect(); observer.disconnect(); };
   }, [bands, paneWidth, paneHeight, movable]);
-  if (!bands.length) return null;
   const toPane = (rect: Rect) => ({ left: x + rect.left * zoom, right: x + rect.right * zoom, top: y + rect.top * zoom, bottom: y + rect.bottom * zoom });
   const bandRects = bands.map((band) => toPane({ left: band.x, right: band.x + band.width, top: band.y, bottom: band.y + band.height }));
-  const covered = [...measurements.overlays, ...markers.map((marker) => toPane({ left: marker.x, right: marker.x + marker.width, top: marker.y, bottom: marker.y + marker.height })), ...nodes.filter((node) => !node.hidden && !["story", "slice"].includes((node.data.projectNode as { type?: string } | undefined)?.type ?? ""))
+  const covered = [...measurements.overlays, ...markers.map((marker) => toPane({ left: marker.x, right: marker.x + marker.width, top: marker.y, bottom: marker.y + marker.height })), ...nodes.filter((node) => !node.hidden && !["story", "slice"].includes(node.data.projectNode.type))
     .map((node) => toPane({ left: node.position.x, right: node.position.x + (node.measured?.width ?? node.initialWidth ?? 0), top: node.position.y, bottom: node.position.y + (node.measured?.height ?? node.initialHeight ?? 0) }))];
   const lines = measurements.lines.map(toPane);
+  const labels: Rect[] = [];
   return <>
     <ViewportPortal>
       {bands.map((band) => <div key={band.key} className={`lane-band lane-${band.tone}`} data-lane={band.laneId} style={{ transform: `translate(${band.x}px, ${band.y}px)`, width: band.width, height: band.height, borderLeftColor: band.color }} />)}
@@ -81,8 +84,11 @@ export function LaneBands({ bands, markers, compact }: { bands: readonly LaneBan
         const top = visibleTop + 3;
         const left = placeLaneLabel({ band: rect, covered, lines, movable, top, width, paneWidth, gutter: LANE_LABEL_GUTTER });
         if (left === null) return null;
+        labels.push({ left, right: left + width, top, bottom: top + 20 });
         return <span key={band.key} className="lane-label" style={{ top, left, borderColor: band.color }}>{band.label}</span>;
       })}
+      {zoom < OVERVIEW_READABLE_ZOOM && <StoryGuide key={nodes.find((node) => node.data.selected)?.id} nodes={nodes} branchTop={y + measurements.branchTop * zoom} view={{ x, y, zoom }} pane={{ width: paneWidth, height: paneHeight }}
+        obstacles={[...covered, ...labels]} actions={guide} />}
     </div>
   </>;
 }
