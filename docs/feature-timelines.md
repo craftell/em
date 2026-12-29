@@ -177,6 +177,10 @@ In diff views, timeline selection is disabled and the canvas shows all stories s
 removed model elements remain available for review. Returning to Current restores
 the selected timeline preference. A layout-change notice flags changed timeline
 metadata; it does not draw old and new timeline layouts side by side.
+The **Diff** panel names what changed in each Timeline as text: its name, added and removed
+steps, and each changed step field with its values before and after. A value source reads as
+the receiving step and Command or Query field, and the source step and Event field. A broken
+reference shows the reference and its reason. The order of candidate sources is not a change.
 
 ## Story summaries and connection visibility
 

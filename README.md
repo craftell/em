@@ -100,7 +100,7 @@ The distributable skills live under `skills/`. Ask your running agent to use
 `emviz`, or invoke `/emviz` if your agent supports slash commands. Install all
 companion skills so modeling and validation references are available. Installing
 skills does not install the CLI. The launcher uses a project-local CLI or
-`npx emviz@0.29.6` when package execution is permitted.
+`npx emviz@0.29.7` when package execution is permitted.
 
 ### Display Screen Mocks
 
@@ -346,6 +346,11 @@ own number, such as **1 status change**. In **展開**, a collapsed Story also
 marks each added, removed, or changed Event name, and **+N more events** shows how many
 of its Events were added, removed, or changed. Switching to **Session diff** or
 **Turn diff** does not move the diagram.
+
+The **Diff** panel also names the changes that no node carries, with their values before and
+after. **Timeline changes** lists the steps and step fields of each Timeline, and
+**Other changes** lists reorders and Actor and status entries. Timeline layouts are not drawn
+side by side. `screen.mock` and file paths are not compared.
 
 ![emviz diff overview](docs/images/emviz-diff-overview.png)
 

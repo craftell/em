@@ -19,6 +19,7 @@ The viewer separates the current model, changes since the fixed session baseline
 - `diff-rename` shows a renamed Slice or Story once, with its old and new name.
 - `diff-narrow` keeps the Diff list above **Details** on a window up to 661 pixels wide.
 - `diff-canvas` keeps the Canvas beside the **Diff** panel on a window 701 pixels or wider.
+- `diff-named` names every changed place: nodes in the list, and Timeline, order, Actor and status changes with their values before and after.
 - `diff-frozen` keeps a completed turn unchanged by later file edits.
 
 ## How to get to it (user POV)
@@ -54,6 +55,7 @@ Preconditions:
 - **Narrow window.** At 390 by 844 pixels, click a **Diff** list row normally in **Session diff**, **Turn diff**, `emviz diff`, and a saved HTML. The **Details** heading for that node shows below the list. At 662 pixels and wider the two panels sit side by side. The [validation journey](canvas-validation.md) covers the end of each panel under the **!** button.
 - **Canvas.** At 1024 by 844 pixels, switch from **Current** to **Session diff**. The nodes in the middle of the Canvas stay in the middle. Click **Fit View** where it shows, right of the **Diff** panel. No node is behind the panel. Return to **Current** and check that the camera is back. Repeat **Fit View** in **Turn diff**, `emviz diff`, and a saved HTML. Up to 700 pixels the Canvas runs behind the panels, and from 701 to about 900 pixels the sample model needs panning.
 - **Same model.** In a disposable model, list one Slice in `stories/Billing.yaml` and `stories/account.yaml`. `emviz serve` and `emviz diff <dir> <dir>` both list **Billing** before **account** and give the Slice to **account**.
+- **Named changes.** In disposable copies of a small model with one Timeline, make one edit at a time: add a step; change `value_sources`, `event_values`, `screen_state.name`, `examples` and the Timeline `name`; swap two Slices in a Story; change the `notes` of a Command and of a Query. Each `emviz diff` names the Timeline, step and field under **Timeline changes**, the order under **Other changes**, or the Command or Query in the node list with **Notes** in **Changes**. Two equal models show **No node changes.** and neither section. Repeat one edit of each section in **Session diff**, **Turn diff** and a saved HTML offline, and at 390 by 844 pixels.
 - **Evidence.** Save each visible comparison and the read-only session and turn diff responses. Keep the YAML before and after the manual edit.
 
 ## Gotchas
