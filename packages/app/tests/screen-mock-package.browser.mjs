@@ -15,6 +15,9 @@ if (![bin, scratch, evidence].every(value => value?.startsWith('/')) || process.
   throw new Error('Pass a packed CLI bin, disposable directory, and evidence directory in a separate network namespace.');
 }
 assert.deepEqual(JSON.parse(execFileSync('ip', ['-j', 'link', 'show'])).map(item => item.ifname), ['lo']);
+// A documentation address added to the isolated loopback link stands in for a private network address.
+const remoteHost = '192.0.2.1';
+execFileSync('ip', ['addr', 'add', `${remoteHost}/32`, 'dev', 'lo']);
 const project = join(scratch, 'Checkout');
 const mocks = join(project, 'event-model/mocks');
 const home = join(scratch, 'home');
@@ -46,7 +49,7 @@ async function startCli(args, traceFile = 'native.trace', extraTraceOptions = []
     return await new Promise((resolve, reject) => {
       cli.stdout.setEncoding('utf8').on('data', chunk => {
         output += chunk;
-        const offered = /Local:[ \t]+(http:\/\/127\.0\.0\.1:\d+\/[^\s]*)\r?\n/.exec(output)?.[1];
+        const offered = /(?:Local|Remote):[ \t]+(http:\/\/(?:127\.0\.0\.1|192\.0\.2\.1):\d+\/[^\s]*)\r?\n/.exec(output)?.[1];
         if (offered) resolve(new URL(offered));
         if (output.length > 8192) reject(new Error('CLI startup output exceeded the receipt limit.'));
       });
@@ -283,8 +286,6 @@ try {
   phase = 'seed disposable checkout'; await seed();
   phase = 'start the packed CLI with the operator folder';
   const url = await startCli(['serve', project, '--screen-mock-dir', './event-model/mocks/']);
-  assert.throws(() => execFileSync(process.execPath, [bin, 'serve', project, '--screen-mock-dir', mocks, '--host', '192.0.2.1'],
-    { cwd: project, timeout: 2000, stdio: 'pipe' }), error => error.status === 1 && /requires --host 127\.0\.0\.1/.test(String(error.stderr)));
   assert.throws(() => execFileSync(process.execPath, [bin, 'serve', project, '--screen-mock-dir', './linked archive/../event-model/mocks'],
     { cwd: project, timeout: 2000, stdio: 'pipe' }), error => error.status === 1 && /must not contain parent components/.test(String(error.stderr)));
   const token = new URLSearchParams(url.hash.slice(1)).get('token');
@@ -606,6 +607,24 @@ try {
   assert.ok(!ordinaryBody.includes(mocks));
   assert.ok(!Object.hasOwn(JSON.parse(ordinaryBody), 'mocks'));
   assert.deepEqual(imageOperations(await readFile(join(scratch, 'ordinary.trace'), 'utf8')), []);
+  await stopCli();
+  phase = 'serve with --host shows the images on that address and still requires the Token';
+  const remoteUrl = await startCli(['serve', project, '--screen-mock-dir', mocks, '--host', remoteHost], 'remote.trace');
+  assert.equal(remoteUrl.hostname, remoteHost);
+  assert.ok(remoteUrl.hash.startsWith('#token='), 'the remote viewer URL must carry its session token');
+  for (const headers of [{}, { 'X-Emviz-Token': 'wrong' }]) {
+    const refused = await fetch(remoteUrl.origin + '/api/session?view=current', { headers });
+    assert.equal(refused.status, 403);
+    assert.ok(!(await refused.text()).includes(known.get('Cart')[1]));
+  }
+  origin = remoteUrl.origin;
+  const remote = await openPage(remoteUrl.href, false);
+  try {
+    observations.remote = {};
+    for (const name of known.keys()) observations.remote[name] = await display(remote.page, name);
+    await remote.page.screenshot({ path: join(evidence, 'remote.png'), animations: 'disabled', timeout: 5000 });
+  } finally { await remote.context.close(); }
+  assert.ok(!imageOperations(await readFile(join(scratch, 'remote.trace'), 'utf8')).some(line => line.includes('outside.png')));
   await stopCli();
   phase = 'missing Reader reports unavailable without access';
   const helper = join(dirname(bin), 'screen-mock-launch');

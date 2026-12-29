@@ -5,6 +5,9 @@ viewer. In this mode, the command prints a local viewer URL with a session token
 Use the complete URL and keep it private. The command accepts a project root
 and one operator-selected folder. A declaration alone gives no file permission.
 
+The server listens on `127.0.0.1` unless `--host <IP>` names another address of
+this computer. See [Remote access](#remote-access).
+
 A user screen can declare one `mock` path. Relative names resolve from
 `paths.event_model_dir/mocks/`; absolute Linux and macOS paths are supported only
 in this explicit CLI mode, and a Windows drive path is not a declaration. Both must resolve inside the approved folder. Use a grant folder without `..`
@@ -88,17 +91,35 @@ Source and model responses omit protected Mock locators even when `serve` runs
 without the flag. For a YAML mistake in a model file, the error gives the file,
 the position, and the cause, but never quotes the file.
 In image mode, comparison responses do not return the launch
-token; the Viewer still sends it from the startup URL. Consultations,
-remote startup and detached `open` are not part of this read mode. Existing
-unflagged startup keeps its behavior.
+token; the Viewer still sends it from the startup URL. Consultations
+and detached `open` are not part of this read mode. Existing unflagged startup
+keeps its behavior.
+
+## Remote access
+
+With emviz 0.30.0 or later, `--host <IP>` works with `--screen-mock-dir` and
+`--screen-mock-https`:
+
+```sh
+emviz serve . --host "$TAILSCALE_IP" --screen-mock-dir event-model/mocks
+```
+
+Earlier versions refuse this combination. Images then leave this computer, so
+the session token is required for every API request on every listening address,
+including `127.0.0.1`. The server accepts only the configured address and port
+in the `Host` header. Which files and URLs it reads does not change with the
+address. Anyone with the complete viewer URL can see the images and use the
+feedback session. The server uses plain HTTP, so use an encrypted private
+network such as Tailscale, and keep the URL private. The
+[host rules](../packages/cli/README.md#host-and-security) apply.
 
 ## Public HTTPS images
 
 `emviz serve . --screen-mock-https` lets the CLI download the `https://` URLs
 that user screens declare. A declaration alone gives no permission: a model can
 come from someone else, and a request tells the host that you opened it. The
-flag works on every platform, alone or with `--screen-mock-dir`, and keeps the
-same loopback address and token as folder reading.
+flag works on every platform, alone or with `--screen-mock-dir`, and uses the
+same listening address and token rules as folder reading.
 
 A URL must use `https`, have no user name, password, port or fragment, and hold
 no spaces or backslashes. Every address the host name resolves to must be public

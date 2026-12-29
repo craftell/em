@@ -553,9 +553,15 @@ A YAML declaration is not permission to read a directory. Keep the full local
 viewer URL private: it contains the Session Token. Do not ask for the Token or
 copy it into chat or logs. Use a grant folder without `..` components. The
 comparison response does not return the launch Token. In this mode the CLI does
-not run Consultation or
-accept a remote host. Do not change an existing launch to this mode without
+not run Consultation. Do not change an existing launch to this mode without
 permission.
+
+From emviz 0.30.0, `serve` also accepts `--host <IP>` with either Screen Mock
+flag, under the same rules as `--host` in **Open or resume**: only when the user
+asks for remote access, with the server machine's concrete Tailscale IP. The
+images are then visible to anyone who has the complete `viewerUrl`. Earlier
+versions accept only `127.0.0.1` with these flags; report the required upgrade
+instead of exporting and publishing the images by another route.
 
 Current displays approved PNG, JPEG, or static SVG images on the Canvas and in
 Details. The saved Current HTML displays the images offline without the Token,

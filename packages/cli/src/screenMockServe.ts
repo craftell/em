@@ -12,7 +12,7 @@ export const grantedServe = "--internal-screen-mock-serve";
 export const httpsFlag = "--screen-mock-https";
 const bundled = (name: string) => fileURLToPath(new URL(name, import.meta.url));
 
-export function parseScreenMockServe(args: string[], host: string) {
+export function parseScreenMockServe(args: string[]) {
   const https = args.includes(httpsFlag);
   const others = args.filter((argument) => argument !== httpsFlag);
   const index = others.indexOf("--screen-mock-dir");
@@ -20,13 +20,12 @@ export function parseScreenMockServe(args: string[], host: string) {
   const folder = index < 0 ? undefined : others[index + 1];
   const rest = index < 0 ? others : others.filter((_, position) => position !== index && position !== index + 1);
   if (rest.length > 1 || rest[0]?.startsWith("-") || (index >= 0 && (!folder || folder.startsWith("-")))) {
-    throw new Error("Usage: emviz serve [project-dir] [--screen-mock-dir <directory>] [--screen-mock-https]");
+    throw new Error("Usage: emviz serve [project-dir] [--host <ip>] [--screen-mock-dir <directory>] [--screen-mock-https]");
   }
   // Resolve only after rejecting components that could hide a symlink from the kernel's lookup.
   if (folder !== undefined && (folder.split(/[\\/]/u).includes("..") || /[\u0000-\u001f\u007f]/u.test(folder))) {
     throw new Error("--screen-mock-dir must not contain parent components or control characters.");
   }
-  if (host !== "127.0.0.1") throw new Error("Screen Mock reading requires --host 127.0.0.1.");
   return { project: path.resolve(rest[0] ?? "."), directory: folder === undefined ? undefined : path.resolve(folder), https };
 }
 
@@ -47,13 +46,13 @@ function canUseProcfs() {
 export type ScreenMockGrant = { unavailable: MockFailure } | { portable: true; approvedDirectory: string };
 
 /** Returns what this process must serve itself, or undefined once the Linux launcher's server has ended. */
-export async function launchScreenMockServer(project: string, directory: string, https: boolean): Promise<ScreenMockGrant | undefined> {
+export async function launchScreenMockServer(project: string, directory: string, host: string, https: boolean): Promise<ScreenMockGrant | undefined> {
   if (process.platform === "darwin" || process.platform === "win32") return { portable: true, approvedDirectory: directory };
   if (process.platform !== "linux" || process.arch !== "x64" || !canUseProcfs()) return { unavailable: "reader-unavailable" };
   const launcher = accessible(bundled("screen-mock-launch"));
   if (!launcher || !accessible(bundled("screen-mock-local"))) return { unavailable: "reader-unavailable" };
 
-  const child = spawn(launcher, [process.execPath, bundled("index.js"), project, directory, ...(https ? [httpsFlag] : [])], { env: {}, stdio: "inherit" });
+  const child = spawn(launcher, [process.execPath, bundled("index.js"), project, directory, host, ...(https ? [httpsFlag] : [])], { env: {}, stdio: "inherit" });
   let interrupted = false;
   let failure = false;
   const stop = () => { interrupted = true; child.kill("SIGTERM"); };

@@ -23,10 +23,10 @@ static int canonical_directory(const char *name) {
 }
 
 int main(int argc, char **argv) {
-    const int urls = argc == 6 && strcmp(argv[5], "--screen-mock-https") == 0;
-    if ((argc != 5 && !urls) || argv[1][0] != '/' || argv[2][0] != '/' ||
+    const int urls = argc == 7 && strcmp(argv[6], "--screen-mock-https") == 0;
+    if ((argc != 6 && !urls) || argv[1][0] != '/' || argv[2][0] != '/' ||
         !canonical_directory(argv[3]) || !canonical_directory(argv[4])) {
-        fputs("Usage: screen-mock-launch <absolute-node> <absolute-cli> <project> <approved-directory> [--screen-mock-https]\n", stderr);
+        fputs("Usage: screen-mock-launch <absolute-node> <absolute-cli> <project> <approved-directory> <host> [--screen-mock-https]\n", stderr);
         return 1;
     }
 #if defined(SYS_openat2)
@@ -47,7 +47,7 @@ int main(int argc, char **argv) {
                 if (granted != inherited) close(granted);
                 char *grant = NULL;
                 if (asprintf(&grant, "EMVIZ_SCREEN_MOCK_GRANT=%s", argv[4]) >= 0) {
-                    char *const args[] = { argv[1], argv[2], "--internal-screen-mock-serve", argv[3], urls ? argv[5] : NULL, NULL };
+                    char *const args[] = { argv[1], argv[2], "--internal-screen-mock-serve", argv[3], argv[5], urls ? argv[6] : NULL, NULL };
                     char *const env[] = { grant, "PATH=/usr/bin:/bin", NULL };
                     execve(argv[1], args, env);
                     free(grant);

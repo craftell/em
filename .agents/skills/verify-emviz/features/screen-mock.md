@@ -26,7 +26,9 @@ node packages/app/tests/screen-mock-package.browser.mjs "$EXTRACTED_BIN" "$SCRAT
 ```
 
 The script creates images and a baseline commit only inside the temporary
-Checkout. It opens the Viewer, checks the Current table and Viewer using three
+Checkout. It also adds `192.0.2.1` to the isolated loopback link, serves with
+`--host` on that address, and checks the images and the refusal without the
+Token there. It opens the Viewer, checks the Current table and Viewer using three
 formats, selects an occurrence Timeline, checks unreadable references and an
 HTTPS URL declared without `--screen-mock-https`, exports Current and both
 Session/Turn comparisons, and opens the existing Git-ref

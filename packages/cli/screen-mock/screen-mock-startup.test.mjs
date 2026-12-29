@@ -26,7 +26,7 @@ async function canvasCode() {
   return module.exports;
 }
 
-async function boot({ mock = true, selected = project, argv = [mock ? '--internal-screen-mock-serve' : 'serve', selected],
+async function boot({ mock = true, selected = project, bind = '127.0.0.1', argv = mock ? ['--internal-screen-mock-serve', selected, bind] : ['serve', selected],
   grant = mock ? approved : undefined, descriptor = approved, platform = 'linux', arch = 'x64', missingExecutables = [],
   cloneInode = 52n, projectInode = 103n, modelPresent = true, failListen = false, brokenModel = false, cartSource, before = undefined } = {}) {
   const steps = [];
@@ -71,7 +71,7 @@ async function boot({ mock = true, selected = project, argv = [mock ? '--interna
     Object.assign(server, {
       listen(port, host, ready) {
         steps.push(['listen', port, host]);
-        if (failListen) server.emit('error', Object.assign(new Error(image), { code: 'EACCES' }));
+        if (failListen) server.emit('error', Object.assign(new Error(failListen === 'listen' ? `listen EADDRNOTAVAIL: ${host}` : image), { code: 'EACCES', ...(failListen === 'listen' ? { syscall: 'listen' } : {}) }));
         else ready();
       },
       address: () => address,
@@ -183,42 +183,58 @@ test('packaged CLI serve starts the projected Current with the launcher grant', 
   assert.deepEqual(steps.filter(([step]) => step === 'close'), [['close', 3], ['close', 17]]);
 });
 
-test('Screen Mock API requires the launch Token before loading a model or Mock', { timeout: 5000 }, async () => {
-  const cli = await boot();
-  try {
-    const viewerToken = new URLSearchParams(new URL(cli.receipt.viewerUrl).hash.slice(1)).get('token');
-    assert.ok(viewerToken, 'The private startup URL must include a Token');
-    const observedFrom = cli.steps.length;
-    for (const [route, method] of [
-      ['/api/session?view=current', 'GET'], ['/api/session?view=session', 'GET'],
-      ['/api/session?view=turn', 'GET'], ['/api/model', 'GET'], ['/api/validation', 'GET'],
-      ['/api/feedback/close', 'POST'],
-    ]) {
-      for (const token of [null, 'wrong']) {
-        const { status, text, headers } = await cli.request(route, { token, method });
-        assert.equal(status, 403, route);
-        assert.equal(text.includes(viewerToken), false, 'An unauthorized response cannot contain the Token');
-        assert.equal([...headers.values()].some(value => value.includes(viewerToken)), false);
-        assert.deepEqual(Object.keys(JSON.parse(text)), ['error']);
+// Intent: a key is always required, also when --host opens the Screen Mock server to another computer.
+// Bounded check: every host below, every API route, both methods, and each way to hold no valid Token.
+test('Screen Mock API requires the launch Token on every listening address before loading a model or Mock', { timeout: 20000 }, async () => {
+  for (const [bind, authority] of [
+    ['127.0.0.1', '127.0.0.1:5173'], ['::1', '[::1]:5173'],
+    ['100.64.0.7', '100.64.0.7:5173'], ['fd7a:115c:a1e0::7', '[fd7a:115c:a1e0::7]:5173'],
+  ]) {
+    const cli = await boot({ bind });
+    try {
+      assert.deepEqual(cli.steps.filter(([step]) => step === 'listen'), [['listen', 5173, bind]]);
+      const viewer = new URL(cli.receipt.viewerUrl);
+      assert.equal(viewer.host, authority);
+      const viewerToken = new URLSearchParams(viewer.hash.slice(1)).get('token');
+      assert.ok(viewerToken, 'The private startup URL must include a Token');
+      const observedFrom = cli.steps.length;
+      for (const route of [
+        '/api', '/api/', '/api/unknown', '/api/model', '/api/validation', '/api/consultation', '/api/consultation/agent/current',
+        '/api/session', '/api/session?view=current', '/api/session?view=session', '/api/session?view=turn',
+        ...['poll', 'request', 'batch', 'reply', 'stop', 'start', 'close'].map(name => `/api/feedback/${name}`),
+      ]) {
+        for (const method of ['GET', 'POST']) {
+          for (const token of [null, '', 'wrong', viewerToken.slice(0, -1), `${viewerToken}0`]) {
+            const { status, text, headers } = await cli.request(route, { token, method, host: authority });
+            assert.equal(status, 403, `${bind} ${method} ${route}`);
+            assert.equal(text.includes(viewerToken), false, 'An unauthorized response cannot contain the Token');
+            assert.equal(text.includes(bytes.toString('base64')), false);
+            assert.equal([...headers.values()].some(value => value.includes(viewerToken)), false);
+            assert.deepEqual(Object.keys(JSON.parse(text)), ['error']);
+          }
+        }
       }
+      assert.deepEqual(cli.steps.slice(observedFrom), []);
+      const { status, text } = await cli.request('/api/session?view=current', { token: viewerToken, host: authority });
+      assert.equal(status, 200);
+      const current = JSON.parse(text);
+      assert.equal(current.stale, false);
+      assert.equal(current.project.nodes.find(node => node.type === 'screen')?.label, 'Cart');
+      assert.equal(Object.values(current.mocks.entries)[0].status, 'ready');
+    } finally {
+      assert.equal(JSON.parse((await cli.request('/api/feedback/close', { method: 'POST', host: authority })).text).status, 'closed');
+      await cli.closed;
     }
-    assert.deepEqual(cli.steps.slice(observedFrom), []);
-    const { status, text } = await cli.request('/api/session?view=current', { token: viewerToken });
-    assert.equal(status, 200);
-    const current = JSON.parse(text);
-    assert.equal(current.stale, false);
-    assert.equal(current.project.nodes.find(node => node.type === 'screen')?.label, 'Cart');
-    assert.equal(Object.values(current.mocks.entries)[0].status, 'ready');
-  } finally { await closeCli(cli); }
+  }
 });
 
 // A missing or mismatched capability cannot become a normal or remote server with unprojected YAML.
 test('Screen Mock startup rejects an ungranted launch before reading a model or listening', { timeout: 5000 }, async () => {
   for (const options of [{ grant: null }, { descriptor: '/work/Design/Different mocks' }, { cloneInode: 53n },
-    { argv: ['serve', project, '--screen-mock-dir', approved, '--host', '192.0.2.1'] }, { argv: ['diff', 'HEAD', '--screen-mock-dir', approved] }]) {
+    { argv: ['diff', 'HEAD', '--screen-mock-dir', approved] }]) {
     const { receipt, error, steps } = await boot(options);
     assert.equal(receipt, undefined);
-    assert.match(error, /could not start|requires --host|supported only by emviz serve/);
+    assert.match(error, /could not start|supported only by emviz serve/);
     assert.deepEqual(steps.filter(([kind]) => kind === 'model' || kind === 'listen' || kind === 'read'), []);
     const expected = options.cloneInode ? [['close', 3], ['close', 17]] : options.descriptor ? [['close', 3]] : [];
     assert.deepEqual(steps.filter(([kind]) => kind === 'close'), expected);
@@ -229,6 +245,8 @@ test('the Screen Mock CLI releases the grant when projection or listening fails'
   for (const [options, reason] of [
     [{ brokenModel: true }, /^event-model\/features\/cart\.slice\.yaml: /],
     [{ failListen: true }, /^The Screen Mock server could not start\. Use an event-modeling project directory and --screen-mock-dir\.$/],
+    // With --host, an address this computer does not have is the likely failure, so it is named.
+    [{ failListen: 'listen', bind: '100.64.0.7' }, /^listen EADDRNOTAVAIL: 100\.64\.0\.7$/],
   ]) {
     const { receipt, error, steps } = await boot(options);
     assert.equal(receipt, undefined);
