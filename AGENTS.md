@@ -20,5 +20,5 @@ Include an appropriate `packages/cli/package.json` version bump and release meta
 - Recheck the latest main version before finishing. Resolve competing version bumps before merge.
 - Update current pinned CLI references and add `docs/releases/<version>.md` with behavior, compatibility, and actual verification evidence. Preserve historical release notes.
 - Keep private workspace-package versions independent. Update the lockfile only if its recorded data changes; it does not store the CLI package's own version.
-- Verify the release path and state any remaining approval or publishing step. A version bump alone is not evidence of publication.
+- Verify the release path and state any remaining approval or publishing step in the pull request, not in the release note. A version bump alone is not evidence of publication.
 - Do not merge, push release tags, publish packages, or remove approval gates without the user's authorization.
