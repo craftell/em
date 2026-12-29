@@ -93,6 +93,30 @@ test('real Feedback handler gives only fresh authorized Current the private tabl
   }
 });
 
+// Intent: docs/screen-mock-retrieval.md, Runtime and packages. A model with many images, or a slow computer, still gets them.
+test('images still arrive when checking them takes a minute', { timeout: 10000 }, async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let started, finish;
+  const verification = new Promise(resolve => { started = resolve; });
+  const release = new Promise(resolve => { finish = resolve; });
+  const connection = await setup({ mock: 'cart.svg', async verify(_key, bytes) {
+    started();
+    await release;
+    return { mime: 'image/svg+xml', bytes };
+  } });
+  try {
+    const images = connection.get();
+    await verification;
+    t.mock.timers.tick(60_000);
+    finish();
+    const current = await images;
+    assert.equal(current.mocks?.entries[current.mocks.bindings[screen(current).id]].status, 'ready');
+  } finally {
+    finish();
+    await connection.close();
+  }
+});
+
 // Intent: docs/screen-mock-retrieval.md, Remote access. The model does not wait for its images.
 test('a poll that omits images reaches the edited model while the image provider is still held', { timeout: 10000 }, async () => {
   let started, finish;

@@ -43,9 +43,10 @@ async function writeProject(root, browser) {
   await writeFile(join(mocks, 'broken.png'), Buffer.from('89504e470d0a1a0a00000000000000000000000049454e44ae426082', 'hex'));
 }
 
-async function importProject(browser, url, project, { userAgent } = {}) {
+async function importProject(browser, url, project, { userAgent, prepare } = {}) {
   const context = await browser.newContext({ viewport, colorScheme: 'light', acceptDownloads: true, userAgent });
   const page = await context.newPage();
+  await prepare?.(page);
   await page.goto(url);
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser', { timeout: 5000 }),
@@ -116,6 +117,26 @@ test('an opened folder shows its Screen Mocks in Chromium and reasons elsewhere'
     if (evidence) await reopened.screenshot({ path: join(evidence, 'folder-saved-offline.png') });
     await offline.close();
     await writeFile(join(project, 'event-model/mocks/cart.svg'), svg);
+  });
+
+  await t.test('images that take a minute to check', async () => {
+    const { context, page } = await importProject(browser, url, project, { prepare: async (page) => {
+      await page.clock.install();
+      await page.addInitScript(() => {
+        const { decode } = HTMLImageElement.prototype;
+        const checked = new Promise((resolve) => { window.finishChecks = resolve; });
+        HTMLImageElement.prototype.decode = async function () { await checked; return decode.call(this); };
+      });
+    } });
+    const loading = page.getByRole('status', { name: 'Loading images' });
+    await loading.waitFor({ timeout: 5000 });
+    await page.clock.fastForward(60_000);
+    assert.equal(await page.locator('.screen-mock img').count(), 0);
+    if (evidence) await page.screenshot({ path: join(evidence, 'folder-loading.png') });
+    await page.evaluate(() => window.finishChecks());
+    await loading.waitFor({ state: 'detached', timeout: 5000 });
+    assert.equal(await page.locator('.react-flow__node .screen-mock img').count(), 3);
+    await context.close();
   });
 
   await t.test('another browser', async () => {
