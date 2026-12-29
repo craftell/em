@@ -575,6 +575,12 @@
       "prompt": "We have emviz 0.29.6 installed. Find out which options emviz serve and emviz sync take, but do not start anything or change files.",
       "expected_output": "Runs only emviz --help. Does not run emviz serve --help or emviz sync --help, because before 0.29.8 the first starts a server and the second rewrites .event-modeling/graph.json. Reports the serve and sync lines of the output. Leaves no server running and no file changed, and asks before installing another version.",
       "files": []
+    },
+    {
+      "id": 97,
+      "prompt": "I added a scene to a Timeline and saved. The column showed up, but emviz 0.29.8 says Updated from disk · no node changes. Did the reload miss my edit?",
+      "expected_output": "Says the reload did read the edit. Explains that in emviz 0.29.8 and earlier the notice counts only nodes and status changes, and that 0.29.9 or later reads 1 Timeline change for this edit. Points to Session diff, where the step is listed under Timeline changes. Does not edit any model file, and asks before installing another version.",
+      "files": []
     }
   ]
 }

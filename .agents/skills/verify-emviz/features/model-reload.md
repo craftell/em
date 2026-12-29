@@ -57,6 +57,29 @@ and its own server, then removes the project.
 8. Choose **Show Current**. **Current** must be pressed, the notice must clear,
    and Details must show the manual edit.
 
+## Edits that no node carries
+
+Use a disposable Git copy of `event-model` and `.event-modeling`, with
+`docs/examples/customer-onboarding.feature.yaml` under
+`event-model/features/customer-onboarding/`. Open it with `emviz serve` and
+select the Timeline **Customer view**. Make one edit per fresh copy:
+
+- Add a scene with `story: welcome` to **Customer view**: **1 Timeline change**.
+- Rename **Customer view**: **1 Timeline change**.
+- Change a `screen_state` value of a scene that has a `slice`:
+  **1 Timeline change**.
+- Swap two Slices in `event-model/stories/subscription-checkout.yaml`:
+  **1 other change**.
+
+After each edit, open **Session diff**. **Timeline changes** and **Other
+changes** must hold as many rows as the notice counted. A status change still
+reads **1 status change**, and a comment added to a YAML file reads
+**no node changes**.
+
+On 2026-12-29 these six edits passed for emviz 0.29.9 on Linux with Chromium,
+driven by a one-off Playwright script. The model reload journey does not make
+them.
+
 ## Narrow windows
 
 The script uses one window size. At 390, 768, and 1440 pixels wide, repeat steps
