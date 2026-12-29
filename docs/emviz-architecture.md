@@ -55,6 +55,7 @@ Expected behavior:
 - `emviz` opens the app in manual import mode.
 - `emviz sync` reads `.event-modeling/config.yaml`, discovers event-model files, and creates or safely updates `.event-modeling/graph.json`.
 - `emviz init` remains a deprecated alias for `emviz sync`.
+- `emviz <command> --help` prints the usage of that command. A name that is neither a command nor an existing path ends with an error and the usage. The CLI checks it before it looks for a model, because that search continues into the parent folders.
 
 The daily-use default should be local project mode:
 

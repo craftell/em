@@ -17,6 +17,7 @@ Never share a fixture, agent ID, port, or browser profile between verification r
 - [Send feedback and receive a reply](feedback.md) covers Details and Agent tabs, an unsent per-node Queue, explicit batch Send, and the external CLI loop.
 - [Review session and turn changes](review-diffs.md) covers current files, fixed baselines, and frozen turn snapshots.
 - [Stop, resume, close, and export](session-lifecycle.md) covers lifecycle controls and read-only standalone files.
+- [Print usage and reject wrong names](command-arguments.md) covers `--help`, unknown commands, and missing folders in the terminal. It needs neither the Orders fixture nor a browser.
 
 - [Inspect actor tags and filtered flows](actors.md) covers registry metadata, OR selection, bounded system context, and frozen diff/export values. This journey is unexecuted.
 
