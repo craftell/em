@@ -78,6 +78,11 @@ export function LaneBands({ bands, markers, compact, guide }: { guide: GuideActi
     mutations.observe(workspace, { childList: true, subtree: true, attributes: true, attributeFilter: movable ? ["d", "data-bottom"] : ["data-bottom"] });
     return () => { mutations.disconnect(); observer.disconnect(); };
   }, [bands, paneWidth, paneHeight, movable]);
+  // These elements move with the viewport or stay hidden for measurement; neither needs new props per frame.
+  const background = useMemo(() => <ViewportPortal>
+    {bands.map((band) => <div key={band.key} className={`lane-band lane-${band.tone}`} data-lane={band.laneId} style={{ transform: `translate(${band.x}px, ${band.y}px)`, width: band.width, height: band.height, borderLeftColor: band.color }} />)}
+  </ViewportPortal>, [bands]);
+  const measures = useMemo(() => bands.map((band) => <span key={`measure:${band.key}`} className="lane-label-measure" data-lane-measure={band.key} aria-hidden="true">{band.label}</span>), [bands]);
   const toPane = (rect: Rect) => ({ left: x + rect.left * zoom, right: x + rect.right * zoom, top: y + rect.top * zoom, bottom: y + rect.bottom * zoom });
   const bandRects = bands.map((band) => toPane({ left: band.x, right: band.x + band.width, top: band.y, bottom: band.y + band.height }));
   const covered = [...measurements.overlays, ...markers.map((marker) => toPane({ left: marker.x, right: marker.x + marker.width, top: marker.y, bottom: marker.y + marker.height })), ...nodes.filter((node) => !node.hidden && !["story", "slice"].includes(node.data.projectNode.type))
@@ -85,11 +90,9 @@ export function LaneBands({ bands, markers, compact, guide }: { guide: GuideActi
   const lines = measurements.lines.map(toPane);
   const labels: Rect[] = [];
   return <>
-    <ViewportPortal>
-      {bands.map((band) => <div key={band.key} className={`lane-band lane-${band.tone}`} data-lane={band.laneId} style={{ transform: `translate(${band.x}px, ${band.y}px)`, width: band.width, height: band.height, borderLeftColor: band.color }} />)}
-    </ViewportPortal>
+    {background}
     <div className="lane-labels" ref={layerRef}>
-      {bands.map((band) => <span key={`measure:${band.key}`} className="lane-label-measure" data-lane-measure={band.key} aria-hidden="true">{band.label}</span>)}
+      {measures}
       {bands.map((band, index) => {
         const rect = bandRects[index];
         const visibleTop = Math.max(0, rect.top);

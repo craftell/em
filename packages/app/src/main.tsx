@@ -1180,6 +1180,47 @@ function motionDuration(ms: number) {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ms;
 }
 
+type HistoryActions = {
+  remember: (entry?: HistoryEntry) => void;
+  prune: (project: EventModelProject) => void;
+  clear: () => void;
+};
+
+// A Fit only changes the camera. Recording it must not render the entire workspace on the first frame.
+function HistoryButtons({ ref, visit }: {
+  ref: React.Ref<HistoryActions>;
+  visit: (entry: HistoryEntry) => HistoryEntry | undefined;
+}) {
+  const [back, setBack] = useState<HistoryEntry[]>([]);
+  const [forward, setForward] = useState<HistoryEntry[]>([]);
+  React.useImperativeHandle(ref, () => ({
+    remember(entry) {
+      if (entry) setBack((stack) => [...stack, entry]);
+      setForward([]);
+    },
+    prune(project) {
+      const valid = (item: HistoryEntry) => item.kind !== "selection" || resolveSelection(project, item.selection);
+      setBack((stack) => stack.filter(valid));
+      setForward((stack) => stack.filter(valid));
+    },
+    clear() {
+      setBack([]);
+      setForward([]);
+    }
+  }), []);
+  const move = (direction: "back" | "forward") => {
+    const entry = (direction === "back" ? back : forward).at(-1);
+    if (!entry) return;
+    const next = traverseHistory(back, forward, direction, visit(entry));
+    setBack(next.back);
+    setForward(next.forward);
+  };
+  return <div className="segmented toolbar-history" aria-label="Selection history">
+    <button type="button" disabled={back.length === 0} onClick={() => move("back")} aria-label="Back" title="Back">←</button>
+    <button type="button" disabled={forward.length === 0} onClick={() => move("forward")} aria-label="Forward" title="Forward">→</button>
+  </div>;
+}
+
 function FlowWorkspace() {
   const [project, setProject] = useState<EventModelProject>();
   const [report, setReport] = useState<ValidationReport>();
@@ -1256,8 +1297,7 @@ function FlowWorkspace() {
   const selectedOccurrenceId = selection?.occurrenceId;
   const gwtListId = resolveSelection(project, gwtListSelection)?.id;
   const gwtOpener = useRef<HTMLElement | null>(null);
-  const [backStack, setBackStack] = useState<HistoryEntry[]>([]);
-  const [forwardStack, setForwardStack] = useState<HistoryEntry[]>([]);
+  const history = useRef<HistoryActions>(null);
   const [hoveredEdgeId, setHoveredEdgeId] = useState<string>();
   const [selectedFieldName, setSelectedFieldName] = useState<string>();
   const [validationOpen, setValidationOpen] = useState(false);
@@ -1310,8 +1350,7 @@ function FlowWorkspace() {
       }, labelWidth);
       viewport.y += inset;
       if (Math.abs(current.x - viewport.x) < 0.01 && Math.abs(current.y - viewport.y) < 0.01 && Math.abs(current.zoom - viewport.zoom) < 1e-7) return;
-      setBackStack((stack) => [...stack, { kind: "viewport", viewport: current }]);
-      setForwardStack([]);
+      history.current?.remember({ kind: "viewport", viewport: current });
     }
     setMinZoom(Math.min(FIT_MIN_ZOOM, viewport.zoom));
     return setViewport(viewport, { duration: motionDuration(220), interpolate: "linear" });
@@ -1367,6 +1406,7 @@ function FlowWorkspace() {
     ]).then(([model, validation, diffPayload]) => {
       if (cancelled) return;
       if (!model || !Array.isArray(model.nodes) || !Array.isArray(model.edges)) throw new Error("No project server is available.");
+      history.current?.prune(model);
       setProject(model);
       setReport(validation);
       setDiff(diffPayload);
@@ -1389,8 +1429,7 @@ function FlowWorkspace() {
       setSelection(undefined);
       setGwtListSelection(undefined);
       setActorFilter({ actorIds: [], includeUnassigned: false });
-      setBackStack([]);
-      setForwardStack([]);
+      history.current?.clear();
       setSelectedFieldName(undefined);
     }
     const displayedModel: DisplayedModel = { sessionId: snapshot.sessionId, view, displayedRevision: snapshot.displayedRevision, project: snapshot.project, diff: snapshot.diff };
@@ -1398,6 +1437,7 @@ function FlowWorkspace() {
     if (update) setDiskNotice(update);
     appliedSnapshot.current = { key, ...displayedModel };
     setAppliedMocks(view === "current" ? currentMocks : undefined);
+    history.current?.prune(snapshot.project);
     setProject(snapshot.project);
     setReport(snapshot.validation);
     setDiff(snapshot.diff);
@@ -1430,8 +1470,6 @@ function FlowWorkspace() {
     if (!project) return;
     if (selection && !resolveSelection(project, selection)) setSelection(undefined);
     if (gwtListSelection && !resolveSelection(project, gwtListSelection)) setGwtListSelection(undefined);
-    setBackStack((stack) => stack.filter((item) => item.kind !== "selection" || resolveSelection(project, item.selection)));
-    setForwardStack((stack) => stack.filter((item) => item.kind !== "selection" || resolveSelection(project, item.selection)));
   }, [project, selection, gwtListSelection]);
 
   const selectedNode = useMemo(() => project?.nodes.find((node) => node.id === selectedId), [project, selectedId]);
@@ -1592,8 +1630,7 @@ function FlowWorkspace() {
     }
     setHoveredEdgeId(undefined);
     if (recordHistory && (selectedId !== (node?.data.projectNode.canonicalId ?? nodeId) || selectedOccurrenceId !== node?.data.projectNode.occurrenceId)) {
-      if (selection) setBackStack((stack) => [...stack, { kind: "selection", selection }]);
-      setForwardStack([]);
+      history.current?.remember(selection && { kind: "selection", selection });
     }
     const isGwt = node?.data.projectNode.type === "gwt";
     if (isGwt && !gwtOpener.current) {
@@ -1696,9 +1733,7 @@ function FlowWorkspace() {
   };
 
   const rememberPlace = () => {
-    const place = capturePlace();
-    setBackStack((stack) => [...stack, { kind: "place", place }]);
-    setForwardStack([]);
+    history.current?.remember({ kind: "place", place: capturePlace() });
     setTravelNotice(undefined);
   };
 
@@ -1863,15 +1898,9 @@ function FlowWorkspace() {
     travelTo({ kind: "scene", timelineId: timeline.id, occurrenceId: ref.occurrenceId, canonicalNodeId: matches[0].id });
   };
 
-  const moveHistory = (direction: "back" | "forward") => {
-    const from = direction === "back" ? backStack : forwardStack;
-    const entry = from.at(-1);
-    if (!entry) return;
+  const visitHistory = (entry: HistoryEntry) => {
     const current: HistoryEntry | undefined = entry.kind === "viewport" ? { kind: "viewport", viewport: getViewport() }
       : entry.kind === "place" ? { kind: "place", place: capturePlace() } : selection ? { kind: "selection", selection } : undefined;
-    const next = traverseHistory(backStack, forwardStack, direction, current);
-    setBackStack(next.back);
-    setForwardStack(next.forward);
     if (entry.kind === "viewport") {
       setMinZoom(Math.min(FIT_MIN_ZOOM, entry.viewport.zoom));
       void setViewport(entry.viewport);
@@ -1884,6 +1913,7 @@ function FlowWorkspace() {
       if (occurrenceNode) focusNode(occurrenceNode.id, false);
       else if (node) focusNode(node.id, false);
     }
+    return current;
   };
 
   const importFiles = useCallback((fileList: FileList, kind: ImportKind) => {
@@ -1925,8 +1955,7 @@ function FlowWorkspace() {
       setSelection(undefined);
       setHoveredEdgeId(undefined);
       setSelectedFieldName(undefined);
-      setBackStack([]);
-      setForwardStack([]);
+      history.current?.clear();
       setLoadState("ready");
       setImportError(undefined);
       window.setTimeout(() => void fitCanvas(true), 50);
@@ -1971,8 +2000,7 @@ function FlowWorkspace() {
             setTimelineId(event.target.value || undefined);
             setSelection(undefined);
             setGwtListSelection(undefined);
-            setBackStack([]);
-            setForwardStack([]);
+            history.current?.clear();
             setHoveredEdgeId(undefined);
             setSelectedFieldName(undefined);
             window.setTimeout(() => void fitCanvas(true), 50);
@@ -2007,10 +2035,7 @@ function FlowWorkspace() {
             </button>)}
           </div>
         </details> : null}
-        <div className="segmented toolbar-history" aria-label="Selection history">
-          <button type="button" disabled={backStack.length === 0} onClick={() => moveHistory("back")} aria-label="Back" title="Back">←</button>
-          <button type="button" disabled={forwardStack.length === 0} onClick={() => moveHistory("forward")} aria-label="Forward" title="Forward">→</button>
-        </div>
+        <HistoryButtons ref={history} visit={visitHistory} />
         <ModelSearch nodes={projectedProject?.nodes ?? []} blockedBy={sliceBlockedBy}
           onSelect={focusNode}
           onJump={(id) => travelTo({ kind: "slice", id })} />
