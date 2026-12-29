@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseConnection } from "./agent-cli.js";
+import { projectTarget } from "./usage.js";
 import { classifyAgentFailure, type AgentFailure } from "./consultationAgentError.js";
 
 const prompt = `You are reviewing an Event Modeling example. Return only a JSON object. You have no file or shell tools. Never invent failure reasons or change other fields or events.
@@ -98,7 +99,7 @@ export async function runConsultationAgent(values: string[]): Promise<void> {
   const token = process.env.EMVIZ_CONSULT_TOKEN;
   if (!token) throw new Error("EMVIZ_CONSULT_TOKEN must contain the consultation capability from emviz open.");
   const connection = parseConnection(["--url", options.get("--url") ?? "", "--token", token]);
-  const project = fs.realpathSync(options.get("--project") ?? "");
+  const project = fs.realpathSync(projectTarget([options.get("--project") ?? ""], "consult-agent"));
   const agent = fs.realpathSync(options.get("--agent") ?? "");
   const codexHome = process.env.CODEX_HOME || path.join(os.homedir(), ".codex");
   const auth = path.join(codexHome, "auth.json");

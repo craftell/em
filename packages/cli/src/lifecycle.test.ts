@@ -95,7 +95,7 @@ describe("built CLI arguments", () => {
       (result) => ({ ...result, code: 0 }),
       (error: { stdout: string; stderr: string; code: number | null }) => error
     );
-    // A regression leaves the server that `open` detached running.
+    // On a regression, `open` leaves its detached server running.
     if (args[0] === "open" && ran.stdout.startsWith("{")) connections.push(JSON.parse(ran.stdout));
     return { code: ran.code, stdout: ran.stdout, stderr: ran.stderr, wrote: fs.existsSync(path.join(root, ".event-modeling/graph.json")) };
   }

@@ -18,10 +18,7 @@ import { openProject, runAgentCommand } from "./agent-cli.js";
 import { projectPrivateMockYaml } from "../screen-mock/screen-mock-projection.mjs";
 import type { ScreenMockConnection } from "../screen-mock/screen-mock-feedback.mjs";
 import { connectScreenMockServe, grantedServe, httpsFlag, launchScreenMockServer, parseScreenMockServe, type ScreenMockGrant } from "./screenMockServe.js";
-
-function resolveTarget(value: string | undefined): string {
-  return path.resolve(process.cwd(), value ?? ".");
-}
+import { helpText, projectTarget, UsageError } from "./usage.js";
 
 function sendJson(res: { setHeader(name: string, value: string): void; end(body: string): void; statusCode: number }, value: unknown): void {
   res.setHeader("content-type", "application/json; charset=utf-8");
@@ -93,7 +90,7 @@ function loadDiffSource(value: string | undefined, fallback: string): DiffSource
     finally { fs.rmSync(root, { recursive: true, force: true }); }
   }
 
-  throw new Error(`Diff source not found as a path or git ref: ${raw}`);
+  throw new UsageError(`Diff source not found as a path or git ref: ${raw}`, "diff");
 }
 
 function parseDiffArgs(values: string[]): { base: string; target: string } {
@@ -356,6 +353,11 @@ async function main(): Promise<void> {
     await runMockServer(rawArgs[1], https);
     return;
   }
+  const help = helpText(rawArgs);
+  if (help) {
+    console.log(help);
+    return;
+  }
   if (rawArgs[0] === "consult-agent") {
     await runConsultationAgent(rawArgs.slice(1));
     return;
@@ -371,31 +373,30 @@ async function main(): Promise<void> {
   }
   if (provided && ["sync", "init", "poll", "reply", "stop", "close"].includes(command)) throw new Error("--host is only supported by server commands.");
   if (command === "open") {
-    if (args.length > 2) throw new Error("Usage: emviz open [project-dir] [--host <ip>]");
-    await openProject(fileURLToPath(import.meta.url), resolveTarget(args[1]), host);
+    await openProject(fileURLToPath(import.meta.url), projectTarget(args.slice(1), command), host);
     return;
   }
   if (command === "serve") {
     const mock = parseScreenMockServe(args.slice(1), host);
     if (mock) {
+      projectTarget([mock.project], command);
       // Without a folder there is no grant to launch, so URLs work on every platform.
       const grant: ScreenMockGrant | undefined = mock.directory === undefined ? { unavailable: "folder-not-given" }
         : await launchScreenMockServer(mock.project, mock.directory, mock.https);
       if (grant) await runMockServer(mock.project, mock.https, grant);
       return;
     }
-    if (args.length > 2) throw new Error("Usage: emviz serve [project-dir] [--host <ip>]");
-    await runServer(host, resolveTarget(args[1]));
+    await runServer(host, projectTarget(args.slice(1), command));
     return;
   }
   if (command === "sync") {
-    await runSync(resolveTarget(args[1]));
+    await runSync(projectTarget(args.slice(1), command));
     return;
   }
 
   if (command === "init") {
     console.warn("`emviz init` is deprecated. Use `emviz sync` instead.");
-    await runSync(resolveTarget(args[1]));
+    await runSync(projectTarget(args.slice(1), command));
     return;
   }
 
@@ -406,26 +407,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  if (command === "--help" || command === "-h") {
-    console.log("Usage: emviz [project-dir] [--host <ip>]");
-    console.log("       emviz open [project-dir] [--host <ip>]");
-    console.log("       emviz serve [project-dir] [--host <ip>]");
-    console.log("       emviz serve [project-dir] [--screen-mock-dir <directory>] [--screen-mock-https]");
-    console.log("       emviz consult-agent --url <url> --project <project> --agent <codex-executable>");
-    console.log("       emviz poll --url <url> --token <token> --agent <id>");
-    console.log("       emviz reply <request-id> <text> --url <url> --token <token> --agent <id>");
-    console.log("       emviz stop|close --url <url> --token <token>");
-    console.log("       emviz sync [project-dir]");
-    console.log("       emviz diff [base-ref-or-dir] [project-dir] [--host <ip>]");
-    console.log("       emviz diff --from <base-ref-or-dir> --to <project-dir> [--host <ip>]");
-    console.log("       emviz init [project-dir]  (deprecated alias for sync)");
-    console.log("Default host: 127.0.0.1. Use a concrete IPv4 or IPv6 interface address. DNS names and wildcard binds are rejected.");
-    console.log("Remote browser access uses the printed viewerUrl. Agent commands use url and --token.");
-    return;
-  }
-
-  if (args.length > 1 || command?.startsWith("-")) throw new Error("Usage: emviz [project-dir] [--host <ip>]");
-  await runServer(host, command ? resolveTarget(command) : undefined);
+  await runServer(host, args.length ? projectTarget(args) : undefined);
 }
 
 main().catch((error) => {
