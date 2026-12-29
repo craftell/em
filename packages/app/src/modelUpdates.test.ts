@@ -113,6 +113,55 @@ describe("disk updates", () => {
   });
 });
 
+describe("disk updates that no node carries", () => {
+  type Input = Parameters<typeof diffEventModelProjects>[0];
+  type Written = { timelineName?: string; secondScene?: boolean; filled?: string; slices?: string[]; stories?: string[]; events?: string[] };
+
+  function written({ timelineName = "Customer view", secondScene = false, filled = "a@example.com", slices = ["register", "confirm"], stories = ["signup", "billing", "support"], events = ["Registered", "Paid", "Closed"] }: Written = {}): EventModelProject {
+    const path = (name: string) => `event-model/features/${name}.slice.yaml`;
+    const feature = [
+      "kind: feature", "schema_version: 1", "id: onboarding", "name: Onboarding", "stories:",
+      ...stories.flatMap((id) => [`  - id: ${id}`, `    name: ${id}`, ...(id === "signup" ? ["    slices:", ...slices.map((name) => `      - ${path(name)}`)] : ["    slices: []"])]),
+      "timelines:", "  - id: view", `    name: ${timelineName}`, "    steps:",
+      "      - id: register", "        story: signup", `        slice: ${path("register")}`,
+      "        screen_state:", "          id: form", "          name: Form", "          values:", `            email: ${filled}`,
+      ...(secondScene ? ["      - id: again", "        story: signup", "        after: [register]"] : [])
+    ].join("\n");
+    return loadEventModelProjectFromFiles([
+      { path: ".event-modeling/config.yaml", content: "paths:\n  features_dir: event-model/features\n" },
+      { path: "event-model/events.yaml", content: "events:\n" + events.map((name) => `  ${name}: {}\n`).join("") },
+      { path: "event-model/features/onboarding.feature.yaml", content: feature },
+      { path: path("register"), content: "slice: Register\ncommands:\n  - name: Register\n    produces: [Registered]\n" },
+      { path: path("confirm"), content: "slice: Confirm\ncommands:\n  - name: Confirm\n    produces: [Registered]\n" }
+    ]) as EventModelProject;
+  }
+
+  // Intent: an edit that the diff panel lists under Timeline changes or Other changes is counted in the notice.
+  it.each<[string, Written, string]>([
+    ["an added scene", { secondScene: true }, "1 Timeline change"],
+    ["a renamed Timeline", { timelineName: "Customer journey" }, "1 Timeline change"],
+    ["a scene value", { filled: "b@example.com" }, "1 Timeline change"],
+    ["a Slice order", { slices: ["confirm", "register"] }, "1 other change"],
+    ["a Timeline name and a Slice order", { timelineName: "Customer journey", slices: ["confirm", "register"] }, "1 Timeline change, 1 other change"]
+  ])("counts %s", (_, edit, summary) => {
+    const update = diskUpdate(displayed(written(), "r1"), displayed(written(edit), "r2"))!;
+    expect(diskUpdateSummary(update)).toBe(summary);
+  });
+
+  // Intent: the counts match the diff panel, whose lists hold no order change for a deleted Story or Event.
+  it.each<[string, Written]>([
+    ["Story", { stories: ["signup", "support"] }],
+    ["Event", { events: ["Registered", "Closed"] }]
+  ])("counts no order change for a deleted %s that a diff view keeps", (_, edit) => {
+    const view = (target: EventModelProject, revision: string) => {
+      const { project, diff } = diffEventModelProjects(written() as unknown as Input, target as unknown as Input);
+      return displayed(project as unknown as EventModelProject, revision, { view: "session", diff });
+    };
+    const update = diskUpdate(view(written(), "r1"), view(written(edit), "r2"))!;
+    expect(diskUpdateSummary(update)).toBe("1 removed");
+  });
+});
+
 describe("turn diff after reply", () => {
   it("flags a completed turn whose files changed after the reply", () => {
     const completed = { status: "completed" as const, history: [], agent: { connected: true } };
