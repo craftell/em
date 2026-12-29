@@ -76,8 +76,8 @@ const allReady = screens => screens.length > 0 && screens.every(screen => screen
 // A downloaded image stays unverified on the server, because the browser is what checks it.
 const allSent = count => screens => screens.length === count && screens.every(screen => screen.entry.base64);
 
-// The server answers without a table, or with images not yet checked, when preparation outlasts one request.
-// The viewer then asks again each second, so this waits the same way and returns the last answer at its deadline.
+// The server answers before its downloads arrive, and one image check can fail on a busy computer.
+// The viewer asks again each second, so this waits the same way and returns the last answer at its deadline.
 async function current(url, settled = allReady) {
   for (const deadline = Date.now() + 90000; ;) {
     const response = await fetch(`${url.origin}/api/session?view=current`, { headers: { 'X-Emviz-Token': tokenOf(url) } });

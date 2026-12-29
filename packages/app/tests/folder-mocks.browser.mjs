@@ -123,6 +123,8 @@ test('an opened folder shows its Screen Mocks in Chromium and reasons elsewhere'
     const { context, page } = await importProject(browser, url, project, { prepare: async (page) => {
       await page.clock.install();
       await page.addInitScript(() => {
+        // README.md supports Chrome and Edge from 108, which lack this until 116.
+        delete AbortSignal.any;
         const { decode } = HTMLImageElement.prototype;
         const checked = new Promise((resolve) => { window.finishChecks = resolve; });
         HTMLImageElement.prototype.decode = async function () { await checked; return decode.call(this); };

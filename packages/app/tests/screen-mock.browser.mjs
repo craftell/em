@@ -302,7 +302,7 @@ test('a model change reaches the screen while its images are still downloading',
       if (url.searchParams.get('images') === 'omit') return route.fulfill({ json: { ...snapshot, mockRevision: undefined, mockImages: true } });
       // The first revision's download never answers until the test ends, as on a stalled link.
       if (snapshot.displayedRevision === 'cart-v1') await download.promise;
-      // The server runs out of preparation time once, answering with neither a table nor its revision.
+      // The server has no images to give once, and answers with neither a table nor its revision.
       else if (++prepared === 1) return route.fulfill({ json: { ...snapshot, mockRevision: undefined } });
       else { askedAgain.resolve(); await arrive.promise; }
       return route.fulfill({ json: { ...snapshot, mocks } }).catch(() => {});
@@ -319,7 +319,7 @@ test('a model change reaches the screen while its images are still downloading',
     snapshot = { ...snapshot, revision: 'cart-v2', displayedRevision: 'cart-v2', project: { ...project, nodes: renamed } };
     await page.locator('.react-flow__node').getByText('Basket', { exact: true }).first().waitFor({ timeout: 8000 });
     await askedAgain.promise;
-    assert.equal(await loading.count(), 1, 'images that were not prepared in time are still awaited');
+    assert.equal(await loading.count(), 1, 'images the server did not give are still awaited');
     arrive.resolve();
     await page.locator('.react-flow__node .screen-mock img').waitFor({ timeout: 8000 });
     await loading.waitFor({ state: 'detached', timeout: 5000 });
