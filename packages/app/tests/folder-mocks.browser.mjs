@@ -199,6 +199,17 @@ function generatedSvg(random) {
   return bytes;
 }
 
+async function sourcePage(t) {
+  const server = await createServer({ root: app, logLevel: 'error', server: { host: '127.0.0.1', port: 0 } });
+  await server.listen();
+  t.after(() => server.close());
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/@vite/client`);
+  return { browser, page };
+}
+
 test('the browser and the CLI accept the same SVG files', { timeout: 90000 }, async (t) => {
   const random = seeded(20261227);
   const cases = Array.from({ length: 6000 }, () => generatedSvg(random));
@@ -223,13 +234,7 @@ print(json.dumps([accepted(case) for case in json.load(sys.stdin)]))
   assert.equal(cli.status, 0, cli.stderr);
   const expected = JSON.parse(cli.stdout);
 
-  const server = await createServer({ root: app, logLevel: 'error', server: { host: '127.0.0.1', port: 0 } });
-  await server.listen();
-  t.after(() => server.close());
-  const browser = await chromium.launch();
-  t.after(() => browser.close());
-  const page = await browser.newPage();
-  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/@vite/client`);
+  const { page } = await sourcePage(t);
   const actual = await page.evaluate(async (input) => {
     const { isStaticSvg } = await import('/src/folderMocks.ts');
     return input.map((value) => isStaticSvg(Uint8Array.from(atob(value), (character) => character.charCodeAt(0))));
@@ -241,4 +246,28 @@ print(json.dumps([accepted(case) for case in json.load(sys.stdin)]))
     ? [] : [{ browser: actual[index], cli: expected[index], svg: bytes.toString('utf8').slice(0, 300) }]);
   assert.deepEqual(differ.slice(0, 8), [], `${differ.length} of ${cases.length} cases differ`);
   t.diagnostic(`${cases.length} cases, ${accepted} accepted by both`);
+});
+
+// Intent: every valid image is shown, however many a model has. Chromium 149 and earlier refuse valid images while
+// other decoded ones wait to be dropped, so this fails only while Playwright's Chromium is one of those.
+test('the browser accepts every large image, one after another', { timeout: 90000 }, async (t) => {
+  const { browser, page } = await sourcePage(t);
+  t.diagnostic(`Chromium ${browser.version()}`);
+  const answers = await page.evaluate(async () => {
+    const { checkBrowserImage } = await import('/src/folderMocks.ts');
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 4096;
+    const drawing = canvas.getContext('2d', { willReadFrequently: true });
+    const images = [];
+    for (let index = 0; index < 24; index += 1) {
+      drawing.fillStyle = `hsl(${index * 15} 60% 90%)`;
+      drawing.fillRect(0, 0, 4096, 4096);
+      const blob = await new Promise((done) => { canvas.toBlob(done, 'image/png'); });
+      images.push(new Uint8Array(await blob.arrayBuffer()));
+    }
+    const answers = [];
+    for (const image of images) answers.push(await checkBrowserImage('screen.png', image));
+    return answers;
+  });
+  assert.deepEqual(answers, Array(24).fill('image/png'));
 });
