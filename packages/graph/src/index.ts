@@ -3,7 +3,7 @@ import path from "node:path";
 import type { EventModelProject, GraphNode, GraphNodeType } from "@emviz/parser";
 import { nodeSelectorKey, selectorForNode } from "./browser.js";
 export { diffEventModelProjects } from "./browser.js";
-export type { GraphDiff, GraphDiffResult, GraphDiffStatus, GraphDiffSummary } from "./browser.js";
+export type { GraphDiff, GraphDiffResult, GraphDiffStatus, GraphDiffSummary, ModelChange, ModelChangeItem } from "./browser.js";
 
 export type GraphSidecarNode = {
   type: GraphNodeType;

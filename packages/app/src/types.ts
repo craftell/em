@@ -23,6 +23,7 @@ export type ProjectNode = {
   label: string;
   storyName?: string;
   storyId?: string;
+  featureName?: string;
   sliceTitle?: string;
   status?: string;
   sourcePath?: string;
@@ -34,6 +35,8 @@ export type ProjectNode = {
   domain?: string;
   externalIO?: ExternalIO[];
   fields?: string;
+  notes?: string;
+  unmatched?: string[];
   description?: string;
   given?: GwtItemRef[];
   when?: GwtItemRef[];
@@ -183,6 +186,7 @@ export type GraphDiff = {
   previousStatusNames?: Record<string, string>;
   previousTimelines?: TimelineModel[];
   timelinesChanged?: boolean;
+  modelChanges?: import("@emviz/graph/browser").ModelChange[];
   base: {
     label: string;
   };

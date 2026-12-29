@@ -543,6 +543,28 @@ function SliceStatusRow({ project, diff, path, showingBefore }: { project: Event
   return name ? <div className="meta-row status-text"><span>状態</span><strong>{name}</strong></div> : null;
 }
 
+function ModelChangeList({ title, changes }: { title: string; changes: NonNullable<GraphDiff["modelChanges"]> }) {
+  if (!changes.length) return null;
+  return <section className="model-changes" aria-label={title}>
+    <h3>{title}</h3>
+    {changes.map((change, position) => <div className="node-changes" key={position}>
+      <h4 className="model-change-name">{change.name} <small>{change.kind === "timeline" || change.kind === "model" ? change.status : `${change.kind} · ${change.status}`}</small></h4>
+      {change.items.map((item, index) => <div className="node-changes-section" key={index}>
+        <h5>{item.place ? `${item.place}: ${item.title}` : item.title}</h5>
+        <ul>
+          {[...item.before.map((text) => ["removed", text]), ...item.after.map((text) => ["added", text])].map(([sign, text], line) => (
+            <li key={line} className={`node-change-${sign}`}>
+              <span aria-hidden="true">{sign === "added" ? "+" : "−"}</span>
+              <span className="sr-only">{sign === "added" ? "After:" : "Before:"}</span>
+              <code>{text}</code>
+            </li>
+          ))}
+        </ul>
+      </div>)}
+    </div>)}
+  </section>;
+}
+
 function DiffPanel({
   diff,
   nodes,
@@ -597,6 +619,8 @@ function DiffPanel({
           </button>)}
         </div>
       </section> : null}
+      <ModelChangeList title="Timeline changes" changes={diff.modelChanges?.filter((change) => change.kind === "timeline") ?? []} />
+      <ModelChangeList title="Other changes" changes={diff.modelChanges?.filter((change) => change.kind !== "timeline") ?? []} />
       <h3>Changed Nodes</h3>
       <div className="diff-list">
         {changedNodeEntries.length === 0 ? <p className="muted">No node changes.</p> : changedNodeEntries.map((entry) => (

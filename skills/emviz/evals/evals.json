@@ -563,6 +563,12 @@
       "prompt": "We only moved one slice to done. emviz diff HEAD on 0.29.5 opens on a part of the diagram where nothing is marked. Is the change lost?",
       "expected_output": "Says the change is not lost: in 0.29.5 and earlier a status change does not move the opening position, so the changed Slice can start outside the window. Points to Status changes in the Diff list, or to panning to the Slice. Says that 0.29.6 or later opens a diff with only status changes at the first of them. Does not edit any model file, and asks before installing another version.",
       "files": []
+    },
+    {
+      "id": 95,
+      "prompt": "We added value_sources to a Timeline step and reordered two Slices in a Story. emviz diff HEAD on 0.29.6 says No node changes. Did the edits get lost?",
+      "expected_output": "Says the edits are in the model files. Explains that in emviz 0.29.6 and earlier a value_sources edit shows only that the Timeline layout changed and a Slice reorder shows nothing. Says that 0.29.7 or later lists the Timeline step with its value sources before and after under Timeline changes, and the Slice order under Other changes, while the node list can still say No node changes. Does not edit model files, and asks before installing another version.",
+      "files": []
     }
   ]
 }
