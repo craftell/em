@@ -44,9 +44,10 @@ function project(names: [string, string], made: Edit[], withIds: boolean) {
 
 it.each([["without IDs", false], ["with IDs", true]])("shows a renamed Story once, with its old name, beside exactly the other edits, for Stories %s", (_, withIds) => {
   const names = ["Customer Onboarding", "Subscription Checkout", "Customer Sign Up"];
+  const before = project(["Customer Onboarding", "Subscription Checkout"], [], withIds);
   for (const first of names) for (const second of names) for (let picked = 0; picked < 2 ** edits.length; picked += 1) {
     const made = edits.filter((_, index) => picked & (1 << index));
-    const { project: merged, diff } = diffEventModelProjects(project(["Customer Onboarding", "Subscription Checkout"], [], withIds), project([first, second], made, withIds));
+    const { project: merged, diff } = diffEventModelProjects(before, project([first, second], made, withIds));
     const at = `${first} / ${second} / ${made}`;
     const stories = merged.nodes.filter((node) => node.type === "story");
     const shows = {
