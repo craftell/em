@@ -69,10 +69,19 @@ read. The viewer then applies the check it uses for imported folders: it decodes
 PNG and JPEG, and applies the static SVG rules of the Linux policy. It shows and
 exports only accepted images. The token-authorized local response can therefore
 hold bytes that the viewer refuses, and they count toward the 8 MiB limit. The
-browser accepts some damaged files that ffmpeg refuses. An image the browser has
-not checked within two seconds is neither shown nor saved. Details says the check
-did not finish in time, the model stays usable, the viewer checks again, and the
-image appears once a check answers.
+browser accepts some damaged JPEG files that ffmpeg refuses.
+
+The viewer decodes one image at a time and releases its pixels before the next
+one, because a set within the size limits can decode to gigabytes. In emviz
+0.30.1 and earlier it decoded all of them at once. Chrome and Edge 149 and
+earlier then refused valid images after about 256 MB of pixels, which is 65
+images of 1280 by 800 pixels or 12 of 2880 by 1800. Those Screens said
+`Invalid image`, and the viewer did not check them again.
+
+An image the browser has not checked within two seconds is neither shown nor
+saved until its check ends. Details says the check did not finish in time, the
+model stays usable, and the viewer goes on to the next image. The check
+continues, and the image appears once it ends.
 
 ## Authorization and visibility
 
@@ -185,9 +194,11 @@ is chosen. Git cannot store hard links. Mac, Windows and Android dialogs have
 not been measured.
 
 Types, the static SVG subset and the size limits match the CLI's. PNG and JPEG
-are decoded by the browser, which accepts some damaged files that ffmpeg
-refuses. Absolute mock paths are never read, and URLs are never downloaded;
-Details names the CLI flag instead.
+are decoded by the browser, one at a time. It accepts some damaged JPEG files
+that ffmpeg refuses. In emviz 0.30.1 and earlier, Chrome and Edge 149 and earlier
+could refuse some valid images of about 4096 by 4096 pixels, here and from URLs.
+Absolute mock paths are never read, and URLs are never downloaded; Details names
+the CLI flag instead.
 
 The model opens before its images are checked. Until they are, the toolbar says
 **Loading images** and an HTML export has none. In emviz 0.30.0 and earlier the

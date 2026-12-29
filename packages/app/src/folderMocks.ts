@@ -1,6 +1,6 @@
 // Screen Mocks for a folder the person picked in the browser. The image rules repeat the CLI's
 // (packages/cli/screen-mock); only the reader and the decoder differ.
-import { isMockUrl, type CurrentMockTable, type MockEntry, type MockFailure, type ServedMockTable } from "@emviz/parser/screen-mock-view";
+import { isMockUrl, type CurrentMockTable, type MockEntry, type MockFailure, type ServedMockEntry, type ServedMockTable } from "@emviz/parser/screen-mock-view";
 import type { EventModelProject } from "./types";
 
 export const maxMockBytes = 2 * 1024 * 1024;
@@ -8,10 +8,11 @@ export const maxTableBytes = 8 * 1024 * 1024;
 const maxPixels = 16_777_216;
 
 type MockMime = Extract<MockEntry, { status: "ready" }>["mime"];
+type Unverified = Extract<ServedMockEntry, { status: "unverified" }>;
 export type FolderSelection =
   | { files: ReadonlyMap<string, Blob> }
   | { unavailable: "browser-unsupported" | "folder-required" };
-export type ImageCheck = (name: string, bytes: Uint8Array, signal?: AbortSignal) => Promise<MockMime | MockFailure>;
+export type ImageCheck = (name: string, bytes: Uint8Array<ArrayBuffer>) => Promise<MockMime | MockFailure>;
 
 export function folderSelection(files: Iterable<File>, userAgent: string): FolderSelection {
   // A file list proves nothing about where a file is stored. Chromium 108 and later leave symbolic links
@@ -72,13 +73,13 @@ export async function prepareFolderMocks(
     if (!remaining) return unavailable("total-limit");
     if (!file) return unavailable("missing");
     if (file.size > maxMockBytes) return unavailable("file-limit");
-    let bytes: Uint8Array;
+    let bytes: Uint8Array<ArrayBuffer>;
     try {
       bytes = new Uint8Array(await file.arrayBuffer());
     } catch {
       return unavailable("unreadable");
     }
-    const result = await check(path, bytes, signal);
+    const result = await check(path, bytes);
     if (!result.startsWith("image/")) return unavailable(result as MockFailure);
     if (bytes.length > remaining) return unavailable("total-limit");
     remaining -= bytes.length;
@@ -157,17 +158,13 @@ const codecs = {
   jpeg: { mime: "image/jpeg", start: [0xff, 0xd8, 0xff], end: [0xff, 0xd9] }
 } as const;
 
-export const checkBrowserImage: ImageCheck = async (name, bytes, signal) => {
+export const checkBrowserImage: ImageCheck = async (name, bytes) => {
   const extension = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
   if (extension === "svg") return isStaticSvg(bytes) ? "image/svg+xml" : "invalid-image";
   const codec = extension === "png" ? codecs.png : extension === "jpg" || extension === "jpeg" ? codecs.jpeg : undefined;
   if (!codec || bytes.length < codec.end.length || !codec.start.every((byte, at) => bytes[at] === byte) ||
       !codec.end.every((byte, at) => bytes[bytes.length - codec.end.length + at] === byte)) return "invalid-image";
-  if (signal?.aborted) return "check-timeout";
   const image = new Image();
-  // Emptying the source is how a page drops a load or decode that nobody waits for.
-  const cancel = () => { image.src = ""; };
-  signal?.addEventListener("abort", cancel, { once: true });
   try {
     await new Promise((resolve, reject) => {
       image.onload = resolve;
@@ -176,65 +173,74 @@ export const checkBrowserImage: ImageCheck = async (name, bytes, signal) => {
     });
     // The size is known from the header, before the pixels are decoded.
     if (image.naturalWidth * image.naturalHeight > maxPixels) return "invalid-image";
-    await image.decode();
+    // Not image.decode(), which leaves the pixels in Chromium's drawing cache for a while. Once that holds 256 MB,
+    // Chromium before 150 refuses valid images.
+    (await createImageBitmap(new Blob([bytes], { type: codec.mime }))).close();
   } catch {
     return "invalid-image";
-  } finally {
-    signal?.removeEventListener("abort", cancel);
   }
   return codec.mime;
 };
 
 const extensions: Record<MockMime, string> = { "image/png": "png", "image/jpeg": "jpg", "image/svg+xml": "svg" };
 
+// How long one local image may hold back the images after it.
+const localWaitMs = 2000;
+
 /**
- * Checks served bytes with the rules folder images get. The memo keeps a poll from decoding them again.
+ * Checks served bytes with the rules folder images get, one image at a time: a set within the size limits can
+ * decode to gigabytes. Returns nothing once the signal ends.
  *
- * A local file names its type. These are checked together, and one the check has not answered for when the signal
- * ends is cancelled and left out, so a stalled decode holds back neither the model nor the other images.
- * A download names no type. These are decoded one at a time and waited for, which keeps one decoded image of the
- * set in the making at any moment.
+ * A check cannot be cancelled, so the memo holds it while it runs. A poll or a changed model then waits for the same
+ * check instead of starting another.
+ *
+ * A local file names its type. One not checked in two seconds is left out until a later call. A download names no
+ * type and is waited for, so downloads come last.
  */
 export async function checkServedMocks(
   table: ServedMockTable,
   check: ImageCheck,
-  memo: Map<string, MockEntry>,
+  memo: Map<string, Promise<MockEntry>>,
   signal?: AbortSignal
-): Promise<CurrentMockTable> {
-  const stopped = new Promise<MockFailure>((resolve) => {
-    if (signal?.aborted) resolve("check-timeout");
-    else signal?.addEventListener("abort", () => resolve("check-timeout"), { once: true });
-  });
-  const current = new Set<string>();
-  const checkOne = async (entry: { mime?: MockMime; base64: string }): Promise<MockEntry> => {
-    const key = `${entry.mime ?? ""}:${entry.base64}`;
-    current.add(key);
-    const known = memo.get(key);
-    if (known) return known;
+): Promise<CurrentMockTable | undefined> {
+  const checkOne = async (entry: Unverified): Promise<MockEntry> => {
     const bytes = Uint8Array.from(atob(entry.base64), (character) => character.charCodeAt(0));
     // A URL is not sent to the viewer and servers mislabel types, so the content names a download's format.
     const name = entry.mime ? `mock.${extensions[entry.mime]}`
       : codecs.png.start.every((byte, at) => bytes[at] === byte) ? "mock.png"
         : codecs.jpeg.start.every((byte, at) => bytes[at] === byte) ? "mock.jpg" : "mock.svg";
-    const result = await (entry.mime ? Promise.race([stopped, check(name, bytes, signal)]) : check(name, bytes));
-    const checked: MockEntry = result.startsWith("image/") && (!entry.mime || result === entry.mime)
+    const result = await check(name, bytes);
+    return result.startsWith("image/") && (!entry.mime || result === entry.mime)
       ? { status: "ready", mime: result as MockMime, base64: entry.base64 }
       : { status: "unavailable", reason: result.startsWith("image/") ? "invalid-image" : result as MockFailure };
-    // An answer cut off by the time limit says nothing about the image.
-    if (result !== "check-timeout") memo.set(key, checked);
-    return checked;
   };
   const entries = new Map<string, MockEntry>();
-  const local: Promise<unknown>[] = [];
-  const downloads: [string, { base64: string }][] = [];
+  const local: [string, Unverified][] = [], downloads: [string, Unverified][] = [];
   for (const [id, entry] of Object.entries(table.entries)) {
     if (entry.status !== "unverified") entries.set(id, entry);
-    else if (entry.mime) local.push(checkOne(entry).then((checked) => entries.set(id, checked)));
-    else downloads.push([id, entry]);
+    else (entry.mime ? local : downloads).push([id, entry]);
   }
-  // Local checks finish first, so waiting for a download cannot use up their time.
-  await Promise.all(local);
-  for (const [id, entry] of downloads) entries.set(id, await checkOne(entry));
+  const current = new Set<string>();
+  for (const [id, entry] of [...local, ...downloads]) {
+    if (signal?.aborted) return undefined;
+    const key = `${entry.mime ?? ""}:${entry.base64}`;
+    current.add(key);
+    const checking = memo.get(key) ?? checkOne(entry);
+    memo.set(key, checking);
+    entries.set(id, await (entry.mime ? answeredInTime(checking) : checking));
+  }
   for (const key of memo.keys()) if (!current.has(key)) memo.delete(key);
   return { bindings: table.bindings, entries: Object.fromEntries(entries) };
+}
+
+async function answeredInTime(checking: Promise<MockEntry>): Promise<MockEntry> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<MockEntry>((resolve) => {
+    timer = setTimeout(() => resolve({ status: "unavailable", reason: "check-timeout" }), localWaitMs);
+  });
+  try {
+    return await Promise.race([checking, late]);
+  } finally {
+    clearTimeout(timer);
+  }
 }

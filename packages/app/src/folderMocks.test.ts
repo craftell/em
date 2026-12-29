@@ -1,7 +1,7 @@
 // Intent: a folder opened in Chrome or Edge shows only the images that folder selection listed under the
 // model's mocks folder; every other case shows a reason and reads nothing.
 import { loadEventModelProjectFromFiles } from "@emviz/parser/browser";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { maxMockBytes } from "../../cli/screen-mock/screen-mock-reader.mjs";
 import { checkServedMocks, folderSelection, prepareFolderMocks, type ImageCheck } from "./folderMocks";
 
@@ -142,6 +142,8 @@ describe("Screen Mocks from a URL", () => {
 // Intent: serve on macOS and Windows sends PNG, JPEG and SVG files without decoding them, so the viewer
 // shows only those its own image check accepts.
 describe("images served without decoding", () => {
+  afterEach(() => { vi.useRealTimers(); });
+
   it("shows what the check accepts as that type, gives a reason for the rest and keeps other entries", async () => {
     const sent = (mime: "image/png" | "image/jpeg" | "image/svg+xml", content: string) =>
       ({ status: "unverified" as const, mime, base64: Buffer.from(content).toString("base64") });
@@ -159,8 +161,8 @@ describe("images served without decoding", () => {
         d: sent("image/svg+xml", "svg"), e: ready, f: missing
       }
     }, check, new Map(), new AbortController().signal);
-    expect(table.bindings).toEqual({ cart: "a", pay: "b", receipt: "c", done: "d", old: "e", gone: "f" });
-    expect(table.entries).toEqual({
+    expect(table?.bindings).toEqual({ cart: "a", pay: "b", receipt: "c", done: "d", old: "e", gone: "f" });
+    expect(table?.entries).toEqual({
       a: { status: "ready", mime: "image/png", base64: "cG5n" },
       b: { status: "ready", mime: "image/jpeg", base64: "anBn" },
       c: { status: "unavailable", reason: "invalid-image" },
@@ -171,40 +173,37 @@ describe("images served without decoding", () => {
     });
   });
 
-  it("leaves out only the image whose check has not answered when the time is up", async () => {
-    const deadline = new AbortController();
-    let cancelled = false;
-    const check: ImageCheck = (name, _bytes, signal) => {
-      if (!name.endsWith(".png")) return Promise.resolve("image/jpeg");
-      signal?.addEventListener("abort", () => { cancelled = true; });
-      return new Promise(() => {});
-    };
-    const pending = checkServedMocks({
+  it("leaves out only the image that is not checked in two seconds, and shows it once it is", async () => {
+    vi.useFakeTimers();
+    let answer!: (type: "image/png") => void;
+    const check: ImageCheck = (name) => name.endsWith(".png")
+      ? new Promise((resolve) => { answer = resolve; }) : Promise.resolve("image/jpeg");
+    const served = {
       bindings: { cart: "a", pay: "b" },
       entries: {
         a: { status: "unverified", mime: "image/png", base64: "cG5n" },
         b: { status: "unverified", mime: "image/jpeg", base64: "anBn" }
       }
-    }, check, new Map(), deadline.signal);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    deadline.abort();
-    expect((await pending).entries).toEqual({
-      a: { status: "unavailable", reason: "check-timeout" },
-      b: { status: "ready", mime: "image/jpeg", base64: "anBn" }
-    });
-    expect(cancelled).toBe(true);
+    } as const;
+    const memo = new Map();
+    const first = checkServedMocks(served, check, memo);
+    await vi.advanceTimersByTimeAsync(2000);
+    const pay = { status: "ready", mime: "image/jpeg", base64: "anBn" };
+    expect((await first)?.entries).toEqual({ a: { status: "unavailable", reason: "check-timeout" }, b: pay });
+    answer("image/png");
+    expect((await checkServedMocks(served, check, memo))?.entries)
+      .toEqual({ a: { status: "ready", mime: "image/png", base64: "cG5n" }, b: pay });
   });
 
   // Intent: public HTTPS images keep their earlier order and wait; only local images have a time limit.
-  it("decodes downloads one at a time and waits for them after the time for local images is up", async () => {
-    const deadline = new AbortController();
+  it("decodes downloads one at a time and waits for them however long they take", async () => {
+    vi.useFakeTimers();
     const started: string[] = [];
     const answers: (() => void)[] = [];
     const check: ImageCheck = (name) => {
       started.push(name);
       return new Promise((resolve) => answers.push(() => resolve(name.endsWith(".png") ? "image/png" : "image/jpeg")));
     };
-    const next = () => new Promise((resolve) => setTimeout(resolve, 0));
     // PNG and JPEG signatures, from which a download's format is named.
     const png = "iVBORw0KGgo=", jpeg = "/9j/";
     const pending = checkServedMocks({
@@ -214,21 +213,80 @@ describe("images served without decoding", () => {
         b: { status: "unverified", base64: jpeg },
         c: { status: "unverified", mime: "image/jpeg", base64: "anBn" }
       }
-    }, check, new Map(), deadline.signal);
-    await next();
+    }, check, new Map());
+    await vi.advanceTimersByTimeAsync(0);
     expect(started).toEqual(["mock.jpg"]);
     answers[0]!();
-    await next();
+    await vi.advanceTimersByTimeAsync(60_000);
     expect(started).toEqual(["mock.jpg", "mock.png"]);
-    deadline.abort();
-    await next();
     answers[1]!();
-    await next();
+    await vi.advanceTimersByTimeAsync(60_000);
     answers[2]!();
-    expect((await pending).entries).toEqual({
+    expect((await pending)?.entries).toEqual({
       a: { status: "ready", mime: "image/png", base64: png },
       b: { status: "ready", mime: "image/jpeg", base64: jpeg },
       c: { status: "ready", mime: "image/jpeg", base64: "anBn" }
     });
+  });
+
+  // Intent: serve on macOS and Windows shows every valid image, however many a model has. Checks run in turn
+  // because the pixels of a set within the size limits can take gigabytes.
+  it("shows every valid image of every set of up to four, checking each once and in turn", async () => {
+    vi.useFakeTimers();
+    const kinds = [
+      { local: true, valid: true, ms: 100 }, { local: true, valid: true, ms: 3000 },
+      { local: true, valid: false, ms: 100 }, { local: false, valid: true, ms: 3000 }
+    ];
+    let sets: (typeof kinds)[] = [[]];
+    let cases = 0;
+    for (let size = 1; size <= 4; size += 1) {
+      sets = sets.flatMap((set) => kinds.map((kind) => [...set, kind]));
+      // A model change drops the viewer's current call and starts another with the same images.
+      for (const set of sets) for (const changeAt of [undefined, 50, 1000, 4000]) {
+        const base64 = (index: number) => Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, index]).toString("base64");
+        const served = {
+          bindings: {},
+          entries: Object.fromEntries(set.map(({ local }, index) => [`image${index}`,
+            { status: "unverified" as const, base64: base64(index), ...(local ? { mime: "image/png" as const } : {}) }]))
+        };
+        const started: { index: number; at: number }[] = [];
+        const check: ImageCheck = (_name, bytes) => {
+          const index = bytes.at(-1)!;
+          started.push({ index, at: Date.now() });
+          return new Promise((resolve) => setTimeout(() => resolve(set[index]!.valid ? "image/png" : "invalid-image"), set[index]!.ms));
+        };
+        const memo = new Map();
+        let shown: Awaited<ReturnType<typeof checkServedMocks>>;
+        const view = async (signal: AbortSignal) => {
+          while (!signal.aborted) {
+            const table = await checkServedMocks(served, check, memo, signal);
+            if (!signal.aborted) shown = table;
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+          }
+        };
+        const model = new AbortController(), changed = new AbortController();
+        void view(model.signal);
+        if (changeAt !== undefined) {
+          await vi.advanceTimersByTimeAsync(changeAt);
+          model.abort();
+          void view(changed.signal);
+        }
+        await vi.advanceTimersByTimeAsync(20_000);
+        model.abort();
+        changed.abort();
+        await vi.advanceTimersByTimeAsync(20_000);
+
+        const label = JSON.stringify({ set, changeAt });
+        expect(shown?.entries, label).toEqual(Object.fromEntries(set.map(({ valid }, index) => [`image${index}`,
+          valid ? { status: "ready", mime: "image/png", base64: base64(index) } : { status: "unavailable", reason: "invalid-image" }])));
+        expect(started.map(({ index }) => index).sort(), label).toEqual(set.map((_kind, index) => index));
+        started.slice(1).forEach(({ at }, before) => {
+          const { index, at: began } = started[before]!;
+          expect(at - began, label).toBeGreaterThanOrEqual(set[index]!.local ? Math.min(set[index]!.ms, 2000) : set[index]!.ms);
+        });
+        cases += 1;
+      }
+    }
+    expect(cases).toBe((4 + 16 + 64 + 256) * 4);
   });
 });

@@ -90,7 +90,10 @@ offline. A second run with a Firefox user agent shows the reason and saves no
 image. A third run holds the image check back for a minute of page time and
 requires the model with **Loading images** first and every image afterwards. It
 also gives 6,005 generated SVG files to the CLI policy and the browser
-check and requires the same answers; it needs `python3`.
+check and requires the same answers; it needs `python3`. It then gives 24 PNG
+files of 4096 by 4096 pixels to the browser check, one after another, and requires
+it to accept all of them. Only Chromium 149 and earlier can fail that part, so it
+stops protecting the check when Playwright moves to a later one.
 
 Playwright fills the folder input itself, so it does not show which entries a
 browser's folder dialog leaves out. To check that, choose a folder in the real
@@ -130,8 +133,10 @@ node "$SCRATCH/runner/screen-mock-portable.browser.mjs" "$SCRATCH/runner/node_mo
 The journey serves a disposable project and checks the token, the absence of
 absolute paths, the images and reasons on Canvas and in Details, one copy of each
 image in saved HTML, Session and Turn diff without images, and the saved HTML
-offline. On macOS and Windows it also stalls the browser's image decode and
-requires the model to open and save HTML without the unchecked images. It runs
+offline. It adds 14 Screens with images of 4096 by 4096 pixels and requires all of
+them to be shown. On macOS and Windows it also stalls the browser's image decode,
+requires the model to open and save HTML without the unchecked images, and
+requires those images once the decode answers. It runs
 on Linux x64, macOS and Windows. On Linux it covers the native
 reader, so it does not show how the macOS and Windows reader behaves. The
 `screen-mock-platforms` workflow runs it, and

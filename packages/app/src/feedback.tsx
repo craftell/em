@@ -76,7 +76,7 @@ export function useFeedbackSession(enabled: boolean, view: FeedbackView): Sessio
   const commandController = useRef<AbortController | null>(null);
   const [images, setImages] = useState<{ model: string; shownRevision?: string; mocks?: CurrentMockTable }>();
   const servedImages = useRef<{ revision: string; mocks: ServedMockTable } | undefined>(undefined);
-  const checkedMocks = useRef(new Map<string, MockEntry>());
+  const checkedMocks = useRef(new Map<string, Promise<MockEntry>>());
   const refresh = useCallback(() => setRefreshVersion((version) => version + 1), []);
 
   useEffect(() => {
@@ -164,27 +164,15 @@ export function useFeedbackSession(enabled: boolean, view: FeedbackView): Sessio
         if (isFeedbackSession(next) && next.displayedRevision && next.mockRevision) {
           if (next.mocks) servedImages.current = { revision: next.mockRevision, mocks: next.mocks };
           const served = servedImages.current?.revision === next.mockRevision ? servedImages.current : undefined;
-          let shownRevision = served?.revision;
-          let table: CurrentMockTable | undefined;
-          if (served) {
-            // Only here do served images enter the viewer, so nothing unchecked reaches the canvas or an export.
-            // Not AbortSignal.any: browsers without it must still open the model.
-            const deadline = new AbortController();
-            const expire = () => deadline.abort();
-            const expiry = setTimeout(expire, 2000);
-            controller.signal.addEventListener("abort", expire, { once: true });
-            table = await checkServedMocks(served.mocks, checkBrowserImage, checkedMocks.current, deadline.signal);
-            clearTimeout(expiry);
-            controller.signal.removeEventListener("abort", expire);
-            const unanswered = Object.keys(table.entries).filter((id) => {
-              const entry = table!.entries[id]!;
-              return entry.status === "unavailable" && entry.reason === "check-timeout";
-            });
-            // An image cut short is checked again. The viewer redraws by revision, which must therefore differ
-            // from the one of the finished table.
-            if (unanswered.length) shownRevision += ":" + unanswered.join();
-          }
+          // Only here do served images enter the viewer, so nothing unchecked reaches the canvas or an export.
+          const table = served && await checkServedMocks(served.mocks, checkBrowserImage, checkedMocks.current, controller.signal);
           if (controller.signal.aborted) return;
+          let shownRevision = served?.revision;
+          const unanswered = Object.entries(table?.entries ?? {})
+            .filter(([, entry]) => entry.status === "unavailable" && entry.reason === "check-timeout").map(([id]) => id);
+          // An image that ran out of time is asked for again. The viewer redraws by revision, which must therefore
+          // differ from the one of the finished table.
+          if (unanswered.length) shownRevision += ":" + unanswered.join();
           const model = next.displayedRevision;
           setImages((previous) => previous?.model === model && previous.shownRevision === shownRevision
             ? previous : { model, shownRevision, mocks: table });

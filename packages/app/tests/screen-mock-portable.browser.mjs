@@ -85,6 +85,30 @@ async function seed() {
   fs.symlinkSync(path.join(project, 'supplies'), path.join(mocks, 'linked'), 'junction');
 }
 
+async function addLargeScreens(names) {
+  const page = await browser.newPage();
+  const images = await page.evaluate(names => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 4096;
+    const g = canvas.getContext('2d', { willReadFrequently: true });
+    return names.map((name, index) => {
+      g.fillStyle = `hsl(${index * 25} 60% 90%)`;
+      g.fillRect(0, 0, 4096, 4096);
+      g.fillStyle = '#172845';
+      g.font = '400px sans-serif';
+      g.fillText(name, 300, 700);
+      return canvas.toDataURL('image/png').split(',')[1];
+    });
+  }, names);
+  await page.close();
+  const files = names.map(name => name.toLowerCase().replace(' ', '-'));
+  files.forEach((file, index) => {
+    write(`event-model/mocks/${file}.png`, Buffer.from(images[index], 'base64'));
+    write(`event-model/features/reports/${file}.slice.yaml`, `slice: Read ${names[index]}\nscreen:\n  type: user\n  name: ${names[index]}\n  mock: ${file}.png\n`);
+  });
+  write('event-model/stories/reports.yaml', `name: Reports\nslices: ${JSON.stringify(files.map(file => `event-model/features/reports/${file}.slice.yaml`))}\n`);
+}
+
 async function startCli() {
   cli = spawn(process.execPath, [bin, 'serve', project, '--screen-mock-dir', './event-model/mocks'], { cwd: project, stdio: ['ignore', 'pipe', 'inherit'] });
   let output = '';
@@ -187,19 +211,14 @@ try {
   for (const name of Object.keys(good)) await expectImage(older, name);
   await older.close();
 
-  // A decode that never answers: the model and saving still work, no unchecked image is saved, and the images
+  // A decode that does not answer: the model and saving still work, no unchecked image is saved, and the images
   // come back once it answers, with the model and the files unchanged.
   if (servedStatus === 'unverified') {
     const stalled = await context.newPage();
     await stalled.addInitScript(() => {
-      const decode = HTMLImageElement.prototype.decode;
-      window.stalledDecodes = [];
-      window.stall = true;
-      HTMLImageElement.prototype.decode = function () {
-        if (!window.stall) return decode.call(this);
-        window.stalledDecodes.push(this);
-        return new Promise(() => {});
-      };
+      const { createImageBitmap } = window;
+      const answered = new Promise(resolve => { window.answerDecodes = resolve; });
+      window.createImageBitmap = async (...image) => { await answered; return createImageBitmap(...image); };
     });
     await stalled.goto(url.href);
     for (const name of ['Cart', 'Payment']) {
@@ -211,14 +230,24 @@ try {
     const incomplete = await downloadHtml(stalled, path.join(evidence, 'stalled.html'));
     for (const name of ['Cart', 'Payment']) assert.ok(!incomplete.includes(known[name][1]), `${name} was not checked`);
     assert.equal(incomplete.split(known.Receipt[1]).length - 1, 1, 'the checked SVG is saved');
-    assert.ok(await stalled.evaluate(() => window.stalledDecodes.slice(0, 2).every(image => image.getAttribute('src') === '')),
-      'a check that ran out of time is cancelled');
-    await stalled.evaluate(() => { window.stall = false; });
+    await stalled.evaluate(() => window.answerDecodes());
     for (const name of ['Cart', 'Payment']) await expectImage(stalled, name);
     const recovered = await downloadHtml(stalled, path.join(evidence, 'recovered.html'));
     for (const name of ['Cart', 'Payment']) assert.equal(recovered.split(known[name][1]).length - 1, 1, `${name} is saved after its check`);
     await stalled.close();
   }
+
+  // Intent: every valid image is shown, however many there are. Chrome and Edge before 150 refuse valid images
+  // while they hold 256 MB of decoded ones, which five of the largest accepted size exceed.
+  const large = Array.from({ length: 14 }, (_, index) => `Report ${String(index + 1).padStart(2, '0')}`);
+  await addLargeScreens(large);
+  for (const name of large) await canvasNode(page, name).locator('.screen-mock').waitFor();
+  await page.getByRole('status', { name: 'Loading images' }).waitFor({ state: 'detached' });
+  const shown = [];
+  for (const name of large) if (await canvasNode(page, name).locator('.screen-mock img').count()) shown.push(name);
+  await select(page, large.at(-1));
+  await shot(page, 'large-images');
+  assert.deepEqual(shown, large, 'every large image is shown');
 
   // One finished feedback turn that renames a slice gives both comparisons something to show.
   const model = JSON.parse(await current());
@@ -252,7 +281,7 @@ try {
   await select(reopened, 'Cart');
   await shot(reopened, 'saved-html');
   await expectRefusal(reopened, 'Corrupt');
-  console.log(`passed on ${process.platform} ${process.arch}: ${Object.keys(good).length} images shown and saved, ${Object.keys(refused).length} refused with a reason`);
+  console.log(`passed on ${process.platform} ${process.arch}: ${Object.keys(good).length} images shown and saved, ${large.length} large ones shown, ${Object.keys(refused).length} refused with a reason`);
 } finally {
   await browser?.close();
   if (cli && cli.exitCode === null && cli.signalCode === null) {
