@@ -83,6 +83,8 @@ timelines: []
 `
 };
 
+const SEED = 484, CASES = 200;
+
 type Edit = [file: string, from: string, to: string];
 const load = (edits: Edit[] = []) => {
   const next = { ...files };
@@ -93,6 +95,15 @@ const load = (edits: Edit[] = []) => {
     next[file] = next[file].replace(from, to);
   }
   return loadEventModelProjectFromFiles(Object.entries(next).map(([path, content]) => ({ path, content })));
+};
+
+const loads = (model: Record<string, string>) => {
+  try {
+    loadEventModelProjectFromFiles(Object.entries(model).map(([path, content]) => ({ path, content })));
+    return true;
+  } catch {
+    return false;
+  }
 };
 
 /** Every place the diff names: a node, or an entry of Timeline changes and Other changes. */
@@ -241,9 +252,29 @@ it.each(Object.entries(probes))("names an edit to %s", (_, [names, ...edits]) =>
   expect(named(...edits)).toContain(names);
 });
 
-// Intent: "the diff of a model with itself stays empty".
-it("names nothing between two equal models", () => {
-  expect(named()).toEqual([]);
+// Intent: "the diff of a model with itself stays empty", whatever the model holds and in whatever order its files are read.
+it("names nothing between two loads of one model", () => {
+  let state = SEED;
+  const random = () => (state = (state * 48271) % 2147483647) / 2147483647;
+  const edits = Object.values(probes).flatMap(([, ...list]) => list);
+  for (let index = 0; index < CASES; index++) {
+    let model = { ...files };
+    for (const [file, from, to] of edits) {
+      if (random() >= 0.1 || from === "" || !model[file]?.includes(from)) continue;
+      const next = { ...model, [file]: model[file].replace(from, to) };
+      // Two edits can write one YAML key twice, which no model on disk can hold; the later one is left out.
+      if (loads(next)) model = next;
+    }
+    const entries = Object.entries(model).map(([path, content]) => ({ path, content }));
+    const shuffled = entries.map((entry) => ({ entry, at: random() })).sort((a, b) => a.at - b.at).map(({ entry }) => entry);
+    const { diff } = diffEventModelProjects(loadEventModelProjectFromFiles(entries), loadEventModelProjectFromFiles(shuffled));
+    const seen = {
+      list: diff.modelChanges,
+      nodes: Object.entries(diff.nodeStatus).filter(([, status]) => status !== "unchanged"),
+      edges: Object.entries(diff.edgeStatus).filter(([, status]) => status !== "unchanged")
+    };
+    expect(seen, `case ${index} of seed ${SEED}`).toEqual({ list: [], nodes: [], edges: [] });
+  }
 });
 
 // Intent: the chosen review of value sources: old and new scene and field, candidate order not a change,
