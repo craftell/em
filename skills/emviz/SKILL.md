@@ -581,6 +581,11 @@ one arrives, without that notice. Earlier
 versions accept only `127.0.0.1` with these flags; report the required upgrade
 instead of exporting and publishing the images by another route.
 
+Checking many images, or checking them on a slow computer, can take longer than
+three seconds. From emviz 0.30.1 the diagram shows first and every image follows
+when the check ends. Earlier versions then show no image at all, in `serve` and in
+**Import folder**, and waiting does not help; report the required upgrade.
+
 Current displays approved PNG, JPEG, or static SVG images on the Canvas and in
 Details. The saved Current HTML displays the images offline without the Token,
 server, or original images. An omitted declaration has no frame. If a file is
