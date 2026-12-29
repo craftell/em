@@ -125,9 +125,9 @@ test('an opened folder shows its Screen Mocks in Chromium and reasons elsewhere'
       await page.addInitScript(() => {
         // README.md supports Chrome and Edge from 108, which lack this until 116.
         delete AbortSignal.any;
-        const { decode } = HTMLImageElement.prototype;
+        const { createImageBitmap } = window;
         const checked = new Promise((resolve) => { window.finishChecks = resolve; });
-        HTMLImageElement.prototype.decode = async function () { await checked; return decode.call(this); };
+        window.createImageBitmap = async (...image) => { await checked; return createImageBitmap(...image); };
       });
     } });
     const loading = page.getByRole('status', { name: 'Loading images' });
