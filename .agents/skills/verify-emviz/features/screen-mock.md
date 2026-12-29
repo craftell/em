@@ -60,12 +60,19 @@ PUBLIC_IMAGE_URL=<public https image> node .agents/skills/verify-emviz/scripts/s
   packages/cli/dist/index.js "$PROJECT" event-model/mocks "$HOST_IP" "$EVIDENCE"
 ```
 
-It checks the listening address with and without `--host`, the 403 without the
-exact Token, each declared image in Details, a YAML edit reaching the open page,
-outside files that are neither served nor read, and both HTTPS flag forms.
+It reads the declared Screen Mocks from the Slice files itself and requires one
+bound node with a ready image for each, shown on the Canvas and in Details, both
+with and without `--host`. It also checks the listening address, a 403 with no
+image and no Token on the listed API routes without the exact Token, outside
+files that are neither served nor read, and both HTTPS flag forms.
+
+For slow images it holds the image download back in the browser, requires the
+model to show with **Loading images** and no image, edits a Slice and waits for
+the new name, then releases the download and requires the images.
+
 `PUBLIC_IMAGE_URL` downloads that image; without it the HTTPS part is skipped.
-The script copies the project and leaves the original unchanged. It does not
-show access from another device.
+The script copies the project, edits only a regular file inside the copy, and
+leaves the original unchanged. It does not show access from another device.
 
 It passed on Linux x64 with a second loopback address standing in for the
 remote one.

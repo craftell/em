@@ -184,7 +184,7 @@ test('packaged CLI serve starts the projected Current with the launcher grant', 
 });
 
 // Intent: a key is always required, also when --host opens the Screen Mock server to another computer.
-// Bounded check: every host below, every API route, both methods, and each way to hold no valid Token.
+// Bounded check: every host below, the routes listed, both methods, and each way below to hold no valid Token.
 test('the listed Screen Mock API routes require the exact launch Token on loopback and other addresses before loading a model or Mock', { timeout: 20000 }, async () => {
   for (const [bind, authority] of [
     ['127.0.0.1', '127.0.0.1:5173'], ['::1', '[::1]:5173'],

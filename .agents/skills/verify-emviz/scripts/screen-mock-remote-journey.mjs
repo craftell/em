@@ -2,10 +2,13 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
+
+const { parse } = createRequire(new URL('../../../../packages/parser/package.json', import.meta.url))('yaml');
 
 const [bin, model, mockDir, host, evidence] = process.argv.slice(2);
 if (![bin, model, mockDir, host, evidence].every(Boolean) || process.platform !== 'linux') {
@@ -46,56 +49,101 @@ const listening = port => execFileSync('ss', ['-Hltn', `sport = :${port}`], { en
   .trim().split('\n').map(line => line.trim().split(/\s+/)[3].replace(/:\d+$/, ''));
 const tokenOf = url => new URLSearchParams(url.hash.slice(1)).get('token');
 
+// Regular files only, so a symlink in the copy cannot lead a read or a write outside it.
+async function slices(project) {
+  const root = await realpath(project);
+  const found = [];
+  for (const entry of await readdir(root, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.slice.yaml')) continue;
+    const file = await realpath(join(entry.parentPath, entry.name));
+    if (file.startsWith(root + sep)) found.push({ file, path: relative(root, file) });
+  }
+  return found;
+}
+
+// What the files declare, read apart from the server, so that an image the server drops is missed.
+async function declared(project) {
+  const screens = [];
+  for (const slice of await slices(project)) {
+    const { screen } = parse(await readFile(slice.file, 'utf8')) ?? {};
+    if (screen?.mock !== undefined && screen.type !== 'system') screens.push({ ...slice, name: screen.name });
+  }
+  return screens;
+}
+
 async function current(url) {
   const response = await fetch(`${url.origin}/api/session?view=current`, { headers: { 'X-Emviz-Token': tokenOf(url) } });
   assert.equal(response.status, 200);
   const text = await response.text();
   const { project, mocks } = JSON.parse(text);
   const screens = project.nodes.filter(node => node.type === 'screen' && mocks.bindings[node.id])
-    .map(node => ({ label: node.label, entry: mocks.entries[mocks.bindings[node.id]] }));
+    .map(node => ({ id: node.id, label: node.label, path: node.sourcePath, entry: mocks.entries[mocks.bindings[node.id]] }));
   return { text, screens };
 }
 
-async function refusesWithoutToken(url) {
+// Each declared screen has exactly one bound node with a ready image, and there is no other.
+function matched(inventory, screens) {
+  assert.equal(screens.length, inventory.length, 'bound screens differ from the declared ones');
+  return inventory.map(({ path, name }) => {
+    const found = screens.filter(screen => screen.path === path && screen.label === name);
+    assert.equal(found.length, 1, `${path}: ${name}`);
+    assert.equal(found[0].entry.status, 'ready', name);
+    return found[0];
+  });
+}
+
+const routes = ['/api', '/api/', '/api/unknown', '/api/model', '/api/validation', '/api/diff', '/api/session',
+  '/api/session?view=current', '/api/session?view=current&images=omit', '/api/session?view=session', '/api/session?view=turn',
+  '/api/consultation', '/api/consultation/agent/current',
+  ...['agent/fail', 'agent/poll', 'agent/reply', 'apply', 'discard', 'example', 'message', 'retarget', 'save', 'start']
+    .map(name => `/api/consultation/${name}`),
+  ...['poll', 'request', 'batch', 'reply', 'stop', 'start', 'close'].map(name => `/api/feedback/${name}`)];
+
+async function refusesWithoutToken(url, screens) {
   const token = tokenOf(url);
   const sameLength = token.slice(0, -1) + (token.endsWith('0') ? '1' : '0');
-  const routes = ['/api', '/api/model', '/api/validation', '/api/session?view=current', '/api/session?view=session',
-    '/api/session?view=turn', '/api/consultation', '/api/feedback/poll', '/api/feedback/close'];
+  const images = screens.map(screen => screen.entry.base64.slice(0, 120));
   let refused = 0;
   for (const route of routes) for (const method of ['GET', 'POST']) for (const sent of [undefined, 'wrong', sameLength]) {
     const response = await fetch(url.origin + route, { method, headers: sent ? { 'X-Emviz-Token': sent } : {} });
+    const body = await response.text();
     assert.equal(response.status, 403, `${method} ${route}`);
-    assert.deepEqual(Object.keys(await response.json()), ['error']);
+    assert.ok(!body.includes(token), `${method} ${route} returned the Token`);
+    assert.ok(!images.some(bytes => body.includes(bytes)), `${method} ${route} returned an image`);
     refused++;
   }
   return refused;
 }
 
+async function decoded(picture, label) {
+  await picture.first().waitFor({ state: 'attached' });
+  assert.ok(await picture.first().evaluate(async img => { await img.decode(); return img.naturalWidth > 0; }), label);
+}
+
+// By node id, because two screens may share a name.
 async function shown(page, screens) {
   let loaded = 0;
-  for (const { label } of screens) {
-    await page.getByRole('textbox', { name: 'Search event model' }).fill(label);
-    await page.getByRole('button', { name: `${label} screen`, exact: true }).first().click();
-    const picture = page.getByRole('complementary', { name: 'Node details' }).locator('.screen-mock img');
-    await picture.waitFor({ state: 'visible' });
-    assert.ok(await picture.evaluate(async img => { await img.decode(); return img.naturalWidth > 0; }), label);
+  for (const { id, label } of screens) {
+    const node = page.locator(`.react-flow__node[data-id=${JSON.stringify(id)}]`);
+    await decoded(node.locator('.screen-mock img'), `Canvas: ${label}`);
+    await node.dispatchEvent('click');
+    const details = page.getByRole('complementary', { name: 'Node details' });
+    await details.getByText(label, { exact: true }).first().waitFor();
+    await decoded(details.locator('.screen-mock img'), `Details: ${label}`);
     loaded++;
   }
-  await page.getByRole('textbox', { name: 'Search event model' }).fill('');
   return loaded;
 }
 
-async function open(url) {
+async function open(url, held) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
+  if (held) await page.route(image => image.pathname === '/api/session' && image.searchParams.get('view') === 'current' &&
+    !image.searchParams.has('images'), async route => { await held; await route.continue(); });
   await page.goto(url.href);
   await page.locator('.react-flow__node').first().waitFor();
   return { page, errors };
-}
-
-async function yamlFiles(dir) {
-  return (await readdir(dir, { recursive: true })).filter(name => name.endsWith('.yaml')).map(name => join(dir, name));
 }
 
 async function write(root, files) {
@@ -127,35 +175,43 @@ try {
   const remote = await start(project, ['--screen-mock-dir', folder, '--host', host]);
   assert.equal(remote.hostname, host);
   assert.deepEqual(listening(remote.port), [host.includes(':') ? `[${host}]` : host]);
-  const table = await current(remote);
-  assert.ok(table.screens.length > 0, 'the model declares no Screen Mock');
-  assert.deepEqual(table.screens.filter(screen => screen.entry.status !== 'ready').map(screen => screen.label), []);
-  observations.refusedWithoutToken = await refusesWithoutToken(remote);
-  const { page, errors } = await open(remote);
-  observations.images = { declared: table.screens.length, loaded: await shown(page, table.screens), pageErrors: errors };
+  const inventory = await declared(project);
+  assert.ok(inventory.length > 0, 'the model declares no Screen Mock');
+  let screens = matched(inventory, (await current(remote)).screens);
+  observations.refusedWithoutToken = await refusesWithoutToken(remote, screens);
+
+  // The image download is held back while the model shows and then changes.
+  let release;
+  const { page, errors } = await open(remote, new Promise(done => { release = done; }));
+  await page.getByRole('status', { name: 'Loading images' }).waitFor();
+  assert.equal(await page.locator('.screen-mock img').count(), 0);
+  const edited = inventory[0];
+  const text = await readFile(edited.file, 'utf8');
+  const renamed = text.replace(`name: ${edited.name}`, `name: ${edited.name} reloaded`);
+  assert.notEqual(renamed, text, `${edited.path} does not name ${edited.name} as expected`);
+  await writeFile(edited.file, renamed);
+  edited.name = `${edited.name} reloaded`;
+  await page.getByText(edited.name, { exact: true }).first().waitFor({ timeout: 20000 });
+  observations.slowImages = 'the model showed and reloaded while the image download was held';
+  await page.screenshot({ path: join(evidence, 'remote-loading.png'), animations: 'disabled' });
+  release();
+  await page.getByRole('status', { name: 'Loading images' }).waitFor({ state: 'detached' });
+  screens = matched(inventory, (await current(remote)).screens);
+  observations.images = { declared: inventory.length, loaded: await shown(page, screens), pageErrors: errors };
   assert.deepEqual(errors, []);
   await page.screenshot({ path: join(evidence, 'remote.png'), animations: 'disabled' });
-
-  const { label } = table.screens[0];
-  let edited;
-  for (const file of await yamlFiles(join(project, 'event-model'))) {
-    const text = await readFile(file, 'utf8');
-    const next = text.replace(`name: ${label}`, `name: ${label} reloaded`);
-    if (next !== text) { await writeFile(file, next); edited = file; break; }
-  }
-  assert.ok(edited, `no YAML file names ${label}`);
-  await page.getByText(`${label} reloaded`, { exact: true }).first().waitFor({ timeout: 20000 });
-  observations.reload = 'the open page showed the edited name';
-  await page.screenshot({ path: join(evidence, 'remote-reloaded.png'), animations: 'disabled' });
   await page.close();
   await stop();
 
   const local = await start(project, ['--screen-mock-dir', folder]);
   assert.equal(local.hostname, '127.0.0.1');
   assert.deepEqual(listening(local.port), ['127.0.0.1']);
-  observations.withoutHost = { listening: listening(local.port), refused: await refusesWithoutToken(local),
-    ready: (await current(local)).screens.filter(screen => screen.entry.status === 'ready').length };
-  assert.equal(observations.withoutHost.ready, table.screens.length);
+  const localScreens = matched(inventory, (await current(local)).screens);
+  const localView = await open(local);
+  observations.withoutHost = { listening: listening(local.port), refused: await refusesWithoutToken(local, localScreens),
+    loaded: await shown(localView.page, localScreens), pageErrors: localView.errors };
+  assert.deepEqual(localView.errors, []);
+  await localView.page.close();
   await stop();
 
   const image = Buffer.from((await (async () => {
@@ -197,6 +253,7 @@ try {
     observations.https = { alone: await (async () => {
       const { screens } = await current(httpsOnly);
       const view = await open(httpsOnly);
+      await view.page.getByRole('status', { name: 'Loading images' }).waitFor({ state: 'detached' });
       const loaded = await shown(view.page, screens);
       await view.page.close();
       return loaded;
