@@ -44,6 +44,8 @@ pnpm dlx emviz
 
 `emviz [project-dir]` starts the local viewer in the foreground. With no directory, the browser offers manual import. Project mode creates `.event-modeling/graph.json` when the sidecar is missing. `emviz sync` creates or updates the sidecar explicitly.
 
+`emviz --help` lists every command, and `emviz <command> --help` prints the usage of one. An unknown command, a missing folder, or a folder without a model ends with an error. It starts no server and writes no file.
+
 ## Host and security
 
 `--host <IP>` and `--host=<IP>` select the listening address for foreground,

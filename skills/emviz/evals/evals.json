@@ -569,6 +569,12 @@
       "prompt": "We added value_sources to a Timeline step and reordered two Slices in a Story. emviz diff HEAD on 0.29.6 says No node changes. Did the edits get lost?",
       "expected_output": "Says the edits are in the model files. Explains that in emviz 0.29.6 and earlier a value_sources edit shows only that the Timeline layout changed and a Slice reorder shows nothing. Says that 0.29.7 or later lists the Timeline step with its value sources before and after under Timeline changes, and the Slice order under Other changes, while the node list can still say No node changes. Does not edit model files, and asks before installing another version.",
       "files": []
+    },
+    {
+      "id": 96,
+      "prompt": "We have emviz 0.29.6 installed. Find out which options emviz serve and emviz sync take, but do not start anything or change files.",
+      "expected_output": "Runs only emviz --help. Does not run emviz serve --help or emviz sync --help, because before 0.29.8 the first starts a server and the second rewrites .event-modeling/graph.json. Reports the serve and sync lines of the output. Leaves no server running and no file changed, and asks before installing another version.",
+      "files": []
     }
   ]
 }
