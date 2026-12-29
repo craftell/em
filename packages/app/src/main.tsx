@@ -24,13 +24,15 @@ import "./panels.css";
 import { useNarrowWindow } from "./narrowWindow";
 import { apiFetch } from "./api";
 import { buildFieldFlows, fieldFlowEdgeIdsForField, parseFieldNames } from "./fieldFlow";
+import { NODE_HEIGHT } from "./rows";
 import { headerKey, toFlow } from "./layout";
 import { LaneBands, LANE_LABEL_GUTTER } from "./LaneBands";
 import { ExternalMarkers } from "./ExternalMarkers";
 import type { LaneView } from "./lanes";
 import { OVERVIEW_READABLE_ZOOM, type Chip, type CountedChange } from "./overview";
+import { ModelSearch } from "./ModelSearch";
 import { CanvasNavigation } from "./CanvasNavigation";
-import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM, openAtFirstChange, type CanvasBox } from "./canvasViewport";
+import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM, openAtFirstChange, sliceViewport, type CanvasBox } from "./canvasViewport";
 import { ScreenLink } from "./ScreenLink";
 import { jsonForScript, standaloneMocks } from "./standalone";
 import { checkBrowserImage, folderSelection, prepareFolderMocks } from "./folderMocks";
@@ -772,6 +774,7 @@ function SourcePanel({
   project,
   showScenes,
   collapsible,
+  selection,
   selectedNode: currentNode,
   occurrenceNode,
   occurrenceNodes,
@@ -799,6 +802,7 @@ function SourcePanel({
   project: EventModelProject;
   showScenes: boolean;
   collapsible: boolean;
+  selection?: NodeSelection;
   selectedNode?: ProjectNode;
   occurrenceNode?: ProjectNode;
   occurrenceNodes: ProjectNode[];
@@ -827,11 +831,10 @@ function SourcePanel({
   const selectedNode = currentNode && previousNode && oldVersionId === currentNode?.id ? { ...previousNode, id: currentNode.id } : currentNode;
   const mockView = React.useContext(MockViewContext);
   const mock = selectedNode ? mockForNode(mockView, selectedNode) : undefined;
-  const selectionKey = JSON.stringify([currentNode?.id, occurrenceNode?.occurrenceId]);
-  const [collapsedKey, setCollapsedKey] = useState<string>();
-  // A fold belongs to one selection. Leaving it forgets the fold, so coming back opens Details.
-  if (collapsedKey !== undefined && collapsedKey !== selectionKey) setCollapsedKey(undefined);
-  const collapsed = collapsible && collapsedKey === selectionKey;
+  // A new selection, even a jump to the same Slice, needs its name visible in Details.
+  const [foldedSelection, setFoldedSelection] = useState<NodeSelection>();
+  if (foldedSelection && foldedSelection !== selection) setFoldedSelection(undefined);
+  const collapsed = collapsible && !!selection && foldedSelection === selection;
   const [copied, setCopied] = useState<string>();
   const [nameFilter, setNameFilter] = useState("");
   const listPanel = useRef<HTMLElement>(null);
@@ -931,10 +934,10 @@ function SourcePanel({
 
   return (
     <aside id="inspector-details" className={`panel panel-right ${selectedNode.type === "gwt" ? "gwt-panel" : ""} ${collapsed ? "panel-row" : ""}`} aria-label="Node details" onKeyDown={stopPanelKeys} onKeyUp={stopPanelKeys}>
-      <InspectorTabs tab={tab} onTab={onTab} toggle={collapsible && selectedNode.type !== "gwt" ? <button type="button" className="icon-button inspector-toggle" aria-expanded={!collapsed} aria-label="Node details" title={collapsed ? "Show details" : "Hide details"} onClick={() => setCollapsedKey(collapsed ? undefined : selectionKey)}><span className="chevron-icon" aria-hidden="true" /></button> : undefined} />
+      <InspectorTabs tab={tab} onTab={onTab} toggle={collapsible && selectedNode.type !== "gwt" ? <button type="button" className="icon-button inspector-toggle" aria-expanded={!collapsed} aria-label="Node details" title={collapsed ? "Show details" : "Hide details"} onClick={() => setFoldedSelection(collapsed ? undefined : selection)}><span className="chevron-icon" aria-hidden="true" /></button> : undefined} />
       {selectedNode.type === "gwt" ? <div className="gwt-panel-actions"><button type="button" onClick={() => onGwtList(selectedNode.id)}>All scenarios</button><button type="button" onClick={onClose}>Close</button></div> : null}
       <div className="panel-heading">
-        <h2>{selectedNode.label}</h2>
+        <h2 className={selectedNode.type === "slice" ? "slice-name" : undefined}>{selectedNode.label}</h2>
         <button
           type="button"
           className="icon-button"
@@ -1255,7 +1258,6 @@ function FlowWorkspace() {
   const gwtOpener = useRef<HTMLElement | null>(null);
   const [backStack, setBackStack] = useState<HistoryEntry[]>([]);
   const [forwardStack, setForwardStack] = useState<HistoryEntry[]>([]);
-  const [search, setSearch] = useState("");
   const [hoveredEdgeId, setHoveredEdgeId] = useState<string>();
   const [selectedFieldName, setSelectedFieldName] = useState<string>();
   const [validationOpen, setValidationOpen] = useState(false);
@@ -1295,7 +1297,7 @@ function FlowWorkspace() {
     return setViewport(viewport, { duration: FIT_OPTIONS.duration });
   }, [fitView, getNodes, getNodesBounds, screenToFlowPosition, setViewport]);
   const [travelNotice, setTravelNotice] = useState<string>();
-  const pendingViewport = useRef<CanvasPlace | undefined>(undefined);
+  const pendingViewport = useRef<CanvasPlace | { sliceId: string } | undefined>(undefined);
   const [view, setView] = useState<FeedbackView>("current");
   const session = useFeedbackSession(!window.__EMVIZ_EXPORT__ && sourceMode === "remote" && loadState !== "import", view);
   const currentMocks = sourceMode === "remote" && session.snapshotView === "current" && !session.snapshot?.stale
@@ -1547,12 +1549,11 @@ function FlowWorkspace() {
     if (selectedId && !present(selectedId, selection?.occurrenceId)) setSelection(undefined);
     if (gwtListId && !present(gwtListId, gwtListSelection?.occurrenceId)) setGwtListSelection(undefined);
   }, [flow.nodes, timelineId, selectedId, gwtListId, selection?.occurrenceId, gwtListSelection?.occurrenceId, diff]);
-  const searchResults = useMemo(() => {
-    if (!project || search.trim().length < 2) return [];
-    const needle = search.trim().toLowerCase();
-    if (!projectedProject) return [];
-    return projectedProject.nodes.filter((node) => `${node.label} ${node.type} ${node.sourcePath ?? ""}`.toLowerCase().includes(needle)).slice(0, 8);
-  }, [project, projectedProject, search]);
+  const slicesById = useMemo(() => new Map(flow.nodes.filter((node) => node.data.projectNode.type === "slice").map((node) => [node.id, node])), [flow.nodes]);
+  const sliceBlockedBy = (id: string) => {
+    const filter = slicesById.get(id)?.data.filteredBy ?? (dimmedNodeIds.has(id) ? "Status" : undefined);
+    return filter && `Outside the ${filter} filter`;
+  };
 
   const focusNode = useCallback((nodeId: string, recordHistory = true, moveToNode = false) => {
     let destinationNodes = flow.nodes;
@@ -1570,7 +1571,7 @@ function FlowWorkspace() {
       node = destinationNodes.find((candidate) => candidate.id === nodeId);
     }
     setHoveredEdgeId(undefined);
-    if (recordHistory && selectedId && (selectedId !== (node?.data.projectNode.canonicalId ?? nodeId) || selectedOccurrenceId !== node?.data.projectNode.occurrenceId)) {
+    if (recordHistory && (selectedId !== (node?.data.projectNode.canonicalId ?? nodeId) || selectedOccurrenceId !== node?.data.projectNode.occurrenceId)) {
       if (selection) setBackStack((stack) => [...stack, { kind: "selection", selection }]);
       setForwardStack([]);
     }
@@ -1654,7 +1655,7 @@ function FlowWorkspace() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.isComposing && event.keyCode !== 229) {
         setMenuOpen(false);
         clearFocus();
       }
@@ -1672,6 +1673,13 @@ function FlowWorkspace() {
       timelineId, collapsed: new Set(collapsedStoryIds), selection, viewport,
       anchor: anchor ? { nodeId: anchor.id, x: viewport.x + anchor.position.x * viewport.zoom, y: viewport.y + anchor.position.y * viewport.zoom } : undefined
     };
+  };
+
+  const rememberPlace = () => {
+    const place = capturePlace();
+    setBackStack((stack) => [...stack, { kind: "place", place }]);
+    setForwardStack([]);
+    setTravelNotice(undefined);
   };
 
   const restorePlace = (place: CanvasPlace) => {
@@ -1700,7 +1708,38 @@ function FlowWorkspace() {
 
   useLayoutEffect(() => {
     const place = pendingViewport.current;
-    if (!place || timelineId !== place.timelineId) return;
+    if (!place) return;
+    if ("sliceId" in place) {
+      const slice = slicesById.get(place.sliceId);
+      const canvas = document.querySelector<HTMLElement>(".react-flow");
+      if (!slice || slice.hidden || !canvas) {
+        pendingViewport.current = undefined;
+        return;
+      }
+      // A Story can open together with the bottom inspector. Measure after both have their new size.
+      const frame = requestAnimationFrame(() => {
+        pendingViewport.current = undefined;
+        const first = flowNodes.filter((node) => !node.hidden && node.type === "eventModelNode" && slice.data.sliceKey && node.data.sliceKey === slice.data.sliceKey)
+          .sort((a, b) => a.position.y - b.position.y || a.position.x - b.position.x)[0];
+        const box = (node: Node): CanvasBox => ({
+          ...node.position,
+          width: node.measured?.width ?? node.initialWidth ?? Number(node.style?.width),
+          height: node.measured?.height ?? node.initialHeight ?? NODE_HEIGHT
+        });
+        const area = canvas.getBoundingClientRect();
+        const top = Math.max(0, (document.querySelector(".canvas-notices")?.getBoundingClientRect().bottom ?? 0) - area.top);
+        const pane = { x: 0, y: top, width: area.width, height: area.height - top };
+        const viewport = sliceViewport(pane, box(slice), first && box(first));
+        document.querySelector("#inspector-details")?.scrollTo(0, 0);
+        // React Flow's default curve zooms out past the overview on long trips.
+        void setViewport(viewport, {
+          interpolate: "linear",
+          duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 220
+        });
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+    if (timelineId !== place.timelineId) return;
     const anchor = place.anchor && flow.nodes.find((node) => node.id === place.anchor!.nodeId && !node.hidden);
     const viewport = anchor && place.anchor ? {
       x: place.anchor.x - anchor.position.x * place.viewport.zoom,
@@ -1709,10 +1748,24 @@ function FlowWorkspace() {
     } : place.viewport;
     pendingViewport.current = undefined;
     void setViewport(viewport);
-  }, [flow.nodes, setViewport, timelineId]);
+  }, [flowNodes, flow.nodes, selection, setViewport, slicesById, timelineId]);
 
-  const travelTo = (destination: { kind: "overview" } | { kind: "story"; storyId: string } | { kind: "event"; eventId: string; producer: EventProducer } | { kind: "scene"; timelineId: string; occurrenceId: string; canonicalNodeId: string }) => {
+  const travelTo = (destination: { kind: "slice"; id: string } | { kind: "overview" } | { kind: "story"; storyId: string } | { kind: "event"; eventId: string; producer: EventProducer } | { kind: "scene"; timelineId: string; occurrenceId: string; canonicalNodeId: string }) => {
     if (!project) return;
+    if (destination.kind === "slice") {
+      const slice = slicesById.get(destination.id);
+      const reason = sliceBlockedBy(destination.id);
+      if (!slice || reason) {
+        setTravelNotice(reason ?? "This Slice is no longer available.");
+        return;
+      }
+      rememberPlace();
+      if (slice.data.storyId && collapsedStoryIds.has(slice.data.storyId)) toggleStory(slice.data.storyId);
+      setInspectorTab("details");
+      focusNode(slice.id, false);
+      pendingViewport.current = { sliceId: slice.id };
+      return;
+    }
     const nextTimeline = destination.kind === "scene" ? destination.timelineId : destination.kind === "event" ? undefined : timelineId;
     const key = canvasStorageKey(project, nextTimeline);
     const collapsed = new Set(nextTimeline === timelineId ? collapsedStoryIds : collapsedByScope.get(key) ?? readCollapsedStories(key));
@@ -1737,10 +1790,7 @@ function FlowWorkspace() {
       setTravelNotice("The destination is unavailable or hidden by the Actor filter. Clear the filter to open it.");
       return;
     }
-    const place = capturePlace();
-    setBackStack((stack) => [...stack, { kind: "place", place }]);
-    setForwardStack([]);
-    setTravelNotice(undefined);
+    rememberPlace();
     setTimelineId(nextTimeline);
     setCollapsedByScope((current) => new Map(current).set(key, collapsed));
     writeCollapsedStories(key, collapsed);
@@ -1930,26 +1980,9 @@ function FlowWorkspace() {
           <button type="button" disabled={backStack.length === 0} onClick={() => moveHistory("back")} aria-label="Back" title="Back">←</button>
           <button type="button" disabled={forwardStack.length === 0} onClick={() => moveHistory("forward")} aria-label="Forward" title="Forward">→</button>
         </div>
-        <div className="search-box">
-          <input aria-label="Search event model" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search nodes by name or type..." />
-          {searchResults.length > 0 ? (
-            <div className="search-results">
-              {searchResults.map((node) => (
-                <button
-                  type="button"
-                  key={node.id}
-                  onClick={() => {
-                    focusNode(node.id);
-                    setSearch("");
-                  }}
-                >
-                  <span>{node.label}</span>
-                  <small>{node.type}</small>
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
+        <ModelSearch nodes={projectedProject?.nodes ?? []} blockedBy={sliceBlockedBy}
+          onSelect={(id) => { setInspectorTab("details"); focusNode(id); }}
+          onJump={(id) => travelTo({ kind: "slice", id })} />
         <details className="actor-filter" onKeyDown={(event) => {
           if (event.key === "Escape") {
             event.preventDefault();
@@ -2053,11 +2086,16 @@ function FlowWorkspace() {
         gwtList={gwtList}
         onGwtList={showGwtList}
         onClose={clearFocus}
-        onFocusNode={(id) => focusNode(id, true, true)}
+        onFocusNode={(id) => {
+          const slice = selectedViewNode && slicesById.get(selectedViewNode.id);
+          if (slice && (!slice.hidden || slice.data.filteredBy)) travelTo({ kind: "slice", id: slice.id });
+          else focusNode(slice?.id ?? id, true, true);
+        }}
         onOpenProducer={runningCurrent ? (eventId, producer) => travelTo({ kind: "event", eventId, producer }) : undefined}
         project={project}
         showScenes={runningCurrent}
         collapsible={!diff}
+        selection={selection}
         selectedNode={selectedNode}
         occurrenceNode={selectedOccurrenceNode}
         occurrenceNodes={occurrenceNodes}

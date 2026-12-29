@@ -68,3 +68,23 @@ export function openAtFirstChange(viewport: CanvasViewport, changes: readonly Ca
   const y = Math.min(viewport.y, Math.max(pane.height - 24 - (first.y + first.height) * zoom, 24 - first.y * zoom));
   return { x, y, zoom };
 }
+
+/** Pane coordinates exclude the toolbar and the open inspector. */
+export function sliceViewport(pane: CanvasBox, slice: CanvasBox, card?: CanvasBox): CanvasViewport {
+  const margin = 12;
+  const width = pane.width - 2 * margin;
+  const height = pane.height - 2 * margin;
+  if (!card) return { x: pane.x + margin - slice.x, y: pane.y + margin - slice.y, zoom: 1 };
+  const right = card.x + card.width;
+  const bottom = card.y + card.height;
+  const together = Math.min(width / (right - slice.x), height / (bottom - slice.y));
+  // Below this scale the card's text is hard to read. Details keeps the name when the header is too far away.
+  const showHeader = together >= 0.9;
+  const zoom = Math.max(0.9, Math.min(1.25, showHeader ? together : Math.min(width / card.width, height / card.height)));
+  const center = (start: number, size: number) => pane.x + pane.width / 2 - (start + size / 2) * zoom;
+  const x = showHeader
+    ? Math.min(pane.x + pane.width - margin - right * zoom, Math.max(pane.x + margin - slice.x * zoom, center(slice.x, slice.width)))
+    : center(card.x, card.width);
+  const y = showHeader ? pane.y + margin - slice.y * zoom : pane.y + Math.max(margin, (pane.height - card.height * zoom) / 2) - card.y * zoom;
+  return { x, y, zoom };
+}

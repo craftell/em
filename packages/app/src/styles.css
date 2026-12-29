@@ -226,17 +226,25 @@ button[aria-pressed="true"] {
   border-radius: 8px;
   background: #fff;
   box-shadow: 0 20px 40px rgba(15, 23, 42, 0.16);
-  overflow: hidden;
+  max-height: 45vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
 }
 
 .search-results button {
   border-radius: 0;
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: 6px;
   padding: 9px 11px;
   border: 0;
-  background: #fff;
+  background: transparent;
   cursor: pointer;
 }
 
@@ -250,9 +258,14 @@ button[aria-pressed="true"] {
   flex-shrink: 0;
 }
 
-.search-results button:hover {
-  background: #edf6ff;
-}
+.search-results button:focus-visible { outline-offset: -2px; }
+.search-results .search-jump { color: #1d4ed8; font-weight: 600; align-items: center; }
+.search-row:hover, .search-row:focus-within,
+.search-box:has(input:focus) .search-active { background: #edf6ff; }
+.search-results .search-jump:hover { background: #dbeafe; }
+.search-context, .search-blocked { display: block; color: #52647c; font-size: 11px; }
+.search-context { margin-top: 3px; }
+.search-blocked { grid-column: 1 / -1; padding: 0 11px 9px; }
 
 .canvas {
   /* The empty-state message and React Flow are positioned inside it. */
@@ -579,6 +592,10 @@ button[aria-pressed="true"] {
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+@container inspector (max-height: 155px) {
+  .panel-heading h2.slice-name { font-size: 17px; line-height: 1.3; }
 }
 
 .icon-button,
