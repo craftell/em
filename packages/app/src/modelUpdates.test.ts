@@ -132,7 +132,7 @@ describe("disk updates that no node carries", () => {
       { path: "event-model/events.yaml", content: "events:\n" + events.map((name) => `  ${name}: {}\n`).join("") },
       { path: "event-model/features/onboarding.feature.yaml", content: feature },
       { path: path("register"), content: "slice: Register\ncommands:\n  - name: Register\n    produces: [Registered]\n" },
-      { path: path("confirm"), content: "slice: Confirm\ncommands:\n  - name: Confirm\n    produces: [Registered]\n" }
+      ...(slices.includes("confirm") ? [{ path: path("confirm"), content: "slice: Confirm\ncommands:\n  - name: Confirm\n    produces: [Registered]\n" }] : [])
     ]) as EventModelProject;
   }
 
@@ -148,18 +148,33 @@ describe("disk updates that no node carries", () => {
     expect(diskUpdateSummary(update)).toBe(summary);
   });
 
-  // Intent: the counts match the diff panel, whose lists hold no order change for a deleted Story or Event.
-  it.each<[string, Written]>([
-    ["Story", { stories: ["signup", "support"] }],
-    ["Event", { events: ["Registered", "Closed"] }]
-  ])("counts no order change for a deleted %s that a diff view keeps", (_, edit) => {
-    const view = (target: EventModelProject, revision: string) => {
-      const { project, diff } = diffEventModelProjects(written() as unknown as Input, target as unknown as Input);
-      return displayed(project as unknown as EventModelProject, revision, { view: "session", diff });
-    };
-    const update = diskUpdate(view(written(), "r1"), view(written(edit), "r2"))!;
-    expect(diskUpdateSummary(update)).toBe("1 removed");
-  });
+  // Intent: the counts match the diff panel's lists, also while a diff view keeps deleted items on screen.
+  it("counts in a diff view what changed in the files, for every pair of saved states", () => {
+    const states = [["signup"], ["signup", "billing"], ["signup", "support"], ["signup", "billing", "support"]].flatMap((stories) =>
+      [["Registered"], ["Registered", "Paid"], ["Registered", "Closed"], ["Registered", "Paid", "Closed"]].flatMap((events) =>
+        [["register"], ["register", "confirm"], ["confirm", "register"]].flatMap((slices) =>
+          ["Customer view", "Customer journey"].map((timelineName) => {
+            const edit = { stories, events, slices, timelineName };
+            return { edit, project: written(edit) };
+          }))));
+    const wrong: string[] = [];
+    for (const baseline of [written(), written({ slices: ["confirm", "register"] })]) {
+      const views = states.map(({ project }) => diffEventModelProjects(baseline as unknown as Input, project as unknown as Input));
+      const shown = (index: number, revision: string) =>
+        displayed(views[index].project as unknown as EventModelProject, revision, { view: "session", diff: views[index].diff });
+      states.forEach(({ edit: from }, previous) => states.forEach(({ edit: to }, next) => {
+        const { timelineChanges, otherChanges } = diskUpdate(shown(previous, "r1"), shown(next, "r2"))!;
+        // A deletion or an addition moves nothing, so only a swap of the two Slices is an other change.
+        const swapped = from.slices.length === 2 && to.slices.length === 2 && from.slices[0] !== to.slices[0];
+        const expected = [from.timelineName === to.timelineName ? 0 : 1, swapped ? 1 : 0];
+        if (timelineChanges !== expected[0] || otherChanges !== expected[1]) {
+          wrong.push(`${JSON.stringify(from)} -> ${JSON.stringify(to)}: ${timelineChanges}, ${otherChanges}`);
+        }
+      }));
+    }
+    expect(states).toHaveLength(96);
+    expect(wrong.slice(0, 3)).toEqual([]);
+  }, 60_000);
 });
 
 describe("turn diff after reply", () => {
