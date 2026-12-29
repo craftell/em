@@ -1,4 +1,4 @@
-// The macOS and Windows reader on a real filesystem. CI also runs this file on those two systems.
+// The macOS and Windows reader on a real filesystem. CI runs this file on Windows only.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';

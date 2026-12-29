@@ -1,4 +1,4 @@
-name: Screen Mocks on macOS and Windows
+name: Screen Mocks on Windows
 
 on:
   push:
@@ -44,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     defaults:

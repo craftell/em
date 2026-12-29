@@ -102,8 +102,8 @@ requires the model to open and save HTML without the unchecked images. It runs
 on Linux x64, macOS and Windows. On Linux it covers the native
 reader, so it does not show how the macOS and Windows reader behaves. The
 `screen-mock-platforms` workflow runs it, and
-`packages/cli/screen-mock/screen-mock-portable.test.mjs`, on macOS and Windows
-runners.
+`packages/cli/screen-mock/screen-mock-portable.test.mjs`, on a Windows runner.
+No CI job runs them on macOS.
 
 For emviz 0.26.0 the journey passed on Linux x64 with Chromium.
 
