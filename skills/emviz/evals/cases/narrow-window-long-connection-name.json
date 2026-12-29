@@ -1,0 +1,5 @@
+{
+  "prompt": "I run emviz 0.26.5 in a narrow browser window. When I select CustomerRegistered, one of its Connections reads PendingWelcomeEmailsForWelcomeEmailPro and the buttons have no right edge. Is the query name cut in our YAML?",
+  "expected_output": "Says the YAML is correct and the name is only cut off in the display. Explains that in emviz 0.26.5 and earlier one long name without spaces widens every button in the Connections list past the edge of Details, and that 0.26.6 or later wraps the name inside its button. Offers a way to read it in the current version: scroll the panel sideways, or select the connection. Advises against renaming the query. Asks before upgrading and does not edit YAML.",
+  "files": []
+}

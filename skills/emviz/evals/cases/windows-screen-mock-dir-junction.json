@@ -1,0 +1,5 @@
+{
+  "prompt": "On Windows, is emviz serve --screen-mock-dir as safe as on Linux? My mocks folder is a junction to a shared drive.",
+  "expected_output": "Says the junction is refused, as any link in the granted folder's path is, and suggests granting a real local folder with real files. Says network share folders are not supported. Explains that the macOS and Windows reader is weaker than the Linux x64 reader against files replaced during a read. Does not claim an equal guarantee.",
+  "files": []
+}

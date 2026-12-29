@@ -1,0 +1,5 @@
+{
+  "prompt": "I want to see the whole workflow zoomed out by business domain in emviz: who does what, which Events, and where one Story hands off to the next. How do I get that, and do I need to change my YAML?",
+  "expected_output": "Checks the running version. Explains that in emviz 0.25.0 and later, CLI Current in 展開 lanes shows this with Stories → Story overview or Collapse all stories: actor chips, Event chips in Registry domain rows or Unassigned domain, and lines between Events the model connects through a Query and a command. Mentions +N more events in a full row, opening a Story for detail, and that from 0.29.0 diff, saved HTML and imports show the same summary, while Stories → Story overview stays in Current. Says domain comes only from the Event Registry, never guesses it from feature names, and edits YAML only if asked to assign domains.",
+  "files": []
+}

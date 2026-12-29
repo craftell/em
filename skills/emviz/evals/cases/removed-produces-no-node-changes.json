@@ -1,0 +1,5 @@
+{
+  "prompt": "The agent removed one produces entry and nothing else. The Diff list in my viewer says No node changes. Did anything change, and where would I see it?",
+  "expected_output": "Checks the running version. Explains that emviz 0.20.0 and earlier leave a connection-only change out of the Diff list, so the YAML or the Command's Old version and New version connections show it. In emviz 0.20.1 and later the Command that lists produces is changed, and Changes in Details shows the removed line under Connections with the YAML key and Event name. The Event stays unchanged. Does not claim that the edit is valid or that a real AI agent made it.",
+  "files": []
+}

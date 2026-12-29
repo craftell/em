@@ -8,7 +8,8 @@ assignees: ""
 
 ## Release Checklist
 
-- [ ] `pnpm release:patch`, `pnpm release:minor`, or `pnpm release:major` completed
+- [ ] `pnpm release:prepare` run and its pull request merged
+- [ ] Tag `emviz-vX.Y.Z` pushed
 - [ ] GitHub Actions staged the package
 - [ ] npm staged package reviewed with `npm stage view <stage-id>`
 - [ ] npm staged tarball inspected with `npm stage download <stage-id>`

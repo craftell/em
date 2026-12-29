@@ -1,0 +1,5 @@
+{
+  "prompt": "In CLI Current, show shared screens and explicitly assigned Event domains, then preserve the camera while switching lane views.",
+  "expected_output": "Use expanded lanes on the existing Canvas; shared screens remain single nodes, and switching compact and expanded preserves selection and camera.",
+  "files": []
+}

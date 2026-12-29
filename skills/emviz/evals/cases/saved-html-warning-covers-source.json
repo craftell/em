@@ -1,0 +1,5 @@
+{
+  "prompt": "I opened a saved HTML of emviz Current at 390 pixels wide. The round ! still covers the last line under Source after I scroll Details to the end. Will upgrading emviz fix the file I already saved?",
+  "expected_output": "Explains that upgrading does not change an existing HTML file because it includes its own viewer. Widen the window to read the existing file, or export Current again using emviz 0.20.8 or later. In a new export at widths up to 450 pixels, scroll Details and Source to the end to read the last line above the button. Does not apply the diff layout to Current or edit the model.",
+  "files": []
+}

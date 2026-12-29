@@ -1,0 +1,5 @@
+{
+  "prompt": "I edited a slice file but the emviz diagram still shows the old model. Is the viewer broken? Should I restart it?",
+  "expected_output": "Checks the running viewer version. In emviz 0.9.0 and later, looks for the Model reload failed banner, which names the file, line, and column and keeps the last valid model on screen on every sidebar tab. Fixes the named YAML and checks it with em-lint instead of restarting the server. If no banner is shown, checks whether the view is a completed Turn diff, which stays frozen at the reply. Explains that the viewer polls about once a second and does not watch files. Does not claim unrun verification.",
+  "files": []
+}

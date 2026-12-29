@@ -1,0 +1,5 @@
+{
+  "prompt": "My images show Mock unavailable after Import folder in Firefox. Can I fix it by changing the user agent?",
+  "expected_output": "Explains that only Chrome and Edge are accepted for imported folders because of their symbolic link handling. Advises against spoofing the user agent and offers Chrome, Edge, or serve --screen-mock-dir on Linux x64, macOS or Windows.",
+  "files": []
+}

@@ -1,0 +1,5 @@
+{
+  "prompt": "Most of our Slices are not in a Story yet. In emviz 0.25.2 I pressed Story overview, and the fulfillment row ends with a dashed +4 more events box. Clicking it does nothing. Which Events are they, and how do I see their names?",
+  "expected_output": "Checks the running version. Explains that in emviz 0.25.0 to 0.26.1 Story overview counts the fifth and later Events of one domain row when their Slices belong to no Story, that this count has no Story to open, and that no Event is lost. Suggests emviz 0.26.2 or later, where each of these Events keeps its card with its whole name inside its own Slice, or Expand all stories in the current version. May name the Events from the model files. Does not suggest adding the Slices to a Story or changing Event domains to work around the display, and does not edit YAML unasked.",
+  "files": []
+}

@@ -1,0 +1,5 @@
+{
+  "prompt": "In emviz 0.26.2 I click our query PendingPaymentCollectionsForBillingProcessor and the Details title is cut off at the edge of the panel, with the little target button sitting on top of it. Should we rename the query to something shorter?",
+  "expected_output": "Says the model is correct and advises against renaming the query for the display. Explains that in emviz 0.26.4 and earlier a long name without spaces runs under the Focus selected node button and out of Details, and that 0.26.5 or later wraps it in the heading. Points to Source in the same panel for the whole name in the current version. Asks before upgrading and does not edit YAML.",
+  "files": []
+}

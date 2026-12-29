@@ -1,0 +1,5 @@
+{
+  "prompt": "I added a scene to a Timeline and saved. The column showed up, but emviz 0.29.8 says Updated from disk · no node changes. Did the reload miss my edit?",
+  "expected_output": "Says the reload did read the edit. Explains that in emviz 0.29.8 and earlier the notice counts only nodes and status changes, and that 0.29.9 or later reads 1 Timeline change for this edit. Points to Session diff, where the step is listed under Timeline changes. Does not edit any model file, and asks before installing another version.",
+  "files": []
+}

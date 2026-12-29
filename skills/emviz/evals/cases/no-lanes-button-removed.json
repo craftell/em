@@ -1,0 +1,5 @@
+{
+  "prompt": "I always worked with レーンなし in emviz. After the update to 0.28.0 the button is gone and my project opens with colored rows behind the cards. Did my saved setting break, and how do I get レーンなし back?",
+  "expected_output": "Says nothing is broken and the model files are unchanged. Explains that emviz 0.28.0 removed レーンなし from CLI Current, so a browser that saved it opens in 展開. Says that no button or CLI option brings it back, and suggests 集約 for fewer rows, which the browser keeps for that project and timeline. Says that in 0.29.0 and later diff, saved HTML and imports draw the same lanes too. Does not edit browser storage or YAML, and asks before installing an earlier version.",
+  "files": []
+}

@@ -1,0 +1,5 @@
+{
+  "prompt": "Mark the Register Customer slice done from the viewer.",
+  "expected_output": "Explains that the viewer only shows status, and edits status: done in that Slice file only after confirming the request, leaving other keys and comments as they are.",
+  "files": []
+}

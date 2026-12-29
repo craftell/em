@@ -1,0 +1,5 @@
+{
+  "prompt": "Resume my existing emviz feedback session. I clicked Resume session. Preserve my manual YAML changes.",
+  "expected_output": "Reuses this agent's verified live connection instead of opening another server, re-reads current files, preserves manual changes, and resumes polling. Does not take over another agent's session.",
+  "files": []
+}

@@ -1,0 +1,5 @@
+{
+  "prompt": "A colleague sent me events.yaml, two story files and five slice files, all in my Downloads folder. In emviz 0.22.1 I chose them with Import files and it says view.slice.yaml could be any of two Slices. What now?",
+  "expected_output": "Explains that chosen files carry only their names, that the stories declare two paths ending in view.slice.yaml, and that emviz does not guess. Suggests recreating the declared folders and using Import folder, or asking for the project folder. Does not tell the user to rename the file, because the story path would no longer match, and does not say that Import files is broken in 0.22.1.",
+  "files": []
+}

@@ -1,0 +1,5 @@
+{
+  "prompt": "In emviz 0.27.11 the white Place order box sticks out of the right side of the blue Buy a book story. Is that slice only half in the story? Do I need to fix the story file?",
+  "expected_output": "Says the Slice belongs to the Story whose file lists it and that the model needs no fix. Explains that emviz 0.27.11 and earlier draw every open Story too narrow, so its last Slice runs past the right edge. Says that 0.27.12 or later leaves the same space on both sides. Asks before upgrading and does not edit YAML.",
+  "files": []
+}

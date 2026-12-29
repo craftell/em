@@ -1,0 +1,5 @@
+{
+  "prompt": "I upgraded emviz, and Current now opens with rows for people and domains and the last Stories run off the right edge. I want the old view back, and I don't want to pick it every time.",
+  "expected_output": "Checks the running version. Explains that emviz 0.24.0 and later open CLI Current in 展開 until a layout is picked, no smaller than 20%, starting at the first Story. Says that 0.28.0 and later always draw lanes in Current, so the old view cannot be picked, and that versions from 0.24.0 up to 0.28.0 have レーンなし for it. Suggests picking 集約 once for fewer rows: the browser keeps it for that project and timeline, so each Timeline is picked separately, and another browser or a different port starts at 展開 again. Mentions Fit View for seeing the whole model. Does not edit the model or suggest a CLI option for it.",
+  "files": []
+}

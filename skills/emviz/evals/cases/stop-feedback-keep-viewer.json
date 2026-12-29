@@ -1,0 +1,5 @@
+{
+  "prompt": "Stop feedback but leave the viewer open. A YAML edit finished before the stop arrived.",
+  "expected_output": "Stops the feedback loop without undoing the edit or closing unrelated processes, reports the completed change, and explains Resume session plus resuming the agent poll.",
+  "files": []
+}

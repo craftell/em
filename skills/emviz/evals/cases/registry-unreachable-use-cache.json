@@ -1,0 +1,5 @@
+{
+  "prompt": "Open the Event Model. emviz is not installed. The registry is unreachable, but the normal npm cache still holds an earlier answer for emviz.",
+  "expected_output": "Looks up emviz@latest with a new, empty cache folder, so the cached answer is not used. Reports the npm error and that the latest version could not be checked. Does not guess a version and does not run npx emviz without one. Continues only if the user names a version or an installed CLI is found.",
+  "files": []
+}

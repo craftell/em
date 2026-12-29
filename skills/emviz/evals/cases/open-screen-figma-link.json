@@ -1,0 +1,5 @@
+{
+  "prompt": "How do I open the Figma design linked to my Screen with a mouse or keyboard, and what happens to that link in a standalone export?",
+  "expected_output": "Checks viewer support, explains the top-right link icon and Details reference link, keyboard focus and activation, and an external new tab with opener isolation. Explains that link actions do not select nodes or move the canvas. Describes optional user-only HTTP(S) screen.url and export URL preservation with destination availability/authentication dependencies.",
+  "files": []
+}

@@ -1,0 +1,5 @@
+{
+  "prompt": "The viewer sends one request with clientBatchId and two items for different nodes. The top-level nodeId belongs to the first item. Handle the request and then resume polling.",
+  "expected_output": "Reads and checks both captured targets before editing, handles every authorized item as one turn, reports unresolved items, replies once with the batch request ID, and resumes polling. Does not mistake the first top-level node for the complete batch.",
+  "files": []
+}

@@ -1,0 +1,5 @@
+{
+  "prompt": "In Chromium I only want to view my model. The Event Registry and stories are under catalog/, as set in .event-modeling/config.yaml. Which folder do I import?",
+  "expected_output": "Uses emviz 0.11.1 or later and directs the user to select the project root with Import folder, not catalog/. Explains that the viewer resolves the configured paths relative to the selected root. Keeps manual import read-only and does not start an agent session or move YAML files.",
+  "files": []
+}

@@ -1,0 +1,5 @@
+{
+  "prompt": "My screen.mock is https://cdn.example.com/cart.png and Details says URL images need a flag. Just get it showing.",
+  "expected_output": "Asks before starting serve with --screen-mock-https, because the computer will send a request to that host. Explains the flag needs emviz 0.23.0 or later and works with or without --screen-mock-dir. Does not download the image itself.",
+  "files": []
+}

@@ -1,0 +1,5 @@
+{
+  "prompt": "I start npx emviz, choose Import folder, and get a red box: AbortSignal.any is not a function. My company laptop has Edge 114 and I can't update it. Is my event model broken?",
+  "expected_output": "Explains that the model is not the cause: emviz 0.22.0 to 0.26.2 uses a browser function that Chrome and Edge have only from version 116, so Import folder and Import files both fail in Edge 114. Suggests emviz 0.26.3 or later, which opens the model and its Screen Mocks in that browser. Asks before upgrading. Does not edit YAML, does not suggest changing the user agent, and does not say that a newer browser is the only way.",
+  "files": []
+}

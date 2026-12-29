@@ -1,0 +1,5 @@
+{
+  "prompt": "Explain why my actor-filtered timeline shows fewer stories, why Timeline is disabled in Session diff and Turn diff, and why a timeline with a layout cycle is absent.",
+  "expected_output": "Explains timeline and actor filter intersection, All stories, diff views showing all stories, restoration of the selection in Current, and layout-change notices rather than old/new layout overlays. Inspects F1 findings for excluded invalid timelines without claiming the remaining canvas proves validity.",
+  "files": []
+}

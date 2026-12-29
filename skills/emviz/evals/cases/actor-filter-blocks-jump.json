@@ -1,0 +1,5 @@
+{
+  "prompt": "I need to keep my Actor filter. Why does a search result show Outside the Actor filter instead of 移動? Will confirming Japanese text take me away or will Escape drop my selection? My colleague's older saved HTML has no 移動 anywhere.",
+  "expected_output": "Explains that the excluded Slice can be inspected by name but the viewer will not jump to it or clear the filter. IME confirmation does not navigate, and Escape dismisses results first. Distinguishes the filter from an older export: before 0.31.0-rc.1 select the name, use Focus and pan as needed, or re-export with a supporting viewer.",
+  "files": []
+}

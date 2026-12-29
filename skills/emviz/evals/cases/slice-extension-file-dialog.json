@@ -1,0 +1,5 @@
+{
+  "prompt": "Our config has slice_extension: .slice. In emviz 0.27.10 I clicked Import files, but the dialog does not list my .slice files. When I switch it to All Files and pick them, emviz says the chosen files do not include a Slice. Should I rename them to .slice.yaml?",
+  "expected_output": "Says the files and the configuration are correct and advises against renaming. Explains that in emviz 0.27.10 and earlier Import files offers and reads only .yaml, .yml and .json files, and that 0.27.11 or later lists every file and opens these Slices, also when config.yaml is not chosen. Suggests Import folder with the project root for the current version, because 0.27.6 and later read slice_extension there. Asks before upgrading and does not rename or edit files.",
+  "files": []
+}

@@ -1,0 +1,5 @@
+{
+  "prompt": "In Current, show the payment Processor and its explicitly declared provider output in compact and expanded lanes.",
+  "expected_output": "Explains that external markers are display-only, selects the existing Processor and shows declared signals in Details; does not invent absent external input.",
+  "files": []
+}

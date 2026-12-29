@@ -1,0 +1,5 @@
+{
+  "prompt": "The Agent gave a 40 KB JSON reply in a subscription consultation. The panel says it couldn't answer. Do I need to restart consult-agent before my next question?",
+  "expected_output": "Explains that the current CLI treats the server's 32 KiB request-body rejection as a failure of that question only. The user can ask again without restarting consult-agent. Does not claim the oversized reply was accepted or that the request-body limit changed.",
+  "files": []
+}
