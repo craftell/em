@@ -73,6 +73,8 @@ async function declared(project) {
 }
 
 const allReady = screens => screens.length > 0 && screens.every(screen => screen.entry.status === 'ready');
+// A downloaded image stays unverified on the server, because the browser is what checks it.
+const allSent = count => screens => screens.length === count && screens.every(screen => screen.entry.base64);
 
 // The server answers without a table, or with images not yet checked, when preparation outlasts one request.
 // The viewer then asks again each second, so this waits the same way and returns the last answer at its deadline.
@@ -259,7 +261,7 @@ try {
     await write(web, { ...fixture({ Web: publicImage }) });
     const httpsOnly = await start(web, ['--screen-mock-https', '--host', host]);
     observations.https = { alone: await (async () => {
-      const { screens } = await current(httpsOnly);
+      const { screens } = await current(httpsOnly, allSent(1));
       const view = await open(httpsOnly);
       await view.page.getByRole('status', { name: 'Loading images' }).waitFor({ state: 'detached' });
       const loaded = await shown(view.page, screens);
@@ -269,7 +271,7 @@ try {
     await stop();
     await write(web, { ...fixture({ Web: publicImage, File: 'file.png' }), 'event-model/mocks/file.png': image });
     const both = await start(web, ['--screen-mock-https', '--screen-mock-dir', join(web, 'event-model/mocks'), '--host', host]);
-    const { screens } = await current(both);
+    const { screens } = await current(both, allSent(2));
     const view = await open(both);
     observations.https.withFolder = await shown(view.page, screens);
     await view.page.screenshot({ path: join(evidence, 'remote-https.png'), animations: 'disabled' });
