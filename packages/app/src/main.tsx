@@ -24,7 +24,9 @@ import { apiFetch } from "./api";
 import { buildFieldFlows, fieldFlowEdgeIdsForField, parseFieldNames } from "./fieldFlow";
 import { NODE_HEIGHT } from "./rows";
 import { headerKey, toFlow } from "./layout";
-import { LaneBands, LANE_LABEL_GUTTER } from "./LaneBands";
+import { LaneBands } from "./LaneBands";
+import { LANE_LABEL_GUTTER } from "./laneLabel";
+import { FIT_OPTIONS, fitDiagram } from "./fitDiagram";
 import { ExternalMarkers } from "./ExternalMarkers";
 import type { LaneView } from "./lanes";
 import { OVERVIEW_READABLE_ZOOM, type Chip, type CountedChange } from "./overview";
@@ -1174,8 +1176,6 @@ function CanvasOverlays({
   );
 }
 
-const FIT_OPTIONS = { padding: { left: `${LANE_LABEL_GUTTER + 8}px` as const, right: "24px" as const, y: "24px" as const } };
-
 function motionDuration(ms: number) {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ms;
 }
@@ -1262,6 +1262,7 @@ function FlowWorkspace() {
   const [selectedFieldName, setSelectedFieldName] = useState<string>();
   const [validationOpen, setValidationOpen] = useState(false);
   const { setCenter, fitView, getNodes, getNodesBounds, screenToFlowPosition, getInternalNode, getViewport, setViewport } = useReactFlow();
+  const [minZoom, setMinZoom] = useState(FIT_MIN_ZOOM);
   const fitCanvas = useCallback((opening = false, floor = CANVAS_MIN_ZOOM) => {
     const labels = [...document.querySelectorAll<HTMLElement>(".scene-branch-label")];
     const nodes = getNodes().filter((node) => !node.hidden);
@@ -1278,10 +1279,13 @@ function FlowWorkspace() {
     }
     const canvas = document.querySelector<HTMLElement>(".react-flow");
     if (!canvas) return fitView(FIT_OPTIONS);
-    const viewport = getViewportForBounds({ x: left, y: top, width: right - left, height: bottom - top }, canvas.clientWidth, canvas.clientHeight, opening ? floor : FIT_MIN_ZOOM, CANVAS_MAX_ZOOM, FIT_OPTIONS.padding);
+    const diagram = { x: left, y: top, width: right - left, height: bottom - top };
+    const bands = [...canvas.querySelectorAll<HTMLElement>(".lane-band")];
+    let viewport;
     if (opening) {
+      viewport = getViewportForBounds(diagram, canvas.clientWidth, canvas.clientHeight, floor, CANVAS_MAX_ZOOM, FIT_OPTIONS.padding);
       // The lanes of an open Slice start left of every node, and a name with no room beside its lane may not be drawn.
-      const lanesLeft = Math.min(left, ...[...document.querySelectorAll(".lane-band")].map((band) => screenToFlowPosition({ x: band.getBoundingClientRect().left, y: 0 }).x));
+      const lanesLeft = Math.min(left, ...bands.map((band) => screenToFlowPosition({ x: band.getBoundingClientRect().left, y: 0 }).x));
       // Below CANVAS_MIN_ZOOM a lane one card high is too short to show its name, so a wider model opens at its first Story, or a diff at its first change.
       viewport.x = Math.max(viewport.x, LANE_LABEL_GUTTER + 8 - lanesLeft * viewport.zoom);
       viewport.y = Math.max(viewport.y, 24 - top * viewport.zoom);
@@ -1293,9 +1297,25 @@ function FlowWorkspace() {
         if (node.data.statusChanged || node.data.insideStatusChanges) statusChanges.push(box);
       }
       Object.assign(viewport, openAtFirstChange(viewport, changes.length ? changes : statusChanges, slices, { width: canvas.clientWidth, height: canvas.clientHeight }, right, LANE_LABEL_GUTTER + 8));
+    } else {
+      const current = getViewport();
+      const pane = canvas.getBoundingClientRect();
+      const controls = canvas.querySelector(".react-flow__controls")?.getBoundingClientRect();
+      const tallestLane = Math.max(0, ...bands.map((band) => band.offsetHeight));
+      const labelWidth = Math.max(0, ...[...canvas.querySelectorAll<HTMLElement>("[data-lane-measure]")].map((label) => label.offsetWidth));
+      const inset = Math.max(0, (document.querySelector(".canvas-notices")?.getBoundingClientRect().bottom ?? 0) - pane.top);
+      if (!canvas.clientWidth || canvas.clientHeight <= inset) return;
+      viewport = fitDiagram(diagram, { width: canvas.clientWidth, height: canvas.clientHeight - inset }, tallestLane, controls && {
+        x: controls.left - pane.left, y: controls.top - pane.top - inset, width: controls.width, height: controls.height
+      }, labelWidth);
+      viewport.y += inset;
+      if (Math.abs(current.x - viewport.x) < 0.01 && Math.abs(current.y - viewport.y) < 0.01 && Math.abs(current.zoom - viewport.zoom) < 1e-7) return;
+      setBackStack((stack) => [...stack, { kind: "viewport", viewport: current }]);
+      setForwardStack([]);
     }
+    setMinZoom(Math.min(FIT_MIN_ZOOM, viewport.zoom));
     return setViewport(viewport, { duration: motionDuration(220), interpolate: "linear" });
-  }, [fitView, getNodes, getNodesBounds, screenToFlowPosition, setViewport]);
+  }, [fitView, getNodes, getNodesBounds, getViewport, screenToFlowPosition, setViewport]);
   const [travelNotice, setTravelNotice] = useState<string>();
   const pendingViewport = useRef<CanvasPlace | { sliceId: string } | undefined>(undefined);
   const [view, setView] = useState<FeedbackView>("current");
@@ -1410,8 +1430,8 @@ function FlowWorkspace() {
     if (!project) return;
     if (selection && !resolveSelection(project, selection)) setSelection(undefined);
     if (gwtListSelection && !resolveSelection(project, gwtListSelection)) setGwtListSelection(undefined);
-    setBackStack((stack) => stack.filter((item) => item.kind === "place" || resolveSelection(project, item.selection)));
-    setForwardStack((stack) => stack.filter((item) => item.kind === "place" || resolveSelection(project, item.selection)));
+    setBackStack((stack) => stack.filter((item) => item.kind !== "selection" || resolveSelection(project, item.selection)));
+    setForwardStack((stack) => stack.filter((item) => item.kind !== "selection" || resolveSelection(project, item.selection)));
   }, [project, selection, gwtListSelection]);
 
   const selectedNode = useMemo(() => project?.nodes.find((node) => node.id === selectedId), [project, selectedId]);
@@ -1747,6 +1767,7 @@ function FlowWorkspace() {
       zoom: place.viewport.zoom
     } : place.viewport;
     pendingViewport.current = undefined;
+    setMinZoom(Math.min(FIT_MIN_ZOOM, viewport.zoom));
     void setViewport(viewport);
   }, [flowNodes, flow.nodes, selection, setViewport, slicesById, timelineId]);
 
@@ -1846,11 +1867,15 @@ function FlowWorkspace() {
     const from = direction === "back" ? backStack : forwardStack;
     const entry = from.at(-1);
     if (!entry) return;
-    const current: HistoryEntry | undefined = entry.kind === "place" ? { kind: "place", place: capturePlace() } : selection ? { kind: "selection", selection } : undefined;
+    const current: HistoryEntry | undefined = entry.kind === "viewport" ? { kind: "viewport", viewport: getViewport() }
+      : entry.kind === "place" ? { kind: "place", place: capturePlace() } : selection ? { kind: "selection", selection } : undefined;
     const next = traverseHistory(backStack, forwardStack, direction, current);
     setBackStack(next.back);
     setForwardStack(next.forward);
-    if (entry.kind === "place") restorePlace(entry.place);
+    if (entry.kind === "viewport") {
+      setMinZoom(Math.min(FIT_MIN_ZOOM, entry.viewport.zoom));
+      void setViewport(entry.viewport);
+    } else if (entry.kind === "place") restorePlace(entry.place);
     else {
       const node = resolveSelection(project, entry.selection);
       const occurrenceNode = entry.selection.occurrenceId
@@ -2142,7 +2167,7 @@ function FlowWorkspace() {
           onNodeClick={(_, node) => focusNode(node.id)}
           fitView
           fitViewOptions={FIT_OPTIONS}
-          minZoom={FIT_MIN_ZOOM}
+          minZoom={minZoom}
           maxZoom={CANVAS_MAX_ZOOM}
           nodesDraggable={false}
           panOnScroll={false}

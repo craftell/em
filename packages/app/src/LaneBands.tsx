@@ -2,11 +2,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { ViewportPortal, useNodes, useStore, useViewport } from "@xyflow/react";
 import type { LaneBand } from "./rows";
 import type { DrawnExternalMarker } from "./layout";
-import { placeLaneLabel, type Rect } from "./laneLabel";
+import { LANE_LABEL_GUTTER, MIN_LABEL_HEIGHT, placeLaneLabel, type Rect } from "./laneLabel";
 import { useNarrowWindow } from "./narrowWindow";
-
-/** Screen pixels kept free left of the bands when the camera is fitted, so names do not cover cards. */
-export const LANE_LABEL_GUTTER = 168;
 
 /** Flow units between the points an edge is sampled at; small enough that a box per step hugs the curve. */
 const LINE_STEP = 16;
@@ -78,7 +75,7 @@ export function LaneBands({ bands, markers, compact }: { bands: readonly LaneBan
       {bands.map((band, index) => {
         const rect = bandRects[index];
         const visibleTop = Math.max(0, rect.top);
-        if (Math.min(paneHeight, rect.bottom) - visibleTop < 24) return null;
+        if (Math.min(paneHeight, rect.bottom) - visibleTop < MIN_LABEL_HEIGHT) return null;
         const width = measurements.widths[band.key];
         if (!width) return null;
         const top = visibleTop + 3;

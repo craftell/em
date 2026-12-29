@@ -3,6 +3,8 @@ export type Rect = { left: number; right: number; top: number; bottom: number };
 
 /** Rendered height of `.lane-label`, in screen pixels. */
 const HEIGHT = 20;
+export const MIN_LABEL_HEIGHT = HEIGHT + 4;
+export const LANE_LABEL_GUTTER = 168;
 const GAP = 4;
 const PANE_MARGIN = 8;
 

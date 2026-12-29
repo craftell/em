@@ -83,8 +83,8 @@ test("two touches zoom once around their moving midpoint, then one finger pans w
   assert.equal(await page.locator(".em-node.selected").count(), 1);
 });
 
-// The canvas shortcuts must leave typing, browser shortcuts and the one-step return from a Slice jump alone.
-test("zoom controls keep the chosen Slice in view without adding Back entries", async (t) => {
+// Fit is a trip in its own right. Ordinary zoom, reset and the focus shortcut are not.
+test("Fit returns to the last camera while zoom controls keep the chosen Slice in view", async (t) => {
   const page = await open(t, 320);
   const keys = page.keyboard;
   const start = await camera(page);
@@ -122,6 +122,7 @@ test("zoom controls keep the chosen Slice in view without adding Back entries", 
   ].every((init) => button.dispatchEvent(new KeyboardEvent("keydown", { key: "+", bubbles: true, cancelable: true, ...init }))));
   assert.ok(unclaimed);
   assert.equal((await camera(page)).zoom, 1);
+  const beforeShortcut = await camera(page);
   await keys.press("Shift+1");
   assert.deepEqual(await camera(page), overview);
   await keys.press("Shift+2");
@@ -133,6 +134,11 @@ test("zoom controls keep the chosen Slice in view without adding Back entries", 
   await page.getByRole("button", { name: "Focus selected node" }).focus();
   await keys.press("-");
   assert.deepEqual(await camera(page), landing);
-  await page.getByLabel("Back", { exact: true }).click();
+  const back = page.getByLabel("Back", { exact: true });
+  await back.click();
+  assert.deepEqual(await camera(page), beforeShortcut);
+  await back.click();
+  assert.deepEqual(await camera(page), landing);
+  await back.click();
   assert.deepEqual(await camera(page), start);
 });
