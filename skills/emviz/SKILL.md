@@ -164,10 +164,9 @@ loopback. The first poll connects this agent. Do not claim that feedback is
 connected before polling.
 
 Use `--host <IP>` only when the user explicitly requests remote access and the
-host permits it. Check the selected CLI's `--help` first.
-
-includes this option. If `--help` does not list `--host`, report the required
-upgrade rather than silently changing the selected CLI. Ask for the server machine's concrete Tailscale IP if unknown.
+host permits it. Check the selected CLI's `--help` first. If it does not list
+`--host`, report the required upgrade rather than silently changing the selected
+CLI. Ask for the server machine's concrete Tailscale IP if unknown.
 Never guess that address or select all interfaces. Pass the requested address
 to `open`. Wildcards and DNS bind names are rejected.
 
