@@ -51,6 +51,9 @@ const CHANGE_TITLES = {
   url: "URL",
   storyName: "Story",
   storyId: "Story ID",
+  featureName: "Feature",
+  unmatched: "Names with no match",
+  notes: "Notes",
   sourceName: "Source name",
   domain: "Domain",
   externalIO: "External input and output",
@@ -68,6 +71,8 @@ function valueLines(node: ProjectNode, key: ComparedNodeKey): string[] {
       return (node.actors ?? []).map((id) => node.actorDefinitions?.find((actor) => actor.id === id)?.name ?? id);
     case "externalIO":
       return externalIOLines(node);
+    case "unmatched":
+      return node.unmatched ?? [];
     case "given":
     case "when":
     case "then":

@@ -57,7 +57,7 @@ export function buildGraph(project: Model): Pick<EventModelProject, "nodes" | "e
     for (const slicePath of new Set(story.slices)) {
       storyIdsBySlicePath.set(slicePath, [...(storyIdsBySlicePath.get(slicePath) ?? []), currentId]);
     }
-    nodes.push({ id: currentId, type: "story", label: story.name, storyId: story.id, sourceName: story.localId, sourcePath: story.path, description: story.description });
+    nodes.push({ id: currentId, type: "story", label: story.name, storyId: story.id, sourceName: story.localId, sourcePath: story.path, description: story.description, ...(story.featureName === undefined ? {} : { featureName: story.featureName }) });
   }
   for (const event of project.events) {
     nodes.push({ id: eventNodeId(event.name), type: "event", label: event.name, sourceName: event.name, sourcePath: event.sourcePath, fields: event.fields, description: event.description, domain: event.domain });
@@ -70,8 +70,14 @@ export function buildGraph(project: Model): Pick<EventModelProject, "nodes" | "e
     for (const story of storyIdsBySlicePath.get(slice.path) ?? []) {
       connect("story-slice", story, currentSliceId);
     }
+    // No edge stands for a name that matches nothing, so the node keeps it.
+    const unmatched = [
+      ...slice.screen.reads.filter((name) => !slice.queries.some((query) => query.name === name)).map((name) => `reads: ${name}`),
+      ...slice.screen.executes.filter((name) => !slice.commands.some((command) => command.name === name)).map((name) => `executes: ${name}`)
+    ].sort();
     nodes.push({
       ...shared,
+      ...(unmatched.length ? { unmatched } : {}),
       id: currentScreenId,
       type: slice.screen.type === "system" ? "processor" : "screen",
       label: slice.screen.name ?? (slice.screen.type === "system" ? "Processor" : "Screen"),
@@ -87,13 +93,13 @@ export function buildGraph(project: Model): Pick<EventModelProject, "nodes" | "e
 
     slice.queries.forEach((query, index) => {
       const currentId = id(queryId(query.name), localIdentity(slice.path, slice.queries, index));
-      nodes.push({ ...shared, id: currentId, type: "query", label: query.name, sourceName: query.name, fields: query.fields });
+      nodes.push({ ...shared, id: currentId, type: "query", label: query.name, sourceName: query.name, fields: query.fields, ...(query.notes === undefined ? {} : { notes: query.notes }) });
       if (slice.screen.reads.includes(query.name)) connect("query-screen", currentId, currentScreenId);
       for (const name of query.fromEvents) connect("event-query", eventNodeId(name), currentId, name);
     });
     slice.commands.forEach((command, index) => {
       const currentId = id(commandId(command.name), localIdentity(slice.path, slice.commands, index));
-      nodes.push({ ...shared, id: currentId, type: "command", label: command.name, sourceName: command.name, fields: command.fields });
+      nodes.push({ ...shared, id: currentId, type: "command", label: command.name, sourceName: command.name, fields: command.fields, ...(command.notes === undefined ? {} : { notes: command.notes }) });
       if (slice.screen.executes.includes(command.name)) connect("screen-command", currentScreenId, currentId);
       for (const name of command.produces) connect("command-event", currentId, eventNodeId(name), name);
     });

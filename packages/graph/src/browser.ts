@@ -1,5 +1,9 @@
 import type { EventModelProject, GraphEdge, GraphNode, GraphNodeType, StoryModel } from "@emviz/parser";
 import { sliceState } from "@emviz/parser/slice-status";
+import { modelChanges, storyKey, type ModelChange } from "./modelChanges.js";
+import { stableJson } from "./stableJson.js";
+
+export type { ModelChange, ModelChangeItem } from "./modelChanges.js";
 
 export type GraphDiffStatus = "added" | "removed" | "changed" | "unchanged";
 
@@ -26,6 +30,8 @@ export type GraphDiff = {
   };
   previousTimelines?: EventModelProject["timelines"];
   timelinesChanged?: boolean;
+  /** Changes to what no node carries: Timelines, orders, and the Actor and status entries. */
+  modelChanges?: ModelChange[];
   previousGwtNodes?: Record<string, GraphNode>;
   previousNodes?: Record<string, GraphNode>;
   previousEdges?: Record<string, GraphEdge>;
@@ -78,44 +84,43 @@ function nodeKey(node: GraphNode): string {
   });
 }
 
-function stableJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
-  if (value && typeof value === "object") {
-    return `{${Object.entries(value as Record<string, unknown>)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([key, entry]) => `${JSON.stringify(key)}:${stableJson(entry)}`)
-      .join(",")}}`;
-  }
-  return JSON.stringify(value);
-}
+/**
+ * Whether each graph node field is compared. A new field does not compile until it is listed here. What the model
+ * holds beyond these is decided in modelFields.ts.
+ */
+const NODE_FIELDS = {
+  id: false, // Renumbered by unrelated edits.
+  type: true,
+  label: true,
+  storyName: true,
+  storyId: true,
+  featureName: true,
+  sliceTitle: false, // The label of the Slice node.
+  status: false, // Listed under Status changes.
+  sourcePath: false, // Identifies the item.
+  sourceName: true,
+  actors: true,
+  actorDefinitions: true,
+  screenType: true,
+  url: true,
+  domain: true,
+  externalIO: true,
+  unmatched: true,
+  fields: true,
+  notes: true,
+  description: true,
+  given: true,
+  when: true,
+  then: true,
+  raw: false // The YAML text.
+} as const satisfies Record<keyof GraphNode, boolean>;
 
-function comparableNode(node: GraphNode) {
-  return {
-    type: node.type,
-    label: node.label,
-    storyName: node.storyName,
-    storyId: node.storyId,
-    sourceName: node.sourceName,
-    actors: node.actors,
-    actorDefinitions: node.actorDefinitions,
-    screenType: node.screenType,
-    url: node.url,
-    domain: node.domain,
-    externalIO: node.externalIO,
-    fields: node.fields,
-    description: node.description,
-    given: node.given,
-    when: node.when,
-    then: node.then
-  };
-}
+export type ComparedNodeKey = { [Key in keyof typeof NODE_FIELDS]: (typeof NODE_FIELDS)[Key] extends true ? Key : never }[keyof typeof NODE_FIELDS];
 
-export type ComparedNodeKey = keyof ReturnType<typeof comparableNode>;
+const COMPARED_NODE_KEYS = (Object.keys(NODE_FIELDS) as (keyof GraphNode)[]).filter((key): key is ComparedNodeKey => NODE_FIELDS[key]);
 
 export function changedNodeKeys(before: GraphNode, after: GraphNode): ComparedNodeKey[] {
-  const previous = comparableNode(before);
-  const next = comparableNode(after);
-  return (Object.keys(next) as ComparedNodeKey[]).filter((key) => stableJson(previous[key]) !== stableJson(next[key]));
+  return COMPARED_NODE_KEYS.filter((key) => stableJson(before[key]) !== stableJson(after[key]));
 }
 
 // The end of each edge whose YAML entry lists the other end, and the key it is listed under.
@@ -224,11 +229,6 @@ function uniqueEdgeId(existingIds: Set<string>, id: string): string {
   }
   existingIds.add(next);
   return next;
-}
-
-/** What identifies a Story without an ID is its file, as in the viewer's layout. Its name can change or repeat. */
-function storyKey(story: StoryModel): string {
-  return story.id ?? story.path;
 }
 
 /**
@@ -399,6 +399,7 @@ export function diffEventModelProjects(base: EventModelProject, target: EventMod
       target: { label: labels.target ?? "target" },
       previousTimelines: base.timelines ? structuredClone(base.timelines) : [],
       timelinesChanged: stableJson(base.timelines ?? []) !== stableJson(target.timelines ?? []),
+      modelChanges: modelChanges(base, target),
       previousGwtNodes,
       previousNodes,
       previousEdges,

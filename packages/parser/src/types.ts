@@ -136,6 +136,8 @@ export type GraphNode = {
   label: string;
   storyName?: string;
   storyId?: string;
+  /** On Story nodes of a Feature file only. */
+  featureName?: string;
   sliceTitle?: string;
   /** On Slice nodes only. */
   status?: string;
@@ -150,6 +152,10 @@ export type GraphNode = {
   /** On Processor nodes only. */
   externalIO?: ExternalIO[];
   fields?: string;
+  /** On Command and Query nodes only. */
+  notes?: string;
+  /** On Screen and Processor nodes: the `reads` and `executes` names that no Query or Command of the Slice has. */
+  unmatched?: string[];
   description?: string;
   given?: GwtItemRef[];
   when?: GwtItemRef[];
