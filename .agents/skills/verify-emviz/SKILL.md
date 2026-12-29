@@ -117,6 +117,10 @@ Use the [Screen Mock journey](features/screen-mock.md) to check Current,
 comparison, and offline export against the local npm package. Keep the
 focused browser fixtures separate from proof of native file acquisition.
 
+After a change to `serve --host` with Screen Mocks, run the package journey.
+It serves on a non-loopback address added to the isolated loopback link, so it
+does not show access from another device.
+
 ## Verify folder import
 
 Run the [folder import journey](features/import-folder.md) after changing the
