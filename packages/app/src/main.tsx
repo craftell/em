@@ -2001,6 +2001,7 @@ function FlowWorkspace() {
         {narrow ? <ValidationButton report={report} open={validationOpen} onOpen={() => setValidationOpen(true)} /> : null}
         {viewTally ? <StatusSummary tally={viewTally} shown={shownTally} filter={activeStatusFilter} onFilter={setStatusFilter} /> : null}
         {exportError ? <div className="toolbar-error" role="alert">{exportError}</div> : null}
+        {session.imagesPending ? <div className="toolbar-images" role="status" aria-label="Loading images">Loading images. HTML exported now has no images.</div> : null}
       </header>
       <div className="workspace">
       <CanvasOverlays
@@ -2070,7 +2071,7 @@ function FlowWorkspace() {
         onPreviewConnection={previewConnection}
         onClearPreview={clearPreviewConnection}
       />
-      {failure || showTurnNotice || diskNotice || session.imagesPending ? <div className="canvas-notices">
+      {failure || showTurnNotice || diskNotice ? <div className="canvas-notices">
         {failure ? <section className="canvas-notice canvas-notice-error" role="alert" aria-label="Model reload failed">
           <strong>Model reload failed. The diagram shows the last valid model.</strong>
           {failure.location ? <code className="canvas-notice-location">{failure.location}</code> : null}
@@ -2079,9 +2080,6 @@ function FlowWorkspace() {
         {showTurnNotice ? <section className="canvas-notice canvas-notice-turn" role="status" aria-label="Changed after reply">
           <span>Files changed after the agent replied. Turn diff stays at the reply.</span>
           <button type="button" onClick={() => { setView("current"); setDiffFilter("all"); }}>Show Current</button>
-        </section> : null}
-        {session.imagesPending ? <section className="canvas-notice canvas-notice-images" role="status" aria-label="Loading images">
-          <span>Loading images. HTML exported now has no images.</span>
         </section> : null}
         {diskNotice ? <section className="canvas-notice canvas-notice-update" role="status" aria-label="Updated from disk">
           <span>Updated from disk · {diskUpdateSummary(diskNotice)}</span>

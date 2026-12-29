@@ -138,6 +138,19 @@ test('a request naming the images it holds gets their bytes again only after the
   }
 });
 
+// Intent: the same section. A model without a Screen Mock starts no image download.
+test('a poll of a model that declares no Mock offers no images', { timeout: 10000 }, async () => {
+  const connection = await setup({ mock: 'cart.svg' });
+  try {
+    connection.edit('slice: Cart\nscreen: {type: user, name: Cart}\ncommands: [{name: UpdateCart, produces: [CartUpdated]}]\n');
+    const polled = await connection.get('current&images=omit');
+    assert.equal(screen(polled).label, 'Cart');
+    assert.equal(polled.mockImages, undefined);
+  } finally {
+    await connection.close();
+  }
+});
+
 // An invalid Mock is an L12 issue, not a reason for the Screen to disappear or stop updating.
 test('invalid structured declarations preserve the fresh model at startup and after an edit', async () => {
   const connection = await setup({ mock: '[cart.jpg]' });

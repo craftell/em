@@ -576,7 +576,9 @@ images are then visible to anyone who has the complete `viewerUrl`. When the
 server machine runs macOS or Windows, say that its folder reader is weaker and
 that nobody else should be able to change the folder while the server runs. The
 viewer downloads images apart from the model, so on a slow link the diagram shows
-first and **Loading images** stays until they arrive. Earlier
+first and **Loading images** stays until they arrive, after opening or a model
+change. A change to an image file alone keeps the previous image until the new
+one arrives, without that notice. Earlier
 versions accept only `127.0.0.1` with these flags; report the required upgrade
 instead of exporting and publishing the images by another route.
 

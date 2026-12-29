@@ -76,7 +76,6 @@ export function useFeedbackSession(enabled: boolean, view: FeedbackView): Sessio
   const commandController = useRef<AbortController | null>(null);
   const [images, setImages] = useState<{ model: string; shownRevision?: string; mocks?: CurrentMockTable }>();
   const servedImages = useRef<{ revision: string; mocks: ServedMockTable } | undefined>(undefined);
-  const loadImagesNow = useRef<(() => void) | undefined>(undefined);
   const checkedMocks = useRef(new Map<string, MockEntry>());
   const refresh = useCallback(() => setRefreshVersion((version) => version + 1), []);
 
@@ -153,9 +152,9 @@ export function useFeedbackSession(enabled: boolean, view: FeedbackView): Sessio
     if (!wantsImages) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    // The download has no time limit: on a slow link a full table takes longer than any poll may.
+    // The download has no time limit: on a slow link a full table takes longer than any poll may. A new session
+    // or model revision restarts this effect, so a stalled request cannot hold back the newer model's images.
     const load = async () => {
-      timer = undefined;
       try {
         const held = servedImages.current;
         const response = await apiFetch("/api/session?view=current" + (held ? "&have=" + held.revision : ""),
@@ -194,19 +193,12 @@ export function useFeedbackSession(enabled: boolean, view: FeedbackView): Sessio
       }
       if (!controller.signal.aborted) timer = setTimeout(() => void load(), 1000);
     };
-    loadImagesNow.current = () => {
-      if (!timer) return;
-      clearTimeout(timer);
-      void load();
-    };
     void load();
     return () => {
       controller.abort();
-      loadImagesNow.current = undefined;
       if (timer) clearTimeout(timer);
     };
-  }, [wantsImages]);
-  useEffect(() => { loadImagesNow.current?.(); }, [snapshot?.displayedRevision]);
+  }, [wantsImages, snapshot?.sessionId, snapshot?.displayedRevision]);
 
   // A model never shows images of another revision, so it has none until its own have arrived.
   const shownSnapshot = useMemo(() => snapshot?.mockImages && images && images.model === snapshot.displayedRevision

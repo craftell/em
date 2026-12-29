@@ -609,7 +609,12 @@ export async function handleFeedback(
       const visible = { ...snapshot, project: session.publicProject(snapshot.project) };
       if (currentMocks && view === "current" && !snapshot.stale && validToken(req, session.token)) {
         // The viewer asks for images apart, so neither preparing nor sending them holds back the model.
-        if (url.searchParams.get("images") === "omit") { send({ ...visible, mockImages: true }); return true; }
+        if (url.searchParams.get("images") === "omit") {
+          const references = session.currentPrivateMockReferences(snapshot.displayedRevision);
+          const declared = snapshot.project.slices.some(({ path, screen }) => screen.type === "user" && Boolean(references?.get(path) ?? screen.mock));
+          send(declared ? { ...visible, mockImages: true } : visible);
+          return true;
+        }
         const controller = new AbortController();
         const cancel = () => controller.abort();
         res.once("close", cancel);

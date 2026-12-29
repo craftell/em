@@ -2149,9 +2149,10 @@ pre {
 .canvas-notice-error { flex-flow: column nowrap; align-items: stretch; overflow-y: auto; border-color: #fca5a5; background: #fef2f2; color: #7f1d1d; }
 .canvas-notice-location { overflow-wrap: anywhere; font-size: 12px; }
 .canvas-notice-error pre { flex-shrink: 0; margin: 0; max-height: 120px; overflow: auto; padding: 6px 8px; border-radius: 4px; background: #fff; color: #991b1b; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
-/* A nearby server answers at once, so the notice waits before it appears. */
-.canvas-notice-images { animation: canvas-notice-late 0s 500ms backwards; }
-@keyframes canvas-notice-late { from { visibility: hidden; } }
+/* In the toolbar's own row, so it covers none of the diagram. A nearby server answers at once, so it
+   waits before it appears, and takes no room until then. */
+.toolbar-images { flex-basis: 100%; contain: inline-size; overflow: hidden; color: #475569; font-size: 13px; animation: toolbar-images-late 0s 500ms backwards; }
+@keyframes toolbar-images-late { from { visibility: hidden; max-height: 0; margin-top: -10px; } }
 .canvas-notice-turn { border-color: #fcd34d; background: #fffbeb; color: #78350f; }
 .canvas-notice-update { border-color: #93c5fd; background: #eff6ff; color: #1e3a8a; }
 .canvas-notice-update button { padding: 0 8px; border: 0; background: transparent; font-size: 16px; line-height: 1; }
