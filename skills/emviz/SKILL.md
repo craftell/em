@@ -598,9 +598,17 @@ and below it, and a name that differs only in letter case. On macOS `/tmp` and
 `/var` are links, so grant the `/private/...` path. Network share folders are not
 supported. This reader is weaker than the Linux x64 one: a program that replaces
 files while they are read can get a file outside the folder read. Do not promise
-the Linux guarantee there. The browser checks these images; one it has not
-checked within two seconds shows that the check did not finish in time, is left
-out of saved HTML, and is checked again. It appears once a check answers.
+the Linux guarantee there. The browser checks these images one at a time; one it
+has not checked within two seconds shows that the check did not finish in time
+and is left out of saved HTML. Its check continues, and it appears once that ends.
+
+Before emviz 0.30.2, Chrome and Edge 149 and earlier can show `Invalid image` for
+valid images on macOS and Windows when a model has more than about 65 images of
+1280 by 800 pixels, or 12 of 2880 by 1800. **Import folder** can do the same with
+images of about 4096 by 4096. In such a model, do not conclude that the files are
+damaged, and do not shrink them without asking. Report that emviz 0.30.2 or later,
+or a browser of version 150 or later, shows them. From 0.30.2 a damaged PNG that an
+earlier version showed can be `Invalid image`, as it is on Linux.
 
 In emviz 0.22.0 and later, the viewer's **Import folder** control also shows
 Mocks, in Chrome or Edge 108 and later on any operating system. It reads only

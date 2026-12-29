@@ -605,6 +605,12 @@
       "prompt": "I run emviz 0.30.0 serve with --screen-mock-dir on a model with 90 PNG screens. The diagram is there, but the toolbar says Loading images and nothing ever appears. A small model shows its images.",
       "expected_output": "Explains that emviz 0.30.0 and earlier drop every image when checking the whole set takes more than three seconds, so waiting or reloading does not help, and that 0.30.1 or later shows them once the check ends. Asks before installing another version. Does not suggest removing Mocks from the model, an unrestricted reader, or publishing exported HTML instead.",
       "files": []
+    },
+    {
+      "id": 102,
+      "prompt": "On my Windows PC, emviz 0.30.1 serve with --screen-mock-dir shows some of my 30 high-resolution PNG screens, but others say Invalid image. Those files open fine in an image viewer. My company keeps Chrome at version 146.",
+      "expected_output": "Explains that emviz 0.30.1 and earlier can refuse valid images in Chrome and Edge 149 and earlier when a model has many or large ones, so the files need not be damaged. Names emviz 0.30.2 or later as the way out, because the company sets the browser version, and asks before installing another version. Does not suggest an unrestricted reader, publishing exported HTML, or rewriting the images without asking.",
+      "files": []
     }
   ]
 }
