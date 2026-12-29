@@ -37,8 +37,10 @@ Never share a fixture, agent ID, port, or browser profile between verification r
 - [Inspect connections and navigate the canvas](canvas-navigation.md) covers
   Auto/Intra-slice only/All edge visibility, canonical sidebar connections, story
   accordions and project/timeline-scoped persistence, domain-only proxy edges,
-  explicit focus, stable selection viewports, and mouse/trackpad input. This
-  journey passed 19 Chromium cases on 2026-10-19 at `af8f7c8`, including the
+  explicit focus, stable selection viewports, and mouse/trackpad input. Run
+  `pnpm --filter @emviz/app test:browser:zoom` for the [zoom controls and
+  touch journey](canvas-navigation.md#zoom-controls-and-touch). The original
+  navigation suite passed 19 Chromium cases on 2026-10-19 at `af8f7c8`, including the
   original nine cases and toolbar/sidebar reachability checks. A separate
   built-CLI Chrome pass confirmed core controls against a disposable project.
   Run `pnpm --filter @emviz/app test:browser:navigation` with

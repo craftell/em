@@ -480,6 +480,15 @@ on the name. This keeps an open **Agent** tab in place. **Escape** dismisses
 results first. Ordinary selection history, connection clicks, hover and Story
 toggles still leave the camera in place.
 
+The lower-left percentage shows the current zoom. Click it to return to
+**100%**. Use **+** and **−** there or on the keyboard. From **Fit View**,
+at most six presses of **+** reach 75% or more. A visible selection stays in
+view. If the selection is offscreen, use **Shift+2** to focus it instead.
+**Shift+1** fits the diagram. These keys work on the canvas, not in search or
+the sidebar. Zooming does not add Back entries.
+
+- On a touchscreen, drag with one finger to pan. Spread or pinch two fingers
+  to zoom around the point between them. Move both fingers to move that point.
 - **Space + drag** pans from the canvas, nodes, or edges. Releasing Space or
   leaving the window clears pan mode; typing fields retain normal behavior.
 - The wheel pans vertically; **Shift + wheel** pans horizontally.

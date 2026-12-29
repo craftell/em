@@ -181,6 +181,37 @@ timeline (including **All stories**) and stored using stable IDs.
 These checks do not authorize modifying the operator's browser preferences.
 Use isolated browser contexts and restore or discard only the fixture storage.
 
+## Zoom controls and touch
+
+After `pnpm build`, run `pnpm --filter @emviz/app test:browser:zoom`.
+It drives the built CLI on a fresh copy of the repository model. The two
+Chromium cases passed on Linux with emulated touch input, not a physical phone.
+
+1. At 390 × 844, spread two fingers to twice their initial distance while
+   moving the midpoint. Include a connection under the second finger.
+   The original diagram point must follow the midpoint. A simultaneous
+   Ctrl-wheel event must not zoom twice. Bring the fingers back, lift one,
+   pan with the other and release. Check the transform at each step. Only a
+   subsequent tap should select a node.
+2. At 320 × 844, [jump to View Subscription Status](slice-jump.md). Click
+   **Fit View**, then **+** until the diagram reaches at least 75%. Check the
+   selected heading's text bounds inside the pane after each press, at most
+   six. Compare the lower-left percentage with the rounded viewport zoom.
+   Click it for 100%. Use **−** then **+** to return to 100%.
+3. Compare **Shift+1** with Fit View and **Shift+2** with the jump. Typing in
+   search, a focused sidebar button, IME composition and browser shortcuts
+   must not zoom. **Back** once should restore the starting view.
+
+For timing, alternate builds five times each at 1440 × 900, 390 × 844 and
+320 × 844 with light and dark OS preferences. Select the same visible name
+without jumping. Start after Fit View settles. Record the press count, time
+from the first press to the first frame at or above 75%, gaps between changed
+frames, visible diagram width and height, and whether the name stayed inside.
+Capture the percentage reset separately. Repeat Fit and Focus with reduced
+motion: check for one transform change instead of intermediate zoom levels.
+Interrupt a moving Fit with a reset and confirm the camera stays at 100%.
+Keep recordings separate from timing. Distinguish browser input from hardware.
+
 ## Pan, zoom, and input boundaries
 
 Check viewport changes numerically as well as visually. For cursor-centered

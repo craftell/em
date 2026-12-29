@@ -677,6 +677,22 @@ summary without expanding unrelated stories. A node can be selected in Details
 while it is outside the visible viewport. A connection target outside the selected
 timeline may switch the view to All stories without fitting the camera.
 
+From emviz 0.31.0-rc.2, read the zoom percentage at the lower left. Press
+it once to return to **100%**. On the canvas:
+
+- **Shift+1** runs **Fit View**. Use **+** and **−** on the keyboard or the
+  controls. From Fit View, at most six **+** presses reach at least 75%.
+  The steps are smaller near 100%. Zoom keeps a visible selection in view.
+- For an offscreen selection, use **Shift+2** to focus it. The zoom keys,
+  Fit View and this shortcut do not add Back entries. Leave browser shortcuts,
+  text entry and sidebar controls alone.
+- On a touchscreen, spread or pinch two fingers to zoom. The point between
+  them follows their midpoint. Lift one finger to pan, or tap a node to select.
+  This differs from scrolling with two fingers on a trackpad.
+
+Older viewers lack the percentage and these shortcuts. Use the existing zoom,
+Fit View and Focus buttons, or export again with a newer viewer.
+
 - Hold **Space** and drag to pan, including when starting over a node or edge.
   Release Space to leave pan mode; losing window focus also clears it.
 - A mouse wheel pans vertically; **Shift + wheel** pans horizontally.
