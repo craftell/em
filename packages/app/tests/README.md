@@ -85,9 +85,12 @@ Required checks include:
   for malformed or unavailable localStorage.
 - Collapsed-story proxy edges derived from actual domain edges, never timeline
   `after` chronology.
-- Unchanged viewport after selection, search/history, connection clicks/hover,
-  and story toggles; explicit Focus selected node centers a selected target or
-  its collapsed story summary.
+- Unchanged viewport after selecting a result by name, ordinary selection
+  history, connection clicks/hover and story toggles. Focus centers an ordinary
+  node or its collapsed Story summary. For an open Slice, compare Focus with
+  Enter in search or **移動** in the [Slice jump journey](../../../.agents/skills/verify-emviz/features/slice-jump.md).
+  Run `pnpm --filter @emviz/app test:browser:slice-jump` after building the CLI
+  to check the first card and Back/Forward across repeated Timeline steps.
 - Space-drag over nodes/edges with editable exclusions and keyup/blur cleanup;
   vertical wheel pan, Shift horizontal pan, cursor-centered macOS Cmd+wheel and
   Windows Ctrl+wheel zoom, two-axis trackpad pan and pinch, and unaffected sidebar

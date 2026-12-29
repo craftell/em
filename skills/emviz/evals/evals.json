@@ -64,7 +64,7 @@
     {
       "id": 11,
       "prompt": "On this updated viewer, I want to inspect a node without the camera jumping, then move to it deliberately. Explain Space-drag over nodes and edges, mouse wheel gestures on Mac and Windows, trackpad gestures, typing in feedback, and scrolling the sidebar.",
-      "expected_output": "Explains that selection (including search and history), hover, and expand/collapse do not automatically move the viewport; Focus selected node or explicit fit controls move it deliberately. Space-drag pans over nodes and edges, excludes editable targets, and releases on keyup or window blur. Plain wheel pans vertically, Shift+wheel horizontally, macOS Cmd+wheel and Windows Ctrl+wheel zoom around the cursor, two-axis trackpad scrolling pans and pinch zooms. Sidebar scrolling stays local and shortcuts do not interfere with typing. Distinguishes recorded Chromium checks and synthetic gesture events from unrun physical-device checks and agent evals.",
+      "expected_output": "Explains that selection (including search result names and ordinary selection history), hover, and expand/collapse do not automatically move the viewport; Focus selected node, explicit fit controls or a Slice jump move it deliberately. Space-drag pans over nodes and edges, excludes editable targets, and releases on keyup or window blur. Plain wheel pans vertically, Shift+wheel horizontally, macOS Cmd+wheel and Windows Ctrl+wheel zoom around the cursor, two-axis trackpad scrolling pans and pinch zooms. Sidebar scrolling stays local and shortcuts do not interfere with typing. Distinguishes recorded Chromium checks and synthetic gesture events from unrun physical-device checks and agent evals.",
       "files": []
     },
     {
@@ -610,6 +610,18 @@
       "id": 102,
       "prompt": "On my Windows PC, emviz 0.30.1 serve with --screen-mock-dir shows some of my 30 high-resolution PNG screens, but others say Invalid image. Those files open fine in an image viewer. My company keeps Chrome at version 146.",
       "expected_output": "Explains that emviz 0.30.1 and earlier can refuse valid images in Chrome and Edge 149 and earlier when a model has many or large ones, so the files need not be damaged. Names emviz 0.30.2 or later as the way out, because the company sets the browser version, and asks before installing another version. Does not suggest an unrestricted reader, publishing exported HTML, or rewriting the images without asking.",
+      "files": []
+    },
+    {
+      "id": 103,
+      "prompt": "In emviz 0.31.0-rc.1 I know a Slice name, but the same Slice appears twice on this Timeline. How can I inspect one without losing my place, then jump to the second even if its Story is folded and get back?",
+      "expected_output": "Distinguishes clicking or tabbing to the name for Details from pressing / outside a field, typing the name and using Enter in search or 移動. Compares Story and step, uses arrows or scrolling past eight results, and notes exact Slice priority. Only the target Story opens. Focus on an open Slice shows the same first card, with the name in Details when far away. Back once restores selection, camera, folds and Timeline; Forward revisits the occurrence.",
+      "files": []
+    },
+    {
+      "id": 104,
+      "prompt": "I need to keep my Actor filter. Why does a search result show Outside the Actor filter instead of 移動? Will confirming Japanese text take me away or will Escape drop my selection? My colleague's older saved HTML has no 移動 anywhere.",
+      "expected_output": "Explains that the excluded Slice can be inspected by name but the viewer will not jump to it or clear the filter. IME confirmation does not navigate, and Escape dismisses results first. Distinguishes the filter from an older export: before 0.31.0-rc.1 select the name, use Focus and pan as needed, or re-export with a supporting viewer.",
       "files": []
     }
   ]

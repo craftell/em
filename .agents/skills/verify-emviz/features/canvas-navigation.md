@@ -115,10 +115,11 @@ The global selector has accessible name **Edge visibility**.
 5. Inspect **Details** in each mode. Incoming/outgoing connection identity,
    source paths, and copied connection context must remain canonical even when
    the corresponding canvas edge is hidden. Hidden edges are not missing YAML.
-6. Hover a connection and select nodes from the canvas, search, and Back/Forward
-   history. Assert that the viewport transform does not change. A selected
+6. Hover a connection and select nodes from the canvas, search result names,
+   and ordinary Back/Forward selection history. Assert that the viewport transform does not change. A selected
    off-screen node must still appear in Details.
 7. Activate **Focus selected node**. This explicit action may center the target.
+   For an open Slice compare the result with a [jump from search](slice-jump.md).
    Do not count a selection-only action as a successful focus action.
 
 For a full rendered-edge comparison after a YAML edit, choose **All** and expand

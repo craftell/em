@@ -23,6 +23,8 @@ type NodeData = {
   selected: boolean;
   connected: boolean;
   actorRelated: boolean;
+  sliceKey?: string;
+  filteredBy?: "Actor" | "Diff";
   diffStatus?: GraphDiffStatus;
   /** The title a renamed Story or Slice has in the old version. */
   previousTitle?: string;
@@ -530,6 +532,8 @@ export function toFlow(
       data: {
         projectNode: node,
         storyId,
+        sliceKey: membership.sliceByNode.get(node.id),
+        filteredBy: !actorView.nodeIds.has(node.id) ? "Actor" as const : !passesDiff(node.id) ? "Diff" as const : undefined,
         collapsed: node.type === "story" ? collapsed : undefined,
         insideChanges: inside && countChanges(inside.map((item) => item.id), options.diffNodeStatus),
         insideStatusChanges: inside?.filter((item) => item.type === "slice" && statusChangePaths.has(item.sourcePath ?? "")).length,

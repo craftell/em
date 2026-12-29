@@ -130,14 +130,16 @@ The journey uses the built viewer without a feedback session.
 
 ## Canvas and story controls
 
-After building the final app, run the new regression entry point:
+After building the app and CLI, run the [Slice jump journey](features/slice-jump.md)
+for explicit search moves and the navigation suite for ordinary selections:
 
 ```sh
 EMVIZ_EVIDENCE_DIR=/path/outside/the/checkout \
   pnpm --filter @emviz/app test:browser:navigation
+pnpm --filter @emviz/app test:browser:slice-jump
 ```
 
-This suite starts its own Vite server and isolated Chromium contexts with
+The navigation suite starts its own Vite server and isolated Chromium contexts with
 intercepted model fixtures. When `EMVIZ_EVIDENCE_DIR` is set, it saves a video,
 screenshot, ARIA snapshot, and viewport measurement per page. `captures.json`
 maps artifact IDs to test names. Set `EMVIZ_HEADED=1` for a visible browser.
