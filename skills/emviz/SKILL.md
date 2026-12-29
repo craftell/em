@@ -604,8 +604,8 @@ and is left out of saved HTML. Its check continues, and it appears once that end
 
 Before emviz 0.30.2, Chrome and Edge 149 and earlier can show `Invalid image` for
 valid images on macOS and Windows when a model has more than about 65 images of
-1280 by 800 pixels, or 12 of 2880 by 1800. **Import folder** can do the same with
-images of about 4096 by 4096. In such a model, do not conclude that the files are
+1280 by 800 pixels, or 12 of 2880 by 1800. **Import folder** and URL images can do
+the same with images of about 4096 by 4096. In such a model, do not conclude that the files are
 damaged, and do not shrink them without asking. Report that emviz 0.30.2 or later,
 or a browser of version 150 or later, shows them. From 0.30.2 a damaged PNG that an
 earlier version showed can be `Invalid image`, as it is on Linux.

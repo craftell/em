@@ -196,8 +196,9 @@ not been measured.
 Types, the static SVG subset and the size limits match the CLI's. PNG and JPEG
 are decoded by the browser, one at a time. It accepts some damaged JPEG files
 that ffmpeg refuses. In emviz 0.30.1 and earlier, Chrome and Edge 149 and earlier
-could refuse some valid images of about 4096 by 4096 pixels here too. Absolute mock paths are never read, and URLs are never downloaded;
-Details names the CLI flag instead.
+could refuse some valid images of about 4096 by 4096 pixels, here and from URLs.
+Absolute mock paths are never read, and URLs are never downloaded; Details names
+the CLI flag instead.
 
 The model opens before its images are checked. Until they are, the toolbar says
 **Loading images** and an HTML export has none. In emviz 0.30.0 and earlier the
