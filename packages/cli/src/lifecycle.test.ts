@@ -87,3 +87,55 @@ describe("built CLI listener lifecycle", () => {
     expect(fs.existsSync(path.join(root, ".event-modeling/graph.json"))).toBe(false);
   }, 30000);
 });
+
+// Reported on 0.29.6: `serve --help`, a mistyped command, and a missing folder each opened or rewrote the model around them.
+describe("built CLI arguments", () => {
+  async function run(root: string, args: string[]) {
+    const ran = await execute(process.execPath, [entry, ...args], { cwd: root, timeout: 5000 }).then(
+      (result) => ({ ...result, code: 0 }),
+      (error: { stdout: string; stderr: string; code: number | null }) => error
+    );
+    // A regression leaves the server that `open` detached running.
+    if (args[0] === "open" && ran.stdout.startsWith("{")) connections.push(JSON.parse(ran.stdout));
+    return { code: ran.code, stdout: ran.stdout, stderr: ran.stderr, wrote: fs.existsSync(path.join(root, ".event-modeling/graph.json")) };
+  }
+
+  it.each([
+    ["open", "emviz open [project-dir]"],
+    ["serve", "emviz serve [project-dir]"],
+    ["sync", "emviz sync [project-dir]"],
+    ["init", "emviz init [project-dir]"],
+    ["diff", "emviz diff [base-ref-or-dir]"],
+    ["consult-agent", "emviz consult-agent --url"],
+    ["poll", "emviz poll --url"],
+    ["reply", "emviz reply <request-id>"],
+    ["stop", "emviz stop --url"],
+    ["close", "emviz close --url"]
+  ])("emviz %s --help prints only its own usage", async (command, usage) => {
+    const result = await run(fixture(), [command, "--help"]);
+    expect(result).toMatchObject({ code: 0, stderr: "", wrote: false });
+    expect(result.stdout.startsWith("Usage: " + usage)).toBe(true);
+    const lines = result.stdout.trim().split("\n");
+    expect(lines.filter((line) => !line.includes(`emviz ${command} `))).toEqual([]);
+  }, 10000);
+
+  it.each([
+    "sreve", "validate .", "sreve --help", "./missing",
+    "open missing", "serve missing", "sync missing", "init missing", "diff missing",
+    "serve missing --screen-mock-https", "sync --dry-run", "sync . --dry-run"
+  ])("emviz %s ends with usage and leaves the model alone", async (line) => {
+    const result = await run(fixture(), line.split(" "));
+    expect(result).toMatchObject({ code: 1, stdout: "", wrote: false });
+    expect(result.stderr).toContain("Usage: emviz");
+    expect(result.stderr).toMatch(/sreve|validate|missing|--dry-run/);
+  }, 10000);
+
+  it.each([".", "serve", "open", "sync"])("emviz %s names the configuration that a folder without a model lacks", async (line) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "emviz-empty-test-"));
+    roots.push(root);
+    const result = await run(root, line.split(" "));
+    expect(result).toMatchObject({ code: 1, stdout: "", wrote: false });
+    expect(result.stderr).toContain(".event-modeling/config.yaml");
+    expect(result.stderr).toContain("Usage: emviz");
+  }, 10000);
+});
