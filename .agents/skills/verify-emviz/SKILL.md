@@ -180,8 +180,10 @@ compares the complete rendered domain-edge set. Auto hides cross-slice edges
 until a slice or node is selected; collapsed stories may replace visible domain
 edges with proxies. Neither display choice changes canonical connections.
 Sidebar incoming/outgoing connections remain available. Selection, search,
-history, connection clicks/hover, and story toggles must not move the viewport;
-**Focus selected node** is an explicit camera action.
+ordinary selection history, connection clicks/hover, and story toggles must not
+move the viewport. **Focus selected node** is an explicit camera action. Check
+[Fit View and Story names](features/canvas-navigation.md#fit-view-and-story-names)
+separately: Back after a fit restores the previous camera.
 
 The distributable skill's new eval cases are authored expectations. Record an
 agent-evaluation result only after an actual evaluation run.

@@ -1,0 +1,5 @@
+{
+  "prompt": "I'm looking at a whole diagram below 50% in a viewer newer than 0.31.0-rc.2. Some names are missing. How do I see where I am, check the next Story by touch or keyboard, and open it?",
+  "expected_output": "Points out Story spans and the blue selection outline. Names are thinned to avoid overlaps. Point to or tap a line to preview the Story, then activate its name. With a name focused, use left or right to browse visible Stories, Escape to cancel the preview or Enter to go. Activate the selected Slice's name to read it. Use search or the Stories list in CLI Current for offscreen destinations. The guide disappears at 50%.",
+  "files": []
+}

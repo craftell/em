@@ -39,5 +39,10 @@ within 2 pixels. It then moves onto the baseline's camera and checks that manual
 Fit View, narrow expanded, and both 1440 × 900 views have the same names,
 positions, and branch arrows.
 
+Use a baseline with the same Fit policy for this equality check. After
+0.31.0-rc.2 the space beside the controls depends on the measured lane names.
+Across that change, run without `EMVIZ_BASELINE` and inspect both sets of
+geometry for containment and overlaps, not identical camera coordinates.
+
 Before the fix, the compact view at 390 × 844 showed 0 names right after
 switching and 5 after Fit View.
