@@ -96,12 +96,16 @@ test("Import folder resolves model paths from the selected project root", async 
 });
 
 // Intent: Import files opens a model from the files a person chooses. It used to end in an error for every choice.
+// HTML saved from it holds no Mock URL, because a signed one would work for everyone who gets the file.
 test("Import files opens a model from individually chosen files", async (t) => {
   const { scratch, url, newPage } = await openViewer(t);
   const model = join(scratch, "event-model");
   await cp(join(repo, "event-model"), model, { recursive: true });
   const slice = "features/customer-onboarding/register-customer/register-customer.slice.yaml";
   await writeFile(join(model, slice), (await readFile(join(model, slice), "utf8")).replace("  name: Sign Up\n", "  name: Sign Up\n  mock: sign-up.png\n"));
+  const signedUrl = "https://design.example/home.png?signature=made-up";
+  const home = join(model, "features/customer-onboarding/view-customer-home/view-customer-home.slice.yaml");
+  await writeFile(home, (await readFile(home, "utf8")).replace("  name: Customer Home\n", `  name: Customer Home\n  mock: ${signedUrl}\n`));
   const files = (await readdir(model, { recursive: true })).filter((file) => file.endsWith(".yaml")).map((file) => join(model, file));
   const page = await newPage();
   const search = page.getByRole("textbox", { name: "Search event model" });
@@ -122,6 +126,15 @@ test("Import files opens a model from individually chosen files", async (t) => {
   await details.getByText(`event-model/${slice}`, { exact: true }).waitFor({ timeout: 5000 });
   await details.getByText("Images are shown only for a model opened with Import folder").waitFor({ timeout: 5000 });
   if (evidence) await page.screenshot({ path: join(evidence, "files-opened.png") });
+
+  await search.fill("Customer Home");
+  await page.getByRole("button", { name: "Customer Home screen", exact: true }).click({ timeout: 5000 });
+  await details.getByText(signedUrl).waitFor({ timeout: 5000 });
+  await page.getByRole("button", { name: "Open menu", exact: true }).click();
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: /Export/ }).click()]);
+  const saved = await readFile(await download.path(), "utf8");
+  assert.ok(saved.includes("Customer Home"));
+  assert.equal(saved.split(signedUrl).length - 1, 0, "copies of the Mock URL in the saved HTML");
 });
 
 // Intent: the user's ask of 2026-12-28 that Import files keeps Slice files with a custom slice_extension, such as .slice.
