@@ -1802,7 +1802,18 @@ function FlowWorkspace() {
         const area = canvas.getBoundingClientRect();
         const top = Math.max(0, (document.querySelector(".canvas-notices")?.getBoundingClientRect().bottom ?? 0) - area.top);
         const pane = { x: 0, y: top, width: area.width, height: area.height - top };
-        const viewport = sliceViewport(pane, box(slice), first && box(first));
+        // A summary chip and its expanded card share a React Flow ID. The cached dimensions can still be the chip's.
+        const element = first && canvas.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(first.id)}"]`);
+        const card = element ? { ...first.position, width: element.offsetWidth, height: element.offsetHeight } : first && box(first);
+        const controls = canvas.querySelector(".react-flow__controls")?.getBoundingClientRect();
+        let viewport = sliceViewport(pane, box(slice), card);
+        if (card && controls && viewport.x + card.x * viewport.zoom < controls.right - area.left &&
+          viewport.y + (card.y + card.height) * viewport.zoom > controls.top - area.top) {
+          const x = controls.right - area.left;
+          const above = { ...pane, height: controls.top - area.top - top };
+          const beside = { ...pane, x, width: pane.width - x };
+          viewport = sliceViewport(card.height * viewport.zoom <= above.height ? above : beside, box(slice), card);
+        }
         document.querySelector("#inspector-details")?.scrollTo(0, 0);
         // React Flow's default curve zooms out past the overview on long trips.
         void setViewport(viewport, {

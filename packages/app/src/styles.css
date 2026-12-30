@@ -2062,6 +2062,7 @@ pre {
     gap: 6px;
   }
 
+  .canvas .react-flow__controls { margin-left: 6px; }
   .toolbar .timeline-picker { max-width: calc(100% - 56px); }
   .toolbar .timeline-picker select { min-width: 0; }
   .toolbar-menu { position: static; }
