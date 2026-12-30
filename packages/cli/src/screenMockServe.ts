@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -52,7 +53,9 @@ export async function launchScreenMockServer(project: string, directory: string,
   const launcher = accessible(bundled("screen-mock-launch"));
   if (!launcher || !accessible(bundled("screen-mock-local"))) return { unavailable: "reader-unavailable" };
 
-  const child = spawn(launcher, [process.execPath, bundled("index.js"), project, directory, host, ...(https ? [httpsFlag] : [])], { env: {}, stdio: "inherit" });
+  // Resolved here, where HOME is still set: the launcher passes nothing else of the environment on.
+  const env = { XDG_STATE_HOME: process.env.XDG_STATE_HOME || path.join(os.homedir(), ".local", "state") };
+  const child = spawn(launcher, [process.execPath, bundled("index.js"), project, directory, host, ...(https ? [httpsFlag] : [])], { env, stdio: "inherit" });
   let interrupted = false;
   let failure = false;
   const stop = () => { interrupted = true; child.kill("SIGTERM"); };

@@ -60,8 +60,11 @@ async function boot({ mock = true, selected = project, bind = '127.0.0.1', argv 
     statfsSync(path) { assert.equal(path, '/proc/self/fd'); return { type: 0x9fa0 }; },
     readlinkSync(path) { assert.equal(path, '/proc/self/fd/3'); return descriptor; },
     fstatSync(fd) { assert.ok(fd === 3 || fd === 17); return { dev: 10n, ino: fd === 3 ? 52n : cloneInode, isDirectory: () => true }; },
-    openSync(path) { steps.push(['pin', path]); assert.equal(path, '/proc/self/fd/3'); return 17; },
-    closeSync(fd) { steps.push(['close', fd]); if (fd === 17) released(); },
+    openSync(path, flags) {
+      if (typeof flags === 'string') return files.openSync(path, flags);
+      steps.push(['pin', path]); assert.equal(path, '/proc/self/fd/3'); return 17;
+    },
+    closeSync(fd) { if (fd >= 1000) return files.closeSync(fd); steps.push(['close', fd]); if (fd === 17) released(); },
   };
   let respond;
   const address = { port: 5173 };
@@ -398,7 +401,7 @@ test('normal serve still discovers a parent project from a subdirectory', { time
 });
 
 // DOTF-353: a model declaration does not grant access, even on ordinary serve or its Agent routes.
-test('ordinary serve withholds absolute Mock locators without changing feedback auth or the editing root', { timeout: 5000 }, async () => {
+test('ordinary serve withholds absolute Mock locators without changing feedback auth or the canonical root', { timeout: 5000 }, async () => {
   const cli = await boot({ mock: false });
   assert.equal(cli.error, undefined);
   const post = (action, body, token) => cli.request(`/api/feedback/${action}`, { method: 'POST', body, token });
@@ -419,7 +422,7 @@ test('ordinary serve withholds absolute Mock locators without changing feedback 
     assert.equal((await post('request', { clientRequestId: 'cart-review', ...item })).status, 200);
     const single = await read('/api/feedback/poll?agent=checkout-review', startup.token);
     assert.equal(single.status, 'request');
-    assert.equal(single.request.projectRoot, project);
+    assert.equal(single.request.canonicalRoot, project);
     assert.match(single.request.yaml, /name: Cart/);
     assert.equal(JSON.parse(single.request.context).node.label, 'Cart');
     cli.updateCart('Shopping cart');
@@ -438,7 +441,7 @@ test('ordinary serve withholds absolute Mock locators without changing feedback 
       { ...item, revision: after.revision, nodeId: updated.id, reference: `em://checkout/${updated.id}` },
     ] })).status, 200);
     const batch = await read('/api/feedback/poll?agent=checkout-review', startup.token);
-    assert.equal(batch.request.projectRoot, project);
+    assert.equal(batch.request.canonicalRoot, project);
     assert.match(batch.request.items[0].yaml, /name: Shopping cart/);
     assert.equal(JSON.parse(batch.request.items[0].context).node.label, 'Shopping cart');
     assert.deepEqual(cli.steps.filter(([step]) => ['pin','read','verify'].includes(step)), []);

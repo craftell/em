@@ -10,6 +10,8 @@ import { projectPrivateMockYaml } from "../screen-mock/screen-mock-projection.mj
 import { validToken } from "./network.js";
 import { stringify } from "yaml";
 import type { ServedMockTable } from "@emviz/parser/screen-mock-view";
+import { ApplyRefused, changesBetween, conflicts, readText, recoverChanges, withChanges, writeChanges, type Files, type Recovery } from "./draftApply.js";
+import { DraftStore, type Draft } from "./draftStore.js";
 export { trustedRequest, validToken } from "./network.js";
 
 export class FeedbackError extends Error {
@@ -101,12 +103,21 @@ type RequestContext = {
   context: string;
 };
 
+/** The copy an Agent is editing: what it started from, so that a reply can tell what it changed. */
+type Turn = { draftId: string; folder: string; base: Files; start: Files };
+
 type RequestState =
   | { status: "idle" }
   | { status: "queued"; context: RequestContext }
-  | { status: "working"; context: RequestContext; agentId: string; before: Snapshot }
+  | { status: "working"; context: RequestContext; agentId: string; before: Snapshot; turn: Turn }
   | { status: "completed"; context: RequestContext; agentId: string; before: Snapshot; after: Snapshot }
   | { status: "stopped"; context?: RequestContext };
+
+function filesRevision(files: Files): string {
+  const hash = createHash("sha256");
+  for (const entry of [...files].sort(([a], [b]) => a.localeCompare(b))) hash.update(JSON.stringify(entry));
+  return hash.digest("hex");
+}
 
 function sourceKey(root: string, source: string): string {
   const relative = path.relative(root, path.resolve(root, source));
@@ -208,8 +219,19 @@ export function readSnapshot(target: string, policy: SnapshotPolicy = {}): Snaps
   }
   const complete = files.size === discovered;
   if (sourceExists(root, ".event-modeling/graph.json")) read(".event-modeling/graph.json");
+  const snapshot = builtSnapshot(root, files, policy, complete ? preliminary : undefined);
+  for (const [source, content] of files) {
+    const actual = withinRoot(root, source);
+    if (fs.statSync(actual).size > 8 * 1024 * 1024 || fs.readFileSync(actual, "utf8") !== content) throw new FeedbackError(409, "Model changed while reading. Try again.");
+  }
+  return snapshot;
+}
+
+function builtSnapshot(root: string, files: Map<string, string>, policy: SnapshotPolicy, parsed?: EventModelProject): Snapshot {
   const projected = projectModelFiles(files, policy);
-  const project = complete ? preliminary : parseFiles(root, projected?.modelFiles ?? files, config);
+  const config = files.get(".event-modeling/config.yaml");
+  if (config === undefined) throw new FeedbackError(422, "The model has no .event-modeling/config.yaml.");
+  const project = parsed ?? parseFiles(root, projected?.modelFiles ?? files, normalizedConfig(root, config));
   const sidecarText = files.get(".event-modeling/graph.json");
   const graphSidecar = sidecarText === undefined ? undefined : JSON.parse(sidecarText) as GraphSidecar;
   if (graphSidecar !== undefined && (
@@ -219,13 +241,7 @@ export function readSnapshot(target: string, policy: SnapshotPolicy = {}): Snaps
     Object.values(graphSidecar.nodes).some((node) => !node || typeof node.type !== "string" || !node.selector || typeof node.selector !== "object" || Object.values(node.selector).some((value) => typeof value !== "string"))
   )) throw new FeedbackError(422, "Invalid .event-modeling/graph.json.");
   const validation = validateEventModelProject(project, { sourcePaths: new Set(files.keys()), sidecar: graphSidecar });
-  const hash = createHash("sha256");
-  for (const [source, content] of [...files].sort(([a], [b]) => a.localeCompare(b))) {
-    const actual = withinRoot(root, source);
-    if (fs.statSync(actual).size > 8 * 1024 * 1024 || fs.readFileSync(actual, "utf8") !== content) throw new FeedbackError(409, "Model changed while reading. Try again.");
-    hash.update(JSON.stringify([source, content]));
-  }
-  return { project, revision: hash.digest("hex"), files, ...projected, graphSidecar, validation };
+  return { project, revision: filesRevision(files), files, ...projected, graphSidecar, validation };
 }
 
 function gitBaseline(snapshot: Snapshot, policy: SnapshotPolicy): { project: EventModelProject; label: string; kind: "git" | "startup" } {
@@ -360,15 +376,48 @@ export class FeedbackSession {
   private waiter?: () => void;
   private polling = false;
   private generation = 0;
+  private readonly store: DraftStore<RequestContext, FeedbackRequest>;
+  private draft?: Draft;
+  private recovered: Recovery;
 
-  constructor(private target: string, private policy: SnapshotPolicy = {}) {
+  constructor(private target: string, private policy: SnapshotPolicy = {}, stateDirectory?: string) {
     if (policy.mockProjection === "granted") {
       this.privateProjectIdentity = privateDirectoryIdentity(target);
       // Keep the Viewer namespace stable across restarts without putting a host path into the model.
       this.privateProjectKey = "private-project:" + createHash("sha256").update(this.privateProjectIdentity).digest("hex");
     }
+    this.store = new DraftStore(policy.mockProjection === "granted" ? target : findProjectRoot(target), stateDirectory);
+    // Before the first read, so that a half-finished Apply is never shown as the model.
+    this.recovered = recoverChanges(this.store.journalFile);
     this.current = readSnapshot(target, policy);
     this.baseline = gitBaseline(this.current, policy);
+    const saved = this.store.load();
+    if (this.recovered === "applied") saved.draft = saved.pending = saved.answered = undefined;
+    this.draft = saved.draft;
+    if (saved.answered) this.history = [saved.answered];
+    // An Agent holds the token of the server that stopped, so whatever it had claimed waits to be claimed again.
+    if (saved.pending) this.state = { status: "queued", context: saved.pending };
+    this.save();
+  }
+
+  private save(): void {
+    const pending = this.state.status === "queued" || this.state.status === "working" ? this.state.context : undefined;
+    const answered = this.history.at(-1);
+    this.store.save({ pending, draft: this.draft, answered: answered?.reply === undefined ? undefined : answered });
+  }
+
+  /** The model that feedback is about: the current one with the waiting proposal laid over it. */
+  private reviewed(): Snapshot {
+    if (!this.draft) return this.current;
+    const files = withChanges(this.current.files, changesBetween(this.draft.base, this.draft.proposed));
+    try { return builtSnapshot(this.current.project.root, files, this.policy); }
+    // An edit made beside the proposal can leave the two unable to load together; Apply reports which file.
+    catch { return builtSnapshot(this.current.project.root, new Map(this.draft.proposed), this.policy); }
+  }
+
+  private proposalId(): string | undefined {
+    return this.draft && filesRevision(new Map(changesBetween(this.draft.base, this.draft.proposed)
+      .map((change) => [change.path, JSON.stringify(change)])));
   }
 
   publicProject<T extends EventModelProject>(project: T): T {
@@ -405,7 +454,16 @@ export class FeedbackSession {
     let displayed = this.current;
     let project = displayed.project;
     let diff: ReturnType<typeof diffEventModelProjects>["diff"] | undefined;
-    if (view === "session") {
+    let revision = this.current.revision;
+    let target = this.current.project;
+    if (view === "turn" && this.draft) {
+      displayed = this.reviewed();
+      const result = diffEventModelProjects(this.current.project, displayed.project, { base: "Current YAML", target: "Agent draft" });
+      project = result.project;
+      diff = result.diff;
+      revision = displayed.revision;
+      target = displayed.project;
+    } else if (view === "session") {
       const result = diffEventModelProjects(this.baseline.project, project, { base: this.baseline.label, target: "Working tree (all edits)" });
       project = result.project;
       diff = result.diff;
@@ -416,7 +474,7 @@ export class FeedbackSession {
       project = result.project;
       diff = result.diff;
     }
-    const currentIds = uniqueNodeIds(this.current.project);
+    const currentIds = uniqueNodeIds(target);
     const currentNodeIds: Record<string, string> = Object.fromEntries(project.nodes.flatMap((node) => {
       const id = currentIds.get(nodeIdentity(node));
       return id === undefined || diff?.nodeStatus[node.id] === "removed" ? [] : [[node.id, id]];
@@ -424,11 +482,16 @@ export class FeedbackSession {
     return {
       sessionId: this.id,
       ...(this.policy.mockProjection === "granted" && view !== "current" ? {} : { token: this.token }),
-      revision: this.current.revision, displayedRevision: displayed.revision, currentNodeIds,
+      revision, displayedRevision: displayed.revision, currentNodeIds,
       project: { ...project, graphSidecar: displayed.graphSidecar },
       validation: displayed.validation, diff,
       baseline: { kind: this.baseline.kind, label: this.baseline.label },
       error: this.error?.message, errorSource: this.error?.source, stale: Boolean(this.error),
+      draft: this.draft && {
+        id: this.proposalId()!,
+        conflicts: conflicts(this.current.project.root, changesBetween(this.draft.base, this.draft.proposed)),
+        interrupted: this.recovered === "rolled-back"
+      },
       feedback: {
         status: this.state.status,
         request: "context" in this.state ? this.state.context?.request : undefined,
@@ -452,13 +515,15 @@ export class FeedbackSession {
     }
     if (this.state.status === "stopped") throw new FeedbackError(409, "Feedback is stopped.");
     if (this.state.status === "working" || this.state.status === "queued") throw new FeedbackError(409, "Finish or stop the active request first.");
-    const snapshot = this.refresh();
+    this.refresh();
+    const snapshot = this.reviewed();
     if (revision !== snapshot.revision) throw new FeedbackError(409, "Model changed. Refresh and select the element again.");
     const captured = captureNode(snapshot, nodeId);
     const request: FeedbackRequest = {
       id: randomUUID(), clientRequestId, message, nodeId, createdAt: Date.now(), reference: captured.reference
     };
     this.state = { status: "queued", context: { request, revision, ...captured } };
+    this.save();
     this.waiter?.();
     return request;
   }
@@ -478,7 +543,8 @@ export class FeedbackSession {
     if (this.state.status === "stopped") throw new FeedbackError(409, "Feedback is stopped.");
     if (this.state.status === "working" || this.state.status === "queued") throw new FeedbackError(409, "Finish or stop the active request first.");
     if (this.batchReceipts.size >= 1000) throw new FeedbackError(429, "This session has accepted 1000 batches. Restart the project server before sending another batch.");
-    const snapshot = this.refresh();
+    this.refresh();
+    const snapshot = this.reviewed();
     const currentIds = uniqueNodeIds(snapshot.project);
     const items = input.items.map((item): CapturedFeedbackItem => {
       if (item.revision !== snapshot.revision) throw new FeedbackError(409, "Model changed. Review and queue each element again.");
@@ -495,6 +561,7 @@ export class FeedbackSession {
     const yaml = items.map((item, index) => "# Item " + (index + 1) + " " + item.reference + "\n" + item.yaml).join("\n\n");
     this.batchReceipts.set(input.clientBatchId, accepted);
     this.state = { status: "queued", context: { request, items, revision: snapshot.revision, yaml, context } };
+    this.save();
     this.waiter?.();
     return request;
   }
@@ -521,19 +588,52 @@ export class FeedbackSession {
       if (generation !== this.generation || this.state.status === "stopped") return { status: "stopped", next_step: "Stop polling and stop editing. The server cannot stop your process." };
       if (this.state.status === "queued") {
         const before = this.refresh();
-        if (before.revision !== this.state.context.revision) {
+        if (this.reviewed().revision !== this.state.context.revision) {
           this.archive({ ...this.state.context.request, reply: this.state.context.items ? "Model changed before the agent started. Review every item and send a new batch." : "Model changed before the agent started. Select the element and send again." });
           this.state = { status: "idle" };
+          this.save();
           throw new FeedbackError(409, "Model changed before claim. Request cancelled.");
         }
         this.state.context.request.agentId = agentId;
-        this.state = { status: "working", context: this.state.context, agentId, before };
+        this.state = { status: "working", context: this.state.context, agentId, before, turn: this.startTurn(before) };
       }
       if (this.state.status === "working") {
-        return { status: "request", request: { ...this.state.context.request, ...(this.state.context.items ? { items: this.state.context.items } : {}), sourcePath: this.state.context.sourcePath, yaml: this.state.context.yaml, context: this.state.context.context, projectRoot: this.current.project.root, revision: this.state.context.revision }, next_step: (this.state.context.items ? "Apply all feedback items as one batch using their captured node references and context. Re-read current files before each edit without retargeting an item. Reply once after the whole batch. " : "") + "Edit canonical YAML directly, validate it, then run emviz reply with this request ID and the same --url, --token, and --agent. Do not start a second request or commit/reset files automatically." };
+        const { context, turn } = this.state;
+        return { status: "request", request: { ...context.request, ...(context.items ? { items: context.items } : {}), sourcePath: context.sourcePath, yaml: context.yaml, context: context.context, projectRoot: turn.folder, canonicalRoot: this.current.project.root, revision: context.revision }, next_step: (context.items ? "Apply all feedback items as one batch using their captured node references and context. Re-read the files before each edit without retargeting an item. Reply once after the whole batch. " : "") + "Edit the model files under projectRoot, a draft copy, and validate it there. Do not edit canonicalRoot: the person applies or discards your draft in the viewer. Then run emviz reply with this request ID and the same --url, --token, and --agent. Do not start a second request or commit/reset files automatically." };
       }
       return { status: "timeout", next_step: "Run emviz poll again with the same --url, --token, and --agent. Wait in the foreground." };
     } finally { this.polling = false; }
+  }
+
+  private startTurn(current: Snapshot): Turn {
+    const changes = this.draft ? changesBetween(this.draft.base, this.draft.proposed) : [];
+    // Files the proposal leaves alone are taken as they are now; the ones it changes keep what it was made from.
+    const base = new Map(current.files);
+    for (const change of changes) {
+      if (change.before === undefined) base.delete(change.path);
+      else base.set(change.path, change.before);
+    }
+    const start = withChanges(current.files, changes);
+    const draftId = this.draft?.id ?? randomUUID();
+    return { draftId, folder: this.store.writeDraftFolder(draftId, start), base, start };
+  }
+
+  /** The model files of a draft folder, including ones the Agent's edit took out of the model. */
+  private readDraft(turn: Turn): Snapshot {
+    let snapshot: Snapshot;
+    try { snapshot = readSnapshot(turn.folder, this.policy); }
+    catch (error) {
+      if (error instanceof FeedbackError) throw error;
+      const message = this.policy.mockProjection === "granted" && !(error instanceof ProjectionError) ? "The draft could not be projected safely."
+        : error instanceof Error ? error.message : String(error);
+      throw new FeedbackError(422, message);
+    }
+    for (const name of turn.start.keys()) {
+      if (snapshot.files.has(name)) continue;
+      const content = readText(path.join(turn.folder, name));
+      if (content !== undefined) snapshot.files.set(name, content);
+    }
+    return snapshot;
   }
 
   reply(body: Record<string, unknown>): FeedbackRequest {
@@ -546,12 +646,60 @@ export class FeedbackSession {
       return recorded;
     }
     if (this.state.status !== "working" || this.state.context.request.id !== id || this.state.agentId !== agentId) throw new FeedbackError(409, "No matching request owned by this agent.");
-    const after = this.refresh();
+    const { turn } = this.state;
+    const written = this.readDraft(turn).files;
+    let after: Snapshot;
+    if (changesBetween(turn.start, written).length) {
+      this.draft = changesBetween(turn.base, written).length ? { id: turn.draftId, base: turn.base, proposed: written } : undefined;
+      this.recovered = "none";
+      // The proposal stands even while the current model cannot be read.
+      try { after = this.refresh(); } catch { after = this.current; }
+    } else {
+      // An older skill edits the current YAML instead, which Turn diff shows as before.
+      after = this.refresh();
+    }
+    if (!this.draft) this.store.removeDraftFolder(turn.draftId);
     const request = { ...this.state.context.request, reply };
-    this.state = { ...this.state, status: "completed", context: { ...this.state.context, request }, after };
+    this.state = { status: "completed", context: { ...this.state.context, request }, agentId, before: this.state.before, after };
     this.lastSeen = Date.now();
     this.archive(request);
+    this.save();
     return request;
+  }
+
+  private reviewedProposal(id: unknown): Draft {
+    const proposal = textField(id, "draft", 100);
+    if (!this.draft || this.proposalId() !== proposal) throw new FeedbackError(409, "The draft changed. Review it again.");
+    if (this.store.savedDraftId() !== this.draft.id) throw new FeedbackError(409, "Another emviz server on this project applied or discarded this draft. Restart this server.");
+    return this.draft;
+  }
+
+  private resolveDraft(draft: Draft): void {
+    this.draft = undefined;
+    this.recovered = "none";
+    this.generation += this.state.status === "working" ? 1 : 0;
+    if (this.state.status !== "stopped") this.state = { status: "idle" };
+    this.store.removeDraftFolder(draft.id);
+    this.save();
+  }
+
+  apply(id: unknown): void {
+    const draft = this.reviewedProposal(id);
+    if (this.state.status === "working" || this.state.status === "queued") throw new FeedbackError(409, "Wait for the Agent's reply, or stop the request, before applying.");
+    try {
+      writeChanges(this.current.project.root, changesBetween(draft.base, draft.proposed), this.store.prepareJournal());
+    } catch (error) {
+      if (error instanceof ApplyRefused) throw new FeedbackError(409, error.message);
+      // A file system error names host paths, which a granted viewer is not told.
+      const reason = this.policy.mockProjection === "granted" ? "a file could not be written." : error instanceof Error ? error.message : String(error);
+      throw new FeedbackError(500, "The draft was not applied: " + reason);
+    }
+    this.resolveDraft(draft);
+    try { this.refresh(); } catch {}
+  }
+
+  discard(id: unknown): void {
+    this.resolveDraft(this.reviewedProposal(id));
   }
 
   stop(): void {
@@ -559,7 +707,16 @@ export class FeedbackSession {
     const context = "context" in this.state ? this.state.context : undefined;
     if (context) this.archive(context.request);
     this.state = { status: "stopped", context };
+    this.save();
     this.lastSeen = undefined;
+    this.waiter?.();
+  }
+
+  /** Ends this server without cancelling what waits on disk for the next one. */
+  close(): void {
+    this.generation += 1;
+    this.lastSeen = undefined;
+    this.state = { status: "stopped", context: "context" in this.state ? this.state.context : undefined };
     this.waiter?.();
   }
 
@@ -658,7 +815,9 @@ export async function handleFeedback(
       case "/api/feedback/reply": send({ request: session.reply(body), next_step: "Run emviz poll with the same connection options." }); break;
       case "/api/feedback/stop": session.stop(); send({ status: "stopped" }); break;
       case "/api/feedback/start": session.start(); send({ status: "idle" }); break;
-      case "/api/feedback/close": session.stop(); send({ status: "closed" }); await close(); break;
+      case "/api/feedback/apply": session.apply(body.draft); send({ status: "applied" }); break;
+      case "/api/feedback/discard": session.discard(body.draft); send({ status: "discarded" }); break;
+      case "/api/feedback/close": session.close(); send({ status: "closed" }); await close(); break;
       default: throw new FeedbackError(404, "Unknown feedback endpoint.");
     }
   } catch (error) {

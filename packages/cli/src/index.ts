@@ -250,7 +250,7 @@ async function runServer(host: string, targetDir?: string, diffState?: DiffServe
   });
   server.requestTimeout = 10000;
   const close = () => {
-    feedback?.stop();
+    feedback?.close();
     const cleanup = connection?.close();
     server.close();
     server.closeIdleConnections();

@@ -46,11 +46,16 @@ int main(int argc, char **argv) {
             if (dup2(granted, inherited) >= 0 && fcntl(inherited, F_SETFD, 0) == 0) {
                 if (granted != inherited) close(granted);
                 char *grant = NULL;
-                if (asprintf(&grant, "EMVIZ_SCREEN_MOCK_GRANT=%s", argv[4]) >= 0) {
+                // The one variable the server inherits: it keeps drafts where a plain `serve` of the project does.
+                const char *state = getenv("XDG_STATE_HOME");
+                char *kept = NULL;
+                if (asprintf(&grant, "EMVIZ_SCREEN_MOCK_GRANT=%s", argv[4]) >= 0 &&
+                    (!state || asprintf(&kept, "XDG_STATE_HOME=%s", state) >= 0)) {
                     char *const args[] = { argv[1], argv[2], "--internal-screen-mock-serve", argv[3], argv[5], urls ? argv[6] : NULL, NULL };
-                    char *const env[] = { grant, "PATH=/usr/bin:/bin", NULL };
+                    char *const env[] = { grant, "PATH=/usr/bin:/bin", kept, NULL };
                     execve(argv[1], args, env);
                     free(grant);
+                    free(kept);
                 }
             }
             fputs("Could not start the Screen Mock CLI.\n", stderr);
