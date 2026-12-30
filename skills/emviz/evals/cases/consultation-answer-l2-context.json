@@ -1,5 +1,0 @@
-{
-  "prompt": "The scenario Agent asked which cart line to remove. If I answer L2, what context does it receive?",
-  "expected_output": "Explains that the next request contains L2, the immediately preceding user message, the Agent's clarification question, and the selected scenario context. The exchange is kept only for the active session and is not written to the scenario draft.",
-  "files": []
-}

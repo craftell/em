@@ -1,0 +1,15 @@
+---
+bump: major
+---
+Feedback from the Agent tab now produces a draft that you review before your YAML changes. The agent edits a copy of the model files. After its reply the canvas shows **Draft diff** with the added and removed lines of each changed node, and you choose **Apply** or **Discard**. You can ask for further changes to a waiting draft. **Apply** writes nothing when a file it would change was edited after the request, and names that file. A waiting draft and a sent, unanswered request now survive a restart. This works for every node and any agent that uses the updated skills.
+
+## Compatibility
+
+- The separate consultation for two fixed examples is removed, with the `consult-agent` command and the `consultationToken` that `open` returned. Drafts it saved under `emviz/drafts` are no longer read.
+- A poll result's `projectRoot` is now the draft copy, and the new `canonicalRoot` is the project. An agent that keeps editing the project directly, as with an older copy of the skills, still gets a **Turn diff** and its edits are applied at once.
+- While a request waits or is being worked on, **Apply** is unavailable.
+- Feedback sessions now keep state, including copies of the model files, in the user's emviz state folder. The YAML format is unchanged.
+
+## Verification
+
+`pnpm check`, `pnpm test`, `pnpm skills:validate`, `pnpm sample:build` and every browser journey on Linux x64, the packaged and portable Screen Mock ones included. A real-server Chromium journey covers Discard, a follow-up request, a restart, a refused Apply, Apply and a direct edit by an older agent. Tests kill the process part way through an Apply, and a bounded check runs every order of send, claim, reply, edit, Apply, Discard and restart up to a fixed length. The agent in these checks is scripted; no real model service was used. Power loss, macOS and Windows were not run.

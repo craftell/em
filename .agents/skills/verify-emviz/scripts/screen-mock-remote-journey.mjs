@@ -104,10 +104,7 @@ function matched(inventory, screens) {
 
 const routes = ['/api', '/api/', '/api/unknown', '/api/model', '/api/validation', '/api/diff', '/api/session',
   '/api/session?view=current', '/api/session?view=current&images=omit', '/api/session?view=session', '/api/session?view=turn',
-  '/api/consultation', '/api/consultation/agent/current',
-  ...['agent/fail', 'agent/poll', 'agent/reply', 'apply', 'discard', 'example', 'message', 'retarget', 'save', 'start']
-    .map(name => `/api/consultation/${name}`),
-  ...['poll', 'request', 'batch', 'reply', 'stop', 'start', 'close'].map(name => `/api/feedback/${name}`)];
+  ...['poll', 'request', 'batch', 'reply', 'stop', 'start', 'apply', 'discard', 'close'].map(name => `/api/feedback/${name}`)];
 
 async function refusesWithoutToken(url, screens) {
   const token = tokenOf(url);

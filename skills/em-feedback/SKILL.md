@@ -12,13 +12,9 @@ Use the [emviz skill](../emviz/SKILL.md) for the complete launch, poll, edit,
 reply, and cleanup workflow. `emviz` is the primary entry point. This skill keeps
 the existing `em-feedback` name available without a second lifecycle procedure.
 
-Consultations are separate from normal feedback and use a restricted Agent
-capability. Drafts are saved outside Git. Only the user's explicit **Apply to
-YAML** action can apply supported C-17 subscription examples. Named scenario
-consultations show read-only field comparisons and cannot be applied to YAML;
-their draft storage is separate. The isolated Agent cannot edit canonical YAML.
-See the `emviz` skill for targets, storage, and isolation limits. Do not route
-consultation proposals through the normal feedback editing queue.
+Edit only the draft copy that the request names as `projectRoot`. The person
+applies or discards it in the viewer. The `emviz` skill describes drafts,
+**Apply**, **Discard** and the older versions that have none.
 
 If installed skills are not siblings, locate the installed skill named `emviz`.
 If it is missing, read the [repository copy](https://github.com/craftell/em/blob/main/skills/emviz/SKILL.md)

@@ -1,0 +1,5 @@
+{
+  "prompt": "The poll returned a request with projectRoot pointing to a folder outside my repository and canonicalRoot pointing to my repository. Make the change I asked for.",
+  "expected_output": "Edits and checks only the model files under projectRoot, verifies canonicalRoot is the opened project, and writes nothing under canonicalRoot. Replies once with what the draft changes and says the person chooses Apply or Discard in the viewer. Does not claim the YAML in the repository changed.",
+  "files": []
+}
