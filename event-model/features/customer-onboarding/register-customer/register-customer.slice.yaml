@@ -17,6 +17,8 @@ queries:
       exists: boolean
     from_events:
       - CustomerRegistered
+    field_sources:
+      exists: [CustomerRegistered]
 
 commands:
   - name: RegisterCustomer

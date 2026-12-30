@@ -23,6 +23,10 @@ queries:
       - SubscriptionStarted
       - PaymentCollected
       - PaymentFailed
+    field_sources:
+      existingSubscriptionStatus: [SubscriptionStarted]
+      activePlanId: [SubscriptionStarted.planId]
+      lastPaymentStatus: [PaymentCollected, PaymentFailed]
 
 commands:
   - name: StartSubscription

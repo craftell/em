@@ -8,6 +8,8 @@ describe("validateEventModelProject", () => {
     const report = validateEventModelProject(project);
 
     expect(report.errors).toBe(0);
+    // Intent: the public example has a source for every Query and Event field.
+    expect(report.findings.filter((finding) => finding.check.startsWith("P"))).toEqual([]);
   });
 
   it("accepts past-tense tokens inside compound event names", () => {

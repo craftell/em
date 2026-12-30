@@ -26,6 +26,8 @@ queries:
       - DenseActionApproved
       - DenseActionRejected
       - DenseActionEscalated
+    field_sources:
+      status: [DenseCheckSeeded, DenseActionApproved, DenseActionRejected, DenseActionEscalated]
 
   - name: PendingActionsForDenseCheck
     fields: |
@@ -52,6 +54,10 @@ commands:
     fields: |
       actionId: uuid
       accountId: uuid
+      balanceCents: int
+      riskScore: int
+      reasons: string[]
+      requestedAt: datetime
       seededAt: datetime
     produces:
       - DenseCheckSeeded

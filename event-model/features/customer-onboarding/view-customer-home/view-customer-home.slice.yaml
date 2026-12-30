@@ -22,4 +22,7 @@ queries:
       - SubscriptionStarted
       - PaymentCollected
       - PaymentFailed
+    field_sources:
+      welcomeEmailStatus: [WelcomeEmailSent, WelcomeEmailFailed]
+      subscriptionStatus: [SubscriptionStarted, PaymentCollected, PaymentFailed]
 

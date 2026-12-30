@@ -4,6 +4,9 @@ events:
       customerId: uuid
       email: string
       registeredAt: datetime
+    field_sources:
+      customerId: generated
+      registeredAt: generated
     description: A customer account was created.
 
   WelcomeEmailSent:
@@ -11,6 +14,8 @@ events:
       customerId: uuid
       email: string
       sentAt: datetime
+    field_sources:
+      sentAt: generated
     description: The onboarding welcome email was delivered.
 
   WelcomeEmailFailed:
@@ -19,6 +24,9 @@ events:
       email: string
       reason: string
       failedAt: datetime
+    field_sources:
+      reason: generated
+      failedAt: generated
     description: The onboarding welcome email could not be delivered.
 
   SubscriptionStarted:
@@ -30,6 +38,9 @@ events:
       amountCents: int
       checkoutSessionId: uuid
       startedAt: datetime
+    field_sources:
+      subscriptionId: generated
+      startedAt: generated
     description: The customer started a paid subscription.
 
   PaymentCollectionRequested:
@@ -41,6 +52,9 @@ events:
       amountCents: int
       checkoutSessionId: uuid
       requestedAt: datetime
+    field_sources:
+      subscriptionId: generated
+      requestedAt: generated
     description: Payment collection was requested for a new subscription.
 
   PaymentCollected:
@@ -52,6 +66,9 @@ events:
       amountCents: int
       checkoutSessionId: uuid
       collectedAt: datetime
+    field_sources:
+      paymentId: generated
+      collectedAt: generated
     description: Payment was successfully collected for a subscription.
 
   PaymentFailed:
@@ -63,12 +80,19 @@ events:
       checkoutSessionId: uuid
       reason: string
       failedAt: datetime
+    field_sources:
+      reason: generated
+      failedAt: generated
     description: Payment collection failed for a subscription.
 
   DenseCheckSeeded:
     fields: |
       actionId: uuid
       accountId: uuid
+      balanceCents: int
+      riskScore: int
+      reasons: string[]
+      requestedAt: datetime
       seededAt: datetime
     description: Sample seed event used to verify dense visual layout.
 
