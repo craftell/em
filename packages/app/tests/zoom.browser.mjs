@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright";
+import { clickStoryAction, clickWhereShown, shownText } from "./pointer.mjs";
 
 const root = resolve(import.meta.dirname, "../../..");
 const project = await mkdtemp(join(tmpdir(), "emviz-zoom-"));
@@ -176,7 +177,7 @@ test("the overview shows the selection, names nearby Stories and opens them with
   assert.ok(box.y >= pane.y && box.y + box.height <= pane.y + pane.height);
   await back.click();
   assert.deepEqual(await camera(page), overview);
-  await page.getByRole("button", { name: "Collapse all stories", exact: true }).click();
+  await clickStoryAction(page, "Collapse all stories");
   assert.deepEqual(await camera(page), overview);
   await fit.click();
   const folded = await camera(page);
@@ -190,4 +191,76 @@ test("the overview shows the selection, names nearby Stories and opens them with
   await back.click();
   assert.deepEqual(await camera(page), folded);
   assert.equal(await page.locator(".story-toggle[aria-expanded=true]").count(), 0);
+});
+
+// Narrow navigation request: measure the diagram itself, since the toolbar can wrap while the inspector also takes space.
+test("the narrow toolbar leaves room for the diagram and keeps view options in tab order", async (t) => {
+  const page = await open(t, 320);
+  const pane = await page.locator(".react-flow").boundingBox();
+  assert.ok(pane.height > page.viewportSize().height * 2 / 3, "the initial diagram needs more than two thirds of the window");
+  const menu = page.getByRole("button", { name: "Open menu" });
+  const edges = page.getByLabel("Edge visibility");
+  assert.ok(await edges.isHidden());
+  await menu.press("Enter");
+  for (const control of [edges, page.getByRole("button", { name: "Expand all stories" }),
+    page.getByRole("button", { name: "Collapse all stories" }), page.getByRole("menuitem", { name: "Export" })]) {
+    await page.keyboard.press("Tab");
+    assert.ok(await control.evaluate((element) => element === document.activeElement));
+  }
+  await page.keyboard.press("Escape");
+  assert.ok(await menu.evaluate((element) => element === document.activeElement));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await edges.waitFor();
+  assert.ok(await page.getByRole("button", { name: "Collapse all stories" }).isVisible());
+});
+
+// Reported clipping on the example Screen: the Actors filter has the same text but did not clip it.
+test("the second Actor on Subscription Status is readable without scrolling", async (t) => {
+  const page = await open(t, 1440);
+  await page.getByLabel("Search event model").fill("View Subscription Status");
+  await page.keyboard.press("Enter");
+  await camera(page);
+  const screen = page.locator(".em-node-screen").filter({ hasText: "Subscription Status" });
+  assert.equal(await shownText(screen.getByText("Support Agent")), "Support Agent");
+});
+
+// The requested round trip must land on the expanded Screen, not the bounds of the summary it replaced.
+test("a jump from Story overview shows the first Screen clear of zoom controls and returns in one step", async (t) => {
+  const page = await open(t, 320);
+  await page.locator(".story-navigation summary").click();
+  await page.getByRole("button", { name: "Story overview" }).click();
+  const overview = await camera(page);
+  await page.getByLabel("Search event model").fill("View Subscription Status");
+  await page.keyboard.press("Enter");
+  await camera(page);
+  const screen = page.locator(".em-node-screen").filter({ hasText: "Subscription Status" });
+  const card = await screen.boundingBox();
+  const controls = await page.locator(".react-flow__controls").boundingBox();
+  const pane = await page.locator(".react-flow").boundingBox();
+  assert.ok(card.y >= pane.y && card.y + card.height <= pane.y + pane.height);
+  assert.ok(card.x >= controls.x + controls.width || card.y + card.height <= controls.y, "the zoom controls cover the Screen");
+  await page.getByLabel("Back", { exact: true }).click();
+  assert.deepEqual(await camera(page), overview);
+  assert.equal(await page.locator(".story-toggle[aria-expanded=true]").count(), 0);
+});
+
+// The narrow-screen navigation request also applies in a diff, where the list and Details could intercept Fit View.
+test("a narrow Session diff leaves Fit View and the destination between the toolbar and the panels", async (t) => {
+  const page = await open(t, 320);
+  await page.getByRole("tab", { name: "Agent", exact: true }).click();
+  await page.getByRole("button", { name: "Session diff", exact: true }).click();
+  await page.locator(".diff-panel").waitFor();
+  await page.getByRole("tab", { name: "Details", exact: true }).click();
+  for (const width of [320, 680, 768]) {
+    await page.setViewportSize({ width, height: 844 });
+    await camera(page);
+    await clickWhereShown(page, page.getByRole("button", { name: "Fit View", exact: true }));
+    await camera(page);
+    await page.getByLabel("Search event model").fill("View Subscription Status");
+    await page.keyboard.press("Enter");
+    await camera(page);
+    const screen = page.locator(".em-node-screen").filter({ hasText: "Subscription Status" });
+    assert.equal(await shownText(screen.getByText("Support Agent")), "Support Agent", `Screen visible at ${width}px`);
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+  }
 });

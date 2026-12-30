@@ -177,7 +177,7 @@ function GwtSummary({ nodeData }: { nodeData: CustomNodeData }) {
 function ActorChips({ node }: { node: ProjectNode }) {
   const actors = screenActors(node);
   if (actors.length === 0) return null;
-  return <div className="chips actor-chips nodrag nopan nowheel" aria-label="Actors">
+  return <div className="chips actor-chips" aria-label="Actors">
     {actors.map((actor) => <span className="actor-chip" data-actor-id={actor.id} key={actor.id} title={actor.name + " (" + actor.id + ")"} style={{ borderColor: actor.color }}>
       <i className="actor-swatch" aria-hidden="true" style={{ backgroundColor: actor.color }} />
       <span className="actor-name">{actor.name}</span>
@@ -1259,6 +1259,11 @@ function FlowWorkspace() {
   const [loadState, setLoadState] = useState<"loading" | "ready" | "import">("loading");
   const [importError, setImportError] = useState<string>();
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+  const closeMenu = useCallback(() => {
+    setMenuOpen(false);
+    menuTrigger.current?.focus();
+  }, []);
   const [exportState, setExportState] = useState<"idle" | "exporting">("idle");
   const [exportError, setExportError] = useState<string>();
   const [feedbackWorkspace, setFeedbackWorkspace] = useState<FeedbackWorkspace>(() => {
@@ -1695,7 +1700,7 @@ function FlowWorkspace() {
     if (!project) return;
     setExportState("exporting");
     setExportError(undefined);
-    setMenuOpen(false);
+    closeMenu();
     const { sceneLinks: _sceneLinks, ...exportProject } = project;
     if (mockView.kind === "current" && mockView.mocks) {
       exportProject.root = ".";
@@ -1708,18 +1713,31 @@ function FlowWorkspace() {
         setExportError(error instanceof Error ? error.message : String(error));
       })
       .finally(() => setExportState("idle"));
-  }, [diff, mockView, project, report, timelineId]);
+  }, [closeMenu, diff, mockView, project, report, timelineId]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.isComposing && event.keyCode !== 229) {
-        setMenuOpen(false);
-        clearFocus();
+        if (menuOpen) closeMenu();
+        else clearFocus();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [clearFocus]);
+  }, [clearFocus, closeMenu, menuOpen]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const dismiss = (event: Event) => {
+      if (event.target instanceof Node && !menuTrigger.current?.parentElement?.contains(event.target)) setMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+    };
+  }, [menuOpen]);
 
   const capturePlace = (): CanvasPlace => {
     const viewport = getViewport();
@@ -1784,7 +1802,18 @@ function FlowWorkspace() {
         const area = canvas.getBoundingClientRect();
         const top = Math.max(0, (document.querySelector(".canvas-notices")?.getBoundingClientRect().bottom ?? 0) - area.top);
         const pane = { x: 0, y: top, width: area.width, height: area.height - top };
-        const viewport = sliceViewport(pane, box(slice), first && box(first));
+        // A summary chip and its expanded card share a React Flow ID. The cached dimensions can still be the chip's.
+        const element = first && canvas.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(first.id)}"]`);
+        const card = element ? { ...first.position, width: element.offsetWidth, height: element.offsetHeight } : first && box(first);
+        const controls = canvas.querySelector(".react-flow__controls")?.getBoundingClientRect();
+        let viewport = sliceViewport(pane, box(slice), card);
+        if (card && controls && viewport.x + card.x * viewport.zoom < controls.right - area.left &&
+          viewport.y + (card.y + card.height) * viewport.zoom > controls.top - area.top) {
+          const x = controls.right - area.left;
+          const above = { ...pane, height: controls.top - area.top - top };
+          const beside = { ...pane, x, width: pane.width - x };
+          viewport = sliceViewport(card.height * viewport.zoom <= above.height ? above : beside, box(slice), card);
+        }
         document.querySelector("#inspector-details")?.scrollTo(0, 0);
         // React Flow's default curve zooms out past the overview on long trips.
         void setViewport(viewport, {
@@ -1983,6 +2012,23 @@ function FlowWorkspace() {
     return <div className="loading"><div>{session.error ? <><p role="alert">{session.error}</p><button type="button" onClick={session.refresh}>Retry connection</button></> : "Loading event model..."}</div></div>;
   }
 
+  const edgePicker = <label className="edge-visibility-picker">
+    <span>Edges</span>
+    <select aria-label="Edge visibility" value={edgeVisibility} onChange={(event) => setEdgeVisibility(event.target.value as typeof edgeVisibility)}>
+      <option value="auto">Auto</option>
+      <option value="intra-slice">Intra-slice only</option>
+      <option value="all">All</option>
+    </select>
+  </label>;
+  const setAllStories = (collapsed: boolean) => {
+    changeCollapsedStories(new Set(collapsed ? projectedProject?.stories.map(stableStoryId) : []));
+    if (narrow) closeMenu();
+  };
+  const storyControls = <div className="segmented story-controls" aria-label="Story visibility">
+    <button type="button" onClick={() => setAllStories(false)}>Expand all stories</button>
+    <button type="button" onClick={() => setAllStories(true)}>Collapse all stories</button>
+  </div>;
+
   return (
     <MockViewContext.Provider value={mockView}>
     <div className={`app-shell ${diff ? "diff-mode" : ""}`} data-standalone={window.__EMVIZ_EXPORT__ ? "" : undefined}>
@@ -2009,22 +2055,12 @@ function FlowWorkspace() {
             {project.timelines?.map((timeline) => <option key={timeline.id} value={timeline.id}>{timeline.name}{timelineCompletion.get(timeline.id)} · {timeline.path}</option>)}
           </select>
         </label> : null}
-        <label className="edge-visibility-picker">
-          <span>Edges</span>
-          <select aria-label="Edge visibility" value={edgeVisibility} onChange={(event) => setEdgeVisibility(event.target.value as typeof edgeVisibility)}>
-            <option value="auto">Auto</option>
-            <option value="intra-slice">Intra-slice only</option>
-            <option value="all">All</option>
-          </select>
-        </label>
+        {!narrow && edgePicker}
         <div className="segmented lane-controls" role="group" aria-label="Lanes">
           {([["compact", "集約"], ["expanded", "展開"]] as const).map(([value, label]) =>
             <button key={value} type="button" aria-pressed={laneView === value} className={laneView === value ? "active" : ""} onClick={() => changeLaneView(value)}>{label}</button>)}
         </div>
-        <div className="segmented story-controls" aria-label="Story visibility">
-          <button type="button" onClick={() => changeCollapsedStories(new Set())}>Expand all stories</button>
-          <button type="button" onClick={() => changeCollapsedStories(new Set(projectedProject?.stories.map(stableStoryId) ?? []))}>Collapse all stories</button>
-        </div>
+        {!narrow && storyControls}
         {runningCurrent ? <details className="story-navigation">
           <summary>Stories</summary>
           <div className="story-navigation-menu">
@@ -2070,9 +2106,10 @@ function FlowWorkspace() {
         <div className="toolbar-menu">
           <button
             type="button"
+            ref={menuTrigger}
             className="menu-trigger"
             onClick={() => setMenuOpen((open) => !open)}
-            aria-haspopup="menu"
+            aria-haspopup={narrow ? undefined : "menu"}
             aria-expanded={menuOpen}
             aria-label="Open menu"
             title="Open menu"
@@ -2080,10 +2117,16 @@ function FlowWorkspace() {
             ...
           </button>
           {menuOpen ? (
-            <div className="menu-popover" role="menu">
-              <button type="button" role="menuitem" onClick={exportStandalone} disabled={exportState === "exporting"}>
-                {exportState === "exporting" ? "Exporting..." : "Export"}
-              </button>
+            <div className="menu-popover">
+              {narrow && <div className="view-options">
+                {edgePicker}
+                {storyControls}
+              </div>}
+              <div role="menu">
+                <button type="button" role="menuitem" onClick={exportStandalone} disabled={exportState === "exporting"}>
+                  {exportState === "exporting" ? "Exporting..." : "Export"}
+                </button>
+              </div>
             </div>
           ) : null}
         </div>

@@ -15,12 +15,20 @@ export function shownText(element) {
     const texts = document.createTreeWalker(shown, NodeFilter.SHOW_TEXT);
     const range = document.createRange();
     let seen = "";
-    while (texts.nextNode()) seen += [...texts.currentNode.data].filter((_, index) => {
+    while (texts.nextNode()) seen += [...texts.currentNode.data].filter((character, index) => {
       range.setStart(texts.currentNode, index);
       range.setEnd(texts.currentNode, index + 1);
       const { left, right, top, bottom } = range.getBoundingClientRect();
+      // At a line break the browser gives a space height but no width, so neither side is a valid hit target.
+      if (character === " " && left === right && bottom > top) return true;
       return [left + 1, right - 1].every((x) => shown.contains(document.elementFromPoint(x, (top + bottom) / 2)));
     }).join("");
     return seen;
   });
+}
+
+export async function clickStoryAction(page, name) {
+  const action = page.getByRole("button", { name, exact: true });
+  if (!(await action.isVisible())) await clickWhereShown(page, page.getByRole("button", { name: "Open menu" }));
+  await clickWhereShown(page, action);
 }

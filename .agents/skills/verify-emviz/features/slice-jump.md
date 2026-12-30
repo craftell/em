@@ -39,6 +39,13 @@ Check the heading and first card between the toolbar and inspector. When they
 are too far apart, look for the name in Details. Check **Back** once, then
 **Forward**. Repeat with the search box and **移動**.
 
+At 320 × 844, open **Stories** → **Story overview** in CLI Current. Repeat
+the jump. Check the first Screen against the zoom controls and the edges of
+the canvas, not the bounds of the previous summary chip. With images, wait
+for them to load and check again. One **Back** must restore both the folded
+Stories and the camera. Compare with **Collapse all stories** in **...**,
+which does not move the camera.
+
 Compare the same destination in both builds at 1440 × 900, 390 × 844 and
 320 × 844 with light and dark OS preferences. For a build without **移動**,
 click the result name, use Focus and count any scrolling needed to read the

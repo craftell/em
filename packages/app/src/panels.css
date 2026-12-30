@@ -6,6 +6,9 @@
 :root { --narrow-window: 0; }
 @media (max-width: 850px) {
   :root { --narrow-window: 1; }
+  /* CSS sees the new width before the resize event moves the controls. Keep the same rows in that frame. */
+  .toolbar > .edge-visibility-picker, .toolbar > .story-controls { display: none; }
+  .toolbar:not(:has(.validation-fab))::after { content: ""; width: 34px; height: 34px; }
 }
 
 .workspace {
@@ -94,11 +97,25 @@
 .app-shell.diff-mode .workspace { --diff-width: 332px; }
 
 @media (max-width: 991px) {
-  .app-shell.diff-mode .workspace { --below-notices: 160px; }
-
-  /* The gap between the Diff list and Details is too narrow to read a notice in, so notices take the width above the Diff list. */
-  .app-shell.diff-mode .canvas-notices { grid-column: diff-start / side-start; }
-  .app-shell.diff-mode .diff-panel { grid-row: main-start / end; }
+  /* The two side panels would leave less than 300px for the diagram. Put the list below it instead. */
+  .app-shell.diff-mode .workspace { --diff-width: 0px; --side-width: 346px; --bottom-height: 36%; }
+  .app-shell.diff-mode .canvas, .app-shell.diff-mode .canvas-corner {
+    grid-column: main-start / side-start;
+    grid-row: notices-start / bottom-start;
+  }
+  /* Keep the filters in the first screenful even when the comparison labels wrap. */
+  .app-shell.diff-mode .diff-panel {
+    grid-column: main-start / side-start;
+    grid-row: bottom-start / end;
+    width: auto;
+    margin-right: 16px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: max-content;
+    align-content: start;
+  }
+  .diff-panel .diff-counts { grid-row: 2; }
+  .diff-panel > p { font-size: 13px; }
   /* Validation covers the Diff list until the gap beside it fits Validation. */
   .app-shell.diff-mode .validation-drawer { grid-column: diff-start / full-end; width: min(300px, 100% - 32px); }
   .app-shell.diff-mode .canvas-navigation-help { display: none; }
@@ -108,9 +125,9 @@
   .app-shell.diff-mode .validation-drawer { grid-column: main-start / side-start; width: min(360px, 100%); margin-left: 0; }
 }
 
-/* Up to 700px the Canvas takes the full width, and Details and Agent leave the side column. */
+/* Up to 700px in Current, Details and Agent leave the side column. */
 @media (max-width: 700px) {
-  .canvas { grid-column: full; }
+  .app-shell:not(.diff-mode) .canvas { grid-column: full; }
 
   .app-shell:not(.diff-mode) .workspace { --side-width: 0px; }
   .app-shell:not(.diff-mode) .panel-right { grid-column: full; width: min(330px, 100% - 32px); }
@@ -182,11 +199,14 @@
 
 /* Below 662px the Diff list and Details no longer fit side by side, so Details and Agent go under it. */
 @media (max-width: 661px) {
-  .app-shell.diff-mode .workspace { --side-width: 0px; --diff-width: 0px; --bottom-height: calc(30% + 18px); }
-  /* At 320x600 the toolbar and Details leave less than the Diff list's usual height under a notice, which it then covered. */
-  .app-shell.diff-mode .workspace:not(:has(.validation-drawer)) { --below-notices: 96px; }
-  .app-shell.diff-mode .canvas-notices { grid-column: full; }
-  .app-shell.diff-mode .diff-panel { grid-column: full; grid-row: main-start / bottom-start; width: min(300px, 100% - 32px); margin-bottom: 8px; }
+  .app-shell.diff-mode .workspace {
+    --side-width: 0px;
+    grid-template-rows:
+      [notices-start] minmax(0, auto) [main-start] minmax(0, 1fr)
+      [list-start] 25% [bottom-start] calc(30% + 18px) [end];
+  }
+  .app-shell.diff-mode .canvas { grid-row: notices-start / list-start; }
+  .app-shell.diff-mode .diff-panel { grid-row: list-start / bottom-start; margin-bottom: 8px; }
   .app-shell.diff-mode .validation-drawer { grid-column: full; grid-row: main-start / bottom-start; margin-bottom: 8px; }
-  .app-shell.diff-mode .panel-right { grid-column: full; grid-row: bottom-start / end; width: min(330px, 100% - 32px); }
+  .app-shell.diff-mode .panel-right { grid-column: full; grid-row: bottom-start / end; width: calc(100% - 32px); }
 }

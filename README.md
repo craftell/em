@@ -399,13 +399,14 @@ event-model/
    - Shows story, slice, and event counts, and completion with a status filter when Slices have a status.
    - Provides Back and Forward for selections and places on the canvas.
    - Searches nodes by name, type, or source path.
-   - Sets edge visibility and expands or collapses all stories in the current view.
+   - Sets edge visibility and expands or collapses all stories in the current view. At 850 pixels wide or less, open **...** for these controls. Search, Back and Forward stay on the toolbar.
 
 2. **Canvas**
    - Shows stories and slices as background groups.
    - Draws behavior flow from screen / processor to command, command to event, and event to query.
    - Keeps the viewport stable during selection, hover, and story toggles.
    - Provides explicit Focus selected node, zoom, and fit controls.
+   - In a diff up to 991 pixels wide, the diagram sits above the scrollable Diff list so that neither the list nor Details blocks those controls.
 
 3. **Right sidebar**
    - **Details** retains source, connections, fields, findings, and GWT inspection.
