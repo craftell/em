@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright";
+import { shownText } from "./pointer.mjs";
 
 const root = resolve(import.meta.dirname, "../../..");
 const project = await mkdtemp(join(tmpdir(), "emviz-zoom-"));
@@ -189,5 +190,53 @@ test("the overview shows the selection, names nearby Stories and opens them with
   assert.equal(await page.locator(".story-toggle[aria-expanded=true]").count(), 1);
   await back.click();
   assert.deepEqual(await camera(page), folded);
+  assert.equal(await page.locator(".story-toggle[aria-expanded=true]").count(), 0);
+});
+
+test("the narrow toolbar leaves room for the diagram and keeps view options in tab order", async (t) => {
+  const page = await open(t, 320);
+  const pane = await page.locator(".react-flow").boundingBox();
+  assert.ok(pane.height > page.viewportSize().height * 2 / 3, "the initial diagram needs more than two thirds of the window");
+  const menu = page.getByRole("button", { name: "Open menu" });
+  const edges = page.getByLabel("Edge visibility");
+  assert.ok(await edges.isHidden());
+  await menu.press("Enter");
+  for (const control of [edges, page.getByRole("button", { name: "Expand all stories" }),
+    page.getByRole("button", { name: "Collapse all stories" }), page.getByRole("menuitem", { name: "Export" })]) {
+    await page.keyboard.press("Tab");
+    assert.ok(await control.evaluate((element) => element === document.activeElement));
+  }
+  await page.keyboard.press("Escape");
+  assert.ok(await menu.evaluate((element) => element === document.activeElement));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await edges.waitFor();
+  assert.ok(await page.getByRole("button", { name: "Collapse all stories" }).isVisible());
+});
+
+test("the second Actor on Subscription Status is readable without scrolling", async (t) => {
+  const page = await open(t, 1440);
+  await page.getByLabel("Search event model").fill("View Subscription Status");
+  await page.keyboard.press("Enter");
+  await camera(page);
+  const screen = page.locator(".em-node-screen").filter({ hasText: "Subscription Status" });
+  assert.equal(await shownText(screen.getByText("Support Agent")), "Support Agent");
+});
+
+test("a jump from Story overview shows the first Screen clear of zoom controls and returns in one step", async (t) => {
+  const page = await open(t, 320);
+  await page.locator(".story-navigation summary").click();
+  await page.getByRole("button", { name: "Story overview" }).click();
+  const overview = await camera(page);
+  await page.getByLabel("Search event model").fill("View Subscription Status");
+  await page.keyboard.press("Enter");
+  await camera(page);
+  const screen = page.locator(".em-node-screen").filter({ hasText: "Subscription Status" });
+  const card = await screen.boundingBox();
+  const controls = await page.locator(".react-flow__controls").boundingBox();
+  const pane = await page.locator(".react-flow").boundingBox();
+  assert.ok(card.y >= pane.y && card.y + card.height <= pane.y + pane.height);
+  assert.ok(card.x >= controls.x + controls.width || card.y + card.height <= controls.y, "the zoom controls cover the Screen");
+  await page.getByLabel("Back", { exact: true }).click();
+  assert.deepEqual(await camera(page), overview);
   assert.equal(await page.locator(".story-toggle[aria-expanded=true]").count(), 0);
 });
