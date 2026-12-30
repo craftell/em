@@ -12,7 +12,7 @@ const files = [
   { path: ".event-modeling/config.yaml", content: "paths:\n  features_dir: event-model/features\n" },
   { path: "event-model/events.yaml", content: await readFile(resolve("../../event-model/events.yaml"), "utf8") },
   { path: payment, content: await readFile(resolve("../../event-model/features/subscription-checkout/collect-payment/collect-payment.slice.yaml"), "utf8") },
-  { path: status, content: await readFile(resolve("../cli/test-fixtures/consultation-apply/existing.slice.yaml"), "utf8") },
+  { path: status, content: await readFile(resolve("../cli/test-fixtures/subscription-status/existing.slice.yaml"), "utf8") },
   { path: "event-model/features/checkout/checkout.feature.yaml", content: `kind: feature
 id: checkout
 schema_version: 1

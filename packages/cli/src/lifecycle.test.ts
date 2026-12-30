@@ -106,7 +106,6 @@ describe("built CLI arguments", () => {
     ["sync", "emviz sync [project-dir]"],
     ["init", "emviz init [project-dir]"],
     ["diff", "emviz diff [base-ref-or-dir]"],
-    ["consult-agent", "emviz consult-agent --url"],
     ["poll", "emviz poll --url"],
     ["reply", "emviz reply <request-id>"],
     ["stop", "emviz stop --url"],

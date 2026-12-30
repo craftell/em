@@ -46,8 +46,6 @@ import { eventProducers, storySummaries, type EventProducer } from "./chapterNav
 import { traverseHistory, visiblePlaceSelection, type CanvasPlace, type HistoryEntry } from "./canvasHistory";
 import { actorOptions, actorVisibility, pruneActorFilter, screenActors, type ActorFilter } from "./actors";
 import { AgentPanel, useFeedbackSession, type SessionController } from "./feedback";
-import { ConsultationPanel } from "./consultation";
-import { ExampleConsultationPanel } from "./exampleConsultation";
 import { changedAfterReply, diskUpdate, diskUpdateSummary, loadFailure, sliceCountText, statusChangeCount, type DiskUpdate, type DisplayedModel } from "./modelUpdates";
 import { emptyFeedbackWorkspace, reconcileFeedbackQueue, restoreFeedbackWorkspace, serializeFeedbackWorkspace, type FeedbackQueue, type FeedbackWorkspace } from "./feedbackQueue";
 import { oldVersionFindings } from "./versionFindings";
@@ -1928,36 +1926,6 @@ function FlowWorkspace() {
     }
   };
 
-  const pendingScenarioReturn = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    if (timelineId || !pendingScenarioReturn.current) return;
-    const id = pendingScenarioReturn.current;
-    pendingScenarioReturn.current = undefined;
-    focusNode(id, true, true);
-  }, [timelineId, flow.nodes, focusNode]);
-
-  const returnToScenario = (ref: { occurrenceId: string | null; sourcePath: string; name: string }) => {
-    const matches = project?.nodes.filter((node) => node.type === "gwt" && node.sourcePath === ref.sourcePath && node.sourceName === ref.name) ?? [];
-    if (matches.length !== 1) { setTravelNotice("The scenario could not be located uniquely."); return; }
-    if (ref.occurrenceId === null) {
-      const nodes = toFlow(project!, undefined, { laneView: laneViewFor(undefined), screenHeights, headerHeights, collapsedStoryIds: new Set(), actorFilter }).nodes;
-      const slice = nodes.find((node) => node.data.projectNode.type === "slice" && node.data.projectNode.sourcePath === ref.sourcePath);
-      if (!slice || slice.hidden) {
-        setTravelNotice("The destination is unavailable or hidden by the Actor filter. Clear the filter to open it.");
-        return;
-      }
-      setTravelNotice(undefined);
-      if (timelineId) {
-        pendingScenarioReturn.current = matches[0].id;
-        setTimelineId(undefined);
-      } else focusNode(matches[0].id, true, true);
-      return;
-    }
-    const timeline = project?.timelines?.find((item) => item.steps.some((step) => step.occurrenceId === ref.occurrenceId));
-    if (!timeline) { setTravelNotice("The original scene no longer exists."); return; }
-    travelTo({ kind: "scene", timelineId: timeline.id, occurrenceId: ref.occurrenceId, canonicalNodeId: matches[0].id });
-  };
-
   const visitHistory = (entry: HistoryEntry) => {
     const current: HistoryEntry | undefined = entry.kind === "viewport" ? { kind: "viewport", viewport: getViewport() }
       : entry.kind === "place" ? { kind: "place", place: capturePlace() } : selection ? { kind: "selection", selection } : undefined;
@@ -2206,12 +2174,7 @@ function FlowWorkspace() {
             message={draftKey ? drafts[draftKey]?.message ?? "" : ""}
             onMessageChange={changeDraft}
             onAdded={(message) => changeDraft("", message)}
-            queue={queue} onQueueChange={setQueue} storageNeedsReview={Boolean(feedbackWorkspace.recoveryWarning)}
-            consultation={<><ConsultationPanel enabled={!window.__EMVIZ_EXPORT__ && sourceMode === "remote" && view === "current"}
-              token={session.snapshot?.token} revision={session.snapshot?.revision} modelStale={Boolean(session.snapshot?.stale)} node={selectedNode} field={selectedFieldName}
-              nodes={project?.nodes ?? []} onFocus={(id) => focusNode(id, true, true)} />
-              <ExampleConsultationPanel enabled={!window.__EMVIZ_EXPORT__ && sourceMode === "remote" && view === "current"} token={session.snapshot?.token} revision={session.snapshot?.revision} modelStale={Boolean(session.snapshot?.stale)}
-                node={selectedNode} occurrenceId={selection?.occurrenceId} onReturn={returnToScenario} /></>} />
+            queue={queue} onQueueChange={setQueue} storageNeedsReview={Boolean(feedbackWorkspace.recoveryWarning)} />
         </>}
         gwtList={gwtList}
         onGwtList={showGwtList}

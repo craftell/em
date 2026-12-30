@@ -1,5 +1,5 @@
 // Intent: the user's ask that a Slice's status is shown as written. Loading from a folder, a snapshot or files
-// chosen one by one, and the Slice YAML a consultation writes, keep the written status.
+// chosen one by one, keep the written status.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -7,9 +7,7 @@ import { loadEventModelProject } from "@emviz/parser";
 import { tallySlices } from "@emviz/parser/slice-status";
 import { loadEventModelProjectFromChosenFiles, loadEventModelProjectFromFiles } from "@emviz/parser/browser";
 import { afterAll, expect, it } from "vitest";
-import { parse, stringify } from "yaml";
-import { planConsultationYaml } from "./consultationApply.js";
-import type { ConsultationDraft } from "./consultationDraft.js";
+import { stringify } from "yaml";
 import { readSnapshot } from "./feedback.js";
 
 const repo = new URL("../../..", import.meta.url).pathname;
@@ -18,15 +16,6 @@ afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
 
 const sources = [".event-modeling/config.yaml", "event-model", ".event-modeling/graph.json"];
 const statusSlice = "event-model/features/subscription-checkout/view-subscription-status/view-subscription-status.slice.yaml";
-const query = "SubscriptionStatusForCustomerAccount";
-const draft: ConsultationDraft = {
-  version: 1, id: "subscription-c17", project: "/project", sourcePath: statusSlice, query, basedOn: "revision",
-  cases: [
-    { name: "Card declined", before: "", after: `Given: PaymentCollectionRequested → PaymentFailed (checkoutSessionId: C-17)\nThen: ${query}.paymentStatus indicates failure` },
-    { name: "Later success", before: "", after: `Given: PaymentCollectionRequested → PaymentFailed → PaymentCollected (checkoutSessionId: C-17)\nThen: ${query}.paymentStatus indicates success` }
-  ]
-};
-
 function seeded(seed: number) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0;
@@ -36,7 +25,7 @@ function seeded(seed: number) {
   };
 }
 
-it("reads back every written status on each load path and from the YAML a consultation writes", () => {
+it("reads back every written status on each load path", () => {
   const random = seeded(20260731);
   const pick = <T,>(values: readonly T[]) => values[Math.floor(random() * values.length)]!;
   for (const source of sources) fs.cpSync(repo + source, path.join(root, source), { recursive: true });
@@ -75,12 +64,6 @@ it("reads back every written status on each load path and from the YAML a consul
     expect(readBack(loadEventModelProjectFromFiles(files)), label).toEqual(expected);
     const chosen = [sources[0]!, ...stories, ...slices].map((file) => ({ path: path.basename(file), content: fs.readFileSync(path.join(root, file), "utf8") }));
     expect(readBack(loadEventModelProjectFromChosenFiles(chosen)), label).toEqual(expected);
-
-    const before = fs.readFileSync(path.join(root, statusSlice), "utf8");
-    // The consultation only writes a Slice file without examples yet.
-    const withoutExamples = stringify(Object.fromEntries(Object.entries(parse(before) as Record<string, unknown>).filter(([key]) => key !== "gwt"))).replace(/\n/g, eol);
-    fs.writeFileSync(path.join(root, statusSlice), planConsultationYaml(withoutExamples, draft).candidate);
-    expect(readBack(loadEventModelProject(root)), label).toEqual(expected);
   }
 }, 120_000);
 

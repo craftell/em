@@ -11,9 +11,7 @@ import { materializeGitRef } from "./gitSources.js";
 import { diffEventModelProjects, readGraphSidecar, writeGraphSidecar, type GraphDiff } from "@emviz/graph";
 import { validateEventModelProject } from "@emviz/validator";
 import { FeedbackSession, handleFeedback, ProjectionError, readSnapshot } from "./feedback.js";
-import { consultationHandler } from "./consultationHttp.js";
-import { runConsultationAgent } from "./consultationAgent.js";
-import { apiRequestAuthorized, isLoopbackHost, parseHost, parseHostArgs, serverOrigin, trustedRequest, validToken } from "./network.js";
+import { apiRequestAuthorized, isLoopbackHost, parseHost, parseHostArgs, serverOrigin, trustedRequest } from "./network.js";
 import { openProject, runAgentCommand } from "./agent-cli.js";
 import { projectPrivateMockYaml } from "../screen-mock/screen-mock-projection.mjs";
 import type { ScreenMockConnection } from "../screen-mock/screen-mock-feedback.mjs";
@@ -242,8 +240,6 @@ async function runServer(host: string, targetDir?: string, diffState?: DiffServe
 
   const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "app");
   const feedback = connection?.session ?? (targetDir ? new FeedbackSession(targetDir, { mockProjection: "public" }) : undefined);
-  // Consultation reads its own snapshots and must not run on unprojected YAML with a Screen Mock session.
-  const consultation = !connection && targetDir && feedback ? consultationHandler(targetDir, feedback.token) : undefined;
   const token = feedback?.token ?? randomUUID();
   let listeningPort = 0;
   const server = http.createServer((req, res) => {
@@ -270,14 +266,12 @@ async function runServer(host: string, targetDir?: string, diffState?: DiffServe
     res.setHeader("referrer-policy", "no-referrer");
     if (!trustedRequest(req, listeningPort, host)) { sendText(res, 403, "Forbidden Host or Origin"); return; }
     const url = new URL(req.url ?? "/", serverOrigin(host, listeningPort));
-    const isolatedAgentRequest = url.pathname.startsWith("/api/consultation/agent/") && consultation && validToken(req, consultation.agentToken);
-    if (!isolatedAgentRequest && !apiRequestAuthorized(req, url.pathname, host, token, Boolean(connection))) {
+    if (!apiRequestAuthorized(req, url.pathname, host, token, Boolean(connection))) {
       res.statusCode = 403;
       sendJson(res, { error: "Invalid session token. Open the complete viewerUrl printed by emviz in this browser." });
       return;
     }
     if (feedback && await handleFeedback(req, res, feedback, close, connection?.prepareCurrent)) return;
-    if (consultation && await consultation(req, res)) return;
 
     if (req.method !== "GET" && req.method !== "HEAD") { sendText(res, 405, "Method not allowed"); return; }
 
@@ -329,7 +323,7 @@ async function runServer(host: string, targetDir?: string, diffState?: DiffServe
   const url = serverOrigin(host, port) + "/";
   const viewerUrl = isLoopbackHost(host) && !connection ? url : url + "#token=" + encodeURIComponent(token);
   if (feedback) {
-    const ready = { url, viewerUrl, token, consultationToken: consultation?.agentToken, pid: process.pid, next_step: `Run emviz poll --url ${url} --token ${token} --agent <unique-agent-id> in your external agent.` };
+    const ready = { url, viewerUrl, token, pid: process.pid, next_step: `Run emviz poll --url ${url} --token ${token} --agent <unique-agent-id> in your external agent.` };
     if (process.send) process.send(ready);
     else console.log(JSON.stringify(ready));
   }
@@ -357,10 +351,6 @@ async function main(): Promise<void> {
   const help = helpText(rawArgs);
   if (help) {
     console.log(help);
-    return;
-  }
-  if (rawArgs[0] === "consult-agent") {
-    await runConsultationAgent(rawArgs.slice(1));
     return;
   }
   if (["poll", "reply", "stop", "close"].includes(rawArgs[0])) {

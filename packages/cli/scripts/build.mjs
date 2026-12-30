@@ -43,5 +43,4 @@ if (process.platform === "linux" && process.arch === "x64") {
 fs.chmodSync(path.resolve(outDir, "index.js"), 0o755);
 // npm packs only files below the package folder, and the license lives at the repository root.
 fs.copyFileSync(path.resolve(packageRoot, "../../LICENSE"), path.resolve(packageRoot, "LICENSE"));
-fs.copyFileSync(path.resolve(packageRoot, "src/consultation-sandbox.py"), path.resolve(outDir, "consultation-sandbox.py"));
 fs.cpSync(appDist, path.resolve(outDir, "app"), { recursive: true });

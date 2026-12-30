@@ -15,7 +15,5 @@ export async function closeVerificationSession(pid, close) {
 export function rememberSessionSecrets(stdout, secrets) {
   let result;
   try { result = JSON.parse(stdout); } catch { return; }
-  for (const value of [result?.token, result?.consultationToken]) {
-    if (typeof value === "string" && value.length > 0) secrets.add(value);
-  }
+  if (typeof result?.token === "string" && result.token.length > 0) secrets.add(result.token);
 }
