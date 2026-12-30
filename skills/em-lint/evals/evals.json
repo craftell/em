@@ -89,6 +89,12 @@
       "prompt": "Lint a model whose features_dir is the project folder. It has copies of a slice file under dist/ and build/, and one story lists a folder instead of a slice file.",
       "expected_output": "Reads only the authored slice files, skipping the copies in dist and build, and reports S2 naming the story and the folder entry. Does not edit the model.",
       "files": []
+    },
+    {
+      "id": 16,
+      "prompt": "Lint a model where a query has currentPlanName, which no event in from_events has and nothing declares, an event has startedAt with no same-named command field, and another query declares field_sources naming an event outside from_events. Do not edit.",
+      "expected_output": "Reports P1 as a warning naming the query and currentPlanName, P2 as info naming the event and startedAt, and P3 as an error naming the broken reference. Does not edit files or invent sources.",
+      "files": []
     }
   ]
 }

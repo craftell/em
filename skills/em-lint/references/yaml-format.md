@@ -13,13 +13,14 @@ fit together. Feature documents use the versioned structure below.
 4. [Automation slice example](#automation-slice-example)
 5. [Translation slice example](#translation-slice-example)
 6. [`event-model/events.yaml` (documentation)](#event-modeleventsyaml-documentation)
-7. [Standalone story files (legacy-compatible)](#standalone-story-files-legacy-compatible)
-8. [Field types](#field-types)
-9. [GWT reference](#gwt-reference)
-10. [Validation rules tooling enforces](#validation-rules-tooling-enforces)
-11. [Actor registry](#actor-registry)
-12. [Feature timelines](#feature-timelines)
-13. [Document headers](#document-headers)
+7. [Field sources](#field-sources)
+8. [Standalone story files (legacy-compatible)](#standalone-story-files-legacy-compatible)
+9. [Field types](#field-types)
+10. [GWT reference](#gwt-reference)
+11. [Validation rules tooling enforces](#validation-rules-tooling-enforces)
+12. [Actor registry](#actor-registry)
+13. [Feature timelines](#feature-timelines)
+14. [Document headers](#document-headers)
 
 ---
 
@@ -187,6 +188,7 @@ queries:
 
 `fields` is optional in the parser but **strongly recommended**. `notes` is also
 optional and follows the same conventions as `commands[].notes`.
+A query may also declare [`field_sources`](#field-sources).
 
 ### GWT
 
@@ -418,6 +420,59 @@ When generating slices, append/merge new event names here so the registry stays
 the union of every slice's producers and consumers.
 
 ---
+
+## Field sources
+
+Every query field and event field needs a source. Versions of emviz after 0.31.0
+report the ones that have none (P1, P2); 0.31.0 and earlier ignore
+`field_sources` and report nothing.
+
+A field has a source without any declaration when:
+
+- query field: an event in `from_events` has a field of the same name, or the
+  field is named after such an event (`hasWelcomeEmailBeenSent` after
+  `WelcomeEmailSent`);
+- event field: a command that `produces` the event has a field of the same name.
+
+Otherwise declare it with the optional `field_sources` map, on a query item in a
+slice or on an event entry in `events.yaml`:
+
+```yaml
+queries:
+  - name: CustomerAccount
+    fields: |
+      activePlanId: string
+      lastPaymentStatus: enum
+    from_events: [SubscriptionStarted, PaymentCollected, PaymentFailed]
+    field_sources:
+      activePlanId: [SubscriptionStarted.planId]
+      lastPaymentStatus: [PaymentCollected, PaymentFailed]
+```
+
+```yaml
+events:
+  SubscriptionStarted:
+    fields: |
+      subscriptionId: uuid
+      planId: string
+    field_sources:
+      subscriptionId: generated
+```
+
+- Keys are field names of the same query or event.
+- A query source is a list of `Event` or `Event.field`; each event must be in
+  that query's `from_events` and in `events.yaml`.
+- An event source is a list of `Command` or `Command.field`; each command must
+  produce the event. Or write `generated` (not in a list) for a value the system
+  attaches, such as a new ID or a timestamp. Only events take `generated`.
+- `Event` or `Command` alone says the value is derived from it; `.field` names
+  the field it comes from.
+- `field_sources` adds no nodes, edges or edge labels. It is not timeline
+  `value_sources`, which names example values on one occurrence.
+
+Declare only sources the user or the code confirms. When a field has no real
+source, the model is missing something: add the field to the command and event
+that would carry it, or ask. Do not write `generated` to silence a finding.
 
 ## Standalone story files (legacy-compatible)
 

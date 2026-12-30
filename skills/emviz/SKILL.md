@@ -936,6 +936,21 @@ Details lists the declared signals. Missing declarations produce no external
 markers; do not infer them from GWT or names. Before 0.29.0, only CLI Current
 draws these lanes.
 
+## Field sources
+
+In emviz after 0.31.0, **Validation** and **Details** name each Query field (P1,
+warning) and Event field (P2, info) that has no source, and each broken
+`field_sources` declaration (P3, error). **Fields** in Details shows where each
+Query and Event field comes from, **No source**, or **Broken**, and a diff lists
+a changed declaration under **Field sources**. 0.31.0 and earlier show only field
+names and report none of this.
+
+To clear a finding, add the field to the Command or Event that carries it, or
+declare the confirmed source in the Query item or in the Event's entry in `events.yaml`,
+such as `field_sources: { activePlanId: [SubscriptionStarted.planId] }`; an Event
+field the system assigns takes `generated`.
+Do not invent a source or write `generated` only to silence a finding; ask.
+
 ## Scene value sources and branches
 
 Use explicit scene references for value sources and branch bases; never infer them from `after`. Preserve confirmed declarations and example values. F2 reports malformed or broken references without removing the Timeline. `event_values` are examples, not records of actual events. See the shared YAML and checks references.

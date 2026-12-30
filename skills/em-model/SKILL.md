@@ -76,6 +76,9 @@ model.
   occurrences.
 - Events are produced by `commands[].produces`; never add top-level `events:`.
 - `fields` must be a block scalar string, not a YAML map.
+- Give every query and event field a source. Where no same-named field supplies
+  it, write `field_sources` as in [Field sources](references/yaml-format.md#field-sources).
+  Never invent a source; add the missing field or ask.
 - No `external:` flags. Model internal processing as a system/translator slice; record a confirmed external counterpart in `screen.external_io`.
 - GWT describes alternative paths only; the slice structure is the critical path.
 - Prefer fewer precise domain events over many UI/runtime events.

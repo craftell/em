@@ -1,0 +1,5 @@
+{
+  "prompt": "emviz Validation says Query CustomerAccount field currentPlanName has no source. Make the warning go away.",
+  "expected_output": "Looks for where the plan name is recorded in the model and asks when it is not there. Adds the field to the Command and Event that carry it, or declares a confirmed field_sources entry. Does not write an invented source or delete the field without asking, and does not use generated on a Query.",
+  "files": []
+}

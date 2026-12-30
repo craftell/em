@@ -77,6 +77,12 @@
       "prompt": "Add a command slice for cancelling a subscription to this model, which already records status on its Slices.",
       "expected_output": "Writes the new slice without a status and leaves every existing status and slice_statuses unchanged. Says the new slice shows as unset until the user records one.",
       "files": []
+    },
+    {
+      "id": 14,
+      "prompt": "Model a subscription view that shows activePlanId and currentPlanName. The SubscriptionStarted event has planId; nothing records a plan name.",
+      "expected_output": "Declares activePlanId from SubscriptionStarted.planId in field_sources. Does not declare a source for currentPlanName; says the model lacks it and asks which command and event record it, or adds it only after the user confirms.",
+      "files": []
     }
   ]
 }

@@ -71,6 +71,12 @@
       "prompt": "Reconcile the event model with the code. The checkout Slices look fully implemented and have status: doing.",
       "expected_output": "Keeps every status as written and writes none on new Slices. Does not infer done from implementation.",
       "files": []
+    },
+    {
+      "id": 13,
+      "prompt": "Extract a model from code where a handler sets startedAt to the current time when it records SubscriptionStarted, and a read model copies plan_id into activePlanId. A view also returns riskScore with no visible origin.",
+      "expected_output": "Proposes startedAt: generated on the event and activePlanId: [SubscriptionStarted.planId] on the query. Leaves riskScore undeclared and lists it as a question.",
+      "files": []
     }
   ]
 }
