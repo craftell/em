@@ -29,7 +29,8 @@ others. The rules are in the shared
    folder** shows the same sources and finding.
 6. In a diff where only the new version declares a source, choose **Old
    version**, both served and exported. **Findings** has the old version's P1;
-   **New version** has none.
+   **New version** has none. Where `from_events` names an unregistered Event,
+   both versions say it is **not a registered Event**.
 7. At 320 pixels wide, on a field with three or more sources, open **+N** with
    the keyboard and again by touch. Every source shows, and nothing scrolls
    sideways.
