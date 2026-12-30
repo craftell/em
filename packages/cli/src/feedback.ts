@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { randomUUID, createHash } from "node:crypto";
+import { randomBytes, randomUUID, createHash, createHmac } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { businessMapPath, loadEventModelProjectFromFiles, findProjectRoot, parseConfig, ModelSourceError, WITHHELD_BUSINESS_MAP, type EventModelProject, type ModelConfig } from "@emviz/parser";
@@ -39,6 +39,10 @@ function projectionError(name: string, blocked: Extract<ReturnType<typeof projec
   return new ProjectionError(name, position ? `${cause} at line ${position.line}, column ${position.col}` : cause, position);
 }
 
+// Marks an edit to a withheld map for the diff. The key never leaves the process, so the mark cannot be used to guess the text.
+const withheldMapKey = randomBytes(32);
+const withheldMap = (content: string) => WITHHELD_BUSINESS_MAP + "# " + createHmac("sha256", withheldMapKey).update(content).digest("hex") + "\n";
+
 function projectModelFiles(files: Map<string, string>, policy: SnapshotPolicy, mapPath?: string) {
   if (!policy.mockProjection) return;
   const modelFiles = new Map<string, string>();
@@ -52,7 +56,7 @@ function projectModelFiles(files: Map<string, string>, policy: SnapshotPolicy, m
     // A map that cannot be projected must not stop the model. Only for a syntax error, which the parser reports by
     // position alone, is its own text safe to hand on.
     if (projected.kind === "blocked" && name === mapPath) {
-      modelFiles.set(name, projected.reason === "invalid-yaml" && projected.position ? content : WITHHELD_BUSINESS_MAP);
+      modelFiles.set(name, projected.reason === "invalid-yaml" && projected.position ? content : withheldMap(content));
       continue;
     }
     if (projected.kind === "blocked") throw projectionError(name, projected);

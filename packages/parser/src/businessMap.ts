@@ -46,7 +46,7 @@ export function fingerprint(content: string): string {
   return `${content.length}-${(hash >>> 0).toString(16)}`;
 }
 
-/** Stands in for a map whose own text must not reach the parser. */
+/** The first line of what stands in for a map whose own text must not reach the parser. */
 export const WITHHELD_BUSINESS_MAP = "# withheld business map\n";
 
 /** A map with any finding is left out whole, so that no half of an order is ever drawn. */
@@ -58,7 +58,7 @@ export function parseBusinessMap(
   const issues: ModelIssue[] = [];
   const issue = (message: string) => issues.push({ check: "F3", path: file.path, message });
   const failed = () => ({ issues });
-  if (file.content === WITHHELD_BUSINESS_MAP) {
+  if (file.content.startsWith(WITHHELD_BUSINESS_MAP)) {
     issue("The business map could not be projected safely.");
     return failed();
   }

@@ -171,6 +171,25 @@ describe("external feedback", () => {
     expect(JSON.stringify([model, validation])).not.toContain("/home/example/private");
   });
 
+  // Intent: review of this change, the diff lists an edit to a map it may not show.
+  it("lists an edit to a withheld map without any of its text", () => {
+    const root = project();
+    const map = path.join(root, "event-model/business-map.yaml");
+    const text = (version: number) => `kind: business-map\nschema_version: ${version}\nscreen:\n  mock: /home/example/private/checkout.png\nfeatures:\n  - feature: /home/example/private/checkout.png\n`;
+    fs.writeFileSync(map, text(1));
+    const git = (args: string[]) => execFileSync("git", ["-C", root, ...args], { stdio: "pipe" });
+    git(["init"]);
+    git(["add", "."]);
+    git(["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "Base"]);
+    const session = new FeedbackSession(root, { mockProjection: "public" });
+    expect(session.snapshot("session").diff!.modelChanges ?? []).toEqual([]);
+    fs.writeFileSync(map, text(2));
+    const snapshot = session.snapshot("session");
+    expect(snapshot.diff!.modelChanges?.map((change) => [change.kind, change.status, change.items.map((item) => item.title)]))
+      .toEqual([["business-map", "changed", ["File edited, findings unchanged"]]]);
+    expect(JSON.stringify(snapshot)).not.toContain("/home/example/private");
+  });
+
   it("uses one fixed Git commit and includes untracked YAML", () => {
     const root = project();
     const git = (args: string[]) => execFileSync("git", ["-C", root, ...args], { stdio: "pipe" });
