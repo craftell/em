@@ -85,6 +85,32 @@ describe("applying a draft", () => {
     expect(contents(root)).toEqual(edited);
   });
 
+  it("leaves a file that someone else set to the proposed content before it was replaced", () => {
+    const { root, journal } = project();
+    const open = fs.openSync.bind(fs);
+    let edited = false;
+    vi.spyOn(fs, "openSync").mockImplementation((...args: Parameters<typeof fs.openSync>) => {
+      if (!edited && String(args[0]).includes(".emviz-")) {
+        fs.writeFileSync(path.join(root, "events.yaml"), after["events.yaml"]);
+        fs.rmSync(path.join(root, "features/old.slice.yaml"));
+        edited = true;
+      }
+      return open(...args);
+    });
+    expect(() => apply(root, journal)).toThrow(new ApplyRefused(["events.yaml", "features/old.slice.yaml"]));
+    expect(contents(root)).toEqual({ "events.yaml": after["events.yaml"], "features/cart.slice.yaml": before["features/cart.slice.yaml"] });
+  });
+
+  it("leaves such a file alone when the process died before replacing anything", () => {
+    const { root, journal } = project();
+    applyAndDie(root, journal, 0);
+    fs.writeFileSync(path.join(root, "events.yaml"), after["events.yaml"]);
+    fs.rmSync(path.join(root, "features/old.slice.yaml"));
+    fs.writeFileSync(path.join(root, "features/cart.slice.yaml"), "slice: Theirs\n");
+    expect(recover(root, journal)).toBe("rolled-back");
+    expect(contents(root)).toEqual({ "events.yaml": after["events.yaml"], "features/cart.slice.yaml": "slice: Theirs\n" });
+  });
+
   it.each(points)("restores what it replaced when an error stops it at point %i", (point) => {
     const { root, journal } = project();
     expect(() => apply(root, journal, changes, (index) => { if (index === point) throw new Error("disk full"); })).toThrow("disk full");
@@ -114,14 +140,14 @@ describe("applying a draft", () => {
     expect(contents(root)).toEqual({ ...after, "events.yaml": "# edited after the Apply\n" });
   });
 
-  it.each([["renameSync", "cart.slice.yaml"], ["rmSync", "old.slice.yaml"]] as const)(
-    "restores a file whose replacement failed after %s had already changed it", (call, name) => {
+  it.each(["cart.slice.yaml", "old.slice.yaml"])(
+    "restores %s when its replacement failed after the file had already changed", (name) => {
       const { root, journal } = project();
-      const real = fs[call].bind(fs) as (...args: unknown[]) => void;
+      const rename = fs.renameSync.bind(fs);
       let failed = false;
-      vi.spyOn(fs, call).mockImplementation((...args: unknown[]) => {
-        real(...args);
-        if (!failed && String(args.at(call === "renameSync" ? 1 : 0)).endsWith(name)) { failed = true; throw new Error("sync failed"); }
+      vi.spyOn(fs, "renameSync").mockImplementation((from, to) => {
+        rename(from, to);
+        if (!failed && [from, to].some((file) => String(file).endsWith(name))) { failed = true; throw new Error("sync failed"); }
       });
       expect(() => apply(root, journal)).toThrow("sync failed");
       expect(contents(root)).toEqual(before);

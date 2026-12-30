@@ -85,8 +85,11 @@ function refuseUnsafe(root: string, changes: readonly Change[], proposed: Files)
 }
 
 type Entry = { name: string; target: string; temporary: string; before?: string; after?: string };
-/** `done` separates a finished Apply, whose proposal only has to be forgotten, from a half-written one. */
-type Journal = { version: 1; done?: true; entries: Entry[] };
+/**
+ * `replacing` is written once every new content is staged, so from then on a consumed temporary proves that this
+ * Apply replaced that file. `done` separates a finished Apply, whose proposal only has to be forgotten.
+ */
+type Journal = { version: 1; replacing?: true; done?: true; entries: Entry[] };
 
 function syncDirectory(directory: string): void {
   // Windows cannot open a directory, and its rename is already durable enough for a process crash.
@@ -119,18 +122,42 @@ function modeOf(target: string): number {
 }
 
 /** Puts one file into the wanted state; repeating it after a crash is harmless. */
-function put(entry: Entry, content: string | undefined): void {
-  if (content === undefined) fs.rmSync(entry.target, { force: true });
+function put(entry: Entry, content: string | undefined, temporary: string): void {
+  // A removal moves the file aside, so that it can be told apart from someone else's removal.
+  if (content === undefined) { if (fs.existsSync(entry.target)) fs.renameSync(entry.target, temporary); }
   else {
     fs.mkdirSync(path.dirname(entry.target), { recursive: true });
-    if (readText(entry.temporary) !== content) stage(entry.temporary, content, modeOf(entry.target));
-    fs.renameSync(entry.temporary, entry.target);
+    if (readText(temporary) !== content) stage(temporary, content, modeOf(entry.target));
+    fs.renameSync(temporary, entry.target);
   }
   if (fs.existsSync(path.dirname(entry.target))) syncDirectory(path.dirname(entry.target));
 }
 
+/** Undoing has its own temporary file: reusing the Apply's would hide that the file had been replaced. */
+const undoTemporary = (entry: Entry) => entry.temporary + ".undo";
+
+function replaced(journal: Journal, entry: Entry): boolean {
+  return Boolean(journal.replacing) && fs.existsSync(entry.temporary) === (entry.after === undefined);
+}
+
+function stageAll(journal: Journal): void {
+  for (const entry of journal.entries) {
+    if (entry.after === undefined || replaced(journal, entry)) continue;
+    fs.mkdirSync(path.dirname(entry.target), { recursive: true });
+    stage(entry.temporary, entry.after, modeOf(entry.target));
+  }
+}
+
+function markReplacing(journalFile: string, journal: Journal): void {
+  journal.replacing = true;
+  writeFileAtomically(journalFile, JSON.stringify(journal), 0o600);
+}
+
 function finish(journalFile: string, journal: Journal): void {
-  for (const entry of journal.entries) fs.rmSync(entry.temporary, { force: true });
+  for (const entry of journal.entries) {
+    fs.rmSync(entry.temporary, { force: true });
+    fs.rmSync(undoTemporary(entry), { force: true });
+  }
   fs.rmSync(journalFile, { force: true });
 }
 
@@ -143,10 +170,15 @@ function sameTarget(root: string, entry: Entry): boolean {
   }
 }
 
-/** Puts back every file that holds what the Apply wrote, including one whose replacement failed half way. */
+/**
+ * Puts back every file that this Apply replaced and that still holds what it wrote. A file that someone else
+ * gave the proposed content before it was replaced stays theirs.
+ */
 function restore(root: string, journal: Journal): void {
   for (const entry of journal.entries) {
-    if (entry.before !== entry.after && sameTarget(root, entry) && readText(entry.target) === entry.after) put(entry, entry.before);
+    if (replaced(journal, entry) && sameTarget(root, entry) && readText(entry.target) === entry.after) {
+      put(entry, entry.before, undoTemporary(entry));
+    }
   }
 }
 
@@ -177,7 +209,11 @@ export function recoverChanges(root: string, journalFile: string): { outcome: Re
     finish(journalFile, journal);
     return { outcome: "rolled-back", release: () => {} };
   }
-  for (const entry of journal.entries) if (readText(entry.target) !== entry.after) put(entry, entry.after);
+  if (!journal.replacing) {
+    stageAll(journal);
+    markReplacing(journalFile, journal);
+  }
+  for (const entry of journal.entries) if (readText(entry.target) !== entry.after) put(entry, entry.after, entry.temporary);
   return { outcome: "applied", release: markDone(journalFile, journal) };
 }
 
@@ -198,18 +234,16 @@ export function writeChanges(
     // A dot file, so model discovery never reads a half-written one.
     return { name: change.path, target, temporary: path.join(path.dirname(target), `.emviz-${id}-${index}.tmp`), before: change.before, after: change.after };
   }) };
-  writeFileAtomically(journalFile, JSON.stringify(journal), 0o600);
   try {
-    for (const entry of journal.entries) {
-      if (entry.after === undefined) continue;
-      fs.mkdirSync(path.dirname(entry.target), { recursive: true });
-      stage(entry.temporary, entry.after, modeOf(entry.target));
-    }
+    // Inside the try: a journal left behind by a failed write would be carried out at the next start.
+    writeFileAtomically(journalFile, JSON.stringify(journal), 0o600);
+    stageAll(journal);
     const late = conflicts(root, changes);
     if (late.length) throw new ApplyRefused(late);
+    markReplacing(journalFile, journal);
     journal.entries.forEach((entry, index) => {
       beforeReplace?.(index);
-      put(entry, entry.after);
+      put(entry, entry.after, entry.temporary);
     });
     beforeReplace?.(journal.entries.length);
     return markDone(journalFile, journal);

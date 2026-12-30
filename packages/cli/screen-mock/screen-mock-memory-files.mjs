@@ -28,7 +28,7 @@ export function memoryFiles(root, files) {
       return fd;
     },
     closeSync(fd) { open.delete(fd); },
-    fchmodSync() {}, fsyncSync() {},
+    chmodSync() {}, fchmodSync() {}, fsyncSync() {},
     writeFileSync(target, content) {
       const path = typeof target === 'number' ? open.get(target) : target;
       mkdir(dirname(path));

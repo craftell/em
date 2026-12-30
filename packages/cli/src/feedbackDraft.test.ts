@@ -30,6 +30,8 @@ function project() {
   return root;
 }
 
+const draftCopies = (state: string) => fs.readdirSync(state).flatMap((name) => fs.readdirSync(path.join(state, name))).filter((name) => name.startsWith("draft-"));
+
 const read = (root: string, name: string) => fs.readFileSync(path.join(root, name), "utf8");
 
 let sent = 0;
@@ -220,6 +222,102 @@ describe("an Agent draft", () => {
     expect(new FeedbackSession(root, {}, state).snapshot("current").draft).toBeDefined();
   });
 
+  it.each(["apply", "discard"] as const)("removes the draft copy at the next start when the server stops right after %s", async (action) => {
+    const root = project();
+    const state = temporary("emviz-draft-state-");
+    const session = new FeedbackSession(root, {}, state);
+    const draft = await propose(session, { [slice]: query });
+    const rm = fs.rmSync.bind(fs);
+    const stopped = vi.spyOn(fs, "rmSync").mockImplementation((target, options) => {
+      if (path.basename(String(target)).startsWith("draft-")) throw new Error("stopped here");
+      rm(target, options);
+    });
+    expect(() => session[action](draft.id)).toThrow("stopped here");
+    stopped.mockRestore();
+    expect(draftCopies(state)).toHaveLength(1);
+    expect(new FeedbackSession(root, {}, state).snapshot("current").draft).toBeUndefined();
+    expect(fs.readdirSync(state)).toEqual([]);
+  });
+
+  it("keeps one draft copy across restarts and leaves none once a request is stopped", async () => {
+    const root = project();
+    const state = temporary("emviz-draft-state-");
+    const first = new FeedbackSession(root, {}, state);
+    send(first);
+    const { draftRoot } = await claim(first);
+    first.close();
+    const second = new FeedbackSession(root, {}, state);
+    expect((await claim(second)).draftRoot).toBe(draftRoot);
+    expect(draftCopies(state)).toHaveLength(1);
+    second.stop();
+    expect(fs.readdirSync(state)).toEqual([]);
+  });
+
+  // Intent: drafts hold copies of the model, private Mock values included, so they never go inside the project.
+  it.each(["a folder of the project", "a folder of the project that does not exist yet"])("refuses a project state folder that is a link to %s", (kind) => {
+    const root = project();
+    const state = temporary("emviz-draft-state-");
+    const first = new FeedbackSession(root, {}, state);
+    const running = new FeedbackSession(root, {}, state);
+    send(first);
+    first.close();
+    const [name] = fs.readdirSync(state);
+    fs.rmSync(path.join(state, name!), { recursive: true });
+    const target = path.join(root, "kept");
+    if (!kind.endsWith("yet")) fs.mkdirSync(target);
+    fs.symlinkSync(target, path.join(state, name!));
+    expect(() => new FeedbackSession(root, {}, state)).toThrow(kind.endsWith("yet") ? "ENOENT" : "inside this project");
+    expect(() => send(running)).toThrow();
+    expect(fs.existsSync(target) ? fs.readdirSync(target) : []).toEqual([]);
+  });
+
+  it("reports a request as accepted when the saved file is in place but its folder could not be synced", () => {
+    const root = project();
+    const state = temporary("emviz-draft-state-");
+    const session = new FeedbackSession(root, {}, state);
+    const sync = fs.fsyncSync.bind(fs);
+    vi.spyOn(fs, "fsyncSync").mockImplementation((fd) => {
+      if (fs.fstatSync(fd).isDirectory()) throw new Error("folder not synced");
+      sync(fd);
+    });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const request = send(session);
+    expect(session.snapshot("current").feedback.status).toBe("queued");
+    session.close();
+    expect(new FeedbackSession(root, {}, state).snapshot("current").feedback.request?.id).toBe(request.id);
+  });
+
+  it.each([
+    ["a link out of the draft", "inside the project directory", (file: string) => {
+      const secret = path.join(temporary("emviz-outside-"), "secret");
+      fs.writeFileSync(secret, "events:\n  Secret: {}\n");
+      fs.symlinkSync(secret, file);
+    }],
+    ["a folder", "no longer a file", (file: string) => fs.mkdirSync(file)],
+    ["larger than the limit", "at most 512 files and 8 MiB", (file: string) => fs.writeFileSync(file, "#".repeat(8 * 1024 * 1024 + 1))]
+  ])("does not take in a file the model no longer names when it is %s", async (_, message, make) => {
+    const root = project();
+    const session = new FeedbackSession(root, {}, temporary("emviz-draft-state-"));
+    send(session);
+    const request = await claim(session);
+    const draft = request.draftRoot;
+    fs.renameSync(path.join(draft, events), path.join(draft, "event-model/renamed.yaml"));
+    fs.writeFileSync(path.join(draft, ".event-modeling/config.yaml"), "paths:\n  features_dir: event-model/features\n  events_file: event-model/renamed.yaml\n");
+    make(path.join(draft, events));
+    expect(() => session.reply({ id: request.id, agent: "agent", reply: "Moved." })).toThrow(message);
+    expect(session.snapshot("current").draft).toBeUndefined();
+  });
+
+  it("writes nothing when the model can no longer be read, whatever was read before", async () => {
+    const root = project();
+    const session = new FeedbackSession(root, {}, temporary("emviz-draft-state-"));
+    const draft = await propose(session, { [slice]: query });
+    const before = read(root, slice);
+    fs.writeFileSync(path.join(root, events), "events: [unterminated");
+    expect(() => session.apply(draft.id)).toThrow("The current model cannot be read, so nothing was written.");
+    expect(read(root, slice)).toBe(before);
+  });
+
   it("keeps a state file it cannot read", () => {
     const root = project();
     const state = temporary("emviz-draft-state-");
@@ -261,6 +359,24 @@ describe("an Agent draft", () => {
     expect(files.map((file) => file.path)).toEqual([events, slice]);
     expect(files[0]!.after).toContain("# a comment only");
     expect(JSON.stringify(snapshot)).not.toContain("secret");
+    expect(files[1]).toMatchObject({ hidden: "part", change: "changed" });
+    expect(files[1]!.before).toBe(mocked.replace("https://mocks.example/a.png?key=first-secret", "<hidden>") + "# old note\n");
+    expect(files[1]!.after).toContain("# new note");
+  });
+
+  // A comment or an anchor can carry the private value a second time.
+  it.each([
+    ["an earlier address in a comment", "  mock: https://mocks.example/a.png?key=one-secret\n", "  # was https://mocks.example/old.png?key=two-secret\n"],
+    ["an anchor elsewhere", "  mock: *shot\n", ""]
+  ])("shows no private Mock value from %s", async (_, mock, comment) => {
+    const root = project();
+    const anchor = mock.includes("*") ? "note: &shot https://mocks.example/a.png?key=one-secret\n" : "";
+    fs.writeFileSync(path.join(root, slice), anchor + read(root, slice).replace("  name: Register form\n", "  name: Register form\n" + mock + comment));
+    const session = new FeedbackSession(root, { mockProjection: "public" }, temporary("emviz-draft-state-"));
+    await propose(session, { [slice]: query });
+    const snapshot = session.snapshot("draft");
+    expect(snapshot.draft!.files).toHaveLength(1);
+    expect(JSON.stringify(snapshot.draft)).not.toContain("secret");
   });
 
   it("does not apply a proposal that could only be shown without the current model", async () => {

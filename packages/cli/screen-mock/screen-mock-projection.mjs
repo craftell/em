@@ -99,6 +99,30 @@ function publicCause({ code, message }) {
   return code === 'UNEXPECTED_TOKEN' ? beforeQuote(message) : replacements[code] ?? 'Invalid YAML';
 }
 
+const looksProtected = /[A-Za-z][A-Za-z\d+.-]*:\/\/|(?:^|\s)(?:[/\\]|[A-Za-z]:\\)/u;
+
+/**
+ * The authored YAML with only what must stay private blanked, so that a person can still compare the order of
+ * lines and the comments. `text` is absent when no such blanking is safe.
+ */
+export function maskPrivateMockText(content) {
+  const projected = projectPrivateMockYaml(content, false);
+  if (projected.kind === 'model' && projected.modelText === content) return { text: content, hidden: false };
+  if (projected.kind === 'blocked') return { hidden: true };
+  try {
+    const document = parseDocument(content);
+    const [start, end] = document.get('screen', true).get('mock', true).range;
+    const masked = (content.slice(0, start) + '<hidden>' + (content.slice(start, end).endsWith('\n') ? '\n' : '') + content.slice(end))
+      // A comment beside a private Mock can repeat an earlier one.
+      .replace(/(^|\s)#(.*)$/gmu, (line, space, comment) => looksProtected.test(comment) ? space + '# <hidden>' : line);
+    const repeats = someText(document.toJS().screen.mock,
+      value => (isProtectedLocator(value) || isMockUrl(value)) && masked.includes(value));
+    return repeats ? { hidden: true } : { text: masked, hidden: true };
+  } catch {
+    return { hidden: true };
+  }
+}
+
 export function projectPrivateMockYaml(text, allowAbsolute = true) {
   try {
     const lines = new LineCounter();

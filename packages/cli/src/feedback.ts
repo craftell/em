@@ -6,11 +6,11 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { loadEventModelProjectFromFiles, findProjectRoot, parseConfig, ModelSourceError, type EventModelProject, type ModelConfig } from "@emviz/parser";
 import { diffEventModelProjects, type GraphSidecar } from "@emviz/graph";
 import { validateEventModelProject } from "@emviz/validator";
-import { projectPrivateMockYaml } from "../screen-mock/screen-mock-projection.mjs";
+import { maskPrivateMockText, projectPrivateMockYaml } from "../screen-mock/screen-mock-projection.mjs";
 import { validToken } from "./network.js";
 import { stringify } from "yaml";
 import type { ServedMockTable } from "@emviz/parser/screen-mock-view";
-import { ApplyRefused, changesBetween, conflicts, readText, recoverChanges, withChanges, writeChanges, type Files, type Recovery } from "./draftApply.js";
+import { ApplyRefused, changesBetween, conflicts, recoverChanges, withChanges, writeChanges, type Files, type Recovery } from "./draftApply.js";
 import { DraftStore, type Draft } from "./draftStore.js";
 export { trustedRequest, validToken } from "./network.js";
 
@@ -168,7 +168,8 @@ function parseFiles(root: string, files: Map<string, string>, config: ModelConfi
   })), { root });
 }
 
-export function readSnapshot(target: string, policy: SnapshotPolicy = {}): Snapshot {
+/** `also` names files to read under the same limits although the model may no longer lead to them. */
+export function readSnapshot(target: string, policy: SnapshotPolicy = {}, also: Iterable<string> = []): Snapshot {
   const pinned = policy.mockProjection === "granted";
   const root = pinned ? target : findProjectRoot(target);
   if (pinned && fs.realpathSync(root) !== root) throw new FeedbackError(422, "The private project path is not canonical.");
@@ -220,6 +221,13 @@ export function readSnapshot(target: string, policy: SnapshotPolicy = {}): Snaps
   const complete = files.size === discovered;
   if (sourceExists(root, ".event-modeling/graph.json")) read(".event-modeling/graph.json");
   const snapshot = builtSnapshot(root, files, policy, complete ? preliminary : undefined);
+  for (const source of also) {
+    const key = sourceKey(root, source);
+    const stat = fs.statSync(path.resolve(root, key), { throwIfNoEntry: false });
+    if (!stat) continue;
+    if (!stat.isFile()) throw new FeedbackError(422, "A model file of the draft is no longer a file: " + key);
+    read(key);
+  }
   for (const [source, content] of files) {
     const actual = withinRoot(root, source);
     if (fs.statSync(actual).size > 8 * 1024 * 1024 || fs.readFileSync(actual, "utf8") !== content) throw new FeedbackError(409, "Model changed while reading. Try again.");
@@ -361,6 +369,8 @@ function privateDirectoryIdentity(root: string): string {
   return `${directory.dev}:${directory.ino}:${directory.birthtimeNs}`;
 }
 
+type ChangedFile = { path: string; change: "added" | "removed" | "changed"; before?: string; after?: string; hidden?: "part" | "all" };
+
 export class FeedbackSession {
   readonly id = randomUUID();
   readonly token = randomUUID();
@@ -378,6 +388,8 @@ export class FeedbackSession {
   private generation = 0;
   private readonly store: DraftStore<RequestContext, FeedbackRequest>;
   private draft?: Draft;
+  /** The id of the draft folder while one may exist. It is kept when the folder is rewritten, so there is only one. */
+  private copy?: string;
   private recovered: Recovery;
   /** Apply and Discard are the person's: only the viewer link carries this, never what an Agent polls or replies with. */
   readonly reviewKey = randomUUID();
@@ -398,11 +410,22 @@ export class FeedbackSession {
     const saved = this.store.load();
     if (this.recovered === "applied") saved.draft = saved.pending = saved.answered = undefined;
     this.draft = saved.draft;
+    this.copy = saved.copy;
     if (saved.answered) this.history = [saved.answered];
     // An Agent holds the token of the server that stopped, so whatever it had claimed waits to be claimed again.
     if (saved.pending) this.state = { status: "queued", context: saved.pending };
     this.save();
     recovery.release();
+    if (!this.draft && !saved.pending) this.dropCopy();
+    this.store.tidy();
+  }
+
+  /** Removes the draft folder first and forgets it after, so a server that stops between the two tries again. */
+  private dropCopy(): void {
+    if (!this.copy) return;
+    this.store.removeDraftFolder(this.copy);
+    this.copy = undefined;
+    this.save();
     this.store.tidy();
   }
 
@@ -421,7 +444,7 @@ export class FeedbackSession {
   private save(): void {
     const pending = this.state.status === "queued" || this.state.status === "working" ? this.state.context : undefined;
     const answered = this.history.at(-1);
-    this.store.save({ pending, draft: this.draft, answered: answered?.reply === undefined ? undefined : answered });
+    this.store.save({ pending, draft: this.draft, copy: this.copy, answered: answered?.reply === undefined ? undefined : answered });
   }
 
   /** The model that feedback is about: the current one with the waiting proposal laid over it. */
@@ -438,15 +461,19 @@ export class FeedbackSession {
   }
 
   /** Every file Apply would write, as text the viewer may show: a comment or a hidden value changes no node. */
-  private changedFiles(draft: Draft): { path: string; before?: string; after?: string }[] {
-    const shown = (name: string, content: string | undefined) => {
-      if (content === undefined || !this.policy.mockProjection || name === ".event-modeling/graph.json") return content;
-      const projected = projectPrivateMockYaml(content, false);
-      return projected.kind === "blocked" ? "" : projected.modelText;
-    };
-    return changesBetween(draft.base, draft.proposed).map((change) => ({
-      path: change.path, before: shown(change.path, change.before), after: shown(change.path, change.after)
-    }));
+  private changedFiles(draft: Draft): ChangedFile[] {
+    const shown = (name: string, content: string | undefined) => content === undefined || !this.policy.mockProjection || name === ".event-modeling/graph.json"
+      ? { text: content, hidden: false } : maskPrivateMockText(content);
+    return changesBetween(draft.base, draft.proposed).map((change) => {
+      const before = shown(change.path, change.before);
+      const after = shown(change.path, change.after);
+      const unshown = [[change.before, before], [change.after, after]].some(([content, side]) => content !== undefined && (side as typeof before).text === undefined);
+      return {
+        path: change.path,
+        change: change.before === undefined ? "added" : change.after === undefined ? "removed" : "changed",
+        ...(unshown ? { hidden: "all" } : { before: before.text, after: after.text, ...(before.hidden || after.hidden ? { hidden: "part" } : {}) })
+      };
+    });
   }
 
   private proposalId(): string | undefined {
@@ -627,6 +654,7 @@ export class FeedbackSession {
           this.archive({ ...this.state.context.request, reply: this.state.context.items ? "Model changed before the agent started. Review every item and send a new batch." : "Model changed before the agent started. Select the element and send again." });
           this.state = { status: "idle" };
           this.save();
+          if (!this.draft) this.dropCopy();
           throw new FeedbackError(409, "Model changed before claim. Request cancelled.");
         }
         this.state.context.request.agentId = agentId;
@@ -649,24 +677,22 @@ export class FeedbackSession {
       else base.set(change.path, change.before);
     }
     const start = withChanges(current.files, changes);
-    const draftId = this.draft?.id ?? randomUUID();
+    const draftId = this.draft?.id ?? this.copy ?? randomUUID();
+    // Recorded before the folder exists, so that no folder is ever left that nothing names.
+    this.copy = draftId;
+    this.save();
     return { draftId, folder: this.store.writeDraftFolder(draftId, start), base, start };
   }
 
   /** The model files of a draft folder, including ones the Agent's edit took out of the model. */
   private readDraft(turn: Turn): Snapshot {
     let snapshot: Snapshot;
-    try { snapshot = readSnapshot(turn.folder, this.policy); }
+    try { snapshot = readSnapshot(turn.folder, this.policy, turn.start.keys()); }
     catch (error) {
       if (error instanceof FeedbackError) throw error;
       const message = this.policy.mockProjection === "granted" && !(error instanceof ProjectionError) ? "The draft could not be projected safely."
         : error instanceof Error ? error.message : String(error);
       throw new FeedbackError(422, message);
-    }
-    for (const name of turn.start.keys()) {
-      if (snapshot.files.has(name)) continue;
-      const content = readText(path.join(turn.folder, name));
-      if (content !== undefined) snapshot.files.set(name, content);
     }
     return snapshot;
   }
@@ -703,7 +729,7 @@ export class FeedbackSession {
       this.state = completed;
       this.archive(request);
     });
-    if (!this.draft) this.store.removeDraftFolder(turn.draftId);
+    if (!this.draft) this.dropCopy();
     this.lastSeen = Date.now();
     return request;
   }
@@ -715,19 +741,22 @@ export class FeedbackSession {
     return this.draft;
   }
 
-  private resolveDraft(draft: Draft): void {
+  private resolveDraft(): void {
     this.commit(() => {
       this.draft = undefined;
       this.recovered = "none";
       this.generation += this.state.status === "working" ? 1 : 0;
       if (this.state.status !== "stopped") this.state = { status: "idle" };
     });
-    this.store.removeDraftFolder(draft.id);
+    this.dropCopy();
   }
 
   apply(id: unknown): void {
     const draft = this.reviewedProposal(id);
     if (this.state.status === "working" || this.state.status === "queued") throw new FeedbackError(409, "Wait for the Agent's reply, or stop the request, before applying.");
+    // Judged against the files as they are now, not as some earlier view read them.
+    try { this.refresh(); }
+    catch (error) { throw new FeedbackError(409, "The current model cannot be read, so nothing was written. " + (error as Error).message); }
     if (this.overlay().unmergeable) throw new FeedbackError(409, "This proposal cannot be combined with the current model. Discard it and ask again. Nothing was written.");
     let release: () => void;
     try {
@@ -738,14 +767,15 @@ export class FeedbackSession {
       const reason = this.policy.mockProjection === "granted" ? "a file could not be written." : error instanceof Error ? error.message : String(error);
       throw new FeedbackError(500, "The draft was not applied: " + reason);
     }
-    this.resolveDraft(draft);
+    this.resolveDraft();
     release();
     this.store.tidy();
     try { this.refresh(); } catch {}
   }
 
   discard(id: unknown): void {
-    this.resolveDraft(this.reviewedProposal(id));
+    this.reviewedProposal(id);
+    this.resolveDraft();
   }
 
   stop(): void {
@@ -755,6 +785,7 @@ export class FeedbackSession {
       if (context) this.archive(context.request);
       this.state = { status: "stopped", context };
     });
+    if (!this.draft) this.dropCopy();
     this.lastSeen = undefined;
     this.waiter?.();
   }

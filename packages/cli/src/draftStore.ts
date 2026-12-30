@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { writeFileAtomically, type Files } from "./draftApply.js";
+import { readText, writeFileAtomically, type Files } from "./draftApply.js";
 
 /** Outside the project, so that drafts are never part of the model or committed with it. */
 export function userStateDirectory(): string {
@@ -17,15 +17,24 @@ export function stateHome(): string {
   return configured && path.isAbsolute(configured) ? configured : path.join(os.homedir(), ".local", "state");
 }
 
+/**
+ * Sees a link to nowhere too, unlike existsSync. A folder that cannot be looked into counts as absent: a server
+ * that only reads must still start, and a write there fails on its own.
+ */
+function present(file: string): boolean {
+  try { fs.lstatSync(file); return true; }
+  catch { return false; }
+}
+
 /** State holds copies of the model, private Mock values included, so it never goes where the project's files do. */
 function outside(project: string, directory: string): string {
   let existing = path.resolve(directory);
   const missing: string[] = [];
-  while (!fs.existsSync(existing) && existing !== path.dirname(existing)) {
+  while (!present(existing) && existing !== path.dirname(existing)) {
     missing.unshift(path.basename(existing));
     existing = path.dirname(existing);
   }
-  const real = path.join(fs.existsSync(existing) ? fs.realpathSync(existing) : existing, ...missing);
+  const real = path.join(present(existing) ? fs.realpathSync(existing) : existing, ...missing);
   const relative = path.relative(project, real);
   if (relative !== ".." && !relative.startsWith(".." + path.sep) && !path.isAbsolute(relative)) {
     throw new Error("emviz keeps drafts in your user state folder, which is inside this project. Set XDG_STATE_HOME to a folder outside it.");
@@ -41,14 +50,18 @@ export type Draft = Readonly<{
   proposed: Files;
 }>;
 
-/** What must survive a restart: the sent request that no Agent has answered, and the proposal nobody has judged. */
-export type Saved<Pending, Answered> = { pending?: Pending; draft?: Draft; answered?: Answered };
+/**
+ * What must survive a restart: the sent request that no Agent has answered, the proposal nobody has judged, and
+ * `copy`, the id of the draft folder while one may exist, so that a later server can still remove it.
+ */
+export type Saved<Pending, Answered> = { pending?: Pending; draft?: Draft; answered?: Answered; copy?: string };
 
 type Stored = {
   version: 1;
   project: string;
   pending?: unknown;
   answered?: unknown;
+  copy?: string;
   draft?: { id: string; base: [string, string][]; proposed: [string, string][] };
 };
 
@@ -56,13 +69,16 @@ function isEntries(value: unknown): value is [string, string][] {
   return Array.isArray(value) && value.every((entry) => Array.isArray(entry) && typeof entry[0] === "string" && typeof entry[1] === "string");
 }
 
+const isId = (value: unknown) => typeof value === "string" && /^[0-9a-f-]+$/.test(value);
+
 function isStored(value: unknown, project: string): value is Stored {
   if (!value || typeof value !== "object") return false;
   const stored = value as Record<string, unknown>;
   if (stored.version !== 1 || stored.project !== project) return false;
+  if (stored.copy !== undefined && !isId(stored.copy)) return false;
   if (stored.draft === undefined) return true;
   const draft = stored.draft as Record<string, unknown> | null;
-  return Boolean(draft) && typeof draft!.id === "string" && /^[0-9a-f-]+$/.test(draft!.id) && isEntries(draft!.base) && isEntries(draft!.proposed);
+  return Boolean(draft) && isId(draft!.id) && isEntries(draft!.base) && isEntries(draft!.proposed);
 }
 
 export class DraftStore<Pending, Answered> {
@@ -73,13 +89,16 @@ export class DraftStore<Pending, Answered> {
 
   constructor(project: string, stateDirectory = userStateDirectory()) {
     this.project = fs.realpathSync(project);
-    this.directory = path.join(outside(this.project, stateDirectory), createHash("sha256").update(this.project).digest("hex"));
+    this.directory = outside(this.project, path.join(stateDirectory, createHash("sha256").update(this.project).digest("hex")));
     this.stateFile = path.join(this.directory, "state.json");
     this.journalFile = path.join(this.directory, "apply.json");
   }
 
   private prepare(): void {
+    // Checked again at each write: the folder can have been replaced by a link since the server started.
+    outside(this.project, this.directory);
     fs.mkdirSync(this.directory, { recursive: true, mode: 0o700 });
+    fs.chmodSync(this.directory, 0o700);
   }
 
   load(): Saved<Pending, Answered> {
@@ -98,12 +117,13 @@ export class DraftStore<Pending, Answered> {
     return {
       pending: value.pending as Pending | undefined,
       answered: value.answered as Answered | undefined,
+      copy: value.copy,
       draft: value.draft && { id: value.draft.id, base: new Map(value.draft.base), proposed: new Map(value.draft.proposed) }
     };
   }
 
-  save({ pending, draft, answered }: Saved<Pending, Answered>): void {
-    if (!pending && !draft) {
+  save({ pending, draft, answered, copy }: Saved<Pending, Answered>): void {
+    if (!pending && !draft && !copy) {
       if (!fs.existsSync(this.directory)) return;
       fs.rmSync(this.stateFile, { force: true });
       // The folder stays while it holds something else, such as a state file kept because it could not be read.
@@ -112,10 +132,16 @@ export class DraftStore<Pending, Answered> {
     }
     this.prepare();
     const stored: Stored = {
-      version: 1, project: this.project, pending, answered,
+      version: 1, project: this.project, pending, answered, copy,
       draft: draft && { id: draft.id, base: [...draft.base], proposed: [...draft.proposed] }
     };
-    writeFileAtomically(this.stateFile, JSON.stringify(stored), 0o600);
+    const text = JSON.stringify(stored);
+    try { writeFileAtomically(this.stateFile, text, 0o600); }
+    catch (error) {
+      // Syncing the folder can fail after the new file is in place. The next server reads that file, so it is saved.
+      if (readText(this.stateFile) !== text) throw error;
+      console.warn("emviz saved the feedback but could not sync its folder: " + (error as Error).message);
+    }
   }
 
   /** The id of the proposal on disk, which another server on this project may have applied or discarded. */
