@@ -22,13 +22,13 @@ It checks:
 - A saved HTML keeps colors, counts, and the filter with the network off.
 - `emviz diff` shows `before → after` and the change count, with no status color.
 - With every Story collapsed, `emviz diff` shows on each Story how many of its Slices
-  changed status, in **展開** and **集約**.
+  changed status, in **Expanded** and **Compact**.
 - A session diff does not announce a status change for a deleted Slice, and
   **Details** keeps its old status.
 - At 390 pixels wide, a long status name and a long unknown value wrap inside the
   filter and the Slice header.
 - The name, completion and description of a Story stay clear of every Slice, card
-  and lane in **展開**, **集約** and a saved HTML, with Stories open and collapsed,
+  and lane in **Expanded**, **Compact** and a saved HTML, with Stories open and collapsed,
   when the completion, the name or the description wraps. They stay inside their own
   Story, also when the name has no spaces.
 - A model without statuses shows none. An unknown status shows `?` and an ST1

@@ -2088,7 +2088,7 @@ function FlowWorkspace() {
         </label> : null}
         {!narrow && edgePicker}
         <div className="segmented lane-controls" role="group" aria-label="Lanes">
-          {([["compact", "集約"], ["expanded", "展開"]] as const).map(([value, label]) =>
+          {([["compact", "Compact"], ["expanded", "Expanded"]] as const).map(([value, label]) =>
             <button key={value} type="button" aria-pressed={laneView === value} className={laneView === value ? "active" : ""} onClick={() => changeLaneView(value)}>{label}</button>)}
         </div>
         {!narrow && storyControls}

@@ -109,7 +109,7 @@ describe("collapsed story preferences", () => {
 
 // The lane section of skills/emviz/SKILL.md promises both rules to readers.
 describe("lane layout preference", () => {
-  it("is 展開 until someone chooses, also where the browser refuses storage", () => {
+  it("is Expanded until someone chooses, also where the browser refuses storage", () => {
     expect(readLaneView("key", { getItem: () => null })).toBe("expanded");
     expect(readLaneView("key", { getItem: () => { throw new Error("denied"); } })).toBe("expanded");
   });
@@ -125,7 +125,7 @@ describe("lane layout preference", () => {
   });
 
   // Intent: the user's ask to drop レーンなし. emviz 0.27 and earlier saved that choice as "off".
-  it("opens 展開 where an earlier version saved レーンなし", () => {
+  it("opens Expanded where an earlier version saved レーンなし", () => {
     expect(readLaneView("key", { getItem: () => "off" })).toBe("expanded");
   });
 });

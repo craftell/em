@@ -89,7 +89,7 @@ test("approved external lanes keep Processor selection and existing graph separa
     await page.route("**/api/diff", (route) => route.fulfill({ status: 404, body: "" }));
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}`);
     await page.locator(".react-flow__node").first().waitFor();
-    await page.getByRole("button", { name: "集約", exact: true }).click();
+    await page.getByRole("button", { name: "Compact", exact: true }).click();
     await page.locator(".external-marker").first().waitFor();
     await waitForViewport(page);
     assert.equal(await page.locator(".external-marker").count(), 4);
@@ -148,7 +148,7 @@ test("approved external lanes keep Processor selection and existing graph separa
     assert.equal(await pathsHaveSeparateTrunks(page), true, "compact graph and external connections must not share a trunk");
     const selection = await page.locator(".react-flow__node:has(.em-node.selected)").first().getAttribute("data-id");
     const viewport = await page.locator(".react-flow__viewport").getAttribute("style");
-    await page.getByRole("button", { name: "展開", exact: true }).click();
+    await page.getByRole("button", { name: "Expanded", exact: true }).click();
     await page.locator('[data-lane="external:out:payment-provider"]').waitFor();
     assert.equal(await page.locator(".external-marker").count(), 4);
     assert.equal(await pathsAvoidOtherMarkers(page), true, "expanded external paths must not run underneath other markers");

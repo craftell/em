@@ -125,7 +125,7 @@ opened. Update emviz, or choose **Expand all stories** to read the names.
 
 In 0.25.0 and earlier, the layout without lanes draws all of these Slices on the
 first Slice of the first Story, so only the last one can be read. The model files
-are correct. Update emviz, or switch CLI Current to **展開**. Do not add a Slice to
+are correct. Update emviz, or switch CLI Current to **Expanded**. Do not add a Slice to
 a Story to work around the display: that changes the model. Suggest it only when
 the Slice belongs to that Story.
 
@@ -140,7 +140,7 @@ stand as cards left of the Stories, each in its domain row.
 
 In 0.25.1 and earlier, the layout without lanes draws all of these Events on a
 command card of the first Slice, so their names cannot be read. The model files
-load correctly. Update emviz, or switch CLI Current to **展開**. The validation
+load correctly. Update emviz, or switch CLI Current to **Expanded**. The validation
 panel still reports each of these Events as **G3**. Add an Event to `produces` only
 when that command really produces it, not to move the card.
 
@@ -358,7 +358,7 @@ further edits and report what already changed.
 
 ## View actor and domain lanes
 
-CLI Current has two layouts, **集約** (compact) and **展開** (expanded). Both draw lanes behind the same cards. In emviz 0.24.0 and later, it opens in **展開** until the user picks a layout. Versions before 0.28.0 have a third choice, **レーンなし**, which hides the lanes. In 0.28.0 and later, no button, option or setting hides the lanes in Current, and a browser that saved **レーンなし** opens in **展開**. For fewer rows, suggest **集約**. Expanded view separates single-actor, shared, and unassigned screens, and explicitly registered Event domains from unassigned Events. Shared screens remain one node. Processor, Command/Query, GWT, edges, search and Details remain available. Domain values come only from the Event Registry; do not infer them from feature names or paths. Compact and expanded keep the selected node and camera. The picked layout is kept in browser storage for that project and timeline. A model or Timeline opens no smaller than 20%, where a lane as high as one card still shows its name; a wider one starts at its first Story and continues to the right. Pan, or use **Fit View** for the whole diagram. Through 0.30.2, Fit stops at 1% and may leave the far end outside the window. The lower lanes for external input and output may need a closer zoom to show theirs. In emviz 0.29.0 and later, diff (`emviz diff`, **Session diff**, **Turn diff**), saved HTML, **Import folder** and **Import files** have the same lanes and the same **集約** and **展開** buttons, and no view draws the layout without lanes. Earlier versions draw no lanes there. A diff shares the pick with Current; an imported model without an ID in `graph.json` opens in **展開** each time. `emviz diff` and a saved diff open at the first change, so pan left or use **Fit View** for the start; switching to **Session diff** or **Turn diff** does not move the camera, and choosing a row in the Diff list does not either. A diff marks added, removed and changed Event names in collapsed Stories. In emviz 0.29.2 and later, **+N more events** also has an outline and shows how many of its Events were added, removed or changed, such as **1 added**; press it to open the Story and see which. In 0.29.0 and 0.29.1 it has no mark, so an unmarked count does not mean that nothing changed there: read the Diff list or open the Story. In emviz 0.29.4 and later, the header of a collapsed Story shows in both layouts how many Slices, screens, Processors, Commands, Queries, scenarios and Events inside it were added, removed or changed, such as **Inside 2 changed**, and the Story has an amber outline. A green or red outline, and the badge on the corner of the Story, speak of the Story itself. In 0.29.5 and later, the header also shows how many Slices inside it have another `status`, such as **1 status change**, apart from those numbers, and a Story with only such a change has the amber outline too. In 0.29.4 that Story has no mark: read **Status changes** in the Diff list. In 0.29.3 and earlier, a collapsed Story marks only Events, and in **集約** marks nothing, so an unmarked Story does not mean that nothing changed there: read the Diff list or open the Story. An HTML saved by an earlier version keeps its old layout until it is exported again. In the compact view on a window up to 850 pixels wide, a lane name that has no room in its usual position moves to free space left of its lane, at the same height, without moving the camera. A lane with no free space there shows no name; pan or use Fit View. The same happens to a row with cards at the left edge when a diff opens at a change or its list takes the left of the window.
+CLI Current has two layouts, **Compact** and **Expanded**. Through 0.31.0 their buttons read **集約** (Compact) and **展開** (Expanded), so use those names with a user on such a version. Both draw lanes behind the same cards. In emviz 0.24.0 and later, it opens in **Expanded** until the user picks a layout. Versions before 0.28.0 have a third choice, **レーンなし**, which hides the lanes. In 0.28.0 and later, no button, option or setting hides the lanes in Current, and a browser that saved **レーンなし** opens in **Expanded**. For fewer rows, suggest **Compact**. Expanded view separates single-actor, shared, and unassigned screens, and explicitly registered Event domains from unassigned Events. Shared screens remain one node. Processor, Command/Query, GWT, edges, search and Details remain available. Domain values come only from the Event Registry; do not infer them from feature names or paths. Compact and expanded keep the selected node and camera. The picked layout is kept in browser storage for that project and timeline. A model or Timeline opens no smaller than 20%, where a lane as high as one card still shows its name; a wider one starts at its first Story and continues to the right. Pan, or use **Fit View** for the whole diagram. Through 0.30.2, Fit stops at 1% and may leave the far end outside the window. The lower lanes for external input and output may need a closer zoom to show theirs. In emviz 0.29.0 and later, diff (`emviz diff`, **Session diff**, **Turn diff**), saved HTML, **Import folder** and **Import files** have the same lanes and the same **Compact** and **Expanded** buttons, and no view draws the layout without lanes. Earlier versions draw no lanes there. A diff shares the pick with Current; an imported model without an ID in `graph.json` opens in **Expanded** each time. `emviz diff` and a saved diff open at the first change, so pan left or use **Fit View** for the start; switching to **Session diff** or **Turn diff** does not move the camera, and choosing a row in the Diff list does not either. A diff marks added, removed and changed Event names in collapsed Stories. In emviz 0.29.2 and later, **+N more events** also has an outline and shows how many of its Events were added, removed or changed, such as **1 added**; press it to open the Story and see which. In 0.29.0 and 0.29.1 it has no mark, so an unmarked count does not mean that nothing changed there: read the Diff list or open the Story. In emviz 0.29.4 and later, the header of a collapsed Story shows in both layouts how many Slices, screens, Processors, Commands, Queries, scenarios and Events inside it were added, removed or changed, such as **Inside 2 changed**, and the Story has an amber outline. A green or red outline, and the badge on the corner of the Story, speak of the Story itself. In 0.29.5 and later, the header also shows how many Slices inside it have another `status`, such as **1 status change**, apart from those numbers, and a Story with only such a change has the amber outline too. In 0.29.4 that Story has no mark: read **Status changes** in the Diff list. In 0.29.3 and earlier, a collapsed Story marks only Events, and in **Compact** marks nothing, so an unmarked Story does not mean that nothing changed there: read the Diff list or open the Story. An HTML saved by an earlier version keeps its old layout until it is exported again. In the compact view on a window up to 850 pixels wide, a lane name that has no room in its usual position moves to free space left of its lane, at the same height, without moving the camera. A lane with no free space there shows no name; pan or use Fit View. The same happens to a row with cards at the left edge when a diff opens at a change or its list takes the left of the window.
 
 In CLI Current, and from 0.29.0 in a saved HTML and an imported model, on a window up to 700 pixels wide, the lower panel is only the **Details** and **Agent** tab row while Details is selected and neither a node nor a scenario list is open. The canvas uses the rest. Selecting a node opens Details as before, and clearing the selection returns to the row. The camera does not move when the panel opens or closes, so the panel can cover a card near the bottom of the canvas. In emviz 0.19.0 and later, that window shows a button next to the tabs while a node other than a GWT scenario is selected. It folds Details to the tab row and opens it again, by pointer, Enter or Space, keeping the selection, the Timeline occurrence and the camera, so the covered card shows as it did before selection. Selecting something else opens Details, Escape clears the selection as before, and the choice is not saved. **Focus selected node** in Details centers an ordinary card. For a Slice, see [Move around the canvas](#move-around-the-canvas). Wider windows keep their panels. Before 0.29.0, offline export and manual import keep their side panels on a narrow window too. Diff has no fold button.
 
@@ -422,7 +422,7 @@ occurrences. A Query without a same-scene Event producer connects to the nearest
 
 Each occurrence shows the name and `id` of its `screen_state` under the Slice
 title. In emviz 0.26.4 and later, the cards start below both, so a long name wraps
-and stays readable in **集約** and **展開**. In 0.26.3 and earlier,
+and stays readable in **Compact** and **Expanded**. In 0.26.3 and earlier,
 the first card can cover the end of the name and the `id`. The model files are
 correct. Update emviz, or select the scene's screen and read its state in
 **Details**. Do not shorten names or IDs to work around the display. A long Slice title
@@ -482,9 +482,9 @@ edges, still subject to the edge visibility mode. Timeline `after` constraints
 never create proxy edges. Expanding restores the underlying nodes and identities.
 
 In emviz 0.27.8 and later, Slices and lanes start below the whole Story header, so a
-name, completion count, or description that wraps stays readable in **集約** and
-**展開**. In 0.27.7 and earlier, the first Slice can cover the lines that
-wrap, and in Story overview with **展開** the lanes can. The model files are correct.
+name, completion count, or description that wraps stays readable in **Compact** and
+**Expanded**. In 0.27.7 and earlier, the first Slice can cover the lines that
+wrap, and in Story overview with **Expanded** the lanes can. The model files are correct.
 Update emviz, or read the description in the Story's YAML file. Do not shorten a name or
 a description to work around the display. A long Story name without spaces also wraps in
 0.27.10 and later. In 0.27.9 and earlier it runs over the next Story, which can cover the
@@ -494,7 +494,7 @@ In emviz 0.27.12 and later, the Slices of an open Story stay inside it, with the
 on the left and right. In 0.27.11 and earlier, the last Slice runs a little past the right
 edge of its Story. It still belongs to that Story, and the model files are correct.
 
-In emviz 0.25.0 and later, a Story collapsed in CLI Current with **展開** lanes is
+In emviz 0.25.0 and later, a Story collapsed in CLI Current with **Expanded** lanes is
 not only a header. It keeps one chip for each set of actors on its screens, and
 one for each Event in the row of that Event's Registry `domain`, or in
 **Unassigned domain**. A blue line joins two Events when a Query reads the first
@@ -507,11 +507,11 @@ Queries, Processors, GWT and external systems return when the Story is opened.
 In 0.26.2 and later, only collapsed Stories have chips and counts. An Event outside
 every Story, or outside the selected Timeline, keeps its card, and blue lines end
 at that card.
-**集約** shows headers only. In a diff, the header counts the changes inside the Story from 0.29.4. Before 0.29.0, diff, offline export and manual import draw no chips.
+**Compact** shows headers only. In a diff, the header counts the changes inside the Story from 0.29.4. Before 0.29.0, diff, offline export and manual import draw no chips.
 
 In CLI Current, open **Stories** for an overview and individual Story navigation.
 **Story overview** collapses the current scope; selecting a Story opens its slices
-without closing other open stories. In 0.25.0 and later with **展開** lanes, it
+without closing other open stories. In 0.25.0 and later with **Expanded** lanes, it
 also fits the camera, no smaller than 50%, starting at the first Story.
 **Collapse all stories** shows the same view and does not move the camera. All stories has no narrative order. The
 viewer lists them by the character code of their file paths (capitals before
@@ -678,7 +678,7 @@ an older saved HTML to get the new controls.
 
 Explicit Story or producer navigation records the current place;
 Back and Forward restore its Timeline, collapsed stories, selection, and camera. Use **Focus selected node** or the canvas fit/zoom controls to move
-deliberately. **Story overview** in **展開** lanes is such a navigation. Focusing a node hidden inside a collapsed story centers that story's
+deliberately. **Story overview** in **Expanded** lanes is such a navigation. Focusing a node hidden inside a collapsed story centers that story's
 summary without expanding unrelated stories. A node can be selected in Details
 while it is outside the visible viewport. A connection target outside the selected
 timeline may switch the view to All stories without fitting the camera.
@@ -697,7 +697,7 @@ to preview visible Stories. **Escape** cancels the preview. Activate the name
 with a click, tap or **Enter** to go there. To read a selected Slice, activate
 its highlighted name. For other destinations use search, or **Stories** in
 CLI Current. **Story overview** there folds Stories into summaries and in
-**展開** uses at least 50%. **Collapse all stories** leaves the camera alone.
+**Expanded** uses at least 50%. **Collapse all stories** leaves the camera alone.
 
 From emviz 0.31.0, read the zoom percentage at the lower left. Press
 it once to return to **100%**. On the canvas:

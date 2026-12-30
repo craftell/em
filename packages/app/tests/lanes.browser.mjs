@@ -48,7 +48,7 @@ test("a first visit shows every expanded lane by name beside the first Story, at
     const { page, context } = await openPage(project, width);
     try {
       await settleCamera(page);
-      assert.equal(await page.getByRole("button", { name: "展開", exact: true }).getAttribute("aria-pressed"), "true");
+      assert.equal(await page.getByRole("button", { name: "Expanded", exact: true }).getAttribute("aria-pressed"), "true");
       assert.deepEqual(await page.locator(".lane-label").allTextContents(), ["Visitor", "Customer", "Operator", "Shared", "Processors", "Commands / Queries", "payments", "Unassigned domain", "Examples"], `lane names at ${width}px`);
       const { card, pane, names } = await page.evaluate(() => {
         const box = (element) => { const { left, right, top, bottom } = element.getBoundingClientRect(); return { left, right, top, bottom }; };
@@ -99,30 +99,30 @@ test("a Timeline without a chosen layout opens with every expanded lane named on
     const timeline = page.getByLabel("Timeline", { exact: true });
     await timeline.selectOption(await timeline.locator("option").filter({ hasText: "Onboarding overview" }).getAttribute("value"));
     await settleCamera(page);
-    assert.equal(await page.getByRole("button", { name: "展開", exact: true }).getAttribute("aria-pressed"), "true");
+    assert.equal(await page.getByRole("button", { name: "Expanded", exact: true }).getAttribute("aria-pressed"), "true");
     assert.deepEqual(await page.locator(".lane-label").allTextContents(), ["Visitor", "Processors", "Commands / Queries", "Unassigned domain", "Examples", "Customer", "Commands / Queries"]);
   } finally { await context.close(); }
 });
 
 // Intent: the user's ask to drop レーンなし, the layout without lanes, from Current.
-test("Current offers 集約 and 展開 only, keeps the chosen one over a reload, and opens in 展開 where 0.27 saved レーンなし", async () => {
+test("Current offers Compact and Expanded only, keeps the chosen one over a reload, and opens in Expanded where 0.27 saved レーンなし", async () => {
   const { page, context } = await openPage();
   try {
     const lanes = page.getByRole("group", { name: "Lanes" }).getByRole("button");
     const reloaded = async (name) => {
       await page.reload();
       await page.locator(".react-flow__node").first().waitFor();
-      assert.deepEqual(await lanes.allTextContents(), ["集約", "展開"]);
+      assert.deepEqual(await lanes.allTextContents(), ["Compact", "Expanded"]);
       assert.equal(await page.getByRole("button", { name, exact: true }).getAttribute("aria-pressed"), "true", name);
       assert.ok(await page.locator(".lane-band").count() > 0, `${name} draws lanes`);
     };
-    for (const name of ["展開", "集約"]) {
+    for (const name of ["Expanded", "Compact"]) {
       await page.getByRole("button", { name, exact: true }).click();
       await reloaded(name);
     }
-    // The value 0.27.12 wrote for レーンなし, under the key that 集約 was just read back from.
+    // The value 0.27.12 wrote for レーンなし, under the key that Compact was just read back from.
     await page.evaluate(() => localStorage.setItem(Object.keys(localStorage).find((key) => key.startsWith("emviz:lane-view:")), "off"));
-    await reloaded("展開");
+    await reloaded("Expanded");
   } finally { await context.close(); }
 });
 
@@ -136,7 +136,7 @@ test("lane views preserve selection and camera and fit the repository model", as
       return Math.abs(search.top - menu.top);
     });
     assert.ok(toolbarRow < 12, "the lane controls should not strand the toolbar menu on a separate row at desktop width");
-    await page.getByRole("button", { name: "集約", exact: true }).click();
+    await page.getByRole("button", { name: "Compact", exact: true }).click();
     await page.locator(".lane-band").first().waitFor();
     await settleCamera(page);
     await page.getByLabel("Search event model").fill("Subscription Status");
@@ -144,7 +144,7 @@ test("lane views preserve selection and camera and fit the repository model", as
     const selected = await page.locator(".react-flow__node:has(.em-node.selected)").first().getAttribute("data-id");
     assert.ok(selected);
     const before = await page.locator(".react-flow__viewport").getAttribute("style");
-    await page.getByRole("button", { name: "展開", exact: true }).click();
+    await page.getByRole("button", { name: "Expanded", exact: true }).click();
     assert.match(await page.locator(".lane-labels").ariaSnapshot(), /Operator|Examples/);
     assert.equal(await page.locator(".react-flow__viewport").getAttribute("style"), before);
     assert.equal(await page.locator(".react-flow__node:has(.em-node.selected)").first().getAttribute("data-id"), selected);
@@ -168,7 +168,7 @@ test("lane views preserve selection and camera and fit the repository model", as
     });
     assert.equal(coversCard, false);
     await page.reload();
-    assert.equal(await page.getByRole("button", { name: "展開", exact: true }).getAttribute("aria-pressed"), "true");
+    assert.equal(await page.getByRole("button", { name: "Expanded", exact: true }).getAttribute("aria-pressed"), "true");
     await settleCamera(page);
     const restored = await page.evaluate(() => {
       const pane = document.querySelector(".react-flow__pane").getBoundingClientRect();
@@ -231,7 +231,7 @@ test("lane labels remain readable beside Canvas controls and between Branch/Join
   try {
     for (const [testPage, width] of [[page, 1440], [standard.page, 1024]]) {
       await testPage.setViewportSize({ width, height: 900 });
-      for (const mode of ["集約", "展開"]) {
+      for (const mode of ["Compact", "Expanded"]) {
         await testPage.getByRole("button", { name: mode, exact: true }).click();
         const search = testPage.getByLabel("Search event model");
         await search.fill("PaymentCollected");
@@ -259,11 +259,11 @@ test("lane labels remain readable beside Canvas controls and between Branch/Join
         assert.equal(await testPage.locator(".panel-right").getByRole("heading", { name: "PendingPaymentCollectionsForBillingProcessor", exact: true }).count(), 1);
       }
     }
-    await page.getByRole("button", { name: "展開", exact: true }).click();
+    await page.getByRole("button", { name: "Expanded", exact: true }).click();
     const timeline = page.getByLabel("Timeline", { exact: true });
     const overview = await timeline.locator("option").filter({ hasText: "Onboarding overview" }).getAttribute("value");
     await timeline.selectOption(overview);
-    await page.getByRole("button", { name: "展開", exact: true }).click();
+    await page.getByRole("button", { name: "Expanded", exact: true }).click();
     await settleCamera(page);
     assert.equal(await page.locator(".lane-label").filter({ hasText: "Unassigned domain" }).count(), 1);
 
