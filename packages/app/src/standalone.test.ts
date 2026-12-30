@@ -58,6 +58,10 @@ describe("The project in saved HTML", () => {
     expect(result.slices[0]!.screen!.mock).toBeUndefined();
   });
 
+  it("shows none of a Slice file that repeats an absolute Mock path", () => {
+    expect(saved(cart("/srv/design/cart.png", { rest: "notes: See /srv/design/cart.png\n" })).source).toBe("# <hidden>");
+  });
+
   it.each(["cart.png", "https-notes/cart.png"])("changes nothing for the relative Mock %s", (mock) => {
     const { project, result } = saved(cart(mock, { rest: `  url: https://design.example/cart\n  # See https://design.example/cart\n` }));
     expect(result).toEqual(project);
