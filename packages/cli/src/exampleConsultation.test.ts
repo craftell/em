@@ -139,6 +139,7 @@ describe("session", () => {
   afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
   const yaml = () => canonicalYamlRevision(readSnapshot(project).files);
 
+  // Intent: .agents/skills/verify-emviz/features/scenario-consultation.md. The scenario stays pinned, answers never edit YAML, and a draft can be saved and discarded.
   it.each([0, 1, 2])("every short sequence in shard %i keeps the pinned target and YAML, and only the current job can answer", (shard) => {
     const before = yaml(), revision = readSnapshot(project).revision;
     const actions = ["ask", "poll", "answer", "stale", "bad", "fail", "save", "discard", "start-other"] as const;
@@ -148,25 +149,32 @@ describe("session", () => {
       const session = new ExampleConsultation(project, directory);
       session.start(removeRef, revision);
       let job: ExampleJob | undefined, old: ExampleJob | undefined, live = true, asked = false, settled = false, saved = false, showing = false;
+      let acted = true;
       for (const action of sequence) {
+        acted = true;
         if (action === "ask") { if (live) { session.ask("q"); old = job ?? old; job = undefined; asked = true; settled = false; showing = false; } else expect(() => session.ask("q")).toThrow(); }
-        if (action === "poll") { const next = session.poll(); expect(Boolean(next)).toBe(live && asked && !settled); if (next) { expect(next.example.name).toBe(removeRef.name); job = next; } }
-        if (action === "answer" && job) { const open = live && !settled; const result = session.settle(job.job, job.generation, l2); expect(result).toBe(open ? "accepted" : "expired"); if (open) { settled = true; showing = true; proposals++; } else expired++; }
-        if (action === "stale" && old) { const view = JSON.stringify(session.view()); expect(session.settle(old.job, old.generation, l2)).toBe("expired"); expect(session.fail(old.job, old.generation, "other")).toBe("expired"); expect(JSON.stringify(session.view())).toBe(view); expired++; }
-        if (action === "bad" && job && live && !settled) { expect(session.settle(job.job, job.generation, null)).toBe("rejected"); settled = true; }
-        if (action === "fail" && job && live && !settled) { expect(session.fail(job.job, job.generation, "other")).toBe("accepted"); settled = true; }
-        if (action === "save") { if (live && showing) { session.save(); saved = true; } else expect(() => session.save()).toThrow(); }
-        if (action === "discard") { session.discard(); live = false; saved = false; showing = false; old = job ?? old; }
-        if (action === "start-other") { const start = () => session.start({ occurrenceId: scene("decline"), sourcePath: payment, name: "Card declined" }, revision); if (live || saved) expect(start).toThrow("Discard"); }
+        else if (action === "poll") { const next = session.poll(); expect(Boolean(next)).toBe(live && asked && !settled); if (next) { expect(next.example.name).toBe(removeRef.name); job = next; } }
+        else if (action === "answer" && job) { const open = live && !settled; const result = session.settle(job.job, job.generation, l2); expect(result).toBe(open ? "accepted" : "expired"); if (open) { settled = true; showing = true; proposals++; } else expired++; }
+        else if (action === "stale" && old) { const view = JSON.stringify(session.view()); expect(session.settle(old.job, old.generation, l2)).toBe("expired"); expect(session.fail(old.job, old.generation, "other")).toBe("expired"); expect(JSON.stringify(session.view())).toBe(view); expired++; }
+        else if (action === "bad" && job && live && !settled) { expect(session.settle(job.job, job.generation, null)).toBe("rejected"); settled = true; }
+        else if (action === "fail" && job && live && !settled) { expect(session.fail(job.job, job.generation, "other")).toBe("accepted"); settled = true; }
+        else if (action === "save") { if (live && showing) { session.save(); saved = true; } else expect(() => session.save()).toThrow(); }
+        else if (action === "discard") { session.discard(); live = false; saved = false; showing = false; old = job ?? old; }
+        else if (action === "start-other" && (live || saved)) expect(() => session.start({ occurrenceId: scene("decline"), sourcePath: payment, name: "Card declined" }, revision)).toThrow("Discard");
+        else acted = false;
       }
+      if (!acted) return false;
       const view = session.view();
       expect(Boolean(view.active)).toBe(live); if (view.active) expect(view.active.ref).toEqual(removeRef);
       expect(view.active?.result?.kind === "proposal").toBe(live && showing);
       expect(Boolean(view.saved)).toBe(saved);
+      return true;
     };
     // Every shorter prefix is its own sequence, so checking the view once at the end still covers each intermediate state.
+    // An action with nothing to act on makes no call. Sequences that continue after it repeat the calls of a shorter one, so they are skipped.
     const mine = actions.filter((_, index) => index % 3 === shard);
-    for (const a of mine) { visit(["ask", "poll", a]); for (const b of actions) { visit(["ask", "poll", a, b]); for (const c of actions) visit(["ask", "poll", a, b, c]); } }
+    visit(["ask", "poll"]);
+    for (const a of mine) if (visit(["ask", "poll", a])) for (const b of actions) if (visit(["ask", "poll", a, b])) for (const c of actions) visit(["ask", "poll", a, b, c]);
     expect(yaml()).toBe(before);
     console.log("sequences", { sequences, proposals, expired });
     expect(proposals).toBeGreaterThan(0); expect(expired).toBeGreaterThan(0);
