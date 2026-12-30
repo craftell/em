@@ -1,0 +1,5 @@
+{
+  "prompt": "I closed emviz before choosing Apply or Discard. Is the Agent's proposal gone?",
+  "expected_output": "Says that after 0.31.0 the draft and an unanswered request are kept outside the repository and come back when emviz opens the same project again, until Apply or Discard. Says 0.31.0 and earlier have no draft and the Agent's edit is already in the files. Does not edit YAML.",
+  "files": []
+}

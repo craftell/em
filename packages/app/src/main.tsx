@@ -20,7 +20,7 @@ import "@xyflow/react/dist/style.css";
 import "./styles.css";
 import "./panels.css";
 import { useNarrowWindow } from "./narrowWindow";
-import { apiFetch } from "./api";
+import { apiFetch, canReviewDrafts } from "./api";
 import { buildFieldFlows, fieldFlowEdgeIdsForField, parseFieldNames } from "./fieldFlow";
 import { NODE_HEIGHT } from "./rows";
 import { headerKey, toFlow } from "./layout";
@@ -45,14 +45,12 @@ import { projectTimeline, timelineForView, timelineSlicePaths, viewSliceKey } fr
 import { eventProducers, storySummaries, type EventProducer } from "./chapterNavigation";
 import { traverseHistory, visiblePlaceSelection, type CanvasPlace, type HistoryEntry } from "./canvasHistory";
 import { actorOptions, actorVisibility, pruneActorFilter, screenActors, type ActorFilter } from "./actors";
-import { AgentPanel, useFeedbackSession, type SessionController } from "./feedback";
-import { ConsultationPanel } from "./consultation";
-import { ExampleConsultationPanel } from "./exampleConsultation";
+import { AgentPanel, errorMessage, useFeedbackSession, type SessionController } from "./feedback";
 import { changedAfterReply, diskUpdate, diskUpdateSummary, loadFailure, sliceCountText, statusChangeCount, type DiskUpdate, type DisplayedModel } from "./modelUpdates";
 import { emptyFeedbackWorkspace, reconcileFeedbackQueue, restoreFeedbackWorkspace, serializeFeedbackWorkspace, type FeedbackQueue, type FeedbackWorkspace } from "./feedbackQueue";
 import { oldVersionFindings } from "./versionFindings";
-import { diffListEntries, externalIOLines, nodeChangeSections } from "./diffReview";
-import { changedConnections, connectionsAfter, connectionsBefore, feedbackDraftKey, previousNodeFor, resolveSelection, selectionForNode, selectionForOccurrence, updateFeedbackDraft, type FeedbackView, type NodeSelection } from "./feedbackState";
+import { diffListEntries, externalIOLines, nodeChangeSections, orderedLineChanges } from "./diffReview";
+import { changedConnections, connectionsAfter, connectionsBefore, feedbackDraftKey, previousNodeFor, resolveSelection, selectionForNode, selectionForOccurrence, updateFeedbackDraft, type FeedbackSession, type FeedbackView, type NodeSelection } from "./feedbackState";
 import type { EventModelProject, FieldFlow, GraphDiff, GraphDiffStatus, ProjectNode, ValidationFinding, ValidationReport } from "./types";
 import { loadEventModelProjectFromChosenFiles, loadEventModelProjectFromFiles, fieldTracer, type FieldTrace, type InMemoryEventModelFile } from "@emviz/parser/browser";
 import { validateEventModelProject as validateImportedProject } from "@emviz/validator/browser";
@@ -567,13 +565,78 @@ function ModelChangeList({ title, changes }: { title: string; changes: NonNullab
   </section>;
 }
 
+// The person decides from this list, so a changed row says what changed without opening it.
+function DraftLines({ diff, node }: { diff: GraphDiff; node?: ProjectNode }) {
+  const previous = previousNodeFor(diff, node);
+  if (!node || !previous || diff.nodeStatus[node.id] !== "changed") return null;
+  return <span className="draft-lines">
+    {nodeChangeSections(previous, node).flatMap((section) => section.lines).map((line, index) => (
+      <code key={index} className={line.sign === "+" ? "added" : "removed"}>{line.sign === "+" ? "+" : "−"} {line.text}</code>
+    ))}
+  </span>;
+}
+
+type DraftReview = {
+  conflicts: string[];
+  interrupted: boolean;
+  unmergeable: boolean;
+  files: NonNullable<NonNullable<FeedbackSession["draft"]>["files"]>;
+  /** Only the viewer link lets the person decide. */
+  allowed: boolean;
+  busy: boolean;
+  working: boolean;
+  error?: string;
+  onApply: () => void;
+  onDiscard: () => void;
+};
+
+function DraftActions({ review }: { review: DraftReview }) {
+  return <section className="draft-review" aria-label="Agent draft">
+    <p>Proposed by the Agent. This proposal has not been applied.</p>
+    <div className="draft-actions">
+      <button type="button" className="draft-apply" onClick={review.onApply} disabled={!review.allowed || review.busy || review.working || review.unmergeable}>Apply</button>
+      <button type="button" onClick={review.onDiscard} disabled={!review.allowed || review.busy}>Discard</button>
+    </div>
+    {review.allowed ? null : <p role="status">To apply or discard, open the viewer link that emviz printed.</p>}
+    {review.unmergeable ? <p className="draft-warning">This proposal cannot be combined with your current YAML, so it is shown alone. Discard it and ask again.</p> : null}
+    {review.working ? <p role="status">The Agent is working on this draft. Apply is available after its reply.</p> : null}
+    {review.conflicts.length && !review.error ? <p className="draft-warning">Changed since the request: {review.conflicts.join(", ")}. Apply will not write anything. Discard and ask again.</p> : null}
+    {review.interrupted ? <p className="draft-warning">An interrupted Apply was undone because a file had changed. The draft is kept.</p> : null}
+    {review.error ? <p className="draft-warning" role="alert">{review.error}</p> : null}
+  </section>;
+}
+
+// Every line counts here, blank ones and indentation too: any of them can change what the YAML means.
+const fileLines = (text: string | undefined) => text === undefined ? [] : text.replace(/\n$/, "").split("\n");
+
+// Apply writes whole files, so what no node shows, such as a comment, has to be readable here.
+function DraftFiles({ files, open }: { files: DraftReview["files"]; open: boolean }) {
+  return <section className="draft-files" aria-label="Changed files">
+    <h3>Changed files</h3>
+    {files.map((file) => {
+      const lines = orderedLineChanges(fileLines(file.before), fileLines(file.after));
+      return <details key={file.path} open={open}>
+        <summary>{file.path}{file.change === "added" ? " (new)" : file.change === "removed" ? " (removed)" : ""}</summary>
+        <span className="draft-lines">
+          {lines.map((line, index) => <code key={index} className={line.sign === "+" ? "added" : "removed"}>{line.sign === "+" ? "+" : "−"} {line.text}</code>)}
+          {file.hidden === "all" ? <span>This file cannot be shown without exposing a private Mock value.</span>
+            : lines.length ? file.hidden ? <span>Private values are hidden, so changes to them are not listed.</span> : null
+              : <span>{file.hidden ? "Changed only in a hidden private value." : "Only the final line break changed."}</span>}
+        </span>
+      </details>;
+    })}
+  </section>;
+}
+
 function DiffPanel({
   diff,
   nodes,
   filter,
   onFilter,
-  onSelect
+  onSelect,
+  review
 }: {
+  review?: DraftReview;
   diff: GraphDiff;
   nodes: ProjectNode[];
   filter: DiffFilter;
@@ -585,7 +648,7 @@ function DiffPanel({
   return (
     <aside className="panel diff-panel">
       <h2>Diff</h2>
-      <p>All stories are shown in diff views so removed items remain accessible.</p>
+      {review ? <DraftActions review={review} /> : <p>All stories are shown in diff views so removed items remain accessible.</p>}
       {diff.timelinesChanged ? <p role="status">Timeline layout changed. Ordering does not add event dependencies.</p> : null}
       <div className="diff-range">
         <code>{diff.base.label}</code>
@@ -630,9 +693,11 @@ function DiffPanel({
             <span className="diff-list-name">{entry.label}</span>
             <small className="diff-list-meta">{entry.type}{entry.place ? ` · ${entry.place}` : ""}</small>
             <strong>{entry.status}</strong>
+            {review ? <DraftLines diff={diff} node={nodes.find((node) => node.id === entry.nodeId)} /> : null}
           </button>
         ))}
       </div>
+      {review ? <DraftFiles files={review.files} open={!diff.summary.nodes.added && !diff.summary.nodes.removed && !diff.summary.nodes.changed} /> : null}
     </aside>
   );
 }
@@ -1489,6 +1554,33 @@ function FlowWorkspace() {
     const timer = window.setTimeout(() => setDiskNotice(undefined), 6000);
     return () => window.clearTimeout(timer);
   }, [diskNotice]);
+  const draft = session.snapshot?.draft;
+  const draftBusy = session.snapshot?.feedback.status === "queued" || session.snapshot?.feedback.status === "working";
+  const shownDraft = useRef<string | undefined>(undefined);
+  const [draftError, setDraftError] = useState<string>();
+  useEffect(() => {
+    if (!session.snapshot || draftBusy) return;
+    // A new proposal opens itself once; the person can leave it and come back.
+    if (draft && shownDraft.current !== draft.id) {
+      shownDraft.current = draft.id;
+      setDraftError(undefined);
+      setView("draft");
+      setDiffFilter("all");
+    } else if (!draft && shownDraft.current) {
+      shownDraft.current = undefined;
+      setDraftError(undefined);
+      setView("current");
+      setDiffFilter("all");
+    }
+  }, [session.snapshot, draft, draftBusy]);
+  const conflictKey = draft?.conflicts.join("\n");
+  // A refusal stops being true once the files it named change again.
+  useEffect(() => setDraftError(undefined), [conflictKey]);
+  const decide = (action: "apply" | "discard") => {
+    if (!draft) return;
+    setDraftError(undefined);
+    void session.command(action, { draft: draft.id }).catch((caught) => setDraftError(errorMessage(caught)));
+  };
   const failure = loadFailure(session.snapshot);
   const showTurnNotice = changedAfterReply(session.snapshot, view);
 
@@ -1928,36 +2020,6 @@ function FlowWorkspace() {
     }
   };
 
-  const pendingScenarioReturn = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    if (timelineId || !pendingScenarioReturn.current) return;
-    const id = pendingScenarioReturn.current;
-    pendingScenarioReturn.current = undefined;
-    focusNode(id, true, true);
-  }, [timelineId, flow.nodes, focusNode]);
-
-  const returnToScenario = (ref: { occurrenceId: string | null; sourcePath: string; name: string }) => {
-    const matches = project?.nodes.filter((node) => node.type === "gwt" && node.sourcePath === ref.sourcePath && node.sourceName === ref.name) ?? [];
-    if (matches.length !== 1) { setTravelNotice("The scenario could not be located uniquely."); return; }
-    if (ref.occurrenceId === null) {
-      const nodes = toFlow(project!, undefined, { laneView: laneViewFor(undefined), screenHeights, headerHeights, collapsedStoryIds: new Set(), actorFilter }).nodes;
-      const slice = nodes.find((node) => node.data.projectNode.type === "slice" && node.data.projectNode.sourcePath === ref.sourcePath);
-      if (!slice || slice.hidden) {
-        setTravelNotice("The destination is unavailable or hidden by the Actor filter. Clear the filter to open it.");
-        return;
-      }
-      setTravelNotice(undefined);
-      if (timelineId) {
-        pendingScenarioReturn.current = matches[0].id;
-        setTimelineId(undefined);
-      } else focusNode(matches[0].id, true, true);
-      return;
-    }
-    const timeline = project?.timelines?.find((item) => item.steps.some((step) => step.occurrenceId === ref.occurrenceId));
-    if (!timeline) { setTravelNotice("The original scene no longer exists."); return; }
-    travelTo({ kind: "scene", timelineId: timeline.id, occurrenceId: ref.occurrenceId, canonicalNodeId: matches[0].id });
-  };
-
   const visitHistory = (entry: HistoryEntry) => {
     const current: HistoryEntry | undefined = entry.kind === "viewport" ? { kind: "viewport", viewport: getViewport() }
       : entry.kind === "place" ? { kind: "place", place: capturePlace() } : selection ? { kind: "selection", selection } : undefined;
@@ -2179,6 +2241,18 @@ function FlowWorkspace() {
         <DiffPanel
           diff={diff}
           nodes={project?.nodes ?? []}
+          review={draft && view === "draft" ? {
+            conflicts: draft.conflicts,
+            interrupted: draft.interrupted,
+            unmergeable: Boolean(draft.unmergeable),
+            files: draft.files ?? [],
+            allowed: canReviewDrafts(),
+            working: draftBusy,
+            busy: session.pending || session.connection !== "live" || session.snapshotView !== view,
+            error: draftError,
+            onApply: () => decide("apply"),
+            onDiscard: () => decide("discard")
+          } : undefined}
           filter={diffFilter}
           onFilter={setDiffFilter}
           onSelect={(nodeId) => {
@@ -2206,12 +2280,7 @@ function FlowWorkspace() {
             message={draftKey ? drafts[draftKey]?.message ?? "" : ""}
             onMessageChange={changeDraft}
             onAdded={(message) => changeDraft("", message)}
-            queue={queue} onQueueChange={setQueue} storageNeedsReview={Boolean(feedbackWorkspace.recoveryWarning)}
-            consultation={<><ConsultationPanel enabled={!window.__EMVIZ_EXPORT__ && sourceMode === "remote" && view === "current"}
-              token={session.snapshot?.token} revision={session.snapshot?.revision} modelStale={Boolean(session.snapshot?.stale)} node={selectedNode} field={selectedFieldName}
-              nodes={project?.nodes ?? []} onFocus={(id) => focusNode(id, true, true)} />
-              <ExampleConsultationPanel enabled={!window.__EMVIZ_EXPORT__ && sourceMode === "remote" && view === "current"} token={session.snapshot?.token} revision={session.snapshot?.revision} modelStale={Boolean(session.snapshot?.stale)}
-                node={selectedNode} occurrenceId={selection?.occurrenceId} onReturn={returnToScenario} /></>} />
+            queue={queue} onQueueChange={setQueue} storageNeedsReview={Boolean(feedbackWorkspace.recoveryWarning)} />
         </>}
         gwtList={gwtList}
         onGwtList={showGwtList}

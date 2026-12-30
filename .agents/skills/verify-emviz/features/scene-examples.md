@@ -1,7 +1,7 @@
 # Verify scene examples
 
 Use a disposable Feature v1 model with the repository payment slice and the
-consultation-apply subscription fixture. Repeat payment in decline and retry
+`packages/cli/test-fixtures/subscription-status` slice. Repeat payment in decline and retry
 scenes; assign `Card declined` only to decline. Assign the subscription
 `Card declined` and `Later success` scenarios to separate scenes.
 

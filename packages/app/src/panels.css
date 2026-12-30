@@ -136,7 +136,6 @@
 
   /* Outside a diff, Details and Agent take the bottom of the window instead of covering the lane names. */
   .app-shell:not(.diff-mode) .workspace { --bottom-height: calc(30% + 18px); }
-  .app-shell:has(.scenario-consultation) .workspace { --bottom-height: calc(60% + 18px); }
   .app-shell:not(.diff-mode) .canvas { grid-row: notices-start / bottom-start; }
   .app-shell:not(.diff-mode) .panel-right { grid-row: bottom-start / end; }
 

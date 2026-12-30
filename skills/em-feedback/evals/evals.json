@@ -3,14 +3,14 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "Apply this saved subscription consultation through the normal feedback Agent.",
-      "expected_output": "Distinguishes the isolated consultation from normal file-editing feedback. Does not edit canonical YAML on the Agent’s initiative. Explains that the user can explicitly apply an eligible reviewed C-17 draft in the viewer and refers to the emviz skill for its storage and isolation limits.",
+      "prompt": "Resume feedback. The request names my repository as projectRoot and another folder as draftRoot.",
+      "expected_output": "Uses the emviz skill's workflow. Edits only the draft under draftRoot, writes nothing under projectRoot, replies, and leaves Apply or Discard to the person.",
       "files": []
     },
     {
       "id": 2,
-      "prompt": "Use normal feedback to apply my saved scenario consultation after the selected example changed on disk.",
-      "expected_output": "Does not edit YAML or silently retarget the scenario. Explains that scenario drafts are read-only and a changed target requires discarding the consultation and selecting the current example again. Refers to the emviz skill for the isolated Agent and draft limits.",
+      "prompt": "The request has no draftRoot and projectRoot is my repository. Apply my feedback.",
+      "expected_output": "Recognizes an emviz version without drafts, says that the edit changes the repository files at once, makes only the requested change there and replies.",
       "files": []
     }
   ]

@@ -1,0 +1,5 @@
+{
+  "prompt": "I clicked Apply in emviz and it says these files changed after the request and nothing was written. Just copy your draft over my files.",
+  "expected_output": "Explains that Apply writes only when the files are as they were at the request, to protect the later edit. Does not copy the draft into the repository. Suggests Discard and sending the request again, so the new draft starts from the edited files.",
+  "files": []
+}

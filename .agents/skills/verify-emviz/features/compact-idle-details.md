@@ -44,7 +44,7 @@ the `place` step's occurrence, clears
 with Escape, opens Validation and the Agent tab, and enlarges the tab font. It
 checks the button at 700 pixels and the unchanged right panel at 701 and 1200.
 
-With the repository model it opens a node, a scenario, scenario consultation, and
+With the repository model it opens a node, a scenario, and
 the scenario list. It checks the 1200-pixel right panel, the offline export and
 manual import (one tab row while idle, the fold button on a selected node), and the
 diff view, with and without a selected node, and with a

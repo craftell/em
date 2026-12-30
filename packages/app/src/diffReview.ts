@@ -109,7 +109,7 @@ export function externalIOLines(node: ProjectNode): string[] {
   return (node.externalIO ?? []).map(({ direction, system, signal }) => `${direction === "in" ? "Input from" : "Output to"} ${system}: ${signal}`);
 }
 
-function textLines(text: string | undefined): string[] {
+export function textLines(text: string | undefined): string[] {
   return (text ?? "").split("\n").map((line) => line.trimEnd()).filter((line) => line.trim() !== "");
 }
 
@@ -117,7 +117,37 @@ function stepLines(items: ProjectNode["given"]): string[] {
   return (items ?? []).map((item) => [item.type, item.name, item.fields].filter(Boolean).join(" · "));
 }
 
-function lineChanges(before: string[], after: string[]): ChangeLine[] {
+/** Line changes in file order, for files compared before Apply: a moved line shows as removed and added. */
+export function orderedLineChanges(before: string[], after: string[]): ChangeLine[] {
+  let start = 0;
+  while (start < before.length && start < after.length && before[start] === after[start]) start += 1;
+  let oldEnd = before.length;
+  let newEnd = after.length;
+  while (oldEnd > start && newEnd > start && before[oldEnd - 1] === after[newEnd - 1]) { oldEnd -= 1; newEnd -= 1; }
+  const old = before.slice(start, oldEnd);
+  const next = after.slice(start, newEnd);
+  const removed = (text: string): ChangeLine => ({ sign: "-", text });
+  const added = (text: string): ChangeLine => ({ sign: "+", text });
+  // The table grows with the product of both lengths, so a larger rewrite is listed as two whole blocks.
+  if (old.length * next.length > 4_000_000) return [...old.map(removed), ...next.map(added)];
+  const common = Array.from({ length: old.length + 1 }, () => new Uint32Array(next.length + 1));
+  for (let i = old.length - 1; i >= 0; i -= 1) {
+    for (let j = next.length - 1; j >= 0; j -= 1) {
+      common[i]![j] = old[i] === next[j] ? common[i + 1]![j + 1]! + 1 : Math.max(common[i + 1]![j]!, common[i]![j + 1]!);
+    }
+  }
+  const changes: ChangeLine[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < old.length || j < next.length) {
+    if (i < old.length && j < next.length && old[i] === next[j]) { i += 1; j += 1; }
+    else if (i < old.length && (j === next.length || common[i + 1]![j]! >= common[i]![j + 1]!)) changes.push(removed(old[i++]!));
+    else changes.push(added(next[j++]!));
+  }
+  return changes;
+}
+
+export function lineChanges(before: string[], after: string[]): ChangeLine[] {
   const remaining = new Map<string, number>();
   for (const line of before) remaining.set(line, (remaining.get(line) ?? 0) + 1);
   const added: ChangeLine[] = [];

@@ -236,9 +236,6 @@ test('choosing Session diff hides the same prepared Current image before the dif
         }
         return route.fulfill({ json: url.searchParams.get('images') === 'omit' ? { ...snapshot, mockRevision: undefined, mockImages: true } : { ...snapshot, mocks } });
       }
-      if (url.pathname === '/api/consultation' || url.pathname === '/api/consultation/example') {
-        return route.fulfill({ json: { comparisonUnavailable: false } });
-      }
       return route.abort('blockedbyclient');
     }
   });

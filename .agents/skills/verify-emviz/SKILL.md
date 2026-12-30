@@ -39,15 +39,6 @@ The full real-server actor registry journey, two-machine access, physical
 trackpads, native Safari gestures, and real macOS/Windows devices remain
 unexecuted. Synthetic gesture checks are not physical-device verification.
 
-The [subscription consultation journey](features/subscription-consultation.md)
-passed with a deterministic OS-isolated mock Agent and the built CLI on Linux
-on 2026-12-22. The apply journey also exercised explicit C-17 application,
-rejection after a separate edit, duplicate requests, and forced termination
-before and after replacement with disposable ext4 files. The journey also
-records how to check that the same Agent answers the next question after a
-reply exceeds the 32 KiB limit. These checks do not verify a real model service
-or sign-in.
-
 Read the [feature map](features/README.md) before choosing a journey. Use a checkout containing the feedback implementation.
 
 ## Launch
@@ -95,9 +86,9 @@ node --test packages/app/tests/feedback.browser.mjs
 
 The journey disables the browser's `crypto.randomUUID` API to exercise the shared request-ID helper used on plain HTTP IP origins. This local check does not prove access from another machine.
 
-The journey selects **PlaceOrder** and **OrderStatus** through **Search event model**. It opens **Agent**, uses **Add to Queue** for each node, and proves that queueing, Refresh, and a full page reload do not send. **Send to Agent** releases one real CLI poll with both items. The test agent edits both targets in canonical YAML and replies once. The browser then checks **Session diff** with **Old version** and **New version**.
+The journey selects **PlaceOrder** and **OrderStatus** through **Search event model**. It opens **Agent**, uses **Add to Queue** for each node, and proves that queueing, Refresh, and a full page reload do not send. **Send to Agent** releases one real CLI poll with both items. The test agent edits both targets and a comment in the draft copy under `draftRoot` and replies once. The journey checks that every YAML file of the project is unchanged byte for byte, that **Draft diff** opens with each added line and lists the comment, and that the session token alone cannot apply or discard, then chooses **Discard**. It proposes again, asks for one more change from **Draft diff**, restarts the server while that request is unanswered and again with the draft waiting, has an older-skill turn edit `projectRoot` so that **Turn diff** shows it and **Apply** writes nothing, restores the file and applies. It then checks **Session diff** with **Old version** and **New version**. It runs every CLI command with a temporary `HOME`, so no draft reaches the real state folder.
 
-A second batch targets **Duplicate order**, a GWT scenario. After that reply, the script checks **Turn diff**, makes a later manual file edit, and proves that the completed turn remains frozen. It also exercises browser stop and resume, CLI stop, server close, and a standalone export after shutdown.
+A second batch targets **Duplicate order**, a GWT scenario. Its test agent edits the canonical file, as an agent with an older skill would. After that reply, the script checks **Turn diff**, makes a later manual file edit, and proves that the completed turn remains frozen. It also exercises browser stop and resume, CLI stop, server close, and a standalone export after shutdown.
 
 Use the exact selectors in the feature files when extending the journey. Treat unreachable controls, missing fixture data, and unexpected disabled states as failures. Do not replace a user action with an internal state setter.
 
@@ -270,7 +261,7 @@ Each successful run must retain:
 - Screenshots before feedback submission, while working, after replies, in diff views, after stop, and in the standalone export.
 - Matching ARIA snapshots and a Chromium video under `video/`.
 - `trace.zip` with user actions and resulting browser state.
-- `terminal.json` with commands, standard output, standard error, and exit codes. Redact both session and consultation tokens, including in the output from `open`.
+- `terminal.json` with commands, standard output, standard error, and exit codes. Redact session tokens, including in the output from `open`.
 - Canonical slice YAML before edits, after each reply, and after the later manual edit.
 - `doctor.json`, `diffs.json`, the exported HTML, and `verification.json`.
 
@@ -330,9 +321,3 @@ live CLI journey is a draft until an actual run is recorded.
 
 Follow the [scene examples journey](features/scene-examples.md). A real CLI
 run is recorded there.
-
-## Verify scenario consultation
-
-Follow the [scenario consultation journey](features/scenario-consultation.md).
-The recorded pre-review run used a built CLI, Chromium, and a deterministic
-Agent-protocol client, not a real model service.

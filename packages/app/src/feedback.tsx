@@ -32,7 +32,7 @@ import {
 } from "./feedbackQueue";
 
 type Connection = "checking" | "live" | "offline" | "unavailable";
-type SessionCommand = "request" | "batch" | "stop" | "start";
+type SessionCommand = "request" | "batch" | "stop" | "start" | "apply" | "discard";
 
 export type SessionController = {
   snapshot?: FeedbackSession;
@@ -53,7 +53,7 @@ export class FeedbackCommandError extends Error {
   }
 }
 
-function errorMessage(error: unknown): string {
+export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
@@ -252,8 +252,7 @@ export function AgentPanel({
   drafts,
   queue,
   onQueueChange,
-  storageNeedsReview,
-  consultation
+  storageNeedsReview
 }: {
   session: SessionController;
   view: FeedbackView;
@@ -268,7 +267,6 @@ export function AgentPanel({
   queue: FeedbackQueue;
   onQueueChange: React.Dispatch<React.SetStateAction<FeedbackQueue>>;
   storageNeedsReview: boolean;
-  consultation?: React.ReactNode;
 }) {
   const [commandError, setCommandError] = useState<string>();
   const [copyStatus, setCopyStatus] = useState<string>();
@@ -352,7 +350,7 @@ export function AgentPanel({
         </div>
         {snapshot ? <>
           <div className="segmented feedback-views" role="group" aria-label="Model view">
-            {([["current", "Current"], ["session", "Session diff"], ["turn", "Turn diff"]] as const).map(([mode, label]) => (
+            {([["current", "Current"], ["session", "Session diff"], ["turn", "Turn diff"], ...(snapshot.draft ? [["draft", "Draft diff"] as const] : [])] as const).map(([mode, label]) => (
               <button type="button" key={mode} aria-pressed={view === mode} onClick={() => onView(mode)}>{label}</button>
             ))}
           </div>
@@ -369,7 +367,6 @@ export function AgentPanel({
         ) : null}
       </section>
 
-      {consultation}
       {node && snapshot ? <form className="feedback-composer" aria-label="Node feedback" onSubmit={add}>
         <h3>Feedback for {node.label}</h3>
         <p className="feedback-target"><span>{node.type}</span><code>{candidate?.reference}</code></p>

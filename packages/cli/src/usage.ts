@@ -8,7 +8,6 @@ const commandUsage = {
     "emviz serve [project-dir] [--host <ip>]",
     "emviz serve [project-dir] [--host <ip>] [--screen-mock-dir <directory>] [--screen-mock-https]"
   ],
-  "consult-agent": ["emviz consult-agent --url <url> --project <project> --agent <codex-executable>"],
   poll: ["emviz poll --url <url> --token <token> --agent <id>"],
   reply: ["emviz reply <request-id> <text> --url <url> --token <token> --agent <id>"],
   stop: ["emviz stop --url <url> --token <token>"],

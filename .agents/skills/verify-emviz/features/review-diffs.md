@@ -62,7 +62,7 @@ Preconditions:
 
 - Turn diffs contain all changes between claim and reply, including simultaneous manual edits. They do not establish agent authorship.
 - The main script verifies a Git baseline. To verify fallback, seed a separate project without Git and require `baseline.kind` to be `startup` with an explicit fallback label.
-- Feedback is disabled in **Turn diff** and for removed or stale nodes.
+- Feedback is disabled in **Turn diff** and for removed or stale nodes. While a draft waits, a fourth view, **Draft diff**, appears and feedback is sent from it.
 - A new queued request can temporarily have no turn comparison. Wait for claim and successful reply before asserting a completed turn.
 - A later commit must not move the session baseline. Record the initial SHA before making that separate regression case.
 

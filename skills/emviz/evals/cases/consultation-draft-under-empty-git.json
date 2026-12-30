@@ -1,5 +1,0 @@
-{
-  "prompt": "My home directory contains an empty .git directory. Can a consultation save and restore a draft outside a real Git repository?",
-  "expected_output": "Explains that an empty .git directory alone does not block a draft, while non-empty .git directories and .git files still block storage. Does not remove or alter the directory and does not claim that a particular user's storage has been tested.",
-  "files": []
-}

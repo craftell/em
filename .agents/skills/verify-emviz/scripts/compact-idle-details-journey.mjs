@@ -559,14 +559,6 @@ try {
     await settle(page);
     assertFullPanel(await observe(page, "model-scenario"), "scenario details");
     assert.equal(await toggle(page).count(), 0, "scenario details have the button");
-    await page.getByRole("tab", { name: "Agent" }).click();
-    await page.locator(".scenario-consultation").waitFor();
-    const consultation = await observe(page, "model-consultation");
-    assert.ok(Math.abs(consultation.panel.height - consultation.workspace.height * 0.6) <= 2.5, `consultation height: ${JSON.stringify(consultation)}`);
-    assert.ok(consultation.tabsReachable, "consultation: a tab is covered or clipped");
-    assertSameBoxes("model-consultation");
-    await page.getByRole("tab", { name: "Details" }).click();
-    assertFullPanel(await measure(page), "scenario details after consultation");
     await page.getByRole("button", { name: "All scenarios" }).click();
     await page.locator(".gwt-all-list").waitFor();
     assertFullPanel(await observe(page, "model-scenario-list"), "scenario list");

@@ -8,7 +8,7 @@ import { visiblePlaceSelection } from "./canvasHistory";
 const payment = "event-model/features/checkout/collect-payment.slice.yaml";
 const status = "event-model/features/checkout/status.slice.yaml";
 const paymentYaml = readFileSync(new URL("../../../event-model/features/subscription-checkout/collect-payment/collect-payment.slice.yaml", import.meta.url), "utf8");
-const statusYaml = readFileSync(new URL("../../cli/test-fixtures/consultation-apply/existing.slice.yaml", import.meta.url), "utf8");
+const statusYaml = readFileSync(new URL("../../cli/test-fixtures/subscription-status/existing.slice.yaml", import.meta.url), "utf8");
 
 function model(first: string, second: string, subscription = statusYaml) {
   const step = (id: string, path: string, examples: string) => `      - id: ${id}\n        story: checkout\n        slice: ${path}\n${examples ? `        examples: ${examples}\n` : ""}`;

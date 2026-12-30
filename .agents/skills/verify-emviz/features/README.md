@@ -71,11 +71,6 @@ Never share a fixture, agent ID, port, or browser profile between verification r
   The real-server journey (`scripts/model-reload-journey.mjs`) passed 8 checks
   on 2026-11-29 at `f2947e6`. The original user report was not reproduced.
 
-- [Subscription consultation](subscription-consultation.md) covers the
-  C-17 proposal and explicit apply, OS-isolated mock Agent, draft recovery, stale YAML
-  warning, and discard. Its real-CLI Chromium journey passed on 2026-12-22.
-  Real model services, other operating systems, and power loss remain untested.
-
 - [Actor and Event domain lanes](actor-domain-lanes.md) covers the lane views on every view, the first view, scoped settings, camera preservation, fit at narrow widths, and placement of collapsed stories retained by Actor filters.
 
 - [One-row Details panel on a narrow view](compact-idle-details.md) covers the
@@ -99,10 +94,6 @@ A pass through one entry point does not verify all entry points. Report missing 
 - [Scene value sources and branches](scene-value-sources.md) — draft journey for exact occurrence links, F2 and business branches.
 
 - [Scene examples](scene-examples.md) covers scene-specific GWT cards, Details, and selection recovery. A real CLI run is recorded in the journey.
-
-- [Scenario consultation](scenario-consultation.md) covers a pinned scene and
-  example, read-only comparisons, draft recovery, and freshness warnings with
-  a real CLI and a deterministic Agent-protocol client.
 
 - [Read Slice status](slice-status.md) covers status colors, completion counts,
   the status filter, Timelines, collapsed Stories, diff text, saved HTML, models

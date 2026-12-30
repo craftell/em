@@ -49,8 +49,8 @@ export function trustedRequest(req: IncomingMessage, port: number, host = "127.0
   return origin === undefined || origin === "http://" + requestHost;
 }
 
-export function validToken(req: IncomingMessage, expected: string): boolean {
-  const token = req.headers["x-emviz-token"];
+export function validToken(req: IncomingMessage, expected: string, header = "x-emviz-token"): boolean {
+  const token = req.headers[header];
   if (typeof token !== "string") return false;
   const actual = Buffer.from(token);
   const wanted = Buffer.from(expected);

@@ -1,7 +1,7 @@
 import { diffEventModelProjects } from "@emviz/graph/browser";
 import { loadEventModelProjectFromFiles } from "@emviz/parser/browser";
 import { describe, expect, it } from "vitest";
-import { diffListEntries, nodeChangeSections } from "./diffReview";
+import { diffListEntries, nodeChangeSections, orderedLineChanges } from "./diffReview";
 import type { GraphDiff, ProjectNode } from "./types";
 
 const node = (overrides: Partial<ProjectNode> & Pick<ProjectNode, "id" | "type" | "label">): ProjectNode => ({ ...overrides });
@@ -50,6 +50,19 @@ describe("diffListEntries", () => {
       "Billing · slices/billing-a.slice.yaml",
       "Billing · slices/billing-b.slice.yaml"
     ]);
+  });
+});
+
+// Intent (the person's request): the changes are seen before Apply, and line order and indentation are meaning in YAML.
+describe("orderedLineChanges", () => {
+  it("shows a moved line, which changes what a list means", () => {
+    expect(orderedLineChanges(["steps:", "  - pay", "  - ship", "end"], ["steps:", "  - ship", "  - pay", "end"]))
+      .toEqual([{ sign: "-", text: "  - pay" }, { sign: "+", text: "  - pay" }]);
+  });
+
+  it("shows a changed indentation and keeps the file's order of changes", () => {
+    expect(orderedLineChanges(["a:", "  b: 1", "c: 2", "d: 3"], ["a:", "b: 1", "c: 2", "d: 4"]))
+      .toEqual([{ sign: "-", text: "  b: 1" }, { sign: "+", text: "b: 1" }, { sign: "-", text: "d: 3" }, { sign: "+", text: "d: 4" }]);
   });
 });
 

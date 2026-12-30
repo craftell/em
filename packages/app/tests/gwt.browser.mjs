@@ -741,9 +741,6 @@ async function openFeedbackSession(project, diff) {
       await sessionHold;
       return route.fulfill({ json: snapshot });
     }
-    if (path === "/api/consultation" && route.request().method() === "GET") {
-      return route.fulfill({ json: { comparisonUnavailable: false } });
-    }
     requests.push({ path, method: route.request().method() });
     return route.fulfill({ status: 404, body: "" });
   });

@@ -1,10 +1,10 @@
 // Intent: the packed CLI shows approved local Screen Mocks in Current and its saved HTML, gives a reason for
 // each one it cannot show, and keeps images out of comparisons (docs/screen-mock-retrieval.md).
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { setTimeout as waitForTracePoll } from 'node:timers/promises';
-import { mkdir, readFile, readlink, rename, rm, stat, symlink, truncate, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, readlink, rename, rm, stat, symlink, truncate, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -341,13 +341,17 @@ try {
     body: JSON.stringify({ clientRequestId: 'linux-first-receipt', nodeId: cartId, revision: currentModel.revision, message: 'Clarify the cart title.' }),
   });
   assert.equal(request.status, 200);
+  assert.equal((await readdir(join(home, '.local/state/emviz/feedback'))).length, 1, 'the granted server keeps work where a plain serve does');
   const poll = await fetch(origin + '/api/feedback/poll?agent=linux-first-fixture', { headers });
   assert.equal(poll.status, 200);
   const agentBody = await poll.text();
   const agent = JSON.parse(agentBody);
   assert.equal(agent.status, 'request');
-  assert.ok(agent.request.projectRoot === project, 'agent intentionally receives its editable project root');
+  assert.ok(agent.request.projectRoot === project, 'an older skill keeps receiving the real project');
+  const draft = agent.request.draftRoot;
+  assert.notEqual(draft, project, 'agent edits a draft copy, not the project');
   delete agent.request.projectRoot;
+  delete agent.request.draftRoot;
   safe(JSON.stringify(agent));
   for (const [, bytes] of known.values()) assert.ok(!agentBody.includes(bytes), 'feedback context must omit image bytes');
   const cartSlice = join(project, 'event-model/features/checkout/cart.slice.yaml');
@@ -358,7 +362,7 @@ try {
     body: JSON.stringify({ id: agent.request.id, agent: 'linux-first-fixture', reply: 'Clarified the checkout title.' }),
   });
   assert.equal(reply.status, 200);
-  observations.api = { agent: { requestReceived: true, editableProjectRootOnly: true, imageBytes: false } };
+  observations.api = { agent: { requestReceived: true, projectAndDraftRootsOnly: true, imageBytes: false } };
   for (const [label, endpoint] of [['session','/api/session?view=session'],['turn','/api/session?view=turn'],['model','/api/model']]) {
     const response = await fetch(origin + endpoint, { headers });
     assert.equal(response.status, 200);
@@ -606,7 +610,7 @@ try {
   await stopCli();
   phase = 'ordinary unflagged serve still opens the model without images';
   const ordinaryUrl = await startCli(['serve', project], 'ordinary.trace');
-  assert.equal(ordinaryUrl.hash, '');
+  assert.match(ordinaryUrl.hash, /^#review=[0-9a-f-]{36}$/, 'a loopback link carries the review key and no session token');
   const ordinary = await fetch(ordinaryUrl.origin + '/api/session?view=current');
   assert.equal(ordinary.status, 200);
   const ordinaryBody = await ordinary.text();
@@ -634,6 +638,16 @@ try {
   } finally { await remote.context.close(); }
   assert.ok(!imageOperations(await readFile(join(scratch, 'remote.trace'), 'utf8')).some(line => line.includes('outside.png')));
   await stopCli();
+  // Intent: drafts hold copies of the model and private Mock values, so they never go inside the project.
+  phase = 'a state folder inside the project is refused';
+  const inside = join(project, 'kept-state');
+  const refused = spawnSync(process.execPath, [bin, 'serve', project, '--screen-mock-dir', mocks],
+    { cwd: project, encoding: 'utf8', timeout: 10_000, env: { PATH: '/usr/bin:/bin', HOME: home, XDG_STATE_HOME: inside } });
+  assert.ok(refused.status, 'the server must not start');
+  assert.doesNotMatch(refused.stdout, /https?:\/\//);
+  assert.match(refused.stderr, /The Screen Mock server could not start/);
+  await assert.rejects(stat(inside), { code: 'ENOENT' });
+  observations.stateInsideProject = { refused: true, written: false };
   phase = 'missing Reader reports unavailable without access';
   const helper = join(dirname(bin), 'screen-mock-launch');
   await rename(helper, helper + '.disabled');
@@ -678,6 +692,8 @@ try {
     child.argv[1] === bin && child.argv[2] === '--internal-screen-mock-serve' && child.argv[3] === project);
   assert.equal(servers.length, 1, 'locate the server child after the launcher has completed its grant');
   const server = servers[0].pid;
+  const inherited = (await readFile(`/proc/${server}/environ`, 'utf8')).split('\0').filter(Boolean).map(entry => entry.split('=')[0]).sort();
+  assert.deepEqual(inherited, ['EMVIZ_SCREEN_MOCK_GRANT', 'PATH', 'XDG_STATE_HOME'], 'the launcher hands the server nothing else from the user environment');
   // Attaching after the startup receipt excludes the launcher's own openat2 from injection.
   const stopTrace = await attachCancellationTrace(server, cancelTrace);
   const slowedToken = new URLSearchParams(slowed.hash.slice(1)).get('token');

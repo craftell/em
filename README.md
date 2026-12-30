@@ -37,7 +37,7 @@ It is not a YAML editor. The canonical model stays in your Event Modeling files;
 5. **Send feedback to your own agent**
    - Start your LLM agent separately and use the `emviz` skill to open the viewer and receive feedback.
    - Open the Agent sidebar, queue feedback for one or more nodes, then send the batch and review the reply.
-   - The agent edits canonical YAML directly. The local server does not invoke an LLM or commit changes.
+   - The agent edits a draft copy. Review the difference on the canvas, then choose **Apply** or **Discard** (emviz after 0.31.0; earlier versions let the agent edit your YAML directly). The local server does not invoke an LLM or commit changes.
 
 6. **Compare model versions**
    - Run `emviz diff` against a git ref or another project directory.
@@ -224,7 +224,9 @@ skill in that agent to continue with the existing session.
 
 Use **Current** to inspect files on disk, **Session diff** to compare with the fixed session baseline, and **Turn diff** to review the most recent completed request. A turn diff includes every file change between claim and reply, including concurrent manual edits. It does not identify who made each change.
 
-**Stop session** stops feedback. **Resume session** starts accepting feedback again, but you must restart the external agent's poll loop after it exits. Restarting the server discards request history.
+In emviz after 0.31.0, an agent's proposal shows as **Draft diff**: the current YAML against the agent's draft. Your files change only when you choose **Apply**, which writes nothing if a file it would change was edited after the request. **Apply** and **Discard** work in the tab opened from the `viewerUrl` link. A turn diff shows a change only when an agent with an older skill edited your files directly.
+
+**Stop session** stops feedback. **Resume session** starts accepting feedback again, but you must restart the external agent's poll loop after it exits. Restarting the server discards request history. In emviz after 0.31.0, a draft waiting for Apply or Discard and an unanswered request survive the restart.
 
 Queue items retain their original node, reference, and file revision. Edit or remove an item before sending. Selection changes and Refresh preserve unsent drafts and queue items. If the model changes, remove stale items and queue them again from the current node. The viewer never silently retargets or sends them.
 
