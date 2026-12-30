@@ -1,7 +1,7 @@
 // Intent: the packed CLI shows approved local Screen Mocks in Current and its saved HTML, gives a reason for
 // each one it cannot show, and keeps images out of comparisons (docs/screen-mock-retrieval.md).
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { setTimeout as waitForTracePoll } from 'node:timers/promises';
 import { mkdir, readdir, readFile, readlink, rename, rm, stat, symlink, truncate, writeFile } from 'node:fs/promises';
@@ -638,6 +638,16 @@ try {
   } finally { await remote.context.close(); }
   assert.ok(!imageOperations(await readFile(join(scratch, 'remote.trace'), 'utf8')).some(line => line.includes('outside.png')));
   await stopCli();
+  // Intent: drafts hold copies of the model and private Mock values, so they never go inside the project.
+  phase = 'a state folder inside the project is refused';
+  const inside = join(project, 'kept-state');
+  const refused = spawnSync(process.execPath, [bin, 'serve', project, '--screen-mock-dir', mocks],
+    { cwd: project, encoding: 'utf8', timeout: 10_000, env: { PATH: '/usr/bin:/bin', HOME: home, XDG_STATE_HOME: inside } });
+  assert.ok(refused.status, 'the server must not start');
+  assert.doesNotMatch(refused.stdout, /https?:\/\//);
+  assert.match(refused.stderr, /The Screen Mock server could not start/);
+  await assert.rejects(stat(inside), { code: 'ENOENT' });
+  observations.stateInsideProject = { refused: true, written: false };
   phase = 'missing Reader reports unavailable without access';
   const helper = join(dirname(bin), 'screen-mock-launch');
   await rename(helper, helper + '.disabled');

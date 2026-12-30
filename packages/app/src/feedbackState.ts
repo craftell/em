@@ -48,7 +48,8 @@ export type FeedbackSession = {
     conflicts: string[];
     interrupted: boolean;
     unmergeable?: boolean;
-    files?: { path: string; before?: string; after?: string }[];
+    /** `hidden` says that private values are blanked in the text, or that no text of this file can be shown. */
+    files?: { path: string; change: "added" | "removed" | "changed"; before?: string; after?: string; hidden?: "part" | "all" }[];
   };
   feedback: {
     status: FeedbackStatus;

@@ -21,6 +21,13 @@ function readLink(): void {
   }
 }
 
+// A newer link opened in this tab, after a restart on the same port, differs only in its fragment, and the browser
+// does not load the page again for that: the tab would stay on the stopped server's model and keys.
+globalThis.window?.addEventListener?.("hashchange", () => {
+  const fragment = new URLSearchParams(window.location.hash.slice(1));
+  if (Object.keys(linkKeys).some((name) => fragment.has(name))) window.location.reload();
+});
+
 /** Whether this tab was opened from a link that lets the person apply or discard an Agent's draft. */
 export function canReviewDrafts(): boolean {
   readLink();

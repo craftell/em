@@ -49,7 +49,7 @@ import { AgentPanel, errorMessage, useFeedbackSession, type SessionController } 
 import { changedAfterReply, diskUpdate, diskUpdateSummary, loadFailure, sliceCountText, statusChangeCount, type DiskUpdate, type DisplayedModel } from "./modelUpdates";
 import { emptyFeedbackWorkspace, reconcileFeedbackQueue, restoreFeedbackWorkspace, serializeFeedbackWorkspace, type FeedbackQueue, type FeedbackWorkspace } from "./feedbackQueue";
 import { oldVersionFindings } from "./versionFindings";
-import { diffListEntries, externalIOLines, lineChanges, nodeChangeSections, textLines } from "./diffReview";
+import { diffListEntries, externalIOLines, nodeChangeSections, orderedLineChanges } from "./diffReview";
 import { changedConnections, connectionsAfter, connectionsBefore, feedbackDraftKey, previousNodeFor, resolveSelection, selectionForNode, selectionForOccurrence, updateFeedbackDraft, type FeedbackSession, type FeedbackView, type NodeSelection } from "./feedbackState";
 import type { EventModelProject, FieldFlow, GraphDiff, GraphDiffStatus, ProjectNode, ValidationFinding, ValidationReport } from "./types";
 import { loadEventModelProjectFromChosenFiles, loadEventModelProjectFromFiles, fieldTracer, type FieldTrace, type InMemoryEventModelFile } from "@emviz/parser/browser";
@@ -606,17 +606,22 @@ function DraftActions({ review }: { review: DraftReview }) {
   </section>;
 }
 
+// Every line counts here, blank ones and indentation too: any of them can change what the YAML means.
+const fileLines = (text: string | undefined) => text === undefined ? [] : text.replace(/\n$/, "").split("\n");
+
 // Apply writes whole files, so what no node shows, such as a comment, has to be readable here.
 function DraftFiles({ files, open }: { files: DraftReview["files"]; open: boolean }) {
   return <section className="draft-files" aria-label="Changed files">
     <h3>Changed files</h3>
     {files.map((file) => {
-      const lines = lineChanges(textLines(file.before), textLines(file.after));
+      const lines = orderedLineChanges(fileLines(file.before), fileLines(file.after));
       return <details key={file.path} open={open}>
-        <summary>{file.path}{file.before === undefined ? " (new)" : file.after === undefined ? " (removed)" : ""}</summary>
+        <summary>{file.path}{file.change === "added" ? " (new)" : file.change === "removed" ? " (removed)" : ""}</summary>
         <span className="draft-lines">
           {lines.map((line, index) => <code key={index} className={line.sign === "+" ? "added" : "removed"}>{line.sign === "+" ? "+" : "−"} {line.text}</code>)}
-          {lines.length ? null : <span>{file.before === file.after ? "Changed only in a part that is not shown here, such as a private Mock value." : "Only spacing or line order changed."}</span>}
+          {file.hidden === "all" ? <span>This file cannot be shown without exposing a private Mock value.</span>
+            : lines.length ? file.hidden ? <span>Private values are hidden, so changes to them are not listed.</span> : null
+              : <span>{file.hidden ? "Changed only in a hidden private value." : "Only the final line break changed."}</span>}
         </span>
       </details>;
     })}
