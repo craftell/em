@@ -199,7 +199,7 @@ for the old server. Never take over a session owned by another agent.
 ## Drafts, Apply and Discard
 
 In emviz after 0.31.0, a feedback request names two folders. `projectRoot` is
-still the person's project. `draftRoot` is a draft copy of its model files, and
+still the person's project, with links resolved. `draftRoot` is a draft copy of its model files, and
 is the only place this agent edits and checks. After the reply the viewer shows
 **Draft diff**, the current YAML against the draft, with the added and removed
 lines of each changed node and of each changed file, and the person chooses

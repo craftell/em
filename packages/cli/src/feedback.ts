@@ -255,7 +255,7 @@ function builtSnapshot(root: string, files: Map<string, string>, policy: Snapsho
   return { project, revision: filesRevision(files), files, ...projected, graphSidecar, validation };
 }
 
-function gitBaseline(snapshot: Snapshot, policy: SnapshotPolicy): { project: EventModelProject; label: string; kind: "git" | "startup" } {
+function gitBaseline(snapshot: Snapshot, policy: SnapshotPolicy): { project: EventModelProject; label: string; kind: "git" | "startup"; secrets: string[] } {
   const root = snapshot.project.root;
   try {
     const git = (args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8", maxBuffer: 8 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
@@ -292,11 +292,11 @@ function gitBaseline(snapshot: Snapshot, policy: SnapshotPolicy): { project: Eve
     const discovered = files.size;
     for (const source of preliminary.stories.flatMap((story) => story.slices)) read(source);
     const project = files.size === discovered ? preliminary : parseFiles(root, projectModelFiles(files, policy)?.modelFiles ?? files, config);
-    return { project, label: commit, kind: "git" };
+    return { project, label: commit, kind: "git", secrets: privateValuesIn(files.values()) };
   } catch (error) {
     const label = policy.mockProjection ? "Startup snapshot (Git baseline unavailable)" :
       "Startup snapshot (Git baseline unavailable: " + (error instanceof Error ? error.message.split("\n")[0] : "unknown error") + ")";
-    return { project: structuredClone(snapshot.project), label, kind: "startup" };
+    return { project: structuredClone(snapshot.project), label, kind: "startup", secrets: privateValuesIn(snapshot.files.values()) };
   }
 }
 
@@ -366,9 +366,22 @@ function batchRequest(input: BatchInput, receipt: BatchReceipt): FeedbackRequest
   };
 }
 
-function privateDirectoryIdentity(root: string): string {
+/** The private values that the `screen.mock` of any of these files keeps. */
+function privateValuesIn(files: Iterable<string>): string[] {
+  return [...files].flatMap((content) => [...privateMockValues(content)]);
+}
+
+/** Blanks private values in everything a comparison sends, whichever file or field repeats them. */
+function withoutValues<T>(value: T, secrets: readonly string[]): T {
+  if (typeof value === "string") return secrets.reduce((text, secret) => text.split(secret).join("<hidden>"), value as string) as T;
+  if (Array.isArray(value)) return value.map((item) => withoutValues(item, secrets)) as T;
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [withoutValues(key, secrets), withoutValues(item, secrets)])) as T;
+}
+
+function directoryIdentity(root: string): string {
   const directory = fs.lstatSync(root, { bigint: true });
-  if (!directory.isDirectory()) throw new FeedbackError(422, "The private project is not a directory.");
+  if (!directory.isDirectory()) throw new FeedbackError(422, "The project is not a directory.");
   return `${directory.dev}:${directory.ino}:${directory.birthtimeNs}`;
 }
 
@@ -379,7 +392,7 @@ export class FeedbackSession {
   readonly token = randomUUID();
   private current: Snapshot;
   private baseline: ReturnType<typeof gitBaseline>;
-  private readonly privateProjectIdentity?: string;
+  private readonly rootIdentity: string;
   private readonly privateProjectKey?: string;
   private state: RequestState = { status: "idle" };
   private history: FeedbackRequest[] = [];
@@ -394,18 +407,23 @@ export class FeedbackSession {
   /** The id of the draft folder while one may exist. It is kept when the folder is rewritten, so there is only one. */
   private copy?: string;
   private recovered: Recovery;
+  /** The directory this server opened, with links resolved. Everything is read from it and written to it. */
   private readonly root: string;
+  /** The path it was opened by, which a link can later point somewhere else. */
+  private readonly named: string;
   /** Apply and Discard are the person's: only the viewer link carries this, never what an Agent polls or replies with. */
   readonly reviewKey = randomUUID();
 
   constructor(target: string, private policy: SnapshotPolicy = {}, stateDirectory?: string) {
-    if (policy.mockProjection === "granted") {
-      this.privateProjectIdentity = privateDirectoryIdentity(target);
-      // Keep the Viewer namespace stable across restarts without putting a host path into the model.
-      this.privateProjectKey = "private-project:" + createHash("sha256").update(this.privateProjectIdentity).digest("hex");
-    }
-    const projectRoot = policy.mockProjection === "granted" ? target : findProjectRoot(target);
+    this.named = policy.mockProjection === "granted" ? target : findProjectRoot(target);
+    // A granted path must already be canonical, which the read below checks.
+    const projectRoot = policy.mockProjection === "granted" ? target : fs.realpathSync(this.named);
     this.root = projectRoot;
+    this.rootIdentity = directoryIdentity(projectRoot);
+    if (policy.mockProjection === "granted") {
+      // Keep the Viewer namespace stable across restarts without putting a host path into the model.
+      this.privateProjectKey = "private-project:" + createHash("sha256").update(this.rootIdentity).digest("hex");
+    }
     this.store = new DraftStore(projectRoot, stateDirectory);
     // Before the first read, so that a half-finished Apply is never shown as the model.
     const recovery = recoverChanges(projectRoot, this.store.journalFile);
@@ -466,10 +484,7 @@ export class FeedbackSession {
   }
 
   /** Every file Apply would write, as text the viewer may show: a comment or a hidden value changes no node. */
-  private changedFiles(draft: Draft): ChangedFile[] {
-    // Taken from every file on both sides: a removed Mock value can stay behind in a comment or in another file.
-    const secrets = new Set(this.policy.mockProjection
-      ? [...draft.base.values(), ...draft.proposed.values()].flatMap((content) => [...privateMockValues(content)]) : []);
+  private changedFiles(draft: Draft, secrets: ReadonlySet<string>): ChangedFile[] {
     const shown = (content: string | undefined) => content === undefined || !this.policy.mockProjection
       ? { text: content, hidden: false } : maskPrivateMockText(content, secrets);
     return changesBetween(draft.base, draft.proposed).map((change) => {
@@ -499,8 +514,8 @@ export class FeedbackSession {
 
   refresh(): Snapshot {
     try {
-      if (this.privateProjectIdentity !== undefined && privateDirectoryIdentity(this.root) !== this.privateProjectIdentity) {
-        throw new FeedbackError(422, "The private project directory changed.");
+      if (directoryIdentity(fs.realpathSync(this.named)) !== this.rootIdentity) {
+        throw new FeedbackError(422, "The project path no longer leads to the directory this server opened. Restart emviz.");
       }
       this.current = readSnapshot(this.root, this.policy, {});
       this.error = undefined;
@@ -525,9 +540,12 @@ export class FeedbackSession {
     let diff: ReturnType<typeof diffEventModelProjects>["diff"] | undefined;
     let revision = this.current.revision;
     let target = this.current.project;
+    // The files of every version this view compares: a value removed on one side can stay behind on the other.
+    const versions: Files[] = [this.current.files];
     const overlay = view === "draft" && this.draft ? this.overlay() : undefined;
     if (overlay) {
       displayed = overlay.snapshot;
+      versions.push(this.draft!.base, this.draft!.proposed);
       const result = diffEventModelProjects(this.current.project, displayed.project, { base: "Current YAML", target: "Agent draft" });
       project = result.project;
       diff = result.diff;
@@ -540,6 +558,7 @@ export class FeedbackSession {
     } else if (view === "turn" && (this.state.status === "working" || this.state.status === "completed")) {
       const after = this.state.status === "completed" ? this.state.after : this.current;
       displayed = after;
+      versions.push(this.state.before.files, after.files);
       const result = diffEventModelProjects(this.state.before.project, after.project, { base: "Request " + this.state.context.request.id + " start", target: this.state.status === "completed" ? "Request reply (all edits)" : "Working tree (all edits)" });
       project = result.project;
       diff = result.diff;
@@ -549,7 +568,11 @@ export class FeedbackSession {
       const id = currentIds.get(nodeIdentity(node));
       return id === undefined || diff?.nodeStatus[node.id] === "removed" ? [] : [[node.id, id]];
     }));
-    return {
+    // Longest first, so that a value holding a shorter one is blanked whole.
+    const secrets = diff && this.policy.mockProjection
+      ? [...new Set([...this.baseline.secrets, ...versions.flatMap((files) => privateValuesIn(files.values()))])].sort((a, b) => b.length - a.length)
+      : [];
+    const response = {
       sessionId: this.id,
       ...(this.policy.mockProjection === "granted" && view !== "current" ? {} : { token: this.token }),
       revision, displayedRevision: displayed.revision, currentNodeIds,
@@ -562,7 +585,7 @@ export class FeedbackSession {
         conflicts: conflicts(this.current.project.root, changesBetween(this.draft.base, this.draft.proposed)),
         interrupted: this.recovered === "rolled-back",
         unmergeable: overlay?.unmergeable,
-        files: overlay && this.changedFiles(this.draft)
+        files: overlay && this.changedFiles(this.draft, new Set(secrets))
       },
       feedback: {
         status: this.state.status,
@@ -571,6 +594,10 @@ export class FeedbackSession {
         agent: { connected: this.lastSeen !== undefined && Date.now() - this.lastSeen < 60000, lastSeen: this.lastSeen }
       }
     };
+    if (!secrets.length) return response;
+    const shown = withoutValues(response, secrets);
+    // The root names the project to the viewer and is in every view, so it stays as it is.
+    return { ...shown, project: { ...shown.project, root: response.project.root } };
   }
 
   submit(body: Record<string, unknown>): FeedbackRequest {

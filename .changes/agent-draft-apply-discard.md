@@ -8,6 +8,8 @@ Feedback from the Agent tab now produces a draft that you review before your YAM
 - The separate consultation for two fixed examples is removed, with the `consult-agent` command and the `consultationToken` that `open` returned. Drafts it saved under `emviz/drafts` are no longer read.
 - A poll result gains `draftRoot`, the copy the updated skills edit. `projectRoot` is still the project, so an agent that keeps editing it, as with an older copy of the skills, still gets a **Turn diff** and its edits are applied at once.
 - **Apply** and **Discard** work only in a tab opened from the printed `viewerUrl`. That link now ends in a `#review=` key, on loopback too.
+- A project opened through a link is read and written where the link led at start, and `projectRoot` names that directory. If the path leads elsewhere later, **Apply** writes nothing until emviz is restarted.
+- In **Draft diff**, **Turn diff** and **Session diff**, a private Mock value shows as `<hidden>` wherever it is repeated.
 - While a request waits or is being worked on, **Apply** is unavailable.
 - Feedback sessions now keep state, including copies of the model files, in the user's emviz state folder. The YAML format is unchanged.
 

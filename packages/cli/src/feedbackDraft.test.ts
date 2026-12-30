@@ -417,6 +417,52 @@ describe("an Agent draft", () => {
     expect([read(outer, events), read(root, events)]).toEqual(before);
   });
 
+  // The project is opened by a path that can come to mean another directory with the same files.
+  it.each([
+    ["a link is pointed at a copy", (opened: string, copy: string) => { fs.rmSync(opened); fs.symlinkSync(copy, opened); }],
+    ["a copy takes the directory's place", (opened: string, copy: string) => {
+      const real = fs.realpathSync(opened);
+      fs.renameSync(real, real + "-moved");
+      roots.push(real + "-moved");
+      fs.cpSync(copy, real, { recursive: true });
+    }]
+  ])("writes nothing once %s", async (_, replace) => {
+    const first = project();
+    const copy = project();
+    const opened = path.join(temporary("emviz-draft-link-"), "opened");
+    fs.symlinkSync(first, opened);
+    const session = new FeedbackSession(opened, {}, temporary("emviz-draft-state-"));
+    const draft = await propose(session, { [events]: "  # proposed\n" });
+    const before = read(copy, events);
+    replace(opened, copy);
+    expect(() => session.apply(draft.id)).toThrow("nothing was written");
+    expect([read(opened, events), read(copy, events)]).toEqual([before, before]);
+  });
+
+  // The value leaves the Mock and is repeated where no Mock is, so no file can be blanked by itself.
+  it.each(["draft", "turn", "session"] as const)("sends no removed private Mock value anywhere in the %s comparison", async (view) => {
+    const root = project();
+    const sidecar = ".event-modeling/graph.json";
+    const address = "https://mocks.example/a.png?key=one-secret";
+    const mock = "  mock: " + address + "\n";
+    const graph = (name: string) => JSON.stringify({ schemaVersion: 1, model: { id: "register", name }, sources: {}, nodes: {} });
+    fs.writeFileSync(path.join(root, sidecar), graph("Register"));
+    fs.writeFileSync(path.join(root, slice), read(root, slice).replace("  name: Register form\n", "  name: Register form\n" + mock));
+    const session = new FeedbackSession(root, { mockProjection: "public" }, temporary("emviz-draft-state-"));
+    send(session);
+    const request = await claim(session);
+    // An Agent with the previous skills edits the model itself, which the Turn and session comparisons show.
+    const folder = view === "draft" ? request.draftRoot : request.projectRoot;
+    fs.writeFileSync(path.join(folder, sidecar), graph(address));
+    fs.writeFileSync(path.join(folder, slice), read(folder, slice).replace(mock, ""));
+    fs.writeFileSync(path.join(folder, events), read(folder, events).replace("id: string", "id: string, " + address));
+    session.reply({ id: request.id, agent: "agent", reply: "Moved " + address });
+    const snapshot = session.snapshot(view);
+    expect(snapshot.diff).toBeDefined();
+    expect(snapshot.project.graphSidecar!.model.name).toBe("<hidden>");
+    expect(JSON.stringify(snapshot)).not.toContain("one-secret");
+  });
+
   it("does not take another model for a draft whose configuration folder is gone", async () => {
     const state = path.join(project(), "state");
     const session = new FeedbackSession(project(), {}, state);
