@@ -12,6 +12,8 @@ Feedback from the Agent tab now produces a draft that you review before your YAM
 - In **Draft diff**, **Turn diff** and **Session diff**, a private Mock value shows as `<hidden>` wherever it is repeated.
 - While a request waits or is being worked on, **Apply** is unavailable.
 - Feedback sessions now keep state, including copies of the model files, in the user's emviz state folder. The YAML format is unchanged.
+- Known limitation: if the project folder is moved and a different project takes its old location while a proposal is waiting, **Apply** can write into the other project. Decide or discard a waiting proposal before you move or replace a project folder.
+- Known limitation: a private Mock value that exists only in a proposal can still appear in the agent's reply text in the browser.
 
 ## Verification
 
