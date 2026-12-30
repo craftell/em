@@ -85,14 +85,16 @@ EMVIZ_EVIDENCE_DIR=/path/outside/the/checkout pnpm --filter @emviz/app test:brow
 ```
 
 The check imports a disposable folder with PNG, JPEG, SVG, refused, damaged and
-missing Mocks, saves Current, removes the SVG and reopens the saved HTML
-offline. A second run with a Firefox user agent shows the reason and saves no
-image. A third run holds the image check back for a minute of page time and
-requires the model with **Loading images** first and every image afterwards. It
-also gives 6,005 generated SVG files to the CLI policy and the browser
-check and requires the same answers; it needs `python3`. It then gives 24 PNG
-files of 4096 by 4096 pixels to the browser check, one after another, and requires
-it to accept all of them. Only Chromium 149 and earlier can fail that part, so it
+missing Mocks, a signed URL and an absolute path. It saves Current, removes the
+SVG and reopens the saved HTML offline. The saved HTML must hold neither the URL
+nor the path, and its Source must show `mock: <hidden>` with the comment kept,
+while the importing page still shows both values. A second run with a Firefox
+user agent shows the reason and saves no image. A third run holds the image check
+back for a minute of page time and requires the model with **Loading images**
+first and every image afterwards. It also gives 6,005 generated SVG files to the
+CLI policy and the browser check and requires the same answers; it needs
+`python3`. It then gives 24 PNG files of 4096 by 4096 pixels to the browser
+check, one after another, and requires it to accept all of them. Only Chromium 149 and earlier can fail that part, so it
 stops protecting the check when Playwright moves to a later one.
 
 Playwright fills the folder input itself, so it does not show which entries a

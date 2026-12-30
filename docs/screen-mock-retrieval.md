@@ -214,5 +214,16 @@ none.
 **Import files** reads no image, because chosen files carry no folder path.
 Details shows the reason.
 
+HTML saved from a model opened with **Import folder** or **Import files** leaves
+out a URL or an absolute path in `screen.mock`, as HTML saved from `serve` does.
+Its Source shows `mock: <hidden>`. A comment in the same Slice file that holds a
+URL or an absolute path also becomes `<hidden>`. The person who imported the
+model still sees the authored YAML. If another field repeats the value, the
+saved HTML keeps it in that field. Source then shows the file without its
+comments for a URL, and only `<hidden>` for an absolute path. HTML saved with
+emviz 0.31.0 or earlier holds the value until you save it again. To share the
+image of a URL, save from `serve --screen-mock-https`, which embeds the image and
+leaves out the URL.
+
 See the [Screen Mock verification journey](../.agents/skills/verify-emviz/features/screen-mock.md)
 for the checks and their limits.
