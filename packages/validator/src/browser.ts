@@ -1,6 +1,8 @@
 import type { EventModelProject } from "@emviz/parser";
 import { fieldSourceFindings } from "./fieldSources.js";
 
+export { fieldSourceFindings };
+
 export type ValidationSeverity = "error" | "warning" | "info";
 
 export type ValidationFinding = {

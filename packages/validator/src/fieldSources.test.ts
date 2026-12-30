@@ -1,4 +1,4 @@
-import { loadEventModelProjectFromFiles } from "@emviz/parser/browser";
+import { fieldTracer, loadEventModelProjectFromFiles } from "@emviz/parser/browser";
 import { describe, expect, it } from "vitest";
 import { validateEventModelProject } from "./browser.js";
 
@@ -106,6 +106,44 @@ describe("field sources, every case up to one field, its same names and one decl
 
     expect(count(reported(project, "OrderPlaced"))).toEqual({ missing: sameName || resolves ? [] : ["P2 info"], broken });
     expect(graph(project)).toEqual(graph(order({ ...options, event: { field } })));
+  });
+
+  // Intent: "broken and malformed field_sources are reported apart", and the rest of the model loads.
+  it.each([
+    ["is left empty", "    field_sources:\n", "field_sources must be a mapping of field names to sources."],
+    ["lists a value that contains itself", "    field_sources: { orderId: &loop [*loop] }\n", "field \"orderId\" source lists item 1 (a list), which is not a Command or Command.field name."]
+  ])("reports a declaration that %s", (_, declaration, message) => {
+    const project = load({
+      events: `events:\n  OrderPlaced:\n    fields: "orderId: uuid"\n${declaration}`,
+      slice: "slice: Order\nscreen: { type: user, name: Checkout }\ncommands:\n  - { name: PlaceOrder, fields: \"orderId: uuid\", produces: [OrderPlaced] }\n"
+    });
+
+    expect(reported(project, "OrderPlaced").map((finding) => finding.message)).toEqual([`Event "OrderPlaced": ${message}`]);
+  });
+
+  // Intent: the Fields list says which declaration is broken, also when a same name supplies the field.
+  it("marks an unreadable entry on its field", () => {
+    const project = order({ commandHas: "amount", event: { field: "amount", declared: "PlaceOrder" } });
+    const node = project.nodes.find((item) => item.label === "OrderPlaced")!;
+
+    expect(fieldTracer(project.nodes, project.edges)(node).fields).toEqual([{ field: "amount", sourced: true, origins: [
+      { text: "field_sources", broken: "must be a list of Command or Command.field names, or generated" },
+      { text: "PlaceOrder.amount" }
+    ] }]);
+  });
+
+  // Intent: a Query warning names the field and the Query it belongs to, so it can be reached.
+  it("pins a Query's missing field to the Query and its file", () => {
+    const project = load({
+      events: "events:\n  OrderPlaced:\n    fields: \"orderId: uuid\"\n    field_sources: { orderId: generated }\n",
+      slice: "slice: Order\nqueries:\n  - { name: OrderSummary, fields: \"total: int\", from_events: [OrderPlaced] }\n"
+    });
+    const node = project.nodes.find((item) => item.type === "query" && item.label === "OrderSummary")!;
+
+    expect(validateEventModelProject(project).findings.filter((finding) => finding.check.startsWith("P"))
+      .map(({ check, severity, message, nodeId, path }) => ({ check, severity, message, nodeId, path }))).toEqual([
+      { check: "P1", severity: "warning", message: "Query \"OrderSummary\" field \"total\" has no source. No Event in from_events has it. Declare it in field_sources.", nodeId: node.id, path: "src/features/order.slice.yaml" }
+    ]);
   });
 
   it("names the field, the node and the file, and reports a declaration for a field that is not there", () => {

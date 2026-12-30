@@ -15,8 +15,16 @@ export type FieldTrace = {
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 const reference = (value: unknown): value is string => typeof value === "string" && value.trim() === value && /^[^.\s]+(\.[^\s]+)?$/.test(value);
 
+/** A YAML alias can make a value contain itself, so it is named by its type and never serialized. */
+function kind(value: unknown): string {
+  if (typeof value === "string") return `"${value}"`;
+  if (value === null) return "empty";
+  if (Array.isArray(value)) return "a list";
+  return typeof value === "object" ? "a mapping" : `a ${typeof value}`;
+}
+
 export function parseFieldSources(value: unknown, owner: FieldOwner): FieldSource[] | undefined {
-  if (value === undefined || value === null) return undefined;
+  if (value === undefined) return undefined;
   if (!record(value)) return [{ problem: "field_sources must be a mapping of field names to sources." }];
   const expected = owner === "event"
     ? "a list of Command or Command.field names, or generated"
@@ -25,8 +33,9 @@ export function parseFieldSources(value: unknown, owner: FieldOwner): FieldSourc
     if (owner === "event" && written === "generated") return [{ field, generated: true }];
     if (!Array.isArray(written) || !written.length) return [{ field, problem: `must be ${expected}.` }];
     const from = [...new Set(written.filter(reference))];
-    const unreadable = written.filter((item) => !reference(item))
-      .map((item) => ({ field, problem: `lists ${JSON.stringify(item)}, which is not ${owner === "event" ? "a Command or Command.field" : "an Event or Event.field"} name.` }));
+    const unreadable = written.flatMap((item, index) => reference(item)
+      ? []
+      : [{ field, problem: `lists item ${index + 1} (${kind(item)}), which is not ${owner === "event" ? "a Command or Command.field" : "an Event or Event.field"} name.` }]);
     return [...(from.length ? [{ field, from }] : []), ...unreadable];
   });
   return entries.length ? entries : undefined;
@@ -53,12 +62,11 @@ function normalize(value: string): string {
 /** What a field can come from: an Event that a Query reads, or a Command that produces an Event. */
 type Supplier = { name: string; known: boolean; fields: Set<string> };
 
-function suppliers(node: GraphNode, nodes: readonly GraphNode[], edges: readonly GraphEdge[]): Supplier[] {
+function suppliersOf(node: GraphNode, byId: ReadonlyMap<string, GraphNode>, incoming: readonly GraphEdge[]): Supplier[] {
   const kind = node.type === "query" ? "event-query" : "command-event";
-  const byId = new Map(nodes.map((item) => [item.id, item]));
   const found = new Map<string, Supplier>();
-  for (const edge of edges) {
-    if (edge.kind !== kind || edge.target !== node.id) continue;
+  for (const edge of incoming) {
+    if (edge.kind !== kind) continue;
     const source = byId.get(edge.source);
     // An event-query edge is labelled with the Event's name, also when the registry lacks the Event.
     const name = source?.sourceName ?? source?.label ?? edge.label;
@@ -81,10 +89,21 @@ function declaredOrigin(text: string, owner: FieldOwner, from: Supplier[]): Fiel
   return { text };
 }
 
-export function traceFields(node: GraphNode, nodes: readonly GraphNode[], edges: readonly GraphEdge[]): FieldTrace {
+/** Indexes the graph once, to trace the fields of any of its Query and Event nodes. */
+export function fieldTracer(nodes: readonly GraphNode[], edges: readonly GraphEdge[]): (node: GraphNode) => FieldTrace {
+  const byId = new Map(nodes.map((item) => [item.id, item]));
+  const incoming = new Map<string, GraphEdge[]>();
+  for (const edge of edges) {
+    const list = incoming.get(edge.target);
+    if (list) list.push(edge);
+    else incoming.set(edge.target, [edge]);
+  }
+  return (node) => traceNode(node, suppliersOf(node, byId, incoming.get(node.id) ?? []));
+}
+
+function traceNode(node: GraphNode, from: Supplier[]): FieldTrace {
   if (node.type !== "query" && node.type !== "event") return { fields: [], problems: [] };
   const owner = node.type;
-  const from = suppliers(node, nodes, edges);
   const names = parseFieldNames(node.fields);
   const declared = node.fieldSources ?? [];
   const problems: string[] = [];
@@ -93,13 +112,16 @@ export function traceFields(node: GraphNode, nodes: readonly GraphNode[], edges:
     else if ("problem" in source) problems.push(source.field === undefined ? source.problem : `field "${source.field}" source ${source.problem}`);
   }
   const fields = names.map((field): TracedField => {
-    const written = declared.flatMap((source) => {
-      if (source.field !== field || "problem" in source) return [];
-      return "from" in source ? source.from.map((text) => declaredOrigin(text, owner, from)) : [{ text: "generated" }];
+    const written = declared.flatMap((source): FieldOrigin[] => {
+      if (source.field !== field) return [];
+      if ("problem" in source) return [{ text: "field_sources", broken: source.problem.replace(/\.$/, "") }];
+      if (!("from" in source)) return [{ text: "generated" }];
+      return source.from.map((text) => {
+        const origin = declaredOrigin(text, owner, from);
+        if (origin.broken) problems.push(`field "${field}" lists source "${text}", but ${origin.broken}.`);
+        return origin;
+      });
     });
-    for (const origin of written) {
-      if (origin.broken) problems.push(`field "${field}" lists source "${origin.text}", but ${origin.broken}.`);
-    }
     const resolved = written.some((origin) => !origin.broken);
     const inferred = resolved ? [] : from.flatMap((supplier): FieldOrigin[] => {
       if (supplier.fields.has(field)) return [{ text: `${supplier.name}.${field}` }];
