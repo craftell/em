@@ -347,11 +347,11 @@ try {
   const agentBody = await poll.text();
   const agent = JSON.parse(agentBody);
   assert.equal(agent.status, 'request');
-  assert.ok(agent.request.canonicalRoot === project, 'agent intentionally receives the project its draft is for');
-  const draft = agent.request.projectRoot;
+  assert.ok(agent.request.projectRoot === project, 'an older skill keeps receiving the real project');
+  const draft = agent.request.draftRoot;
   assert.notEqual(draft, project, 'agent edits a draft copy, not the project');
-  delete agent.request.canonicalRoot;
   delete agent.request.projectRoot;
+  delete agent.request.draftRoot;
   safe(JSON.stringify(agent));
   for (const [, bytes] of known.values()) assert.ok(!agentBody.includes(bytes), 'feedback context must omit image bytes');
   const cartSlice = join(project, 'event-model/features/checkout/cart.slice.yaml');
@@ -362,7 +362,7 @@ try {
     body: JSON.stringify({ id: agent.request.id, agent: 'linux-first-fixture', reply: 'Clarified the checkout title.' }),
   });
   assert.equal(reply.status, 200);
-  observations.api = { agent: { requestReceived: true, draftAndProjectRootsOnly: true, imageBytes: false } };
+  observations.api = { agent: { requestReceived: true, projectAndDraftRootsOnly: true, imageBytes: false } };
   for (const [label, endpoint] of [['session','/api/session?view=session'],['turn','/api/session?view=turn'],['model','/api/model']]) {
     const response = await fetch(origin + endpoint, { headers });
     assert.equal(response.status, 200);
@@ -610,7 +610,7 @@ try {
   await stopCli();
   phase = 'ordinary unflagged serve still opens the model without images';
   const ordinaryUrl = await startCli(['serve', project], 'ordinary.trace');
-  assert.equal(ordinaryUrl.hash, '');
+  assert.match(ordinaryUrl.hash, /^#review=[0-9a-f-]{36}$/, 'a loopback link carries the review key and no session token');
   const ordinary = await fetch(ordinaryUrl.origin + '/api/session?view=current');
   assert.equal(ordinary.status, 200);
   const ordinaryBody = await ordinary.text();
@@ -682,6 +682,8 @@ try {
     child.argv[1] === bin && child.argv[2] === '--internal-screen-mock-serve' && child.argv[3] === project);
   assert.equal(servers.length, 1, 'locate the server child after the launcher has completed its grant');
   const server = servers[0].pid;
+  const inherited = (await readFile(`/proc/${server}/environ`, 'utf8')).split('\0').filter(Boolean).map(entry => entry.split('=')[0]).sort();
+  assert.deepEqual(inherited, ['EMVIZ_SCREEN_MOCK_GRANT', 'PATH', 'XDG_STATE_HOME'], 'the launcher hands the server nothing else from the user environment');
   // Attaching after the startup receipt excludes the launcher's own openat2 from injection.
   const stopTrace = await attachCancellationTrace(server, cancelTrace);
   const slowedToken = new URLSearchParams(slowed.hash.slice(1)).get('token');

@@ -5,7 +5,7 @@ import type { EventModelProject, GraphDiff, ProjectEdge, ProjectNode, Validation
 type GraphNodeInput = Parameters<typeof writtenConnections>[0];
 type GraphEdgeInput = Parameters<typeof writtenConnections>[1];
 
-export type FeedbackView = "current" | "session" | "turn";
+export type FeedbackView = "current" | "session" | "turn" | "draft";
 export type FeedbackStatus = "idle" | "queued" | "working" | "completed" | "stopped";
 
 export type FeedbackRequestItem = {
@@ -42,8 +42,14 @@ export type FeedbackSession = {
   project: EventModelProject;
   validation: ValidationReport;
   diff?: GraphDiff;
-  /** The Agent's proposal that waits for Apply or Discard. Turn diff shows it. */
-  draft?: { id: string; conflicts: string[]; interrupted: boolean };
+  /** The Agent's proposal that waits for Apply or Discard. Draft diff shows it, and only that view lists its files. */
+  draft?: {
+    id: string;
+    conflicts: string[];
+    interrupted: boolean;
+    unmergeable?: boolean;
+    files?: { path: string; before?: string; after?: string }[];
+  };
   feedback: {
     status: FeedbackStatus;
     request?: FeedbackRequest;
@@ -207,8 +213,8 @@ export function feedbackTargetUnavailableReason(
   if (!connected) return "Reconnect to the project server before adding feedback.";
   if (session.stale || session.error) return "The model is stale. Fix the model error before adding feedback.";
   if (session.draft) {
-    if (view !== "turn") return "An Agent draft is waiting. Switch to Draft diff to ask for changes to it, or apply or discard it.";
-  } else if (view === "turn") return "Switch to Current or Session diff to add feedback about the current model.";
+    if (view !== "draft") return "An Agent draft is waiting. Switch to Draft diff to ask for changes to it, or apply or discard it.";
+  } else if (view === "turn" || view === "draft") return "Switch to Current or Session diff to add feedback about the current model.";
   if (diff?.nodeStatus[node.id] === "removed") return "This node was removed. Select a current node to add feedback.";
   if (showingBefore) return "Switch to New version to add feedback about the current node. Your draft is preserved.";
   if (!uniqueCurrentNode(session.project, node)) return "This node is ambiguous. Give same-named nodes distinct names before adding feedback.";

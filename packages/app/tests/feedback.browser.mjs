@@ -20,6 +20,7 @@ const replyText = "Added customerId to PlaceOrder and OrderStatus in the draft s
 const queryRequestText = "Add customerId: uuid to the OrderStatus query fields.";
 const followUpText = "Also add note: string to the PlaceOrder command.";
 const followUpReply = "Added note to the PlaceOrder draft.";
+const olderReply = "Edited the duplicate-order scenario in projectRoot.";
 const gwtRequestText = "Clarify that a duplicate order does not produce another event.";
 const gwtReplyText = "Clarified the duplicate-order scenario in the canonical slice YAML.";
 const seedSlice = `slice: Place an order
@@ -211,8 +212,8 @@ test("a user sends feedback to an external agent and reviews persistent file edi
       assert.equal(result.request.items[1].revision, result.request.items[0].revision);
     }
     assert.equal(result.request.items[0].sourcePath, sourcePath);
-    assert.equal(resolve(result.request.canonicalRoot), projectRoot);
-    assert.notEqual(resolve(result.request.projectRoot), projectRoot, "the Agent must be given a draft copy");
+    assert.equal(resolve(result.request.projectRoot), projectRoot, "an older skill must keep receiving the real project");
+    assert.notEqual(resolve(result.request.draftRoot), projectRoot, "the Agent must be given a draft copy");
     assert.ok(result.request.reference.endsWith("/" + nodeId));
     assert.ok(result.request.yaml.includes("slice: Place an order"));
     assert.equal(typeof result.request.context, "string");
@@ -249,11 +250,23 @@ test("a user sends feedback to an external agent and reviews persistent file edi
     await closeServer();
     session = await cli("open", projectRoot);
     serverClosed = false;
-    await page.goto(session.url);
+    // A link that differs only in its fragment would not reload the page.
+    await page.goto("about:blank");
+    await page.goto(session.viewerUrl);
     await page.locator(".react-flow__node").first().waitFor();
   }
 
   const canonical = () => readFile(join(projectRoot, sourcePath), "utf8");
+  async function allYaml() {
+    const names = (await readdir(projectRoot, { recursive: true })).filter((name) => /\.ya?ml$/.test(name)).sort();
+    return Object.fromEntries(await Promise.all(names.map(async (name) => [name, await readFile(join(projectRoot, name), "utf8")])));
+  }
+  const eventsPath = "event-model/events.yaml";
+  const proposeNote = async (draftRoot) => {
+    const events = await readFile(join(draftRoot, eventsPath), "utf8");
+    await writeFile(join(draftRoot, eventsPath), events + "# proposed note\n");
+    return events + "# proposed note\n";
+  };
   const viewButton = (name) => page.getByRole("group", { name: "Model view" }).getByRole("button", { name, exact: true });
 
   await mkdir(evidence, { recursive: true });
@@ -310,9 +323,10 @@ test("a user sends feedback to an external agent and reviews persistent file edi
     });
     await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
     traceStarted = true;
+    context.setDefaultTimeout(15_000);
     page = await context.newPage();
     page.on("pageerror", (error) => pageErrors.push(error.message));
-    await page.goto(session.url);
+    await page.goto(session.viewerUrl);
     assert.equal(await page.evaluate(() => typeof crypto.randomUUID), "undefined", "queue and batch IDs must work without the secure-context-only UUID API");
     await page.locator(".react-flow__node").first().waitFor();
     assert.equal(await page.getByRole("tab", { name: "Details", exact: true }).getAttribute("aria-selected"), "true");
@@ -333,30 +347,60 @@ test("a user sends feedback to an external agent and reviews persistent file edi
     const firstEdit = seedSlice.replace("      orderId: uuid\n    produces:", "      orderId: uuid\n      customerId: uuid\n    produces:")
       .replace("      orderId: uuid\n    from_events:", "      orderId: uuid\n      customerId: uuid\n    from_events:");
     assert.notEqual(firstEdit, seedSlice);
-    await writeFile(join(first.projectRoot, sourcePath), firstEdit);
+    const seedYaml = await allYaml();
+    await writeFile(join(first.draftRoot, sourcePath), firstEdit);
+    await proposeNote(first.draftRoot);
     await complete(first, replyText);
-    assert.equal(await canonical(), seedSlice, "a reply must leave the canonical YAML byte for byte");
+    assert.deepEqual(await allYaml(), seedYaml, "a reply must leave every canonical YAML file byte for byte");
 
     // Intent: the user's request to see an Agent's change on the diagram and choose before the YAML changes.
     const draft = page.getByRole("region", { name: "Agent draft", exact: true });
     const diffPanel = page.locator(".diff-panel");
     await draft.waitFor();
     assert.equal(await viewButton("Draft diff").getAttribute("aria-pressed"), "true", "a new draft must open itself");
-    const proposal = await snapshot("turn");
+    const proposal = await snapshot("draft");
     assert.equal(proposal.diff.nodeStatus[command.id], "changed");
     assert.equal(proposal.diff.nodeStatus[query.id], "changed", "one draft must include every batch target");
     assert.match(await diffPanel.textContent(), /\+ customerId: uuid/);
+    // Apply writes whole files, so a change no node shows has to be listed too.
+    const files = page.getByRole("region", { name: "Changed files", exact: true });
+    await files.getByText(eventsPath, { exact: true }).click();
+    await files.getByText("+ # proposed note").waitFor();
     await capture("03-draft-diff");
+
+    // Intent: the Agent holds the session token, and must not be able to decide its own proposal with it.
+    for (const action of ["apply", "discard"]) {
+      const refused = await fetch(apiUrl("/api/feedback/" + action), {
+        method: "POST",
+        headers: { "X-Emviz-Token": session.token, "Content-Type": "application/json", Origin: new URL(session.url).origin },
+        body: JSON.stringify({ draft: proposal.draft.id }),
+        signal: AbortSignal.timeout(5000)
+      });
+      assert.equal(refused.status, 403, action + " must need the review key from the viewer link");
+    }
+    const unlinked = await context.newPage();
+    await unlinked.goto(session.url);
+    await unlinked.getByRole("tab", { name: "Agent", exact: true }).click();
+    const unlinkedDraft = unlinked.getByRole("region", { name: "Agent draft", exact: true });
+    assert.equal(await unlinkedDraft.getByRole("button", { name: "Apply", exact: true }).isDisabled(), true);
+    assert.equal(await unlinkedDraft.getByRole("button", { name: "Discard", exact: true }).isDisabled(), true);
+    await unlinked.close();
+    assert.equal((await snapshot()).draft.id, proposal.draft.id);
+
     await draft.getByRole("button", { name: "Discard", exact: true }).click();
     await draft.waitFor({ state: "detached" });
-    assert.equal(await canonical(), seedSlice, "Discard must not change the canonical YAML");
+    assert.deepEqual(await allYaml(), seedYaml, "Discard must not change any canonical YAML file");
     assert.equal((await snapshot()).draft, undefined);
     assert.equal(await viewButton("Current").getAttribute("aria-pressed"), "true");
+    await restart();
+    assert.equal((await snapshot()).draft, undefined, "a discarded draft must not return after a restart");
+    await agentTab();
 
     await startPoll();
     await select("PlaceOrder", "command");
     const again = await claim(requestText, command.id);
-    await writeFile(join(again.projectRoot, sourcePath), firstEdit);
+    await writeFile(join(again.draftRoot, sourcePath), firstEdit);
+    const proposedEvents = await proposeNote(again.draftRoot);
     await complete(again, replyText);
     await draft.waitFor();
 
@@ -369,31 +413,45 @@ test("a user sends feedback to an external agent and reviews persistent file edi
     const resent = await pollUntilRequest();
     assert.equal(resent.status, "request");
     assert.equal(resent.request.id, followUp.id);
-    assert.equal(await readFile(join(resent.request.projectRoot, sourcePath), "utf8"), firstEdit);
+    assert.equal(await readFile(join(resent.request.draftRoot, sourcePath), "utf8"), firstEdit);
     const followEdit = firstEdit.replace("      customerId: uuid\n    produces:", "      customerId: uuid\n      note: string\n    produces:");
     assert.notEqual(followEdit, firstEdit);
-    await writeFile(join(resent.request.projectRoot, sourcePath), followEdit);
+    await writeFile(join(resent.request.draftRoot, sourcePath), followEdit);
     await complete(resent.request, followUpReply);
     await restart();
     await draft.waitFor();
     assert.match(await diffPanel.textContent(), /\+ note: string/);
     assert.equal(await canonical(), seedSlice);
 
-    const editedMeanwhile = seedSlice + "# typed while the draft waited\n";
-    await writeFile(join(projectRoot, sourcePath), editedMeanwhile);
+    // An Agent on an older skill edits projectRoot, the real files, even while a draft waits.
+    await startPoll();
+    await select("Duplicate order", "gwt");
+    const older = await claim(gwtRequestText, gwt.id);
+    const editedMeanwhile = seedSlice.replace("A duplicate request is rejected.", "A duplicate request is ignored.");
+    await writeFile(join(older.projectRoot, sourcePath), editedMeanwhile);
+    await complete(older, olderReply);
+    const directTurn = await snapshot("turn");
+    assert.equal(directTurn.diff.nodeStatus[gwt.id], "changed", "the direct edit must show as this turn's change");
+    assert.equal(directTurn.diff.nodeStatus[command.id], "unchanged");
+    assert.ok(directTurn.draft, "a direct edit must not drop the waiting draft");
+    await changeView("Draft diff");
     await draft.getByText("Changed since the request: " + sourcePath).waitFor();
+    assert.ok((await draft.textContent()).includes("This proposal has not been applied."));
+    const beforeRefusal = await allYaml();
     await draft.getByRole("button", { name: "Apply", exact: true }).click();
     await draft.getByRole("alert").waitFor();
     assert.ok((await draft.getByRole("alert").textContent()).includes("Nothing was written."));
-    assert.equal(await canonical(), editedMeanwhile, "a refused Apply must write nothing");
+    assert.deepEqual(await allYaml(), beforeRefusal, "a refused Apply must write none of its files");
     await capture("03-apply-refused");
 
     await writeFile(join(projectRoot, sourcePath), seedSlice);
     await draft.getByText("Changed since the request").waitFor({ state: "detached" });
     await draft.getByRole("button", { name: "Apply", exact: true }).click();
     await draft.waitFor({ state: "detached" });
-    assert.equal(await canonical(), followEdit, "Apply must write exactly the draft");
+    assert.deepEqual(await allYaml(), { ...seedYaml, [sourcePath]: followEdit, [eventsPath]: proposedEvents }, "Apply must write exactly the draft");
     await copyFile(join(projectRoot, sourcePath), join(evidence, "03-after-command.slice.yaml"));
+    await restart();
+    assert.equal((await snapshot()).draft, undefined, "an applied draft must not return after a restart");
     await waitFor(async () => (await snapshot()).project.nodes.find((node) => node.id === command.id)?.fields.includes("customerId: uuid"),
       "Current must show the applied edit");
     await select("PlaceOrder", "command");

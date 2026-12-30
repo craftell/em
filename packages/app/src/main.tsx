@@ -20,7 +20,7 @@ import "@xyflow/react/dist/style.css";
 import "./styles.css";
 import "./panels.css";
 import { useNarrowWindow } from "./narrowWindow";
-import { apiFetch } from "./api";
+import { apiFetch, canReviewDrafts } from "./api";
 import { buildFieldFlows, fieldFlowEdgeIdsForField, parseFieldNames } from "./fieldFlow";
 import { NODE_HEIGHT } from "./rows";
 import { headerKey, toFlow } from "./layout";
@@ -49,8 +49,8 @@ import { AgentPanel, errorMessage, useFeedbackSession, type SessionController } 
 import { changedAfterReply, diskUpdate, diskUpdateSummary, loadFailure, sliceCountText, statusChangeCount, type DiskUpdate, type DisplayedModel } from "./modelUpdates";
 import { emptyFeedbackWorkspace, reconcileFeedbackQueue, restoreFeedbackWorkspace, serializeFeedbackWorkspace, type FeedbackQueue, type FeedbackWorkspace } from "./feedbackQueue";
 import { oldVersionFindings } from "./versionFindings";
-import { diffListEntries, externalIOLines, nodeChangeSections } from "./diffReview";
-import { changedConnections, connectionsAfter, connectionsBefore, feedbackDraftKey, previousNodeFor, resolveSelection, selectionForNode, selectionForOccurrence, updateFeedbackDraft, type FeedbackView, type NodeSelection } from "./feedbackState";
+import { diffListEntries, externalIOLines, lineChanges, nodeChangeSections, textLines } from "./diffReview";
+import { changedConnections, connectionsAfter, connectionsBefore, feedbackDraftKey, previousNodeFor, resolveSelection, selectionForNode, selectionForOccurrence, updateFeedbackDraft, type FeedbackSession, type FeedbackView, type NodeSelection } from "./feedbackState";
 import type { EventModelProject, FieldFlow, GraphDiff, GraphDiffStatus, ProjectNode, ValidationFinding, ValidationReport } from "./types";
 import { loadEventModelProjectFromChosenFiles, loadEventModelProjectFromFiles, fieldTracer, type FieldTrace, type InMemoryEventModelFile } from "@emviz/parser/browser";
 import { validateEventModelProject as validateImportedProject } from "@emviz/validator/browser";
@@ -579,6 +579,10 @@ function DraftLines({ diff, node }: { diff: GraphDiff; node?: ProjectNode }) {
 type DraftReview = {
   conflicts: string[];
   interrupted: boolean;
+  unmergeable: boolean;
+  files: NonNullable<NonNullable<FeedbackSession["draft"]>["files"]>;
+  /** Only the viewer link lets the person decide. */
+  allowed: boolean;
   busy: boolean;
   working: boolean;
   error?: string;
@@ -588,15 +592,34 @@ type DraftReview = {
 
 function DraftActions({ review }: { review: DraftReview }) {
   return <section className="draft-review" aria-label="Agent draft">
-    <p>Proposed by the Agent. Your YAML has not changed.</p>
+    <p>Proposed by the Agent. This proposal has not been applied.</p>
     <div className="draft-actions">
-      <button type="button" className="draft-apply" onClick={review.onApply} disabled={review.busy || review.working}>Apply</button>
-      <button type="button" onClick={review.onDiscard} disabled={review.busy}>Discard</button>
+      <button type="button" className="draft-apply" onClick={review.onApply} disabled={!review.allowed || review.busy || review.working || review.unmergeable}>Apply</button>
+      <button type="button" onClick={review.onDiscard} disabled={!review.allowed || review.busy}>Discard</button>
     </div>
+    {review.allowed ? null : <p role="status">To apply or discard, open the viewer link that emviz printed.</p>}
+    {review.unmergeable ? <p className="draft-warning">This proposal cannot be combined with your current YAML, so it is shown alone. Discard it and ask again.</p> : null}
     {review.working ? <p role="status">The Agent is working on this draft. Apply is available after its reply.</p> : null}
     {review.conflicts.length && !review.error ? <p className="draft-warning">Changed since the request: {review.conflicts.join(", ")}. Apply will not write anything. Discard and ask again.</p> : null}
     {review.interrupted ? <p className="draft-warning">An interrupted Apply was undone because a file had changed. The draft is kept.</p> : null}
     {review.error ? <p className="draft-warning" role="alert">{review.error}</p> : null}
+  </section>;
+}
+
+// Apply writes whole files, so what no node shows, such as a comment, has to be readable here.
+function DraftFiles({ files, open }: { files: DraftReview["files"]; open: boolean }) {
+  return <section className="draft-files" aria-label="Changed files">
+    <h3>Changed files</h3>
+    {files.map((file) => {
+      const lines = lineChanges(textLines(file.before), textLines(file.after));
+      return <details key={file.path} open={open}>
+        <summary>{file.path}{file.before === undefined ? " (new)" : file.after === undefined ? " (removed)" : ""}</summary>
+        <span className="draft-lines">
+          {lines.map((line, index) => <code key={index} className={line.sign === "+" ? "added" : "removed"}>{line.sign === "+" ? "+" : "−"} {line.text}</code>)}
+          {lines.length ? null : <span>{file.before === file.after ? "Changed only in a part that is not shown here, such as a private Mock value." : "Only spacing or line order changed."}</span>}
+        </span>
+      </details>;
+    })}
   </section>;
 }
 
@@ -669,6 +692,7 @@ function DiffPanel({
           </button>
         ))}
       </div>
+      {review ? <DraftFiles files={review.files} open={!diff.summary.nodes.added && !diff.summary.nodes.removed && !diff.summary.nodes.changed} /> : null}
     </aside>
   );
 }
@@ -1535,7 +1559,7 @@ function FlowWorkspace() {
     if (draft && shownDraft.current !== draft.id) {
       shownDraft.current = draft.id;
       setDraftError(undefined);
-      setView("turn");
+      setView("draft");
       setDiffFilter("all");
     } else if (!draft && shownDraft.current) {
       shownDraft.current = undefined;
@@ -2212,9 +2236,12 @@ function FlowWorkspace() {
         <DiffPanel
           diff={diff}
           nodes={project?.nodes ?? []}
-          review={draft && view === "turn" ? {
+          review={draft && view === "draft" ? {
             conflicts: draft.conflicts,
             interrupted: draft.interrupted,
+            unmergeable: Boolean(draft.unmergeable),
+            files: draft.files ?? [],
+            allowed: canReviewDrafts(),
             working: draftBusy,
             busy: session.pending || session.connection !== "live" || session.snapshotView !== view,
             error: draftError,

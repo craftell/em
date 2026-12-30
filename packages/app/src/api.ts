@@ -1,21 +1,30 @@
-const tokenKey = "emviz.viewerToken";
-let viewerToken: string | undefined;
+/** Values the viewer link carries in its fragment, kept for this tab so that the address bar stays clean. */
+const linkKeys = { token: "emviz.viewerToken", review: "emviz.reviewKey" } as const;
+const linkValues: Partial<Record<keyof typeof linkKeys, string>> = {};
 
-function browserToken(): string | undefined {
+function readLink(): void {
   const fragment = new URLSearchParams(window.location.hash.slice(1));
-  if (fragment.has("token")) {
-    const value = fragment.get("token") ?? "";
-    viewerToken = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? value : undefined;
+  const names = Object.keys(linkKeys) as (keyof typeof linkKeys)[];
+  for (const name of names.filter((name) => fragment.has(name))) {
+    const value = fragment.get(name) ?? "";
+    linkValues[name] = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? value : undefined;
     try {
-      if (viewerToken) window.sessionStorage.setItem(tokenKey, viewerToken);
-      else window.sessionStorage.removeItem(tokenKey);
+      if (linkValues[name]) window.sessionStorage.setItem(linkKeys[name], linkValues[name]);
+      else window.sessionStorage.removeItem(linkKeys[name]);
     } catch {}
-    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
   }
-  if (!viewerToken) {
-    try { viewerToken = window.sessionStorage.getItem(tokenKey) ?? undefined; } catch {}
+  if (names.some((name) => fragment.has(name))) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+  for (const name of names) {
+    if (!linkValues[name]) {
+      try { linkValues[name] = window.sessionStorage.getItem(linkKeys[name]) ?? undefined; } catch {}
+    }
   }
-  return viewerToken;
+}
+
+/** Whether this tab was opened from a link that lets the person apply or discard an Agent's draft. */
+export function canReviewDrafts(): boolean {
+  readLink();
+  return Boolean(linkValues.review);
 }
 
 export function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
@@ -24,8 +33,9 @@ export function apiFetch(path: string, init: RequestInit = {}): Promise<Response
     throw new Error("API requests must stay on this server.");
   }
   const headers = new Headers(init.headers);
-  const token = browserToken();
-  if (token && !headers.has("X-Emviz-Token")) headers.set("X-Emviz-Token", token);
+  readLink();
+  if (linkValues.token && !headers.has("X-Emviz-Token")) headers.set("X-Emviz-Token", linkValues.token);
+  if (linkValues.review) headers.set("X-Emviz-Review", linkValues.review);
   return fetch(url.href, { ...init, headers, redirect: "error" });
 }
 

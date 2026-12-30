@@ -2535,3 +2535,13 @@ pre {
 .draft-lines code.removed {
   color: #b91c1c;
 }
+
+.draft-files h3 {
+  margin: 14px 0 6px;
+}
+
+.draft-files summary {
+  cursor: pointer;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}

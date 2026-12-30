@@ -350,7 +350,7 @@ export function AgentPanel({
         </div>
         {snapshot ? <>
           <div className="segmented feedback-views" role="group" aria-label="Model view">
-            {([["current", "Current"], ["session", "Session diff"], ["turn", snapshot.draft ? "Draft diff" : "Turn diff"]] as const).map(([mode, label]) => (
+            {([["current", "Current"], ["session", "Session diff"], ["turn", "Turn diff"], ...(snapshot.draft ? [["draft", "Draft diff"] as const] : [])] as const).map(([mode, label]) => (
               <button type="button" key={mode} aria-pressed={view === mode} onClick={() => onView(mode)}>{label}</button>
             ))}
           </div>

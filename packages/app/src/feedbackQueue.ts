@@ -127,8 +127,8 @@ export function feedbackBatchUnavailableReason(
   if (!queue.items.length) return "Add feedback to the Queue before sending.";
   if (session.stale || session.error) return "The model is stale. Fix the model error before sending.";
   if (session.draft) {
-    if (view !== "turn") return "Switch to Draft diff before sending.";
-  } else if (view === "turn") return "Switch to Current or Session diff before sending.";
+    if (view !== "draft") return "Switch to Draft diff before sending.";
+  } else if (view === "turn" || view === "draft") return "Switch to Current or Session diff before sending.";
   if (session.feedback.status === "stopped") return "Resume the session before sending.";
   if (session.feedback.status === "queued" || session.feedback.status === "working") return "Wait for the current request to finish before sending.";
   if (queue.items.some((item) => queuedFeedbackUnavailableReason(item, session))) return "Review the flagged Queue items before sending. Their captured targets have not been changed.";

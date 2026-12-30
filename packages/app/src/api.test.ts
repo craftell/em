@@ -92,6 +92,28 @@ describe("browser API authorization", () => {
     expect(new Headers(state.fetch.mock.calls[0][1].headers).has("X-Emviz-Token")).toBe(false);
   });
 
+  // Intent: only the link the person opened may apply or discard an Agent draft, across a reload of that tab.
+  it("takes the review key from the viewer link and keeps sending it after a reload", async () => {
+    const first = browser("#review=" + token);
+    const opened = await import("./api");
+    expect(opened.canReviewDrafts()).toBe(true);
+    expect(first.location.hash).toBe("");
+    vi.resetModules();
+    const reloaded = browser("", first.storage);
+    await (await import("./api")).apiFetch("/api/feedback/apply", { method: "POST" });
+    const headers = new Headers(reloaded.fetch.mock.calls[0][1].headers);
+    expect(headers.get("X-Emviz-Review")).toBe(token);
+    expect(headers.has("X-Emviz-Token")).toBe(false);
+  });
+
+  it("cannot decide a draft from a link without the review key", async () => {
+    const state = browser("#token=" + token);
+    const api = await import("./api");
+    expect(api.canReviewDrafts()).toBe(false);
+    await api.apiFetch("/api/feedback/apply", { method: "POST" });
+    expect(new Headers(state.fetch.mock.calls[0][1].headers).has("X-Emviz-Review")).toBe(false);
+  });
+
   it("creates UUID request IDs without secure-context randomUUID", async () => {
     vi.stubGlobal("crypto", {
       getRandomValues: (bytes: Uint8Array) => {

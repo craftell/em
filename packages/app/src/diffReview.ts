@@ -109,7 +109,7 @@ export function externalIOLines(node: ProjectNode): string[] {
   return (node.externalIO ?? []).map(({ direction, system, signal }) => `${direction === "in" ? "Input from" : "Output to"} ${system}: ${signal}`);
 }
 
-function textLines(text: string | undefined): string[] {
+export function textLines(text: string | undefined): string[] {
   return (text ?? "").split("\n").map((line) => line.trimEnd()).filter((line) => line.trim() !== "");
 }
 
@@ -117,7 +117,7 @@ function stepLines(items: ProjectNode["given"]): string[] {
   return (items ?? []).map((item) => [item.type, item.name, item.fields].filter(Boolean).join(" · "));
 }
 
-function lineChanges(before: string[], after: string[]): ChangeLine[] {
+export function lineChanges(before: string[], after: string[]): ChangeLine[] {
   const remaining = new Map<string, number>();
   for (const line of before) remaining.set(line, (remaining.get(line) ?? 0) + 1);
   const added: ChangeLine[] = [];
