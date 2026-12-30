@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright";
-import { clickWhereShown, shownText } from "./pointer.mjs";
+import { clickStoryAction, clickWhereShown, shownText } from "./pointer.mjs";
 
 const story = "CustomerSubscriptionRenewalPaymentAuthorizationTroubleshooting";
 const event = "CustomerSubscriptionRenewalPaymentAuthorizationConfirmation";
@@ -86,7 +86,7 @@ queries:
           await clickWhereShown(page, close);
           await close.waitFor({ state: "hidden" });
         } else {
-          await page.getByRole("button", { name: "Collapse all stories" }).click();
+          await clickStoryAction(page, "Collapse all stories");
           await clickWhereShown(page, page.getByText("Stories", { exact: true }));
           const panel = page.locator(".story-navigation-menu");
           const row = panel.getByRole("button", { name: `${story} · 1 slice`, exact: true });

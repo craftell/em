@@ -159,7 +159,8 @@ button[aria-pressed="true"] {
   overflow: hidden;
 }
 
-.menu-popover button {
+.menu-popover [role="menuitem"] {
+  width: 100%;
   border-radius: 0;
   padding: 9px 11px;
   border: 0;
@@ -2054,6 +2055,32 @@ pre {
 }
 
 @media (max-width: 850px) {
+  .toolbar {
+    margin-top: 8px;
+    max-width: calc(100vw - 16px);
+    padding: 8px;
+    gap: 6px;
+  }
+
+  .toolbar .timeline-picker { max-width: calc(100% - 56px); }
+  .toolbar .timeline-picker select { min-width: 0; }
+  .toolbar-menu { position: static; }
+  .menu-popover {
+    z-index: 2;
+    max-width: 100%;
+    max-height: 45vh;
+    overflow-y: auto;
+  }
+  .view-options {
+    display: grid;
+    gap: 10px;
+    padding: 10px;
+    border-bottom: 1px solid #d8dee8;
+  }
+  .view-options .edge-visibility-picker { justify-content: space-between; }
+  .view-options .story-controls { flex-wrap: wrap; }
+  .view-options button { flex: 1; }
+
   .model-summary span {
     display: none;
   }
@@ -2067,6 +2094,11 @@ pre {
   .app-shell:has(.lane-controls) .search-box input {
     width: 100%;
   }
+}
+
+@media (max-width: 450px) {
+  .search-box { flex-basis: 100%; }
+  .toolbar-history, .toolbar-menu { margin-left: auto; }
 }
 
 .story-navigation { anchor-name: --toolbar-stories; white-space: nowrap; }
@@ -2117,9 +2149,8 @@ pre {
 .actor-filter-options input { flex-shrink: 0; }
 .actor-filter-options small { display: block; color: #64748b; font-size: 11px; }
 .actor-swatch { display: inline-block; flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; }
-.actor-chips { flex-wrap: nowrap; overflow-x: auto; }
-.actor-chip { display: inline-flex; flex-shrink: 0; align-items: center; gap: 5px; max-width: 150px; }
-.actor-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.actor-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; }
+.actor-name { overflow-wrap: anywhere; }
 .actor-related-badge { display: inline-block; margin-left: 8px; padding: 2px 5px; border: 1px solid #94a3b8; border-radius: 4px; color: #475569; background: #f8fafc; font-size: 10px; font-weight: 600; vertical-align: middle; }
 
 .actor-empty { position: absolute; top: 18px; left: 18px; z-index: 10; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #475569; font-size: 13px; }

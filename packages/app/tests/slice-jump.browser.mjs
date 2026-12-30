@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { clickStoryAction } from "./pointer.mjs";
 
 const root = resolve(import.meta.dirname, "../../..");
 const project = await mkdtemp(join(tmpdir(), "emviz-jump-"));
@@ -76,7 +77,7 @@ test("Slice jumps round-trip through every fold and selection on a repeated Time
       for (const selected of [null, 0, 1]) {
         for (const target of [0, 1]) {
           await page.keyboard.press("Escape");
-          await page.getByRole("button", { name: "Expand all stories" }).click();
+          await clickStoryAction(page, "Expand all stories");
           for (const i of [0, 1]) if (mask & (1 << i)) await folds.nth(i).press("Enter");
           if (selected !== null) {
             await search.fill("View Customer Home");

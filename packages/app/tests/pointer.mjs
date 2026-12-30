@@ -24,3 +24,9 @@ export function shownText(element) {
     return seen;
   });
 }
+
+export async function clickStoryAction(page, name) {
+  const action = page.getByRole("button", { name, exact: true });
+  if (!(await action.isVisible())) await page.getByRole("button", { name: "Open menu" }).click();
+  await action.click();
+}

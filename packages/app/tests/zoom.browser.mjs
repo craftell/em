@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright";
-import { shownText } from "./pointer.mjs";
+import { clickStoryAction, shownText } from "./pointer.mjs";
 
 const root = resolve(import.meta.dirname, "../../..");
 const project = await mkdtemp(join(tmpdir(), "emviz-zoom-"));
@@ -177,7 +177,7 @@ test("the overview shows the selection, names nearby Stories and opens them with
   assert.ok(box.y >= pane.y && box.y + box.height <= pane.y + pane.height);
   await back.click();
   assert.deepEqual(await camera(page), overview);
-  await page.getByRole("button", { name: "Collapse all stories", exact: true }).click();
+  await clickStoryAction(page, "Collapse all stories");
   assert.deepEqual(await camera(page), overview);
   await fit.click();
   const folded = await camera(page);
