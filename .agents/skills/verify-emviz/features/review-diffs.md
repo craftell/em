@@ -21,6 +21,7 @@ The viewer separates the current model, changes since the fixed session baseline
 - `diff-canvas` keeps the Canvas above the **Diff** list up to 991 pixels wide, and beside it on wider windows.
 - `diff-named` names every changed place: nodes in the list, and Timeline, order, Actor and status changes with their values before and after.
 - `diff-frozen` keeps a completed turn unchanged by later file edits.
+- `diff-private-mock` shows `<hidden>` where a text repeats the Mock URL or protected path of either version.
 
 ## How to get to it (user POV)
 
@@ -56,6 +57,7 @@ Preconditions:
 - **Canvas.** At 1024 by 844 pixels, switch from **Current** to **Session diff**. The nodes in the middle of the Canvas stay in the middle. Click **Fit View** where it shows, right of the **Diff** panel. No node is behind the panel. Return to **Current** and check that the camera is back. Repeat **Fit View** in **Turn diff**, `emviz diff`, and a saved HTML. At 320, 680 and 768 pixels, click **Fit View** without forcing the click. Jump to **View Subscription Status** and read the second Actor on the Screen. Check that neither panel covers the zoom controls. Scroll the list below the diagram and open a changed row. This uses the repository example and `test:browser:zoom`.
 - **Same model.** In a disposable model, list one Slice in `stories/Billing.yaml` and `stories/account.yaml`. `emviz serve` and `emviz diff <dir> <dir>` both list **Billing** before **account** and give the Slice to **account**.
 - **Named changes.** In disposable copies of a small model with one Timeline, make one edit at a time: add a step; change `value_sources`, `event_values`, `screen_state.name`, `examples` and the Timeline `name`; swap two Slices in a Story; change the `notes` of a Command and of a Query. Each `emviz diff` names the Timeline, step and field under **Timeline changes**, the order under **Other changes**, or the Command or Query in the node list with **Notes** in **Changes**. Two equal models show **No node changes.** and neither section. Repeat one edit of each section in **Session diff**, **Turn diff** and a saved HTML offline, and at 390 by 844 pixels.
+- **Private Mock values.** In a disposable Git project, commit a user screen with an invented signed `https://` URL in `screen.mock`. Then remove the `mock` line and repeat the URL in the description of a scenario. Run `emviz diff HEAD`. Select the scenario in the **Diff** list: **Changes** ends the added line with `<hidden>`. `/api/model`, `/api/diff`, `/api/validation` and the HTML saved from **Export** do not contain the URL. Repeat with the `mock` line in the working tree only.
 - **Evidence.** Save each visible comparison and the read-only session and turn diff responses. Keep the YAML before and after the manual edit.
 
 ## Gotchas
@@ -67,6 +69,12 @@ Preconditions:
 - A later commit must not move the session baseline. Record the initial SHA before making that separate regression case.
 
 ## Run record
+
+The **Private Mock values** step passed after emviz 0.31.0 with the built CLI and Chromium on
+Linux x64 at 1440 by 900 pixels, against a disposable copy of the repository model. With the
+`mock` line in the working tree only, the responses were checked without the browser. On the
+build before the change the model response and the saved HTML held the URL. The other steps
+were not rerun by hand.
 
 The **Status changes inside a collapsed Story** step passed for emviz 0.29.5 with the built CLI
 and Chromium on Linux x64, against disposable copies of the repository model, at 1440 by 900

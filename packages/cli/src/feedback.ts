@@ -367,16 +367,24 @@ function batchRequest(input: BatchInput, receipt: BatchReceipt): FeedbackRequest
 }
 
 /** The private values that the `screen.mock` of any of these files keeps. */
-function privateValuesIn(files: Iterable<string>): string[] {
+export function privateValuesIn(files: Iterable<string>): string[] {
   return [...files].flatMap((content) => [...privateMockValues(content)]);
 }
 
-/** Blanks private values in everything a comparison sends, whichever file or field repeats them. */
 function withoutValues<T>(value: T, secrets: readonly string[]): T {
   if (typeof value === "string") return secrets.reduce((text, secret) => text.split(secret).join("<hidden>"), value as string) as T;
   if (Array.isArray(value)) return value.map((item) => withoutValues(item, secrets)) as T;
   if (!value || typeof value !== "object") return value;
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [withoutValues(key, secrets), withoutValues(item, secrets)])) as T;
+}
+
+/** Blanks private values in everything a comparison sends, whichever file or field repeats them. */
+export function withoutPrivateValues<T extends { project: { root: string } }>(response: T, secrets: readonly string[]): T {
+  if (!secrets.length) return response;
+  // Longest first, so that a value holding a shorter one is blanked whole.
+  const shown = withoutValues(response, [...new Set(secrets)].sort((a, b) => b.length - a.length));
+  // The root names the project to the viewer and is in every view, so it stays as it is.
+  return { ...shown, project: { ...shown.project, root: response.project.root } };
 }
 
 function directoryIdentity(root: string): string {
@@ -568,11 +576,10 @@ export class FeedbackSession {
       const id = currentIds.get(nodeIdentity(node));
       return id === undefined || diff?.nodeStatus[node.id] === "removed" ? [] : [[node.id, id]];
     }));
-    // Longest first, so that a value holding a shorter one is blanked whole.
     const secrets = diff && this.policy.mockProjection
-      ? [...new Set([...this.baseline.secrets, ...versions.flatMap((files) => privateValuesIn(files.values()))])].sort((a, b) => b.length - a.length)
+      ? [...this.baseline.secrets, ...versions.flatMap((files) => privateValuesIn(files.values()))]
       : [];
-    const response = {
+    return withoutPrivateValues({
       sessionId: this.id,
       ...(this.policy.mockProjection === "granted" && view !== "current" ? {} : { token: this.token }),
       revision, displayedRevision: displayed.revision, currentNodeIds,
@@ -593,11 +600,7 @@ export class FeedbackSession {
         history: this.history,
         agent: { connected: this.lastSeen !== undefined && Date.now() - this.lastSeen < 60000, lastSeen: this.lastSeen }
       }
-    };
-    if (!secrets.length) return response;
-    const shown = withoutValues(response, secrets);
-    // The root names the project to the viewer and is in every view, so it stays as it is.
-    return { ...shown, project: { ...shown.project, root: response.project.root } };
+    }, secrets);
   }
 
   submit(body: Record<string, unknown>): FeedbackRequest {
