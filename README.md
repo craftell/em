@@ -406,6 +406,7 @@ event-model/
    - Draws behavior flow from screen / processor to command, command to event, and event to query.
    - Keeps the viewport stable during selection, hover, and story toggles.
    - Provides explicit Focus selected node, zoom, and fit controls.
+   - In a diff up to 991 pixels wide, the diagram sits above the scrollable Diff list so that neither the list nor Details blocks those controls.
 
 3. **Right sidebar**
    - **Details** retains source, connections, fields, findings, and GWT inspection.

@@ -200,7 +200,7 @@ Use isolated browser contexts and restore or discard only the fixture storage.
 ## Zoom controls and touch
 
 After `pnpm build`, run `pnpm --filter @emviz/app test:browser:zoom`.
-It drives the built CLI on a fresh copy of the repository model. The six
+It drives the built CLI on a fresh copy of the repository model. The seven
 Chromium cases passed on Linux with emulated touch input, not a physical phone.
 
 1. At 390 × 844, spread two fingers to twice their initial distance while

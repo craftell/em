@@ -829,7 +829,15 @@ changed**, and a Slice order or `notes` edit shows nothing: compare those files 
 
 In emviz 0.20.2 and later, on a window up to 661 pixels wide, **Details** and **Agent** use the lower 30% and the **Diff** list ends above them, so scroll each to read the rest. In 0.20.1 and earlier, **Details** covers the list on a narrow window and pointer clicks cannot reach the rows up to 512 pixels wide; widen the window, or move to a row with Tab and press Enter.
 
-In emviz 0.20.3 and later, on a window 701 pixels or wider, the diff Canvas starts beside the **Diff** panel, so **Fit View** and the zoom buttons are clear of it. On a narrower window the Canvas still runs behind the panels. In 0.20.2 and earlier, the **Diff** panel hides the left part of the Canvas and the zoom buttons at most widths, so pan the diagram, or choose a row in the **Diff** list and read **Details**.
+After emviz 0.31.0-rc.2, at widths up to 991 pixels, the **Diff** list sits
+below the diagram. Use the counts at the top to filter, then scroll the list
+for changed rows. **Details** stays below the list up to 661 pixels wide and
+beside it from 662 pixels. **Fit View**, zoom and the first card of a Slice
+have space above the list. On wider windows the list stays on the left.
+
+In 0.20.3 through 0.31.0-rc.2, the diagram runs behind the panels up to 700
+pixels wide. Widen the window or select a row and read **Details**. In 0.20.2
+and earlier the **Diff** panel can hide the zoom buttons even at wider widths.
 
 Use **Current** for files on disk. Use **Session diff** against the fixed startup
 Git baseline, or the labeled startup snapshot fallback. Use **Turn diff** for

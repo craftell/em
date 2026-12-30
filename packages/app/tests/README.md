@@ -73,6 +73,7 @@ checks the selected name, moving to another Story by keyboard, previewing by
 tap and hover, and returning to the same folded overview. Other cases check
 keyboard access to the narrow toolbar menu, the second Actor on a Screen and
 the first Screen clear of zoom controls after a jump from Story overview.
+In Session diff, hit-test Fit View and the destination above the Diff list.
 These are Chromium inputs, not physical touchscreen tests.
 
 Navigation status: all 19 Chromium cases passed on 2026-10-19 at `af8f7c8`, including all
