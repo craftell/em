@@ -592,6 +592,7 @@ type DraftReview = {
 
 function DraftActions({ review }: { review: DraftReview }) {
   return <section className="draft-review" aria-label="Agent draft">
+    <h2>Diff</h2>
     <p>Proposed by the Agent. This proposal has not been applied.</p>
     <div className="draft-actions">
       <button type="button" className="draft-apply" onClick={review.onApply} disabled={!review.allowed || review.busy || review.working || review.unmergeable}>Apply</button>
@@ -647,8 +648,10 @@ function DiffPanel({
 
   return (
     <aside className="panel diff-panel">
-      <h2>Diff</h2>
-      {review ? <DraftActions review={review} /> : <p>All stories are shown in diff views so removed items remain accessible.</p>}
+      {review ? <DraftActions review={review} /> : <>
+        <h2>Diff</h2>
+        <p>All stories are shown in diff views so removed items remain accessible.</p>
+      </>}
       {diff.timelinesChanged ? <p role="status">Timeline layout changed. Ordering does not add event dependencies.</p> : null}
       <div className="diff-range">
         <code>{diff.base.label}</code>

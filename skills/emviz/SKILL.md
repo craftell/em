@@ -816,6 +816,11 @@ for changed rows. **Details** stays below the list up to 661 pixels wide and
 beside it from 662 pixels. **Fit View**, zoom and the first card of a Slice
 have space above the list. On wider windows the list stays on the left.
 
+After emviz 1.0.0, **Draft diff** at these widths has **Apply** and **Discard**
+beside the **Diff** heading, above the counts, so they show as soon as the
+draft opens, also on a phone. In 1.0.0 they are below the counts: scroll the
+**Diff** list to reach them.
+
 In 0.20.3 through 0.30.2, the diagram runs behind the panels up to 700
 pixels wide. Widen the window or select a row and read **Details**. In 0.20.2
 and earlier the **Diff** panel can hide the zoom buttons even at wider widths.
