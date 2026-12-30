@@ -193,6 +193,7 @@ test("the overview shows the selection, names nearby Stories and opens them with
   assert.equal(await page.locator(".story-toggle[aria-expanded=true]").count(), 0);
 });
 
+// Narrow navigation request: measure the diagram itself, since the toolbar can wrap while the inspector also takes space.
 test("the narrow toolbar leaves room for the diagram and keeps view options in tab order", async (t) => {
   const page = await open(t, 320);
   const pane = await page.locator(".react-flow").boundingBox();
@@ -213,6 +214,7 @@ test("the narrow toolbar leaves room for the diagram and keeps view options in t
   assert.ok(await page.getByRole("button", { name: "Collapse all stories" }).isVisible());
 });
 
+// Reported clipping on the example Screen: the Actors filter has the same text but did not clip it.
 test("the second Actor on Subscription Status is readable without scrolling", async (t) => {
   const page = await open(t, 1440);
   await page.getByLabel("Search event model").fill("View Subscription Status");
@@ -222,6 +224,7 @@ test("the second Actor on Subscription Status is readable without scrolling", as
   assert.equal(await shownText(screen.getByText("Support Agent")), "Support Agent");
 });
 
+// The requested round trip must land on the expanded Screen, not the bounds of the summary it replaced.
 test("a jump from Story overview shows the first Screen clear of zoom controls and returns in one step", async (t) => {
   const page = await open(t, 320);
   await page.locator(".story-navigation summary").click();
