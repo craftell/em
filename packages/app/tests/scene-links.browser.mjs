@@ -145,9 +145,9 @@ test("approved request: trace removal to L1 and return to its scene", async () =
       assert.equal(await page.locator(".react-flow__edge.value-source").count(), 1, `source remains connected after collapsing ${step}`);
       assert.equal(await page.locator(".react-flow__edge.scene-branch").count(), 1);
     }
-    for (const lane of ["集約", "展開"]) {
+    for (const lane of ["Compact", "Expanded"]) {
       await page.getByRole("button", { name: lane, exact: true }).click();
-      // In 展開 the line ends on an Event chip that React Flow has to measure before it can draw the edge.
+      // In Expanded the line ends on an Event chip that React Flow has to measure before it can draw the edge.
       await page.locator(".react-flow__edge.value-source").waitFor({ state: "attached" });
       assert.equal(await page.locator(".react-flow__edge.value-source").count(), 1, `source remains connected in ${lane}`);
       assert.equal(await page.locator(".react-flow__edge.scene-branch").count(), 1);
@@ -237,12 +237,12 @@ test("approved request: navigate both outcomes; possible arrow clipping was not 
       assert.ok(bounds.paths.every((path) => path.left >= bounds.canvas.left - 1 && path.right <= bounds.canvas.right + 1 && path.top >= bounds.canvas.top - 1 && path.bottom <= bounds.canvas.bottom + 1), `branch arrows must fit: ${JSON.stringify(bounds)}`);
       return bounds;
     };
-    for (const lane of ["集約", "展開"]) {
+    for (const lane of ["Compact", "Expanded"]) {
       const camera = await page.locator(".react-flow__viewport").getAttribute("style");
       await page.getByRole("button", { name: lane, exact: true }).click();
       await waitForViewport(page);
       assert.equal(await page.locator(".react-flow__viewport").getAttribute("style"), camera, `switching to ${lane} must keep the camera`);
-      if (lane === "集約") {
+      if (lane === "Compact") {
         // The approved request: the names read at once beside the narrow bands, over no card or button.
         const names = await page.locator(".lane-label").allInnerTexts();
         assert.ok(names.includes("Screens") && names.includes("Commands / Queries"), `lane names right after switching: ${names}`);

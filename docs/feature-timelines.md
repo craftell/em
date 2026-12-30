@@ -198,7 +198,7 @@ selecting an ordinary node reveals that node's incident cross-slice edges.
 shows all domain edges permitted by the current timeline and filters. Details
 still lists canonical incoming/outgoing connections in every mode.
 
-With **展開** lanes, a collapsed story keeps its actors and its Events in their
+With **Expanded** lanes, a collapsed story keeps its actors and its Events in their
 domain rows, and lines join an Event to the Events recorded after a Query reads
 it. **Intra-slice only** hides those lines too.
 

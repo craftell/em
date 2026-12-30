@@ -261,7 +261,7 @@ timelines:
       assert.deepEqual(texts, ["First item is added", "first-item", readableState.name, readableState.id, "送料まで決まって注文できる", "ready-to-order", "カートが空になっている", "cart-is-empty"], layout);
       assert.deepEqual(covered, [], layout);
     };
-    for (const layout of ["展開", "集約"]) {
+    for (const layout of ["Expanded", "Compact"]) {
       await page.getByRole("button", { name: layout, exact: true }).click();
       await readable(page, layout);
     }

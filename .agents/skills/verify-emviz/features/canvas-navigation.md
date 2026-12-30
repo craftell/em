@@ -148,8 +148,8 @@ Story toggles have accessible names **Collapse {story name}** and
 **Expand {story name}**; scope duplicate names by their actual story ID.
 The toolbar provides **Expand all stories** and **Collapse all stories**.
 
-In emviz 0.25.0 and later, a collapsed Story in **展開** lanes keeps actor and
-Event chips. Run the hidden-contents checks below in **集約**, and see
+In emviz 0.25.0 and later, a collapsed Story in **Expanded** lanes keeps actor and
+Event chips. Run the hidden-contents checks below in **Compact**, and see
 [actor and domain lanes](actor-domain-lanes.md) for the chips.
 
 1. Check each header's slice count against the fixture. Collapse one story using
@@ -250,7 +250,7 @@ Then drive the built CLI on the repository model and a wider local model:
    Story line to preview its name. With a name focused, try arrows, Escape,
    then arrows and Enter. Check that only the destination needs to open, the
    guide disappears at reading size, and Back restores the folded view.
-4. In CLI Current, open **Story overview** in **展開**. Check summaries at 50%
+4. In CLI Current, open **Story overview** in **Expanded**. Check summaries at 50%
    or more, open a Story from the list, and return with Back. Separately,
    **Collapse all stories** must leave the camera unchanged.
 

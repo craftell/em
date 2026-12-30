@@ -188,7 +188,7 @@ try {
     return state;
   };
 
-  await layout("展開");
+  await layout("Expanded");
   await page.locator(".react-flow__node .em-node-command").first().click();
   await settle(page);
   // Fit with the command selected, so the drawing fits the canvas above the open panel.
@@ -197,25 +197,25 @@ try {
   const fitted = await observe("1-expanded-fit");
   assert.equal(fitted.selected.length, 1, "a command is selected before switching");
 
-  const switched = await switchTo("集約", "2-compact-switch");
+  const switched = await switchTo("Compact", "2-compact-switch");
   if (!recordOnly) {
     assert.ok(names(switched).includes("Screens") && names(switched).includes("Commands / Queries"), `names at once: ${names(switched)}`);
     assertClear(switched, "compact switch");
     assertMovedClearOfLines(switched, "compact switch");
-    pass(`集約: ${switched.labels.length} names right after switching, camera and selection unchanged, nothing covered`);
+    pass(`Compact: ${switched.labels.length} names right after switching, camera and selection unchanged, nothing covered`);
   }
   await fit();
   await align("3-compact-fit");
   await unchanged("3-compact-fit");
 
-  await switchTo("展開", "4-expanded-switch");
+  await switchTo("Expanded", "4-expanded-switch");
   await unchanged("4-expanded-switch");
   await fit();
   await align("5-expanded-fit");
   await unchanged("5-expanded-fit");
 
   if (!recordOnly) {
-    await layout("集約");
+    await layout("Compact");
     let index = 0;
     for (const [dx, dy] of [[60, 0], [60, 0], [-40, -30], [-60, 40], [-100, 0]]) {
       await pan(page, dx, dy);
@@ -233,11 +233,11 @@ try {
   }
 
   await page.setViewportSize({ width: 1440, height: 900 });
-  await layout("集約");
+  await layout("Compact");
   await fit();
   await align("8-wide-compact");
   await unchanged("8-wide-compact");
-  await layout("展開");
+  await layout("Expanded");
   await unchanged("9-wide-expanded");
   if (baseline) pass("manual Fit View, narrow expanded and wide views match the baseline names, positions and both branch arrows");
 

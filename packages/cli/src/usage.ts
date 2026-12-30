@@ -21,6 +21,11 @@ const commandUsage = {
   init: ["emviz init [project-dir]  (deprecated alias for sync)"]
 };
 
+const gettingStarted = [
+  "Try the sample in your browser: https://craftell.github.io/em/",
+  "To create a model, run `gh skill install craftell/em`, then ask your agent to use the em-model skill."
+].join("\n");
+
 type Command = keyof typeof commandUsage;
 
 function isCommand(value: string): value is Command {
@@ -61,6 +66,6 @@ export function projectTarget(values: string[], command?: Command): string {
   if (extra !== undefined) throw new UsageError(`Unexpected argument: ${extra}`, command);
   const target = path.resolve(value);
   const config = path.join(findProjectRoot(target), ".event-modeling", "config.yaml");
-  if (!fs.existsSync(config)) throw new UsageError(`No Event Model found: ${config} is missing.`, command);
+  if (!fs.existsSync(config)) throw new UsageError(`No Event Model found: ${config} is missing.\n${gettingStarted}`, command);
   return target;
 }

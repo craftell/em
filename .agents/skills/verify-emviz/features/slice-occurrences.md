@@ -37,7 +37,7 @@ not inject Canvas selection state.
    Confirm Details changes to 商品A and 商品B while the viewport transform stays
    unchanged. Confirm the sibling list still has all three scenes.
 5. Retain the 1440px and 390px screenshots outside the checkout.
-6. At both widths, choose **展開** and **集約** in turn, then open a saved HTML, and
+6. At both widths, choose **Expanded** and **Compact** in turn, then open a saved HTML, and
    run Fit View in each. Confirm that the whole name and ID of every state can be read, also a long
    name that wraps, and that no card or lane name covers them.
 7. Choose **Legacy cart**. Confirm one story-level slice card, no occurrence-state

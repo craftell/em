@@ -235,7 +235,7 @@ it("accounts for every changed Event of a collapsed Story by a marked name or by
   }
 }, 60_000);
 
-// Intent: a reported gap. A change to a screen, Command, Query or scenario had no mark on a collapsed Story, and no change had one in 集約, so the Story read as unchanged.
+// Intent: a reported gap. A change to a screen, Command, Query or scenario had no mark on a collapsed Story, and no change had one in Compact, so the Story read as unchanged.
 it("numbers on the header of a collapsed Story what a diff changed inside it, in both layouts", () => {
   const STATUSES = ["unchanged", "added", "removed", "changed"] as const;
   const project = loadEventModelProjectFromFiles(yamlFiles(["s0", "s1"], [

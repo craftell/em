@@ -1,0 +1,59 @@
+name: Public sample
+
+on:
+  # A release is a tag, and the github-pages environment admits only the default branch, so follow the publish run.
+  workflow_run:
+    workflows: ["Publish npm package"]
+    types: [completed]
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/sample-site.yml"
+      - "scripts/export-sample.mjs"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # A pull request can name its own workflow "Publish npm package"; only this repository's tag pushes may publish.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - run: corepack enable
+      - run: corepack prepare pnpm@10.30.0 --activate
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm sample:build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

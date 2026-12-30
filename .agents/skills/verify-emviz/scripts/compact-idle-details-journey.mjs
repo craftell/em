@@ -521,10 +521,10 @@ try {
     const { context, page } = await load(ordering.url, { width: 390, height: 844 });
     const lanes = page.getByRole("group", { name: "Lanes" }).getByRole("button");
     const names = await lanes.allInnerTexts();
-    const compact = page.getByRole("button", { name: "集約", exact: true });
-    const expanded = page.getByRole("button", { name: "展開", exact: true });
-    if (!recordOnly) assert.deepEqual(names, ["集約", "展開"]);
-    if (!recordOnly) assert.equal(await expanded.getAttribute("aria-pressed"), "true", "the first view of a new browser is 展開");
+    const compact = page.getByRole("button", { name: "Compact", exact: true });
+    const expanded = page.getByRole("button", { name: "Expanded", exact: true });
+    if (!recordOnly) assert.deepEqual(names, ["Compact", "Expanded"]);
+    if (!recordOnly) assert.equal(await expanded.getAttribute("aria-pressed"), "true", "the first view of a new browser is Expanded");
     await compact.click();
     await page.reload();
     await page.locator(".lane-band").first().waitFor();
@@ -538,7 +538,7 @@ try {
       });
       await page.reload();
       await page.locator(".lane-band").first().waitFor();
-      assert.equal(await expanded.getAttribute("aria-pressed"), "true", "a stored レーンなし opens 展開");
+      assert.equal(await expanded.getAttribute("aria-pressed"), "true", "a stored レーンなし opens Expanded");
     }
     record.lanes = { names };
     await context.close();

@@ -10,6 +10,7 @@
     "emviz": "pnpm --filter emviz start",
     "release:dry": "pnpm install --frozen-lockfile && pnpm check && pnpm test && npm pack --dry-run ./packages/cli",
     "release:pack": "mkdir -p artifacts && npm pack --pack-destination ./artifacts ./packages/cli",
+    "sample:build": "node scripts/export-sample.mjs",
     "release:prepare": "node scripts/release.mjs",
     "skills:evals": "node scripts/skill-evals.mjs",
     "skills:sync": "node scripts/sync-skill-references.mjs",

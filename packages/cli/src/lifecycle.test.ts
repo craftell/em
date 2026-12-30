@@ -130,12 +130,15 @@ describe("built CLI arguments", () => {
     expect(result.stderr).toMatch(/sreve|validate|missing|--dry-run/);
   }, 10000);
 
-  it.each([".", "serve", "open", "sync"])("emviz %s names the configuration that a folder without a model lacks", async (line) => {
+  // Intent (the ask): a folder without a model tells a newcomer where to try emviz and how to create a model.
+  it.each([".", "serve", "open", "sync"])("emviz %s in a folder without a model names what is missing, the sample and how to create one", async (line) => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "emviz-empty-test-"));
     roots.push(root);
     const result = await run(root, line.split(" "));
     expect(result).toMatchObject({ code: 1, stdout: "", wrote: false });
     expect(result.stderr).toContain(".event-modeling/config.yaml");
+    expect(result.stderr).toContain("https://craftell.github.io/em/");
+    expect(result.stderr).toContain("gh skill install craftell/em");
     expect(result.stderr).toContain("Usage: emviz");
   }, 10000);
 });

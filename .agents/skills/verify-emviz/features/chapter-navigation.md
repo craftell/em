@@ -20,7 +20,7 @@ branch journey use a separate disposable copy and follow the fixture setup in
 
 1. At 1440px and 390px open **Stories**, check **No order specified**, choose
    **Story overview**, then open **Subscription Checkout**. Confirm its slices
-   are readable without the Details panel covering the Canvas. In 展開 lanes the
+   are readable without the Details panel covering the Canvas. In Expanded lanes the
    overview shows chips; see [actor and domain lanes](actor-domain-lanes.md).
 2. Search for `CustomerAccountForSubscriptionCheckout`, open its
    `CustomerRegistered` connection, and choose **Open producer** for

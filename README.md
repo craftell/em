@@ -1,5 +1,7 @@
 # emviz
 
+**[Try the sample in your browser](https://craftell.github.io/em/)**. Nothing to install: search the public example model and select a node to read its details.
+
 `emviz` is an interactive visualizer for Event Modeling YAML projects. It renders stories, slices, screens, processors, commands, events, queries, and GWT cases as a directed graph so you can inspect model structure and trace behavior across slices.
 
 It is not a YAML editor. The canonical model stays in your Event Modeling files; `emviz` helps you understand the graph, find validation issues, and copy precise context for LLM-assisted edits.
@@ -359,8 +361,8 @@ A diff opens at its first added, removed, or changed item, or at its first Slice
 change when it has no such item, with the same lanes as Current. The header of a
 collapsed Story shows how many items inside it were added, removed, or changed, such as
 **Inside 2 changed**. It counts Slices, screens, Processors, Commands, Queries,
-scenarios, and Events, in **集約** and **展開**. Slices with another `status` have their
-own number, such as **1 status change**. In **展開**, a collapsed Story also
+scenarios, and Events, in **Compact** and **Expanded**. Slices with another `status` have their
+own number, such as **1 status change**. In **Expanded**, a collapsed Story also
 marks each added, removed, or changed Event name, and **+N more events** shows how many
 of its Events were added, removed, or changed. Switching to **Session diff** or
 **Turn diff** does not move the diagram.
@@ -438,18 +440,19 @@ and timeline with stable IDs. Summary connections represent real domain edges;
 timeline `after` order does not create connections.
 
 The canvas draws lanes behind the cards: in Current, in diffs, in saved HTML, and in
-imported folders and files. It opens in **展開**, with one lane for each person and
-each Event domain. **集約** has fewer lanes: one for all screens and one for all
+imported folders and files. It opens in **Expanded**, with one lane for each person and
+each Event domain. **Compact** has fewer lanes: one for all screens and one for all
 Events. The browser keeps your choice for each project and timeline, and a diff shares
 it with Current. An imported model without an ID in `.event-modeling/graph.json` opens
-in **展開** each time.
+in **Expanded** each time. Through 0.31.0 the two buttons read 展開 (Expanded)
+and 集約 (Compact).
 
-With **展開** lanes, a collapsed Story keeps one chip for each set
+With **Expanded** lanes, a collapsed Story keeps one chip for each set
 of people who use it and one for each Event name, in that Event's domain row.
 Blue lines run from an Event to the Events the model records next, after a Query
 reads it. With every Story collapsed, the screen rows become one **Actors** row;
 in CLI Current, **Stories** → **Story overview** also opens the canvas at a readable zoom. A row
-of a Story names at most four Events, and counts the rest. **集約** collapses to
+of a Story names at most four Events, and counts the rest. **Compact** collapses to
 Story headers only.
 
 An Event outside every Story keeps its card in **Story overview**, from emviz
@@ -460,7 +463,7 @@ Slices stand below the Stories, each with its own lanes.
 
 An Event that no command produces belongs to no Slice. It stands in an Event lane in
 the column of the first Slice. In a Timeline, under an Actor filter, and with every
-Story collapsed in **展開**, it stands in a column left of the Stories.
+Story collapsed in **Expanded**, it stands in a column left of the Stories.
 
 In CLI Current, **Stories** opens an overview or a Story's slices. All stories
 has no specified order; a Timeline shows its declared order without creating
@@ -494,7 +497,7 @@ These keys work on the canvas, not in search or the sidebar.
 **Fit View** (**Shift+1**) shows both ends of the diagram and the branch labels
 without changing the selection or folding Stories. **Back** once restores the
 previous view. Other zoom controls do not add Back entries. To read summaries
-instead, use **Stories** → **Story overview** in CLI Current with **展開** lanes.
+instead, use **Stories** → **Story overview** in CLI Current with **Expanded** lanes.
 
 Below 50%, a line above each Story marks its span. The blue outline marks the
 selection. Point to a line or tap it to see the Story name, then activate the
@@ -558,6 +561,13 @@ Run the app during development:
 pnpm dev
 ```
 
+Build the public sample page (`_site/index.html`) from this repository's model. It needs Playwright's Chromium (`pnpm exec playwright install chromium`):
+
+```sh
+pnpm build
+pnpm sample:build
+```
+
 Run the local CLI build:
 
 ```sh
@@ -597,6 +607,10 @@ skills/
   emviz/       # Opens the viewer and runs the agent feedback loop
   em-feedback/ # Compatibility entry point for the emviz workflow
 ```
+
+## License
+
+[MIT](LICENSE)
 
 ## References
 

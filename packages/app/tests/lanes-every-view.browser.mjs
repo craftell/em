@@ -10,7 +10,7 @@ import { chromium } from "playwright";
 import { preview } from "vite";
 
 // Intent (user's request: remove the layout without lanes and draw lanes on the diffs, saved HTML and imports): every
-// way of opening a model shows the lanes of Current with 集約 and 展開, opening in 展開; a diff opens at its first change.
+// way of opening a model shows the lanes of Current with Compact and Expanded, opening in Expanded; a diff opens at its first change.
 const app = resolve(import.meta.dirname, "..");
 const repo = resolve(app, "../..");
 const cliPath = join(repo, "packages/cli/dist/index.js");
@@ -104,8 +104,8 @@ const shot = (page, name) => evidence ? page.screenshot({ path: join(evidence, `
 
 async function assertLanes(page, where) {
   const buttons = page.getByRole("group", { name: "Lanes" }).getByRole("button");
-  assert.deepEqual(await buttons.allTextContents(), ["集約", "展開"], where);
-  assert.equal(await page.getByRole("button", { name: "展開", exact: true }).getAttribute("aria-pressed"), "true", `${where} opens in 展開`);
+  assert.deepEqual(await buttons.allTextContents(), ["Compact", "Expanded"], where);
+  assert.equal(await page.getByRole("button", { name: "Expanded", exact: true }).getAttribute("aria-pressed"), "true", `${where} opens in Expanded`);
   // A name whose row has cards right up to the pane's left edge is not drawn, so the lanes are read from the names measured for them.
   const lanes = await page.locator(".lane-label-measure").allTextContents();
   for (const lane of ["Customer", "Commands / Queries", "Examples"]) assert.ok(lanes.includes(lane), `${where} has the ${lane} lane, saw ${lanes}`);
@@ -302,7 +302,7 @@ test("the count in a collapsed Story says what a diff changed inside it, and sti
   await page.getByRole("button", { name: "Collapse Subscription Checkout" }).waitFor({ timeout: 5000 });
 });
 
-// Intent (reported gap): a changed Command had no mark on its collapsed Story, and 集約 marked no change there, so the Story read as unchanged.
+// Intent (reported gap): a changed Command had no mark on its collapsed Story, and Compact marked no change there, so the Story read as unchanged.
 test("a collapsed Story whose only change is a Command shows it in both layouts, and the diff opens there", async (t) => {
   const changed = await copyProject("command-target");
   await edit(changed, slice, (text) => text.replace("  - name: CollectPayment\n    fields: |\n", "  - name: CollectPayment\n    fields: |\n      idempotencyKey: uuid\n"));
@@ -313,11 +313,11 @@ test("a collapsed Story whose only change is a Command shows it in both layouts,
   await page.getByRole("button", { name: "Collapse all stories", exact: true }).click();
   const headers = () => page.locator(".group-story").evaluateAll((stories) => stories.filter((story) => story.checkVisibility())
     .map((story) => [story.querySelector(".story-toggle").getAttribute("aria-label"), story.querySelector(".story-changes")?.textContent ?? "", getComputedStyle(story).outlineStyle]));
-  for (const layout of ["展開", "集約"]) {
+  for (const layout of ["Expanded", "Compact"]) {
     await page.getByRole("button", { name: layout, exact: true }).click();
     await page.reload();
     await settled(page);
-    await shot(page, `emviz-diff-command-${layout === "展開" ? "expanded" : "compact"}`);
+    await shot(page, `emviz-diff-command-${layout === "Expanded" ? "expanded" : "compact"}`);
     assert.deepEqual(await headers(), [
       ["Expand Customer Onboarding", "", "none"],
       ["Expand Layout Stress Test", "", "none"],

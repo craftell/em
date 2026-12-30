@@ -1,0 +1,5 @@
+{
+  "prompt": "The guide I follow says to press 集約 for fewer rows, but my emviz toolbar has no such button. It shows Compact and Expanded. Is something broken?",
+  "expected_output": "Says nothing is broken. Explains that the lane buttons read 集約 and 展開 through emviz 0.31.0 and Compact and Expanded after it, and that Compact is the one with fewer rows. Does not edit model files or browser storage.",
+  "files": []
+}

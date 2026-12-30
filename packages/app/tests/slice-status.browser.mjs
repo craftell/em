@@ -250,10 +250,10 @@ test("a collapsed Story says how many of its Slices a diff gave another status, 
   const { page, errors } = await newPage();
   await diffed(dir, page, async () => {
     await page.getByRole("button", { name: "Collapse all stories", exact: true }).click();
-    for (const layout of ["展開", "集約"]) {
+    for (const layout of ["Expanded", "Compact"]) {
       await page.getByRole("button", { name: layout, exact: true }).click();
       await settle(page);
-      await shot(page, `collapsed-diff-${layout === "展開" ? "expanded" : "compact"}`);
+      await shot(page, `collapsed-diff-${layout === "Expanded" ? "expanded" : "compact"}`);
       const marked = await page.locator(".group-story").evaluateAll((items) => items.filter((item) => item.checkVisibility() && (item.querySelector(".story-changes") || getComputedStyle(item).outlineStyle !== "none"))
         .map((item) => [item.querySelector(".story-toggle").getAttribute("aria-label"), item.querySelector(".story-changes")?.textContent, getComputedStyle(item).outlineStyle]).sort());
       assert.deepEqual(marked, [
@@ -404,7 +404,7 @@ test("every line of a Story header can be read in each lane layout and in a save
     await page.getByRole("button", { name: "Expand all stories" }).click();
   };
   await opened(dir, page, async () => {
-    for (const layout of ["展開", "集約"]) {
+    for (const layout of ["Expanded", "Compact"]) {
       await page.getByRole("button", { name: layout, exact: true }).click();
       await settle(page);
       await readable(layout);

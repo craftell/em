@@ -3,6 +3,7 @@
   "version": "0.31.0",
   "description": "Interactive Event Modeling visualizer CLI.",
   "type": "module",
+  "license": "MIT",
   "keywords": [
     "event-modeling",
     "event-model",
