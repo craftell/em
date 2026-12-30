@@ -832,6 +832,8 @@ pre {
   display: grid;
   gap: 4px;
   width: 100%;
+  /* A message quotes Node names, which have no space to break at. */
+  overflow-wrap: anywhere;
   padding: 8px;
   border: 1px solid #e2e8f0;
   border-radius: 7px;
