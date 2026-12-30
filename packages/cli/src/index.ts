@@ -321,7 +321,10 @@ async function runServer(host: string, targetDir?: string, diffState?: DiffServe
   const port = await listenWithFallback(server, 5173, host);
   listeningPort = port;
   const url = serverOrigin(host, port) + "/";
-  const viewerUrl = isLoopbackHost(host) && !connection ? url : url + "#token=" + encodeURIComponent(token);
+  const fragment = new URLSearchParams();
+  if (!isLoopbackHost(host) || connection) fragment.set("token", token);
+  if (feedback) fragment.set("review", feedback.reviewKey);
+  const viewerUrl = fragment.size ? url + "#" + fragment : url;
   if (feedback) {
     const ready = { url, viewerUrl, token, pid: process.pid, next_step: `Run emviz poll --url ${url} --token ${token} --agent <unique-agent-id> in your external agent.` };
     if (process.send) process.send(ready);

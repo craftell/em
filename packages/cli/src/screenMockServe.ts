@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import os from "node:os";
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,6 +6,7 @@ import type { MockFailure } from "@emviz/parser/screen-mock-view";
 import { createRemoteMocks } from "../screen-mock/screen-mock-https.mjs";
 import { createScreenMockFeedback, type ScreenMockConnection } from "../screen-mock/screen-mock-feedback.mjs";
 import { FeedbackSession } from "./feedback.js";
+import { stateHome } from "./draftStore.js";
 
 const grantVariable = "EMVIZ_SCREEN_MOCK_GRANT";
 export const grantedServe = "--internal-screen-mock-serve";
@@ -54,7 +54,7 @@ export async function launchScreenMockServer(project: string, directory: string,
   if (!launcher || !accessible(bundled("screen-mock-local"))) return { unavailable: "reader-unavailable" };
 
   // Resolved here, where HOME is still set: the launcher passes nothing else of the environment on.
-  const env = { XDG_STATE_HOME: process.env.XDG_STATE_HOME || path.join(os.homedir(), ".local", "state") };
+  const env = { XDG_STATE_HOME: stateHome() };
   const child = spawn(launcher, [process.execPath, bundled("index.js"), project, directory, host, ...(https ? [httpsFlag] : [])], { env, stdio: "inherit" });
   let interrupted = false;
   let failure = false;

@@ -50,7 +50,7 @@ int main(int argc, char **argv) {
                 const char *state = getenv("XDG_STATE_HOME");
                 char *kept = NULL;
                 if (asprintf(&grant, "EMVIZ_SCREEN_MOCK_GRANT=%s", argv[4]) >= 0 &&
-                    (!state || asprintf(&kept, "XDG_STATE_HOME=%s", state) >= 0)) {
+                    (!state || state[0] != '/' || asprintf(&kept, "XDG_STATE_HOME=%s", state) >= 0)) {
                     char *const args[] = { argv[1], argv[2], "--internal-screen-mock-serve", argv[3], argv[5], urls ? argv[6] : NULL, NULL };
                     char *const env[] = { grant, "PATH=/usr/bin:/bin", kept, NULL };
                     execve(argv[1], args, env);

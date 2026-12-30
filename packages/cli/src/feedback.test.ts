@@ -60,8 +60,8 @@ describe("external feedback", () => {
     if (!("request" in polled) || !polled.request) throw new Error("Missing request");
     expect(polled.request.yaml).toContain("slice: Register");
     expect(polled.request.context).toContain("Registered");
-    expect(polled.request).toMatchObject({ canonicalRoot: root });
-    // An Agent on an older skill writes the canonical files instead of the draft under projectRoot.
+    expect(polled.request).toMatchObject({ projectRoot: root });
+    // An Agent on an older skill writes the canonical files instead of the draft under draftRoot.
     edit(root);
     session.reply({ id: submitted.id, agent: "agent", reply: "Added Account query." });
     const turn = session.snapshot("turn");

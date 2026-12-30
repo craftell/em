@@ -58,7 +58,9 @@ describe("built CLI listener lifecycle", () => {
   it("keeps the default listener and legacy stop, poll, and close commands", async () => {
     const ready = await open([fixture()]);
     expect(new URL(ready.url).hostname).toBe("127.0.0.1");
-    expect(ready.viewerUrl).toBe(ready.url);
+    // A loopback link needs no session token, only the key that lets the person apply or discard a draft.
+    expect(ready.viewerUrl.split("#")[0]).toBe(ready.url);
+    expect(new URL(ready.viewerUrl).hash).toMatch(/^#review=[0-9a-f-]{36}$/);
     expect(ready.pid).toBeGreaterThan(0);
     const snapshot = await fetch(new URL("/api/session", ready.url)).then((response) => response.json()) as { token: string };
     expect(snapshot.token).toBe(ready.token);
@@ -71,7 +73,9 @@ describe("built CLI listener lifecycle", () => {
   it("propagates an explicit host into the detached child and returned lifecycle origin", async () => {
     const ready = await open([fixture(), "--host", "::1"]);
     expect(new URL(ready.url).hostname).toBe("[::1]");
-    expect(ready.viewerUrl).toBe(ready.url);
+    // A loopback link needs no session token, only the key that lets the person apply or discard a draft.
+    expect(ready.viewerUrl.split("#")[0]).toBe(ready.url);
+    expect(new URL(ready.viewerUrl).hash).toMatch(/^#review=[0-9a-f-]{36}$/);
     expect((await fetch(new URL("/api/model", ready.url))).status).toBe(200);
     expect(await modelStatus(ready.url, { Host: "localhost:" + new URL(ready.url).port })).toBe(403);
     expect(await modelStatus(ready.url, { Origin: "http://evil.example" })).toBe(403);

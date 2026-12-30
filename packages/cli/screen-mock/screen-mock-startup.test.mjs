@@ -401,7 +401,7 @@ test('normal serve still discovers a parent project from a subdirectory', { time
 });
 
 // DOTF-353: a model declaration does not grant access, even on ordinary serve or its Agent routes.
-test('ordinary serve withholds absolute Mock locators without changing feedback auth or the canonical root', { timeout: 5000 }, async () => {
+test('ordinary serve withholds absolute Mock locators without changing feedback auth or the project root', { timeout: 5000 }, async () => {
   const cli = await boot({ mock: false });
   assert.equal(cli.error, undefined);
   const post = (action, body, token) => cli.request(`/api/feedback/${action}`, { method: 'POST', body, token });
@@ -422,7 +422,7 @@ test('ordinary serve withholds absolute Mock locators without changing feedback 
     assert.equal((await post('request', { clientRequestId: 'cart-review', ...item })).status, 200);
     const single = await read('/api/feedback/poll?agent=checkout-review', startup.token);
     assert.equal(single.status, 'request');
-    assert.equal(single.request.canonicalRoot, project);
+    assert.equal(single.request.projectRoot, project);
     assert.match(single.request.yaml, /name: Cart/);
     assert.equal(JSON.parse(single.request.context).node.label, 'Cart');
     cli.updateCart('Shopping cart');
@@ -441,7 +441,7 @@ test('ordinary serve withholds absolute Mock locators without changing feedback 
       { ...item, revision: after.revision, nodeId: updated.id, reference: `em://checkout/${updated.id}` },
     ] })).status, 200);
     const batch = await read('/api/feedback/poll?agent=checkout-review', startup.token);
-    assert.equal(batch.request.canonicalRoot, project);
+    assert.equal(batch.request.projectRoot, project);
     assert.match(batch.request.items[0].yaml, /name: Shopping cart/);
     assert.equal(JSON.parse(batch.request.items[0].context).node.label, 'Shopping cart');
     assert.deepEqual(cli.steps.filter(([step]) => ['pin','read','verify'].includes(step)), []);

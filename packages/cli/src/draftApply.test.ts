@@ -4,7 +4,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
-import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { ApplyRefused, recoverChanges, writeChanges, type Change } from "./draftApply.js";
 
 // Intent (the person's request): Apply writes only while every changed file is as it was at the request,
@@ -14,6 +14,7 @@ const module = path.join(built, "draftApply.mjs");
 buildSync({ entryPoints: [path.join(import.meta.dirname, "draftApply.ts")], outfile: module, platform: "node", format: "esm" });
 const roots: string[] = [];
 afterAll(() => fs.rmSync(built, { recursive: true, force: true }));
+afterEach(() => vi.restoreAllMocks());
 afterEach(() => { for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true }); });
 
 const before = { "events.yaml": "events: {}\n", "features/cart.slice.yaml": "slice: Cart\n", "features/old.slice.yaml": "slice: Old\n" };
@@ -45,10 +46,25 @@ function contents(root: string): Record<string, string> {
 
 /** Runs Apply in its own process and kills it at one point, as a crash or a closed terminal would. */
 function applyAndDie(root: string, journal: string, point: number) {
+  // The point after the last is between the finished Apply and the caller forgetting the proposal.
   const script = `import { writeChanges } from ${JSON.stringify(pathToFileURL(module).href)};
-    writeChanges(${JSON.stringify(root)}, ${JSON.stringify(changes)}, ${JSON.stringify(journal)}, (index) => { if (index === ${point}) process.kill(process.pid, "SIGKILL"); });`;
+    const die = () => process.kill(process.pid, "SIGKILL");
+    writeChanges(${JSON.stringify(root)}, ${JSON.stringify(changes)}, new Map(${JSON.stringify([...proposed])}), ${JSON.stringify(journal)}, (index) => { if (index === ${point}) die(); });
+    die();`;
   const result = spawnSync(process.execPath, ["--input-type=module", "--eval", script], { encoding: "utf8" });
   expect(result.signal, result.stderr).toBe("SIGKILL");
+}
+
+const proposed = new Map(Object.entries(after));
+
+function apply(root: string, journal: string, list: readonly Change[] = changes, hook?: (index: number) => void) {
+  writeChanges(root, list, proposed, journal, hook)();
+}
+
+function recover(root: string, journal: string) {
+  const { outcome, release } = recoverChanges(root, journal);
+  release();
+  return outcome;
 }
 
 const points = Array.from({ length: changes.length + 1 }, (_, index) => index);
@@ -56,7 +72,7 @@ const points = Array.from({ length: changes.length + 1 }, (_, index) => index);
 describe("applying a draft", () => {
   it("writes every change and leaves nothing else behind", () => {
     const { root, journal } = project();
-    writeChanges(root, changes, journal);
+    apply(root, journal);
     expect(contents(root)).toEqual(after);
   });
 
@@ -65,20 +81,20 @@ describe("applying a draft", () => {
     fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
     fs.appendFileSync(path.join(root, name), "# typed meanwhile\n");
     const edited = contents(root);
-    expect(() => writeChanges(root, changes, journal)).toThrow(new ApplyRefused([name]));
+    expect(() => apply(root, journal)).toThrow(new ApplyRefused([name]));
     expect(contents(root)).toEqual(edited);
   });
 
   it.each(points)("restores what it replaced when an error stops it at point %i", (point) => {
     const { root, journal } = project();
-    expect(() => writeChanges(root, changes, journal, (index) => { if (index === point) throw new Error("disk full"); })).toThrow("disk full");
+    expect(() => apply(root, journal, changes, (index) => { if (index === point) throw new Error("disk full"); })).toThrow("disk full");
     expect(contents(root)).toEqual(before);
   });
 
   it.each(points)("finishes an Apply killed at point %i", (point) => {
     const { root, journal } = project();
     applyAndDie(root, journal, point);
-    expect(recoverChanges(journal)).toBe("applied");
+    expect(recover(root, journal)).toBe("applied");
     expect(contents(root)).toEqual(after);
   });
 
@@ -86,20 +102,69 @@ describe("applying a draft", () => {
     const { root, journal } = project();
     applyAndDie(root, journal, point);
     fs.writeFileSync(path.join(root, "events.yaml"), "# someone else's edit\n");
-    expect(recoverChanges(journal)).toBe("rolled-back");
+    expect(recover(root, journal)).toBe("rolled-back");
     expect(contents(root)).toEqual({ ...before, "events.yaml": "# someone else's edit\n" });
   });
+
+  it("still knows a finished Apply was applied after a later edit, until it is released", () => {
+    const { root, journal } = project();
+    applyAndDie(root, journal, changes.length + 1);
+    fs.writeFileSync(path.join(root, "events.yaml"), "# edited after the Apply\n");
+    expect(recover(root, journal)).toBe("applied");
+    expect(contents(root)).toEqual({ ...after, "events.yaml": "# edited after the Apply\n" });
+  });
+
+  it.each([["renameSync", "cart.slice.yaml"], ["rmSync", "old.slice.yaml"]] as const)(
+    "restores a file whose replacement failed after %s had already changed it", (call, name) => {
+      const { root, journal } = project();
+      const real = fs[call].bind(fs) as (...args: unknown[]) => void;
+      let failed = false;
+      vi.spyOn(fs, call).mockImplementation((...args: unknown[]) => {
+        real(...args);
+        if (!failed && String(args.at(call === "renameSync" ? 1 : 0)).endsWith(name)) { failed = true; throw new Error("sync failed"); }
+      });
+      expect(() => apply(root, journal)).toThrow("sync failed");
+      expect(contents(root)).toEqual(before);
+    });
 
   it("writes through a link inside the project and refuses one that leaves it", () => {
     const { root, journal } = project();
     fs.renameSync(path.join(root, "events.yaml"), path.join(root, "real-events.yaml"));
     fs.symlinkSync("real-events.yaml", path.join(root, "events.yaml"));
-    writeChanges(root, [changes[0]!], journal);
+    apply(root, journal, [changes[0]!]);
     expect(fs.lstatSync(path.join(root, "events.yaml")).isSymbolicLink()).toBe(true);
     expect(fs.readFileSync(path.join(root, "real-events.yaml"), "utf8")).toBe(after["events.yaml"]);
     const outside = project().root;
     fs.symlinkSync(path.join(outside, "events.yaml"), path.join(root, "outside.yaml"));
-    expect(() => writeChanges(root, [{ path: "outside.yaml", before: before["events.yaml"], after: "changed\n" }], journal)).toThrow(ApplyRefused);
+    expect(() => apply(root, journal, [{ path: "outside.yaml", before: before["events.yaml"], after: "changed\n" }])).toThrow(ApplyRefused);
     expect(fs.readFileSync(path.join(outside, "events.yaml"), "utf8")).toBe(before["events.yaml"]);
+  });
+
+  it("refuses two names for one file that the draft would give different content", () => {
+    const { root, journal } = project();
+    fs.symlinkSync("cart.slice.yaml", path.join(root, "features/alias.slice.yaml"));
+    const draft = new Map([["features/cart.slice.yaml", after["features/cart.slice.yaml"]], ["features/alias.slice.yaml", before["features/cart.slice.yaml"]]]);
+    expect(() => writeChanges(root, [changes[1]!], draft, journal)).toThrow("features/cart.slice.yaml");
+    expect(fs.readFileSync(path.join(root, "features/cart.slice.yaml"), "utf8")).toBe(before["features/cart.slice.yaml"]);
+  });
+
+  it("refuses to remove a link, which would leave it broken", () => {
+    const { root, journal } = project();
+    fs.symlinkSync("old.slice.yaml", path.join(root, "features/alias.slice.yaml"));
+    expect(() => apply(root, journal, [{ path: "features/alias.slice.yaml", before: before["features/old.slice.yaml"] }])).toThrow(ApplyRefused);
+    expect(fs.readFileSync(path.join(root, "features/old.slice.yaml"), "utf8")).toBe(before["features/old.slice.yaml"]);
+  });
+
+  it("leaves a file alone during recovery when its link now points elsewhere", () => {
+    const { root, journal } = project();
+    fs.renameSync(path.join(root, "events.yaml"), path.join(root, "real-events.yaml"));
+    fs.symlinkSync("real-events.yaml", path.join(root, "events.yaml"));
+    applyAndDie(root, journal, 0);
+    fs.writeFileSync(path.join(root, "other.yaml"), before["events.yaml"]);
+    fs.rmSync(path.join(root, "events.yaml"));
+    fs.symlinkSync("other.yaml", path.join(root, "events.yaml"));
+    expect(recover(root, journal)).toBe("rolled-back");
+    expect(fs.readFileSync(path.join(root, "other.yaml"), "utf8")).toBe(before["events.yaml"]);
+    expect(fs.readFileSync(path.join(root, "real-events.yaml"), "utf8")).toBe(before["events.yaml"]);
   });
 });

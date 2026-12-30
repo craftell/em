@@ -7,8 +7,8 @@ export type Files = ReadonlyMap<string, string>;
 export type Change = Readonly<{ path: string; before?: string; after?: string }>;
 
 export class ApplyRefused extends Error {
-  constructor(readonly paths: readonly string[]) {
-    super("These files changed after the request: " + paths.join(", ") + ". Nothing was written.");
+  constructor(readonly paths: readonly string[], reason = "These files changed after the request") {
+    super(reason + ": " + paths.join(", ") + ". Nothing was written.");
   }
 }
 
@@ -59,8 +59,34 @@ export function conflicts(root: string, changes: readonly Change[]): string[] {
   return changes.filter((change) => readText(targetOf(root, change.path)) !== change.before).map((change) => change.path);
 }
 
-type Entry = { target: string; temporary: string; before?: string; after?: string };
-type Journal = { version: 1; entries: Entry[] };
+/** What a path writes to, so that two names for one file are seen as one. */
+function identity(root: string, name: string): string {
+  const target = targetOf(root, name);
+  try {
+    const { dev, ino } = fs.statSync(target);
+    return dev + ":" + ino;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return target;
+    throw error;
+  }
+}
+
+/**
+ * Refuses what cannot end as the person saw it: two names for one file that the proposal gives different content,
+ * and removing a link, which would take the file it points to and leave the link broken.
+ */
+function refuseUnsafe(root: string, changes: readonly Change[], proposed: Files): void {
+  const unsafe = changes.filter((change) => {
+    if (change.after === undefined && fs.lstatSync(path.resolve(root, change.path)).isSymbolicLink()) return true;
+    const own = identity(root, change.path);
+    return [...proposed.keys()].some((other) => other !== change.path && proposed.get(other) !== change.after && identity(root, other) === own);
+  });
+  if (unsafe.length) throw new ApplyRefused(unsafe.map((change) => change.path), "These files are links that cannot be replaced safely");
+}
+
+type Entry = { name: string; target: string; temporary: string; before?: string; after?: string };
+/** `done` separates a finished Apply, whose proposal only has to be forgotten, from a half-written one. */
+type Journal = { version: 1; done?: true; entries: Entry[] };
 
 function syncDirectory(directory: string): void {
   // Windows cannot open a directory, and its rename is already durable enough for a process crash.
@@ -108,41 +134,71 @@ function finish(journalFile: string, journal: Journal): void {
   fs.rmSync(journalFile, { force: true });
 }
 
+/** A link that was pointed elsewhere since the journal was written is no longer the file the Apply was about. */
+function sameTarget(root: string, entry: Entry): boolean {
+  try { return targetOf(root, entry.name) === entry.target; }
+  catch (error) {
+    if (error instanceof ApplyRefused) return false;
+    throw error;
+  }
+}
+
+/** Puts back every file that holds what the Apply wrote, including one whose replacement failed half way. */
+function restore(root: string, journal: Journal): void {
+  for (const entry of journal.entries) {
+    if (entry.before !== entry.after && sameTarget(root, entry) && readText(entry.target) === entry.after) put(entry, entry.before);
+  }
+}
+
+function markDone(journalFile: string, journal: Journal): () => void {
+  writeFileAtomically(journalFile, JSON.stringify({ ...journal, done: true }), 0o600);
+  return () => finish(journalFile, journal);
+}
+
 export type Recovery = "none" | "applied" | "rolled-back";
 
 /**
  * Finishes an Apply that a crash interrupted. It goes forward only while every file still holds what the Apply
  * expected or wrote; after anyone else's edit it restores what it had replaced and leaves that edit alone.
+ * After "applied", call `release` once the proposal is forgotten.
  */
-export function recoverChanges(journalFile: string): Recovery {
+export function recoverChanges(root: string, journalFile: string): { outcome: Recovery; release: () => void } {
   const text = fs.existsSync(journalFile) ? readText(journalFile) : undefined;
-  if (text === undefined) return "none";
+  if (text === undefined) return { outcome: "none", release: () => {} };
   const journal = JSON.parse(text) as Journal;
-  const current = journal.entries.map((entry) => readText(entry.target));
-  const forward = journal.entries.every((entry, index) => current[index] === entry.before || current[index] === entry.after);
-  journal.entries.forEach((entry, index) => {
-    if (forward) { if (current[index] !== entry.after) put(entry, entry.after); }
-    else if (current[index] === entry.after) put(entry, entry.before);
+  if (journal.done) return { outcome: "applied", release: () => finish(journalFile, journal) };
+  const forward = journal.entries.every((entry) => {
+    if (!sameTarget(root, entry)) return false;
+    const current = readText(entry.target);
+    return current === entry.before || current === entry.after;
   });
-  finish(journalFile, journal);
-  return forward ? "applied" : "rolled-back";
+  if (!forward) {
+    restore(root, journal);
+    finish(journalFile, journal);
+    return { outcome: "rolled-back", release: () => {} };
+  }
+  for (const entry of journal.entries) if (readText(entry.target) !== entry.after) put(entry, entry.after);
+  return { outcome: "applied", release: markDone(journalFile, journal) };
 }
 
 /**
  * Writes every change or none. Each file must still hold the content the change was made from.
+ * Call the returned function once the proposal is forgotten: until then a restart still knows it was applied.
  * `beforeReplace` lets a test stop the process before each replacement and after the last one.
  */
-export function writeChanges(root: string, changes: readonly Change[], journalFile: string, beforeReplace?: (index: number) => void): void {
+export function writeChanges(
+  root: string, changes: readonly Change[], proposed: Files, journalFile: string, beforeReplace?: (index: number) => void
+): () => void {
   const changed = conflicts(root, changes);
   if (changed.length) throw new ApplyRefused(changed);
+  refuseUnsafe(root, changes, proposed);
   const id = randomUUID();
   const journal: Journal = { version: 1, entries: changes.map((change, index) => {
     const target = targetOf(root, change.path);
     // A dot file, so model discovery never reads a half-written one.
-    return { target, temporary: path.join(path.dirname(target), `.emviz-${id}-${index}.tmp`), before: change.before, after: change.after };
+    return { name: change.path, target, temporary: path.join(path.dirname(target), `.emviz-${id}-${index}.tmp`), before: change.before, after: change.after };
   }) };
   writeFileAtomically(journalFile, JSON.stringify(journal), 0o600);
-  const replaced: Entry[] = [];
   try {
     for (const entry of journal.entries) {
       if (entry.after === undefined) continue;
@@ -154,13 +210,12 @@ export function writeChanges(root: string, changes: readonly Change[], journalFi
     journal.entries.forEach((entry, index) => {
       beforeReplace?.(index);
       put(entry, entry.after);
-      replaced.push(entry);
     });
     beforeReplace?.(journal.entries.length);
+    return markDone(journalFile, journal);
   } catch (error) {
-    for (const entry of replaced) put(entry, entry.before);
+    restore(root, journal);
     finish(journalFile, journal);
     throw error;
   }
-  finish(journalFile, journal);
 }

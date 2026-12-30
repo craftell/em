@@ -379,6 +379,8 @@ export class FeedbackSession {
   private readonly store: DraftStore<RequestContext, FeedbackRequest>;
   private draft?: Draft;
   private recovered: Recovery;
+  /** Apply and Discard are the person's: only the viewer link carries this, never what an Agent polls or replies with. */
+  readonly reviewKey = randomUUID();
 
   constructor(private target: string, private policy: SnapshotPolicy = {}, stateDirectory?: string) {
     if (policy.mockProjection === "granted") {
@@ -386,9 +388,11 @@ export class FeedbackSession {
       // Keep the Viewer namespace stable across restarts without putting a host path into the model.
       this.privateProjectKey = "private-project:" + createHash("sha256").update(this.privateProjectIdentity).digest("hex");
     }
-    this.store = new DraftStore(policy.mockProjection === "granted" ? target : findProjectRoot(target), stateDirectory);
+    const projectRoot = policy.mockProjection === "granted" ? target : findProjectRoot(target);
+    this.store = new DraftStore(projectRoot, stateDirectory);
     // Before the first read, so that a half-finished Apply is never shown as the model.
-    this.recovered = recoverChanges(this.store.journalFile);
+    const recovery = recoverChanges(projectRoot, this.store.journalFile);
+    this.recovered = recovery.outcome;
     this.current = readSnapshot(target, policy);
     this.baseline = gitBaseline(this.current, policy);
     const saved = this.store.load();
@@ -398,6 +402,20 @@ export class FeedbackSession {
     // An Agent holds the token of the server that stopped, so whatever it had claimed waits to be claimed again.
     if (saved.pending) this.state = { status: "queued", context: saved.pending };
     this.save();
+    recovery.release();
+    this.store.tidy();
+  }
+
+  /** Makes a change only if it could be saved, so that repeating a failed request never finds it half accepted. */
+  private commit(change: () => void): void {
+    const before = { state: this.state, history: [...this.history], draft: this.draft, recovered: this.recovered, generation: this.generation };
+    try {
+      change();
+      this.save();
+    } catch (error) {
+      Object.assign(this, before);
+      throw error;
+    }
   }
 
   private save(): void {
@@ -408,11 +426,27 @@ export class FeedbackSession {
 
   /** The model that feedback is about: the current one with the waiting proposal laid over it. */
   private reviewed(): Snapshot {
-    if (!this.draft) return this.current;
+    return this.overlay().snapshot;
+  }
+
+  private overlay(): { snapshot: Snapshot; unmergeable: boolean } {
+    if (!this.draft) return { snapshot: this.current, unmergeable: false };
     const files = withChanges(this.current.files, changesBetween(this.draft.base, this.draft.proposed));
-    try { return builtSnapshot(this.current.project.root, files, this.policy); }
-    // An edit made beside the proposal can leave the two unable to load together; Apply reports which file.
-    catch { return builtSnapshot(this.current.project.root, new Map(this.draft.proposed), this.policy); }
+    try { return { snapshot: builtSnapshot(this.current.project.root, files, this.policy), unmergeable: false }; }
+    // An edit made beside the proposal can leave the two unable to load together, so the proposal is shown alone.
+    catch { return { snapshot: builtSnapshot(this.current.project.root, new Map(this.draft.proposed), this.policy), unmergeable: true }; }
+  }
+
+  /** Every file Apply would write, as text the viewer may show: a comment or a hidden value changes no node. */
+  private changedFiles(draft: Draft): { path: string; before?: string; after?: string }[] {
+    const shown = (name: string, content: string | undefined) => {
+      if (content === undefined || !this.policy.mockProjection || name === ".event-modeling/graph.json") return content;
+      const projected = projectPrivateMockYaml(content, false);
+      return projected.kind === "blocked" ? "" : projected.modelText;
+    };
+    return changesBetween(draft.base, draft.proposed).map((change) => ({
+      path: change.path, before: shown(change.path, change.before), after: shown(change.path, change.after)
+    }));
   }
 
   private proposalId(): string | undefined {
@@ -456,8 +490,9 @@ export class FeedbackSession {
     let diff: ReturnType<typeof diffEventModelProjects>["diff"] | undefined;
     let revision = this.current.revision;
     let target = this.current.project;
-    if (view === "turn" && this.draft) {
-      displayed = this.reviewed();
+    const overlay = view === "draft" && this.draft ? this.overlay() : undefined;
+    if (overlay) {
+      displayed = overlay.snapshot;
       const result = diffEventModelProjects(this.current.project, displayed.project, { base: "Current YAML", target: "Agent draft" });
       project = result.project;
       diff = result.diff;
@@ -490,7 +525,9 @@ export class FeedbackSession {
       draft: this.draft && {
         id: this.proposalId()!,
         conflicts: conflicts(this.current.project.root, changesBetween(this.draft.base, this.draft.proposed)),
-        interrupted: this.recovered === "rolled-back"
+        interrupted: this.recovered === "rolled-back",
+        unmergeable: overlay?.unmergeable,
+        files: overlay && this.changedFiles(this.draft)
       },
       feedback: {
         status: this.state.status,
@@ -522,8 +559,7 @@ export class FeedbackSession {
     const request: FeedbackRequest = {
       id: randomUUID(), clientRequestId, message, nodeId, createdAt: Date.now(), reference: captured.reference
     };
-    this.state = { status: "queued", context: { request, revision, ...captured } };
-    this.save();
+    this.commit(() => { this.state = { status: "queued", context: { request, revision, ...captured } }; });
     this.waiter?.();
     return request;
   }
@@ -559,9 +595,8 @@ export class FeedbackSession {
     const accepted = { fingerprint, id: randomUUID(), createdAt: Date.now() };
     const request = batchRequest(input, accepted);
     const yaml = items.map((item, index) => "# Item " + (index + 1) + " " + item.reference + "\n" + item.yaml).join("\n\n");
+    this.commit(() => { this.state = { status: "queued", context: { request, items, revision: snapshot.revision, yaml, context } }; });
     this.batchReceipts.set(input.clientBatchId, accepted);
-    this.state = { status: "queued", context: { request, items, revision: snapshot.revision, yaml, context } };
-    this.save();
     this.waiter?.();
     return request;
   }
@@ -599,7 +634,7 @@ export class FeedbackSession {
       }
       if (this.state.status === "working") {
         const { context, turn } = this.state;
-        return { status: "request", request: { ...context.request, ...(context.items ? { items: context.items } : {}), sourcePath: context.sourcePath, yaml: context.yaml, context: context.context, projectRoot: turn.folder, canonicalRoot: this.current.project.root, revision: context.revision }, next_step: (context.items ? "Apply all feedback items as one batch using their captured node references and context. Re-read the files before each edit without retargeting an item. Reply once after the whole batch. " : "") + "Edit the model files under projectRoot, a draft copy, and validate it there. Do not edit canonicalRoot: the person applies or discards your draft in the viewer. Then run emviz reply with this request ID and the same --url, --token, and --agent. Do not start a second request or commit/reset files automatically." };
+        return { status: "request", request: { ...context.request, ...(context.items ? { items: context.items } : {}), sourcePath: context.sourcePath, yaml: context.yaml, context: context.context, projectRoot: this.current.project.root, draftRoot: turn.folder, revision: context.revision }, next_step: (context.items ? "Apply all feedback items as one batch using their captured node references and context. Re-read the files before each edit without retargeting an item. Reply once after the whole batch. " : "") + "Edit the model files under draftRoot, a draft copy of projectRoot, and validate it there. Do not edit projectRoot: the person applies or discards your draft in the viewer, which you must not do for them. Then run emviz reply with this request ID and the same --url, --token, and --agent. Do not start a second request or commit/reset files automatically." };
       }
       return { status: "timeout", next_step: "Run emviz poll again with the same --url, --token, and --agent. Wait in the foreground." };
     } finally { this.polling = false; }
@@ -649,21 +684,27 @@ export class FeedbackSession {
     const { turn } = this.state;
     const written = this.readDraft(turn).files;
     let after: Snapshot;
+    let draft = this.draft;
+    let recovered = this.recovered;
     if (changesBetween(turn.start, written).length) {
-      this.draft = changesBetween(turn.base, written).length ? { id: turn.draftId, base: turn.base, proposed: written } : undefined;
-      this.recovered = "none";
+      draft = changesBetween(turn.base, written).length ? { id: turn.draftId, base: turn.base, proposed: written } : undefined;
+      recovered = "none";
       // The proposal stands even while the current model cannot be read.
       try { after = this.refresh(); } catch { after = this.current; }
     } else {
       // An older skill edits the current YAML instead, which Turn diff shows as before.
       after = this.refresh();
     }
-    if (!this.draft) this.store.removeDraftFolder(turn.draftId);
     const request = { ...this.state.context.request, reply };
-    this.state = { status: "completed", context: { ...this.state.context, request }, agentId, before: this.state.before, after };
+    const completed: RequestState = { status: "completed", context: { ...this.state.context, request }, agentId, before: this.state.before, after };
+    this.commit(() => {
+      this.draft = draft;
+      this.recovered = recovered;
+      this.state = completed;
+      this.archive(request);
+    });
+    if (!this.draft) this.store.removeDraftFolder(turn.draftId);
     this.lastSeen = Date.now();
-    this.archive(request);
-    this.save();
     return request;
   }
 
@@ -675,19 +716,22 @@ export class FeedbackSession {
   }
 
   private resolveDraft(draft: Draft): void {
-    this.draft = undefined;
-    this.recovered = "none";
-    this.generation += this.state.status === "working" ? 1 : 0;
-    if (this.state.status !== "stopped") this.state = { status: "idle" };
+    this.commit(() => {
+      this.draft = undefined;
+      this.recovered = "none";
+      this.generation += this.state.status === "working" ? 1 : 0;
+      if (this.state.status !== "stopped") this.state = { status: "idle" };
+    });
     this.store.removeDraftFolder(draft.id);
-    this.save();
   }
 
   apply(id: unknown): void {
     const draft = this.reviewedProposal(id);
     if (this.state.status === "working" || this.state.status === "queued") throw new FeedbackError(409, "Wait for the Agent's reply, or stop the request, before applying.");
+    if (this.overlay().unmergeable) throw new FeedbackError(409, "This proposal cannot be combined with the current model. Discard it and ask again. Nothing was written.");
+    let release: () => void;
     try {
-      writeChanges(this.current.project.root, changesBetween(draft.base, draft.proposed), this.store.prepareJournal());
+      release = writeChanges(this.current.project.root, changesBetween(draft.base, draft.proposed), draft.proposed, this.store.prepareJournal());
     } catch (error) {
       if (error instanceof ApplyRefused) throw new FeedbackError(409, error.message);
       // A file system error names host paths, which a granted viewer is not told.
@@ -695,6 +739,8 @@ export class FeedbackSession {
       throw new FeedbackError(500, "The draft was not applied: " + reason);
     }
     this.resolveDraft(draft);
+    release();
+    this.store.tidy();
     try { this.refresh(); } catch {}
   }
 
@@ -705,9 +751,10 @@ export class FeedbackSession {
   stop(): void {
     this.generation += 1;
     const context = "context" in this.state ? this.state.context : undefined;
-    if (context) this.archive(context.request);
-    this.state = { status: "stopped", context };
-    this.save();
+    this.commit(() => {
+      if (context) this.archive(context.request);
+      this.state = { status: "stopped", context };
+    });
     this.lastSeen = undefined;
     this.waiter?.();
   }
@@ -752,6 +799,12 @@ export async function readJson(req: IncomingMessage, maxBytes = 32768): Promise<
   } catch { throw new FeedbackError(400, "Expected a JSON object."); }
 }
 
+function reviewer(req: IncomingMessage, session: FeedbackSession): void {
+  if (!validToken(req, session.reviewKey, "x-emviz-review")) {
+    throw new FeedbackError(403, "Only the viewer opened from the link emviz printed can apply or discard. Open the current viewerUrl and try again.");
+  }
+}
+
 export type CurrentMockProvider = (project: EventModelProject, revision: string, signal: AbortSignal) =>
   ServedMockTable | undefined | Promise<ServedMockTable | undefined>;
 
@@ -765,7 +818,7 @@ export async function handleFeedback(
   try {
     if (url.pathname === "/api/session" && req.method === "GET") {
       const view = url.searchParams.get("view") ?? "current";
-      if (!["current", "session", "turn"].includes(view)) throw new FeedbackError(400, "Unknown view.");
+      if (!["current", "session", "turn", "draft"].includes(view)) throw new FeedbackError(400, "Unknown view.");
       const snapshot = session.snapshot(view);
       const visible = { ...snapshot, project: session.publicProject(snapshot.project) };
       if (currentMocks && view === "current" && !snapshot.stale && validToken(req, session.token)) {
@@ -815,8 +868,8 @@ export async function handleFeedback(
       case "/api/feedback/reply": send({ request: session.reply(body), next_step: "Run emviz poll with the same connection options." }); break;
       case "/api/feedback/stop": session.stop(); send({ status: "stopped" }); break;
       case "/api/feedback/start": session.start(); send({ status: "idle" }); break;
-      case "/api/feedback/apply": session.apply(body.draft); send({ status: "applied" }); break;
-      case "/api/feedback/discard": session.discard(body.draft); send({ status: "discarded" }); break;
+      case "/api/feedback/apply": reviewer(req, session); session.apply(body.draft); send({ status: "applied" }); break;
+      case "/api/feedback/discard": reviewer(req, session); session.discard(body.draft); send({ status: "discarded" }); break;
       case "/api/feedback/close": session.close(); send({ status: "closed" }); await close(); break;
       default: throw new FeedbackError(404, "Unknown feedback endpoint.");
     }

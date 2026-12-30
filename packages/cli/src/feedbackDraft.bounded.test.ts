@@ -59,7 +59,7 @@ async function run(sequence: readonly Action[]) {
     if (action === "send") {
       const current = session.snapshot("current");
       const submit = () => session.submit({ clientRequestId: "r" + count, nodeId: current.project.nodes.find((node) => node.type === "command")!.id,
-        revision: current.draft ? session.snapshot("turn").displayedRevision : current.revision, message: "Change it." });
+        revision: current.draft ? session.snapshot("draft").displayedRevision : current.revision, message: "Change it." });
       if (expected.request) expect(submit, at).toThrow();
       else { requestId = submit().id; expected.request = { about: overlay(expected.canonical, expected.draft) }; }
     } else if (action === "claim") {
@@ -74,7 +74,7 @@ async function run(sequence: readonly Action[]) {
       if (!request) { expect(polled.status, at).toBe("timeout"); return; }
       if (!("request" in polled) || !polled.request) throw new Error(at + ": no request");
       expect(polled.request.id, at).toBe(requestId);
-      folder = polled.request.projectRoot;
+      folder = polled.request.draftRoot;
       const { canonical, draft } = expected;
       request.turn ??= {
         base: {

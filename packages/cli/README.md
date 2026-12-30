@@ -106,13 +106,13 @@ project server and this CLI option.
 
 ## Agent drafts
 
-In emviz after 0.31.0, a claimed request names two folders: `projectRoot`, a draft copy of the model files that the agent edits, and `canonicalRoot`, your project. After the reply the viewer shows **Draft diff** with **Apply** and **Discard**. You can also send more feedback from **Draft diff**; the agent's next draft starts from the waiting one.
+In emviz after 0.31.0, a claimed request names two folders: `projectRoot`, your project, and `draftRoot`, a draft copy of its model files that the agent edits. After the reply the viewer shows **Draft diff** with **Apply** and **Discard**. It lists each changed node and each changed file, so a change that no node shows, such as a comment, is visible too; protected Mock values stay hidden. You can also send more feedback from **Draft diff**; the agent's next draft starts from the waiting one. **Apply** and **Discard** work only in a tab opened from the printed `viewerUrl`, whose `#review=` key `poll` and `reply` do not use. This does not stop a process running as your user from reading that link or editing your files.
 
 **Apply** writes the changed files only when each still has the content it had at the request. Otherwise it writes nothing and names the files. It replaces each file atomically and keeps a journal, so a process that stops part way finishes the write at the next start, or puts the old files back if one was edited meanwhile. Power loss was not tested. Do not save the same file from another application at the moment you choose Apply.
 
-A waiting draft and an unanswered request are kept until Apply or Discard, outside the project: `${XDG_STATE_HOME:-~/.local/state}/emviz/feedback` on Linux, `~/Library/Application Support/emviz/feedback` on macOS and `%LOCALAPPDATA%\emviz\feedback` on Windows, keyed to the project's real path. The folder holds copies of the model files; moving the project does not move its draft. Run one feedback server per project.
+A waiting draft is kept until Apply or Discard, and an unanswered request until it is answered or you stop the session, outside the project: `${XDG_STATE_HOME:-~/.local/state}/emviz/feedback` on Linux, `~/Library/Application Support/emviz/feedback` on macOS and `%LOCALAPPDATA%\emviz\feedback` on Windows, keyed to the project's real path. The folder holds copies of the model files; moving the project does not move its draft. Run one feedback server per project.
 
-An agent that edits `canonicalRoot` instead, as one with an older copy of the skill does, gets a **Turn diff** as before; those edits are already in your files.
+An agent that edits `projectRoot` instead, as one with an older copy of the skill does, gets a **Turn diff** as before; those edits are already in your files, and a waiting draft stays.
 
 This replaces the earlier consultation for two fixed examples, its `consult-agent` command and the `consultationToken` from `open`. Drafts it saved under `emviz/drafts` are no longer read.
 
@@ -142,7 +142,7 @@ emviz poll --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 
 Waits for up to 25 seconds and exits with one JSON result.
 
-- `status: "request"` includes `request` and `next_step`. The request includes its ID, feedback message, selected node reference, source path, source YAML, connected context, `projectRoot` (the draft copy to edit) and `canonicalRoot` (your project, which the agent leaves alone). A batch adds `clientBatchId` and an ordered `items` array. Each item includes its captured ID, node ID, reference, revision, message, source path, YAML, and context. The top-level node identifies the first item. The top-level message and context include every item for older agents.
+- `status: "request"` includes `request` and `next_step`. The request includes its ID, feedback message, selected node reference, source path, source YAML, connected context, `projectRoot` (your project) and `draftRoot` (the draft copy the agent edits). A batch adds `clientBatchId` and an ordered `items` array. Each item includes its captured ID, node ID, reference, revision, message, source path, YAML, and context. The top-level node identifies the first item. The top-level message and context include every item for older agents.
 - `status: "timeout"` means no request arrived during this poll. The agent can poll again.
 - `status: "stopped"` ends the agent's loop.
 
@@ -154,7 +154,7 @@ An agent uses a stable, unique ID and one foreground poll at a time. It processe
 emviz reply "$REQUEST_ID" "$REPLY_TEXT" --url "$URL" --token "$TOKEN" --agent "$AGENT_ID"
 ```
 
-Completes a claimed request with a reply from the same agent. The agent edits the YAML under `projectRoot` before replying; a successful reply turns those edits into the draft you review. A reply is refused while the draft does not load.
+Completes a claimed request with a reply from the same agent. The agent edits the YAML under `draftRoot` before replying; a successful reply turns those edits into the draft you review. A reply is refused while the draft does not load.
 
 The agent must describe its actual edits and checks. A failed reply does not imply that file edits were rolled back.
 
@@ -185,6 +185,8 @@ The additive `POST /api/feedback/batch` accepts `{ clientBatchId, items: [{ id, 
 Feedback operations require the session token. Loopback viewers obtain the token
 from their same-origin session snapshot. Remote viewers use the private
 `viewerUrl` described below. The agent passes the token through `--token`.
+**Apply** and **Discard** also need the review key, so open `viewerUrl` rather
+than `url`, and open the new one after a restart.
 
 ## Review views
 
@@ -194,7 +196,7 @@ from their same-origin session snapshot. Remote viewers use the private
 
 **Turn diff** compares the snapshot at request claim with the snapshot after a successful reply. A batch has one claim, one reply, and one turn diff for all of its items. It remains frozen after completion. Changes made manually during that interval also appear in the turn diff. The diff does not establish authorship.
 
-While a draft waits, the third view is **Draft diff** and feedback is sent from it. Feedback is unavailable for removed, stale, or ambiguous selections, for disconnected sessions, and in **Turn diff**. Manual imports and standalone exports remain read-only.
+While a draft waits, a fourth view, **Draft diff**, appears and feedback is sent from it. Feedback is unavailable for removed, stale, or ambiguous selections, for disconnected sessions, and in **Turn diff**. Manual imports and standalone exports remain read-only.
 
 ## Slice status
 
