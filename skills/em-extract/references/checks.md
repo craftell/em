@@ -373,7 +373,7 @@ different `fields` / `from_events`. Reconcile or rename.
 ## Field sources
 
 See [Field sources](yaml-format.md#field-sources) for what counts as a source and
-for the `field_sources` shape. emviz after 0.31.0 reports these; 0.31.0 and
+for the `field_sources` shape. emviz from 1.0.0 reports these; 0.31.0 and
 earlier do not. Destinations (fields nobody reads) are not checked.
 
 ### P1 - every query field has a source (W)

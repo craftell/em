@@ -423,7 +423,7 @@ the union of every slice's producers and consumers.
 
 ## Field sources
 
-Every query field and event field needs a source. Versions of emviz after 0.31.0
+Every query field and event field needs a source. Versions of emviz from 1.0.0
 report the ones that have none (P1, P2); 0.31.0 and earlier ignore
 `field_sources` and report nothing.
 

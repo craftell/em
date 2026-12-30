@@ -159,7 +159,7 @@ in the right sidebar. They select nodes, write feedback, choose **Add to Queue**
 for each item, and choose **Send to Agent** once the batch is ready. Unsent queue
 items are browser-local. Never claim that a queued draft reached this agent
 before a poll returns it. Keep the clean `url` for all CLI commands.
-In emviz after 0.31.0, `viewerUrl` carries a `#review=` key, also on loopback,
+In emviz from 1.0.0, `viewerUrl` carries a `#review=` key, also on loopback,
 and only a tab opened from that link can **Apply** or **Discard** a draft. Pass
 the link to the owner. Never open it or use its key to apply or discard a draft.
 The command exits after starting its detached server. The default listener is
@@ -192,13 +192,13 @@ To resume this agent's existing session, reuse its verified connection values
 and agent ID instead of opening a second server. If the browser session stopped,
 ask the user to choose **Resume session** before restarting the poll. If the
 server restarted, the old token and history are invalid. Re-read the model before
-opening a new session. In emviz after 0.31.0, the new server offers an unanswered
+opening a new session. In emviz from 1.0.0, the new server offers an unanswered
 request again to the first poll, with a new draft copy; discard edits you had made
 for the old server. Never take over a session owned by another agent.
 
 ## Drafts, Apply and Discard
 
-In emviz after 0.31.0, a feedback request names two folders. `projectRoot` is
+In emviz from 1.0.0, a feedback request names two folders. `projectRoot` is
 still the person's project, with links resolved. `draftRoot` is a draft copy of its model files, and
 is the only place this agent edits and checks. After the reply the viewer shows
 **Draft diff**, the current YAML against the draft, with the added and removed
@@ -614,7 +614,7 @@ a downloaded image until it stops, so restart it to fetch a changed one. The URL
 is left out of the served model and saved HTML; the images are included. An
 imported folder never downloads URLs.
 
-After emviz 0.31.0, HTML saved from **Import folder** or **Import files** also
+From emviz 1.0.0, HTML saved from **Import folder** or **Import files** also
 leaves out a Mock URL or absolute Mock path, and its Source shows
 `mock: <hidden>`. The person who imported the model still sees the value. In
 0.31.0 and earlier that HTML holds it, so a signed URL can be read in the file.
@@ -624,7 +624,7 @@ can export from `serve --screen-mock-https` instead; ask about the hosts first.
 
 `open`, unflagged startup, and Diff do not retrieve Mock images from the server.
 Diff does not include them in exported HTML either.
-After emviz 0.31.0, a diff shows `<hidden>` where a text of the model repeats the
+From emviz 1.0.0, a diff shows `<hidden>` where a text of the model repeats the
 Mock URL or absolute Mock path of a version it compares. In 0.31.0 and earlier,
 `emviz diff` sends a Mock URL to the viewer and into HTML saved from it, so a
 signed URL can be read in such a file. Save it again with a later version before
@@ -895,7 +895,7 @@ emviz close --url "$URL" --token "$TOKEN"
 ```
 
 Close only the server this agent opened. Never kill unrelated Node or emviz
-processes. Closing discards in-memory request history. In emviz after 0.31.0, a
+processes. Closing discards in-memory request history. In emviz from 1.0.0, a
 waiting draft and an unanswered request are kept for the next server.
 
 Use the [CLI reference](https://github.com/craftell/em/blob/main/packages/cli/README.md)
@@ -921,7 +921,7 @@ draws these lanes.
 
 ## Field sources
 
-In emviz after 0.31.0, **Validation** and **Details** name each Query field (P1,
+In emviz from 1.0.0, **Validation** and **Details** name each Query field (P1,
 warning) and Event field (P2, info) that has no source, and each broken
 `field_sources` declaration (P3, error). **Fields** in Details shows where each
 Query and Event field comes from, **No source**, or **Broken**. A field with
