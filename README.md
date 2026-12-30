@@ -224,7 +224,7 @@ skill in that agent to continue with the existing session.
 
 Use **Current** to inspect files on disk, **Session diff** to compare with the fixed session baseline, and **Turn diff** to review the most recent completed request. A turn diff includes every file change between claim and reply, including concurrent manual edits. It does not identify who made each change.
 
-In emviz after 0.31.0, an agent's proposal shows as **Draft diff** instead: the current YAML against the agent's draft. Your files change only when you choose **Apply**, which writes nothing if a file it would change was edited after the request. A turn diff then appears only when an agent with an older skill edited your files directly.
+In emviz after 0.31.0, an agent's proposal shows as **Draft diff**: the current YAML against the agent's draft. Your files change only when you choose **Apply**, which writes nothing if a file it would change was edited after the request. **Apply** and **Discard** work in the tab opened from the `viewerUrl` link. A turn diff shows a change only when an agent with an older skill edited your files directly.
 
 **Stop session** stops feedback. **Resume session** starts accepting feedback again, but you must restart the external agent's poll loop after it exits. Restarting the server discards request history. In emviz after 0.31.0, a draft waiting for Apply or Discard and an unanswered request survive the restart.
 

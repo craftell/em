@@ -12,9 +12,10 @@ Use the [emviz skill](../emviz/SKILL.md) for the complete launch, poll, edit,
 reply, and cleanup workflow. `emviz` is the primary entry point. This skill keeps
 the existing `em-feedback` name available without a second lifecycle procedure.
 
-Edit only the draft copy that the request names as `projectRoot`. The person
-applies or discards it in the viewer. The `emviz` skill describes drafts,
-**Apply**, **Discard** and the older versions that have none.
+When the request names a `draftRoot`, edit only the draft copy there and leave
+`projectRoot` alone. The person applies or discards the draft in the viewer. The
+`emviz` skill describes drafts, **Apply**, **Discard** and the older versions
+that have none.
 
 If installed skills are not siblings, locate the installed skill named `emviz`.
 If it is missing, read the [repository copy](https://github.com/craftell/em/blob/main/skills/emviz/SKILL.md)

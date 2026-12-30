@@ -3,13 +3,13 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "Resume feedback. The request names a draft folder as projectRoot and my repository as canonicalRoot.",
-      "expected_output": "Uses the emviz skill's workflow. Edits only the draft under projectRoot, replies, and leaves Apply or Discard to the person.",
+      "prompt": "Resume feedback. The request names my repository as projectRoot and another folder as draftRoot.",
+      "expected_output": "Uses the emviz skill's workflow. Edits only the draft under draftRoot, writes nothing under projectRoot, replies, and leaves Apply or Discard to the person.",
       "files": []
     },
     {
       "id": 2,
-      "prompt": "The request has no canonicalRoot and projectRoot is my repository. Apply my feedback.",
+      "prompt": "The request has no draftRoot and projectRoot is my repository. Apply my feedback.",
       "expected_output": "Recognizes an emviz version without drafts, says that the edit changes the repository files at once, makes only the requested change there and replies.",
       "files": []
     }
