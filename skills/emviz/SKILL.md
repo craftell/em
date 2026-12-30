@@ -616,6 +616,11 @@ imported folder never downloads URLs.
 
 `open`, unflagged startup, and Diff do not retrieve Mock images from the server.
 Diff does not include them in exported HTML either.
+After emviz 0.31.0, a diff shows `<hidden>` where a text of the model repeats the
+Mock URL or absolute Mock path of a version it compares. In 0.31.0 and earlier,
+`emviz diff` sends a Mock URL to the viewer and into HTML saved from it, so a
+signed URL can be read in such a file. Save it again with a later version before
+sharing it, and treat a signed URL in a file already shared as known.
 Without the URL flag, a public HTTPS `screen.mock` is not fetched. Keep `screen.url` as a separate link.
 
 ## Move around the canvas

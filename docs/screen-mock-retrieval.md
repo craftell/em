@@ -170,6 +170,12 @@ so no extra tool is needed. The URL itself, which may carry a signed query, is
 left out of the served model, the Agent's view, comparisons and saved HTML.
 Session, Turn and Git-ref Diff download nothing.
 
+In a comparison, another text can repeat the URL or a protected locator, such as
+an Event description or the name in `graph.json`. After emviz 0.31.0, every
+comparison shows `<hidden>` there, for the values of all versions it compares.
+Only an exact repeat is replaced: a node ID built from a name that holds the
+value still has its letters and digits.
+
 These checks limit where the CLI connects from this computer. A public host can
 still learn your address and when you opened the model, and a network that
 gives an internal service a public address is not protected.

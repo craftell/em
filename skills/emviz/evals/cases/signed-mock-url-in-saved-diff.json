@@ -1,0 +1,5 @@
+{
+  "prompt": "Our screens use signed https URLs in screen.mock. I ran emviz diff HEAD~1 on 0.31.0, exported the HTML and want to post it in the team chat. The diff shows no images, so there is nothing private in it, right?",
+  "expected_output": "Says not to share that file yet. Explains that a diff shows no Mock images, but emviz diff in 0.31.0 and earlier still puts the Mock URL in the model behind the page and in the saved HTML, including its signed query. Suggests saving the HTML again with a later version, where the URL is left out and an exact repeat in another text shows <hidden>, or checking the file for the URL. If such a file was already shared, suggests treating the signed URL as known. Does not print the signed URL and does not remove screen.mock from the YAML.",
+  "files": []
+}

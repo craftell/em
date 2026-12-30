@@ -9,6 +9,6 @@ Diffs list the same changes as before. HTML saved from `emviz diff` with an earl
 
 ## Verification
 
-Run on Linux x64 (WSL2): `pnpm check`, `pnpm test` and `pnpm skills:validate`. A new test starts the built `emviz diff` on two models that repeat the value in every free text, with the Mock in the old version, the new version or both, and reads every response. In Chromium, a diff against a Git commit and its saved HTML were compared before and after the change.
+Run on Linux x64 (WSL2): `pnpm check`, `pnpm test` and `pnpm skills:validate`. A new test starts the built `emviz diff` on two models that repeat the value in every free text, with the Mock in the old version, the new version or both, and reads every response. In Chromium, a diff against a Git commit and its saved HTML were compared before and after the change. The browser journeys for diffs, feedback, validation, panels, Timelines and Screen Mocks passed, two of them on the packed CLI.
 
 Not run: macOS and Windows. The new skill case was written but not evaluated with an agent.
