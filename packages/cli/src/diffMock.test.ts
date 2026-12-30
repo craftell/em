@@ -27,7 +27,7 @@ function version(word: string, mock?: string) {
     }),
     "event-model/actors.yaml": `actors: { shopper: { name: ${text}, color: "#123456" } }\n`,
     "event-model/events.yaml": `events:\n  ? ${text}\n  : { domain: ${text}, fields: ${text}, description: ${text}, field_sources: { total: [${text}] } }\n`,
-    "event-model/stories/checkout.yaml": `name: ${text}\ndescription: ${text}\nslices: [event-model/features/pay.slice.yaml, event-model/features/cart.slice.yaml, ${text}]\n`,
+    "event-model/stories/checkout.yaml": `name: ${text}\ndescription: ${text}\nslices: [event-model/features/pay.slice.yaml, event-model/features/cart.slice.yaml]\n`,
     "event-model/features/cart.slice.yaml": `slice: Cart\nscreen:\n  type: user\n  name: Cart\n${mock ? `  mock: ${JSON.stringify(mock)}\n` : ""}`,
     "event-model/features/pay.slice.yaml": `# ${word}
 slice: ${text}
@@ -83,13 +83,13 @@ it.each([
   ["an absolute path", "the old version", local("old"), undefined],
   ["an absolute path", "the new version", undefined, local("new")],
   ["an absolute path", "both versions", local("old"), local("new")],
-  ["a value inside a longer one", "both versions", address("old"), address("old") + "-and-more"]
+  ["a value inside a longer one", "both versions", address("old"), address("old") + "&size=2"]
 ])("sends no private Mock value: %s in the Mock of %s", async (_, __, before, after) => {
   const values = [before, after].filter((value) => value !== undefined);
   const word = values.join(" then ");
   const [model, diff, validation] = await responses(version("Old " + word, before), version("New " + word, after));
   for (const text of [model, diff, validation]) {
-    for (const value of [...values, "-and-more"]) expect(text).not.toContain(value);
+    for (const value of [...values, "&size=2"]) expect(text).not.toContain(value);
   }
   expect(model).toContain("New <hidden>");
   expect(diff).toContain("Old <hidden>");

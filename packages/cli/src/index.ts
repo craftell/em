@@ -10,7 +10,7 @@ import { loadEventModelProject } from "@emviz/parser";
 import { materializeGitRef } from "./gitSources.js";
 import { diffEventModelProjects, readGraphSidecar, writeGraphSidecar, type GraphDiff } from "@emviz/graph";
 import { validateEventModelProject } from "@emviz/validator";
-import { FeedbackSession, handleFeedback, ProjectionError, readSnapshot } from "./feedback.js";
+import { FeedbackSession, handleFeedback, privateValuesIn, ProjectionError, readSnapshot, withoutPrivateValues } from "./feedback.js";
 import { apiRequestAuthorized, isLoopbackHost, parseHost, parseHostArgs, serverOrigin, trustedRequest } from "./network.js";
 import { openProject, runAgentCommand } from "./agent-cli.js";
 import { projectPrivateMockYaml } from "../screen-mock/screen-mock-projection.mjs";
@@ -33,10 +33,11 @@ type DiffSource = {
   project: ReturnType<typeof loadEventModelProject>;
   label: string;
   sidecar: ReturnType<typeof readGraphSidecar>;
+  secrets: string[];
 };
 
 type DiffServerState = {
-  model: unknown;
+  project: ReturnType<typeof loadEventModelProject>;
   validation: ReturnType<typeof validateEventModelProject>;
   diff: GraphDiff;
 };
@@ -69,7 +70,8 @@ function publicDiffProject(project: ReturnType<typeof loadEventModelProject>) {
 
 function readDiffSource(root: string, label: string): DiffSource {
   const parsed = loadEventModelProject(root);
-  return { project: publicDiffProject(parsed), label, sidecar: readGraphSidecar(parsed.root) };
+  const secrets = privateValuesIn(parsed.slices.map((slice) => slice.raw));
+  return { project: publicDiffProject(parsed), label, sidecar: readGraphSidecar(parsed.root), secrets };
 }
 
 function loadDiffSource(value: string | undefined, fallback: string): DiffSource {
@@ -125,14 +127,14 @@ function loadDiffServerState(baseValue: string, targetValue: string): DiffServer
     target: target.label
   });
 
-  return {
-    model: {
+  return withoutPrivateValues({
+    project: {
       ...result.project,
       graphSidecar: target.sidecar
     },
     validation: validateEventModelProject(target.project),
     diff: result.diff
-  };
+  }, [...base.secrets, ...target.secrets]);
 }
 
 function printSyncResult(result: ReturnType<typeof writeGraphSidecar>): void {
@@ -276,7 +278,7 @@ async function runServer(host: string, targetDir?: string, diffState?: DiffServe
     if (req.method !== "GET" && req.method !== "HEAD") { sendText(res, 405, "Method not allowed"); return; }
 
     if (diffState && url.pathname === "/api/model") {
-      sendJson(res, diffState.model);
+      sendJson(res, diffState.project);
       return;
     }
 
