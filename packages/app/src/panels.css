@@ -116,6 +116,7 @@
   }
   .diff-panel .diff-counts { grid-row: 2; }
   .diff-panel > p { font-size: 13px; }
+  .diff-panel > .draft-review { margin-top: 13px; }
   /* Validation covers the Diff list until the gap beside it fits Validation. */
   .app-shell.diff-mode .validation-drawer { grid-column: diff-start / full-end; width: min(300px, 100% - 32px); }
   .app-shell.diff-mode .canvas-navigation-help { display: none; }
