@@ -194,14 +194,18 @@ test("a user reads the business map, zooms into a business and a story, and come
 
     // Two branches that join, with a condition too long for its line: both say what they follow, and the whole text opens by keyboard.
     const long = "The customer asks to cancel while the last payment is still being retried";
-    await writeFile(join(changed, "event-model/business-map.yaml"), BUSINESS_MAP.replace("        condition: The customer cancels\n",
-      `        condition: ${long}\n      - feature: payment-recovery\n        condition: Retries run out\n`));
+    await writeFile(join(changed, "event-model/business-map.yaml"), BUSINESS_MAP);
     await open(["serve", changed]);
     await picker().selectOption("business-map");
     await card("Subscription cancellation").waitFor();
+    const names = map().locator(".business-full-names");
+    assert.equal(await names.count(), 0);
+    // The open map reloads the edit, and measures the new cards.
+    await writeFile(join(changed, "event-model/business-map.yaml"), BUSINESS_MAP.replace("        condition: The customer cancels\n",
+      `        condition: ${long}\n      - feature: payment-recovery\n        condition: Retries run out\n`));
+    await map().locator(".business-condition", { hasText: long }).waitFor();
     assert.deepEqual((await map().locator(".business-condition").allTextContents()).sort(),
       ["Payment fails", "Retries run out (after Payment recovery)", `${long} (after Subscription checkout)`].sort());
-    const names = map().locator(".business-full-names");
     await names.locator("summary").focus();
     await page.keyboard.press("Enter");
     assert.ok((await names.innerText()).includes(`${long} (after Subscription checkout)`));

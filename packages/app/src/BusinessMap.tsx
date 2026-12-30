@@ -61,13 +61,15 @@ function ArrowEdge({ id, sourceX, sourceY, targetX, targetY, markerEnd, data }: 
 /** The cards cut long text to one line, and a title is no use to a keyboard or a finger. */
 function FullNames({ cards }: { cards: CardData[] }) {
   const canvas = useStore((state) => state.domNode);
+  // React Flow draws new cards only once its store has them, which is after this receives them.
+  const drawn = useStore((state) => state.nodes);
   const [cut, setCut] = useState<string[]>([]);
   useLayoutEffect(() => {
     if (!canvas) return;
     setCut([...canvas.querySelectorAll<HTMLElement>("[data-business]")]
       .filter((node) => [...node.querySelectorAll<HTMLElement>(".business-condition, .business-card button")].some((text) => text.scrollWidth > text.clientWidth))
       .map((node) => node.dataset.business!));
-  }, [canvas, cards]);
+  }, [canvas, drawn]);
   const shown = cards.filter((card) => cut.includes(card.business.id));
   if (!shown.length) return null;
   return <Panel position="top-left">

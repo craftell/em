@@ -1,6 +1,6 @@
 import { businessMapPath, normalizePath, parseConfig } from "./modelConfig.js";
 import { fingerprint, parseBusinessMap } from "./businessMap.js";
-export { businessLabels } from "./businessMap.js";
+export { businessLabels, WITHHELD_BUSINESS_MAP } from "./businessMap.js";
 export { businessMapPath, parseConfig };
 import { parseYamlSource } from "./yamlSource.js";
 import { parseEventsText } from "./eventRegistry.js";
@@ -208,7 +208,9 @@ export function buildProject(sources: ModelSources, options: InMemoryLoadOptions
     : parseBusinessMap({ path: businessMapPath(sources.config), content: sources.businessMap }, features, stories);
   const storyBySlice = new Map<string, StoryModel>();
   for (const story of stories) for (const slicePath of story.slices) storyBySlice.set(normalizeRelativePath(slicePath), story);
-  const storySlicePaths = stories.flatMap((story) => story.slices.map(normalizeRelativePath));
+  // A Story may name the business map's path, which is never read as a Slice.
+  const storySlicePaths = stories.flatMap((story) => story.slices.map(normalizeRelativePath))
+    .filter((filePath) => filePath !== businessMapPath(sources.config));
   const slicePaths = [...new Set([...storySlicePaths, ...sources.slicePaths])].sort();
   const slices = slicePaths.flatMap((filePath) => {
     const content = sources.read(filePath);

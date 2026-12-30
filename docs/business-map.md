@@ -43,7 +43,9 @@ An unknown feature, a feature that follows one the map does not list, a feature
 or predecessor written twice, an empty condition, a wrong `kind` or version, and
 a circle of `after` links are F3 errors. The message names the features. A file
 that is not readable YAML is also an F3 error, reported with its line and column.
-A map with any F3 error is not drawn; the rest of the model opens as usual.
+A map with any F3 error is not drawn; the rest of the model opens as usual. In
+Screen Mock mode, a map that cannot be published safely is left out with an F3
+error that quotes nothing from it.
 
 The file is only ever read as the business map, even when `paths.stories_dir` or
 `paths.slice_extension` would otherwise match it.

@@ -192,14 +192,16 @@ const mapStatus = (base: MapState, target: MapState) => base === "absent" ? "add
 
 /** A map with a finding has no order to compare, so the findings of the two versions stand in for it. */
 function undrawnMapChange(base: EventModelProject, target: EventModelProject): ModelChange[] {
-  if (base.invalidBusinessMap === target.invalidBusinessMap) return [];
   const lines = (project: EventModelProject) => {
     if (project.businessMap) return ["No findings"];
     if (project.invalidBusinessMap === undefined) return ["No business map file"];
     return project.modelIssues?.filter((issue) => issue.check === "F3").map((issue) => `${issue.path}: ${issue.message}`) ?? [];
   };
   const before = lines(base), after = lines(target);
-  const title = before.join("\n") === after.join("\n") ? "File edited, findings unchanged" : "Check result";
+  const sameFindings = before.join("\n") === after.join("\n");
+  // The same text can gain or lose a finding when the features it names change.
+  if (sameFindings && base.invalidBusinessMap === target.invalidBusinessMap) return [];
+  const title = sameFindings ? "File edited, findings unchanged" : "Check result";
   return [{ kind: "business-map", name: "Business map", status: mapStatus(mapState(base), mapState(target)), items: [{ title, before, after }] }];
 }
 

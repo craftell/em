@@ -282,6 +282,19 @@ it("tells a map with a finding from a removed one, and keeps listing its edits",
   ]);
 });
 
+// Intent: the review of this change, a finding that goes away is listed although the map's text stayed.
+it("lists a changed finding of a map whose text stayed the same", () => {
+  const load = (ids: string[]) => loadEventModelProjectFromFiles([
+    { path: EVENTS, content: "events: {}\n" },
+    ...ids.map((id) => ({ path: `src/features/${id}.feature.yaml`, content: `kind: feature\nschema_version: 1\nid: ${id}\nname: ${id}\nstories: []\ntimelines: []\n` })),
+    { path: MAP, content: "kind: business-map\nschema_version: 1\nfeatures:\n  - feature: signup\n  - feature: billing\n" }
+  ]);
+  const unknown = (id: string) => `event-model/business-map.yaml: Business map lists unknown feature "${id}".`;
+  expect(diffEventModelProjects(load([]), load(["signup"])).diff.modelChanges?.filter((change) => change.kind === "business-map").flatMap((change) => change.items)).toEqual([
+    { title: "Check result", before: [unknown("signup"), unknown("billing")], after: [unknown("billing")] }
+  ]);
+});
+
 // Intent: the review of this change, two businesses with one name must not read the same before and after.
 it("adds ids to businesses that share a name", () => {
   const feature = (id: string) => ({ path: `src/features/${id}.feature.yaml`, content: `kind: feature\nschema_version: 1\nid: ${id}\nname: Payment\nstories: []\ntimelines: []\n` });

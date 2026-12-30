@@ -160,6 +160,17 @@ describe("external feedback", () => {
     expect(snapshot.validation.findings.filter((finding) => finding.check === "F3").map((finding) => finding.message)).toEqual(["Invalid business map YAML at line 3, column 1."]);
   });
 
+  // Intent: review of this change, Screen Mock mode never publishes a protected value through the map.
+  it.each(["public", "granted"] as const)("leaves out a map that cannot be projected, and none of its text, with %s Mock values", (mockProjection) => {
+    const root = project();
+    fs.writeFileSync(path.join(root, "event-model/business-map.yaml"),
+      "kind: business-map\nschema_version: 1\nscreen:\n  mock: /home/example/private/checkout.png\nfeatures:\n  - feature: /home/example/private/checkout.png\n");
+    const { project: model, validation } = readSnapshot(root, { mockProjection });
+    expect(model.slices).toHaveLength(1);
+    expect(validation.findings.filter((finding) => finding.check === "F3").map((finding) => finding.message)).toEqual(["The business map could not be projected safely."]);
+    expect(JSON.stringify([model, validation])).not.toContain("/home/example/private");
+  });
+
   it("uses one fixed Git commit and includes untracked YAML", () => {
     const root = project();
     const git = (args: string[]) => execFileSync("git", ["-C", root, ...args], { stdio: "pipe" });

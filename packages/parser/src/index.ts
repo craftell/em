@@ -4,6 +4,7 @@ import fg from "fast-glob";
 import { buildProject, businessMapPath, readStories } from "./browser.js";
 export { ModelSourceError } from "./yamlSource.js";
 export { businessMapPath } from "./modelConfig.js";
+export { WITHHELD_BUSINESS_MAP } from "./businessMap.js";
 export { safeScreenUrl } from "./screen-link.js";
 export { actorColor } from "./actors.js";
 export * from "./sliceStatus.js";

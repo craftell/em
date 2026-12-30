@@ -3,7 +3,7 @@ import path from "node:path";
 import { randomUUID, createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { businessMapPath, loadEventModelProjectFromFiles, findProjectRoot, parseConfig, ModelSourceError, type EventModelProject, type ModelConfig } from "@emviz/parser";
+import { businessMapPath, loadEventModelProjectFromFiles, findProjectRoot, parseConfig, ModelSourceError, WITHHELD_BUSINESS_MAP, type EventModelProject, type ModelConfig } from "@emviz/parser";
 import { diffEventModelProjects, type GraphSidecar } from "@emviz/graph";
 import { validateEventModelProject } from "@emviz/validator";
 import { maskPrivateMockText, privateMockValues, projectPrivateMockYaml } from "../screen-mock/screen-mock-projection.mjs";
@@ -49,9 +49,10 @@ function projectModelFiles(files: Map<string, string>, policy: SnapshotPolicy, m
       continue;
     }
     const projected = projectPrivateMockYaml(content, policy.mockProjection === "granted");
-    // A map that cannot be read must not stop the model. It has no node to show, and its finding quotes nothing.
+    // A map that cannot be projected must not stop the model. Only for a syntax error, which the parser reports by
+    // position alone, is its own text safe to hand on.
     if (projected.kind === "blocked" && name === mapPath) {
-      modelFiles.set(name, content);
+      modelFiles.set(name, projected.reason === "invalid-yaml" && projected.position ? content : WITHHELD_BUSINESS_MAP);
       continue;
     }
     if (projected.kind === "blocked") throw projectionError(name, projected);

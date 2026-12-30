@@ -90,6 +90,20 @@ describe("business map file in a project", () => {
     expect(project.modelIssues?.filter((issue) => issue.check === "F3").map((issue) => issue.message)).toEqual(["Invalid business map YAML at line 3, column 1."]);
   });
 
+  // Intent: review of this change, a map with a mistyped header does not stop Import files.
+  it.each(["kind: busines-map\nschema_version: 1\nfeatures: []\n", ""])("opens chosen files whose map is %j, and reports its header", (content) => {
+    const project = loadEventModelProjectFromChosenFiles([{ ...events, path: "events.yaml" }, { ...slice, path: "a.slice.yaml" }, { path: "business-map.yaml", content }]);
+    expect(project.slices).toHaveLength(1);
+    expect(project.modelIssues?.filter((issue) => issue.check === "F3").map((issue) => issue.message)).toEqual(['Business map requires kind "business-map" and schema_version 1.']);
+  });
+
+  // Intent: review of this change, the map is read only as the map, whatever a Story lists.
+  it("is not read as a Slice when a Story names it", () => {
+    const story = { path: "event-model/stories/a.yaml", content: "name: A\nslices:\n  - event-model/business-map.yaml\n  - src/features/a.slice.yaml\n" };
+    const project = loadEventModelProjectFromFiles([events, slice, story, broken]);
+    expect(project.slices.map((one) => one.path)).toEqual(["src/features/a.slice.yaml"]);
+  });
+
   it("is neither a Story nor a Slice when the configuration reaches its folder", () => {
     const config = { path: ".event-modeling/config.yaml", content: "paths:\n  stories_dir: event-model\n  features_dir: event-model\n  slice_extension: .yaml\n  events_file: registry/events.yaml\n  actors_file: registry/actors.yaml\n" };
     const project = loadEventModelProjectFromFiles([config, { ...events, path: "registry/events.yaml" }, { ...broken, content: "kind: business-map\nschema_version: 1\nfeatures: []\n" }]);
