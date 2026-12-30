@@ -1,9 +1,10 @@
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userStateDirectory } from "./draftStore.js";
-import { FeedbackSession } from "./feedback.js";
+import { FeedbackSession, handleFeedback } from "./feedback.js";
 
 // Intent (the person's request): an Agent edits a draft copy, the person applies or discards it, and what
 // waits for that choice survives a restart.
@@ -57,6 +58,42 @@ async function propose(session: FeedbackSession, edits: Record<string, string>) 
 const query = "queries:\n  - name: Account\n    fields: 'email: string'\n    from_events: [Registered]\n";
 
 describe("an Agent draft", () => {
+  // Intent: only the person chooses Apply or Discard; the Agent holds the session token for poll and reply.
+  it("is decided only by a request with both the session token and the review key, whatever else is sent", async () => {
+    const root = project();
+    const session = new FeedbackSession(root, { stateDirectory: temporary("emviz-draft-state-") });
+    const server = http.createServer((req, res) => { void handleFeedback(req, res, session, () => {}); });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const url = "http://127.0.0.1:" + (server.address() as { port: number }).port + "/api/feedback/";
+    const values = { absent: undefined, wrong: "00000000-0000-4000-8000-000000000000", session: session.token, review: session.reviewKey };
+    try {
+      for (const action of ["apply", "discard"] as const) {
+        const draft = await propose(session, { [events]: "  # " + action + "\n" });
+        const before = read(root, events);
+        const cases = Object.entries(values).flatMap(([token, first]) => Object.entries(values).map(([review, second]) => ({ token, review, first, second })));
+        // The accepted pair goes last, because it ends the draft.
+        cases.sort((a, b) => Number(a.token === "session" && a.review === "review") - Number(b.token === "session" && b.review === "review"));
+        for (const { token, review, first, second } of cases) {
+          const headers: Record<string, string> = { "content-type": "application/json" };
+          if (first) headers["x-emviz-token"] = first;
+          if (second) headers["x-emviz-review"] = second;
+          const response = await fetch(url + action, { method: "POST", headers, body: JSON.stringify({ draft: draft.id }) });
+          const allowed = token === "session" && review === "review";
+          expect(response.status, action + " with token " + token + ", review " + review).toBe(allowed ? 200 : 403);
+          if (!allowed) {
+            expect(read(root, events)).toBe(before);
+            expect(session.snapshot("current").draft?.id).toBe(draft.id);
+          }
+        }
+        expect(read(root, events)).toBe(action === "apply" ? before + "  # apply\n" : before);
+        expect(session.snapshot("current").draft).toBeUndefined();
+      }
+    } finally {
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
   it("shows the proposal without touching the model until Apply, then writes exactly the draft", async () => {
     const root = project();
     const state = temporary("emviz-draft-state-");
