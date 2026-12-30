@@ -61,7 +61,7 @@ describe("an Agent draft", () => {
   // Intent: only the person chooses Apply or Discard; the Agent holds the session token for poll and reply.
   it("is decided only by a request with both the session token and the review key, whatever else is sent", async () => {
     const root = project();
-    const session = new FeedbackSession(root, { stateDirectory: temporary("emviz-draft-state-") });
+    const session = new FeedbackSession(root, undefined, temporary("emviz-draft-state-"));
     const server = http.createServer((req, res) => { void handleFeedback(req, res, session, () => {}); });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const url = "http://127.0.0.1:" + (server.address() as { port: number }).port + "/api/feedback/";
