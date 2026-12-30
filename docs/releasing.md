@@ -61,6 +61,9 @@ Pushing the tag triggers npm staged publishing. Merging the PR alone does not
 trigger publishing. A GitHub Release is optional and does not approve npm
 publication.
 
+The `Public sample` workflow runs after a successful publish run and republishes
+https://craftell.github.io/em/ from the tagged commit, without waiting for the npm approval.
+
 ## Approve staged package
 
 After GitHub Actions completes, approve the staged package:
