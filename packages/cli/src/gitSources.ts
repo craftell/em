@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { discoverSlicePaths, parseConfig, readStorySources } from "@emviz/parser";
+import { businessMapPath, discoverSlicePaths, parseConfig, readStorySources } from "@emviz/parser";
 
 export function materializeGitRef(ref: string, cwd = process.cwd()): string {
   const list = (...paths: string[]) => execFileSync("git", ["ls-tree", "-r", "-z", "--name-only", ref, "--", ...paths], {
@@ -36,7 +36,8 @@ export function materializeGitRef(ref: string, cwd = process.cwd()): string {
     }
     for (const [label, source] of [
       ["Event registry", eventsFile],
-      ["Actor registry", actorsFile ?? path.posix.join(eventModelDir, "actors.yaml")]
+      ["Actor registry", actorsFile ?? path.posix.join(eventModelDir, "actors.yaml")],
+      ["Business map", businessMapPath(config)]
     ]) {
       const registry = localPath(source, label);
       knownModelFiles.add(registry);

@@ -11,7 +11,7 @@ Severity legend: **E** = error, **W** = warning, **I** = info.
 
 - [Config & registry](#config--registry) — C1–C4
 - [Actors](#actors) - A1
-- [Feature documents](#feature-documents) - F1–F2
+- [Feature documents](#feature-documents) - F1–F3
 - [Stories](#stories) — S1–S4
 - [Slice schema](#slice-schema) — L1–L12
 - [Slice status](#slice-status) — ST1–ST2
@@ -548,3 +548,13 @@ For `examples`, resolve each name within the same scene's slice. Report
 `unknown-scenario` or `ambiguous-scenario` as F2 without substituting an example
 from another scene or slice. A non-array declaration is malformed. An omitted
 key is not an error; an empty list intentionally selects no scenarios.
+
+### F3 - the business map resolves and has no circle (E)
+
+If `business-map.yaml` exists in `paths.event_model_dir`, require
+`kind: business-map`, `schema_version: 1` and a nonempty `features` list. Each
+entry names an existing feature id once. Each `after` item is a feature id or
+`{feature, condition}`; the predecessor exists, is listed in the map and appears
+once in that entry, and a written condition is nonempty text. Reject circles and
+name the features in them. A missing file is not a finding, and neither is a
+feature the map leaves out.

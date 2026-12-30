@@ -1,8 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import fg from "fast-glob";
-import { buildProject, readStories } from "./browser.js";
+import { buildProject, businessMapPath, readStories } from "./browser.js";
 export { ModelSourceError } from "./yamlSource.js";
+export { businessMapPath } from "./modelConfig.js";
 export { safeScreenUrl } from "./screen-link.js";
 export { actorColor } from "./actors.js";
 export * from "./sliceStatus.js";
@@ -95,6 +96,7 @@ export function loadEventModelProject(startDir: string): EventModelProject {
     config,
     events: { path: rel(root, eventsPath), content: fs.readFileSync(eventsPath, "utf8") },
     actors: readIfPresent(root, config.paths.actorsFile),
+    businessMap: readIfPresent(root, businessMapPath(config)),
     ...readStoryFiles(root, config.paths),
     // A Story can name a folder or a path below a file. Neither is a Slice, and S2 reports it.
     read: (filePath) => isFile(root, filePath) ? readIfPresent(root, filePath) : undefined,

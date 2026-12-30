@@ -26,6 +26,8 @@ Never share a fixture, agent ID, port, or browser profile between verification r
 
 - [Access from another private-network machine](remote-access.md) covers explicit IP binding, authenticated browser bootstrap, Host and Origin rejection, and remote cleanup. This journey is unexecuted.
 
+- [Read the business map](business-map.md) covers the order of features on one
+  map, opening a business or story, saved HTML and the diff notice.
 - [Inspect feature timelines](feature-timelines.md) covers branch and join layout,
   timeline selection, actor filtering, legacy compatibility, validation, diff,
   and offline export. It was executed on 2026-10-19 on top of `ec87e4a` and passed, and passed

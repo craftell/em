@@ -1,5 +1,6 @@
-import { normalizePath, parseConfig } from "./modelConfig.js";
-export { parseConfig };
+import { businessMapPath, normalizePath, parseConfig } from "./modelConfig.js";
+import { parseBusinessMap } from "./businessMap.js";
+export { businessMapPath, parseConfig };
 import { parseYamlSource } from "./yamlSource.js";
 import { parseEventsText } from "./eventRegistry.js";
 export { ModelSourceError } from "./yamlSource.js";
@@ -8,7 +9,7 @@ import { parseScreenMock } from "./screen-mock.js";
 import { parseExternalIO } from "./external-io.js";
 import { parseFieldSources } from "./fieldSources.js";
 export * from "./fieldSources.js";
-export type { FieldSource } from "./types.js";
+export type { Business, BusinessLink, BusinessMapModel, FieldSource } from "./types.js";
 export { safeScreenUrl } from "./screen-link.js";
 import { documentIssues, parseFeatureFiles } from "./features.js";
 import { loadActors, parseActorReferences } from "./actors.js";
@@ -163,6 +164,7 @@ type ModelSources = {
   /** Its path is relative to the project root, however config.paths.eventsFile spells it. */
   events: InMemoryEventModelFile;
   actors?: string;
+  businessMap?: string;
   features: InMemoryEventModelFile[];
   stories: InMemoryEventModelFile[];
   /** Reads a path that a Story or slicePaths names. Undefined when there is no such file. */
@@ -200,7 +202,9 @@ export function readStories(sources: Pick<ModelSources, "features" | "stories">)
 export function buildProject(sources: ModelSources, options: InMemoryLoadOptions): EventModelProject {
   const { eventsFile, actorsFile } = sources.config.paths;
   const eventData = parseEventsText(sources.events.path, sources.events.content);
-  const { stories, timelines, modelIssues: featureIssues } = readStories(sources);
+  const { features, stories, timelines, modelIssues: featureIssues } = readStories(sources);
+  const mapData = sources.businessMap === undefined ? undefined
+    : parseBusinessMap({ path: businessMapPath(sources.config), content: sources.businessMap }, features, stories);
   const storyBySlice = new Map<string, StoryModel>();
   for (const story of stories) for (const slicePath of story.slices) storyBySlice.set(normalizeRelativePath(slicePath), story);
   const storySlicePaths = stories.flatMap((story) => story.slices.map(normalizeRelativePath));
@@ -219,6 +223,7 @@ export function buildProject(sources: ModelSources, options: InMemoryLoadOptions
   const { sliceStatuses, issues: statusIssues } = resolveSliceStatuses(sources.config.sliceStatuses, slices);
   const modelIssues = [
     ...featureIssues,
+    ...(mapData?.issues ?? []),
     ...statusIssues,
     ...eventData.issues,
     ...sourceDocuments.flatMap((source) => documentIssues(source.content, source.path, source.kind))
@@ -229,6 +234,7 @@ export function buildProject(sources: ModelSources, options: InMemoryLoadOptions
     events: eventData.events,
     stories,
     timelines,
+    ...(mapData?.businessMap ? { businessMap: mapData.businessMap } : {}),
     modelIssues,
     slices,
     ...(sliceStatuses ? { sliceStatuses } : {}),
@@ -258,6 +264,7 @@ export function loadEventModelProjectFromFiles(files: InMemoryEventModelFile[], 
     config,
     events: { path: eventsFile, content: events },
     actors: normalizedFiles.get(actorsFile),
+    businessMap: normalizedFiles.get(businessMapPath(config)),
     features: select((filePath) => inFeatures(filePath) && filePath.endsWith(".feature.yaml")),
     stories: select((filePath) => filePath.split("/").slice(0, -1).join("/") === storiesDir && filePath.endsWith(".yaml") && !hidden.test(basename(filePath))),
     read: (filePath) => normalizedFiles.get(filePath),
@@ -270,7 +277,7 @@ export function loadEventModelProjectFromFiles(files: InMemoryEventModelFile[], 
  * Stories give each Slice its path. Throws when that leaves more than one answer.
  */
 export function loadEventModelProjectFromChosenFiles(files: InMemoryEventModelFile[], options: InMemoryLoadOptions = {}): EventModelProject {
-  const chosen: Record<DocumentKind, InMemoryEventModelFile[]> = { slice: [], story: [], feature: [], events: [], actors: [], graph: [], config: [] };
+  const chosen: Record<DocumentKind, InMemoryEventModelFile[]> = { "business-map": [], slice: [], story: [], feature: [], events: [], actors: [], graph: [], config: [] };
   const unknown: string[] = [];
   for (const file of files) {
     const kind = documentKind(file);
@@ -289,6 +296,7 @@ export function loadEventModelProjectFromChosenFiles(files: InMemoryEventModelFi
     throw new Error(`The chosen files do not include ${events ? "a Slice" : "an Event Registry, such as events.yaml"}. Choose all files of the model together, or use Import folder.`);
   }
   const actors = only("actors", "Actor Registry");
+  const businessMap = only("business-map", "business map");
   only("graph", "graph.json");
   const config = readConfig(only("config", "configuration file")?.content ?? "");
 
@@ -303,6 +311,7 @@ export function loadEventModelProjectFromChosenFiles(files: InMemoryEventModelFi
     config: { ...config, paths: { ...config.paths, eventsFile: events.path, ...(actors ? { actorsFile: actors.path } : {}) } },
     events,
     actors: actors?.content,
+    businessMap: businessMap?.content,
     features: chosen.feature,
     stories: chosen.story,
     read: (filePath) => slices.get(filePath),

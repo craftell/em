@@ -3,7 +3,7 @@ import path from "node:path";
 import { randomUUID, createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { loadEventModelProjectFromFiles, findProjectRoot, parseConfig, ModelSourceError, type EventModelProject, type ModelConfig } from "@emviz/parser";
+import { businessMapPath, loadEventModelProjectFromFiles, findProjectRoot, parseConfig, ModelSourceError, type EventModelProject, type ModelConfig } from "@emviz/parser";
 import { diffEventModelProjects, type GraphSidecar } from "@emviz/graph";
 import { validateEventModelProject } from "@emviz/validator";
 import { maskPrivateMockText, privateMockValues, projectPrivateMockYaml } from "../screen-mock/screen-mock-projection.mjs";
@@ -194,6 +194,7 @@ export function readSnapshot(target: string, policy: SnapshotPolicy = {}, fixed?
   const config = normalizedConfig(root, files.get(".event-modeling/config.yaml")!);
   read(config.paths.eventsFile);
   if (config.paths.actorsFile && sourceExists(root, config.paths.actorsFile)) read(config.paths.actorsFile);
+  if (sourceExists(root, businessMapPath(config))) read(businessMapPath(config));
   let visitedEntries = 0;
   const walk = (directory: string, recursive: boolean, extension: string, visited = new Set<string>()) => {
     const key = sourceKey(root, directory);
@@ -281,6 +282,7 @@ function gitBaseline(snapshot: Snapshot, policy: SnapshotPolicy): { project: Eve
     const config = normalizedConfig(root, rawConfig);
     read(config.paths.eventsFile);
     if (config.paths.actorsFile) read(config.paths.actorsFile);
+    read(businessMapPath(config));
     for (const key of tracked) {
       const isStory = (path.posix.dirname(key) === "." ? "" : path.posix.dirname(key)) === config.paths.storiesDir && !path.posix.basename(key).startsWith(".") && key.endsWith(".yaml");
       const relative = config.paths.featuresDir ? key.slice(config.paths.featuresDir.length + 1) : key;

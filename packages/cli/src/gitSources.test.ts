@@ -40,6 +40,21 @@ afterEach(() => {
   for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
 });
 
+// Intent: the user's ask for a business map that `emviz diff` compares with a Git ref.
+it("copies the business map from the Git ref rather than the working tree", () => {
+  const root = fixture("event-model/actors.yaml");
+  // A model folder outside `event-model`, which is otherwise copied whole.
+  const map = "docs/model/business-map.yaml";
+  write(root, ".event-modeling/config.yaml", JSON.stringify({ paths: { event_model_dir: "docs/model", features_dir: "event-model/features" } }));
+  write(root, map, "old\n");
+  execFileSync("git", ["-C", root, "add", "."], { stdio: "pipe" });
+  execFileSync("git", ["-C", root, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "commit", "-m", "Map"], { stdio: "pipe" });
+  write(root, map, "new\n");
+  const copied = materializeGitRef("HEAD", root);
+  roots.push(copied);
+  expect(fs.readFileSync(path.join(copied, map), "utf8")).toBe("old\n");
+});
+
 describe("actor registries in materialized Git refs", () => {
   it.each([
     "event-model/actors.yaml",

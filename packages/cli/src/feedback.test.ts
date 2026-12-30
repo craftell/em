@@ -135,6 +135,22 @@ describe("external feedback", () => {
     expect((await session.poll("agent", undefined, 0)).status).toBe("timeout");
   });
 
+  // Intent: the user's ask for a business map whose changes a diff names.
+  it("lists a business map edit made since the Git baseline", () => {
+    const root = project();
+    fs.writeFileSync(path.join(root, "event-model/features/signup.feature.yaml"), "kind: feature\nschema_version: 1\nid: signup\nname: Sign up\nstories: []\ntimelines: []\n");
+    const map = path.join(root, "event-model/business-map.yaml");
+    fs.writeFileSync(map, "kind: business-map\nschema_version: 1\nfeatures:\n  - feature: signup\n");
+    const git = (args: string[]) => execFileSync("git", ["-C", root, ...args], { stdio: "pipe" });
+    git(["init"]);
+    git(["add", "."]);
+    git(["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "Base"]);
+    const session = new FeedbackSession(root);
+    expect(session.snapshot("session").diff!.modelChanges ?? []).toEqual([]);
+    fs.rmSync(map);
+    expect(session.snapshot("session").diff!.modelChanges?.map((change) => [change.kind, change.status])).toEqual([["business-map", "removed"]]);
+  });
+
   it("uses one fixed Git commit and includes untracked YAML", () => {
     const root = project();
     const git = (args: string[]) => execFileSync("git", ["-C", root, ...args], { stdio: "pipe" });

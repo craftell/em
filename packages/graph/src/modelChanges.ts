@@ -1,10 +1,10 @@
 /** What the diff reports that no graph node carries: Timelines, orders and the registries' own entries. */
-import type { EventModelProject, SceneDeclarations, SceneLinks, StoryModel, TimelineModel, TimelineStep } from "@emviz/parser";
+import type { Business, EventModelProject, SceneDeclarations, SceneLinks, StoryModel, TimelineModel, TimelineStep } from "@emviz/parser";
 import { stableJson } from "./stableJson.js";
 
 export type ModelChangeItem = { place?: string; title: string; before: string[]; after: string[] };
 export type ModelChange = {
-  kind: "timeline" | "story" | "slice" | "actor" | "status" | "model";
+  kind: "timeline" | "business-map" | "story" | "slice" | "actor" | "status" | "model";
   name: string;
   status: "added" | "removed" | "changed";
   items: ModelChangeItem[];
@@ -182,6 +182,37 @@ function registryChanges<T>(kind: ModelChange["kind"], before: readonly T[], aft
 
 const plain = (entries: [string, string][]): Values => new Map(entries.map(([title, value]) => [title, { key: value, lines: [value] }]));
 
+const listed = (project: EventModelProject) => project.businessMap?.businesses.filter((business) => business.onMap) ?? [];
+
+/** Each arrow of the business map reads as the business it comes from and its branch name. */
+function businessMapChanges(base: EventModelProject, target: EventModelProject): ModelChange[] {
+  if (!base.businessMap && !target.businessMap) return [];
+  const nameIn = (project: EventModelProject, id: string) => project.businessMap?.businesses.find((business) => business.id === id)?.name ?? id;
+  const arrows = (project: EventModelProject, business: Business): Value => {
+    const links = [...business.after].sort((a, b) => a.feature.localeCompare(b.feature));
+    return {
+      key: links.map((link) => [link.feature, link.condition ?? null]),
+      lines: links.map((link) => nameIn(project, link.feature) + (link.condition === undefined ? "" : ` (${link.condition})`))
+    };
+  };
+  const previous = new Map(listed(base).map((business) => [business.id, business]));
+  const next = new Map(listed(target).map((business) => [business.id, business]));
+  const items: ModelChangeItem[] = [];
+  for (const business of next.values()) {
+    const old = previous.get(business.id);
+    const after = arrows(target, business);
+    if (!old) items.push({ title: "Business added", before: [], after: [business.name, ...after.lines.map((line) => `After: ${line}`)] });
+    else items.push(...differing(new Map([["After", arrows(base, old)]]), new Map([["After", after]]), business.name));
+  }
+  for (const business of previous.values()) {
+    if (!next.has(business.id)) items.push({ title: "Business removed", before: [business.name, ...arrows(base, business).lines.map((line) => `After: ${line}`)], after: [] });
+  }
+  const names = (project: EventModelProject) => listed(project).map((business): [string, string] => [business.id, business.name]);
+  items.push(...reordered("Business order", names(base), names(target)));
+  const status = !base.businessMap ? "added" : !target.businessMap ? "removed" : "changed";
+  return status === "changed" && !items.length ? [] : [{ kind: "business-map", name: "Business map", status, items }];
+}
+
 /** `base` carries the target's Story names, as diffEventModelProjects gives it. */
 export function modelChanges(base: EventModelProject, target: EventModelProject): ModelChange[] {
   const changes: ModelChange[] = [];
@@ -191,6 +222,8 @@ export function modelChanges(base: EventModelProject, target: EventModelProject)
   for (const timeline of base.timelines ?? []) {
     if (!nextTimelines.has(timeline.id)) changes.push(...timelineChange(base, target, timeline, undefined));
   }
+
+  changes.push(...businessMapChanges(base, target));
 
   const previousStories = new Map(base.stories.map((story) => [storyKey(story), story]));
   for (const story of target.stories) {

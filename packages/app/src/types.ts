@@ -140,6 +140,7 @@ export type SceneLinks = import("@emviz/parser/browser").SceneLinks;
 export type EventModelProject = {
   sceneLinks?: Record<string, SceneLinks>;
   timelines?: TimelineModel[];
+  businessMap?: import("@emviz/parser/browser").BusinessMapModel;
   modelIssues?: { check: string; message: string; path: string }[];
   sliceStatuses?: SliceStatusDefinition[];
   root: string;

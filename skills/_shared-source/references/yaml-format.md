@@ -703,12 +703,40 @@ Existing standalone story files remain supported. Avoid maintaining the same
 journey in both a legacy story file and a feature story unless that duplication
 is intentional. There is no automatic YAML migration.
 
+## Business map
+
+Optional `business-map.yaml` in `paths.event_model_dir` orders features (one
+feature is one business) and their branches. emviz after 1.0.0 reads it; earlier
+versions ignore it.
+
+```yaml
+kind: business-map
+schema_version: 1
+features:
+  - feature: customer-onboarding
+  - feature: subscription-checkout
+    after: [customer-onboarding]
+  - feature: payment-recovery
+    after:
+      - feature: subscription-checkout
+        condition: Payment fails
+```
+
+- `features` is nonempty; each entry names a feature file's `id` once.
+- `after` items are a feature id, or `{feature, condition}` with nonempty prose.
+  Every predecessor must also be listed, once per entry, without circles.
+- A feature left out is allowed. The order adds no domain edge.
+- Any error is F3, and the whole map is left out until it is fixed.
+- Write the order and conditions the user confirms. Do not infer them from
+  folder names, file order or Events alone.
+
 ## Document headers
 
 Feature files require `kind: feature` and numeric `schema_version: 1`.
 Existing story, slice, events, and actors documents may omit both headers for
 compatibility. When either header is present, both are required. The kind must
-match the file: `story`, `slice`, `events`, or `actors`.
+match the file: `story`, `slice`, `events`, or `actors`. A business map always
+requires both, with `kind: business-map`.
 
 The version is the YAML schema version, not the installed emviz version.
 Unsupported versions, wrong kinds, and incomplete pairs produce F1 findings.

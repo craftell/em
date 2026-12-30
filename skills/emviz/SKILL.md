@@ -354,6 +354,21 @@ file keeps the Current view's colors, counts, and filter offline.
 The viewer only shows status. To change one, edit `status:` in the Slice YAML,
 and only when the user asks. A model that writes no status looks as before.
 
+## Read the business map
+
+In emviz after 1.0.0, a project with `business-map.yaml` in its model folder has
+**Business map** in the toolbar's **Timeline** selector. It draws each feature as
+a card, left to right in the written order, with branch conditions above the
+feature they lead to. Pressing a card opens its stories in **All stories**;
+pressing a story on a card opens that one. **Business map** beside the selector,
+or **Back**, returns. Features the file leaves out show under **Not on the map**.
+Saved HTML keeps the map. A diff does not draw it and lists its changes under
+**Business map changes**.
+
+To change the order, edit `business-map.yaml` using the shared YAML reference's
+format, changing only the order or conditions the user asked for. If the map is
+missing after an edit, read the F3 findings.
+
 ## Select a timeline
 
 Use the toolbar\'s **Timeline** selector in **Current**. **All stories** shows

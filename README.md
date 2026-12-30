@@ -314,6 +314,13 @@ character code of their file paths, so `Billing.yaml` comes before `account.yaml
 Files in `paths.stories_dir` come before the stories of feature files. When two
 stories list the same Slice, the later one owns it.
 
+## Business map
+
+A feature is one business. An optional `business-map.yaml` in the model folder
+orders features in time, with named branches, and the viewer draws them on one
+map that opens into each business's stories. See the
+[business map reference](docs/business-map.md).
+
 ## Slice status
 
 A Slice file may record its progress with one optional top-level key:
@@ -371,6 +378,7 @@ of its Events were added, removed, or changed. Switching to **Session diff** or
 
 The **Diff** panel also names the changes that no node carries, with their values before and
 after. **Timeline changes** lists the steps and step fields of each Timeline, and
+**Business map changes** lists the business map's order and conditions, and
 **Other changes** lists reorders and Actor and status entries. Timeline layouts are not drawn
 side by side. `screen.mock` and file paths are not compared.
 

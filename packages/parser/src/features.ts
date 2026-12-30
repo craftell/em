@@ -3,6 +3,7 @@ import { parseScreenLink } from "./screen-link.js";
 import { parseScreenMock } from "./screen-mock.js";
 import { parseExternalIO } from "./external-io.js";
 import { parseSceneDeclarations } from "./sceneLinks.js";
+import type { Feature } from "./businessMap.js";
 import type { ModelIssue, ScreenState, ScreenStateValue, StoryModel, TimelineModel } from "./types.js";
 
 type SourceFile = { path: string; content: string };
@@ -75,7 +76,8 @@ export function documentIssues(content: string, path: string, kind: string): Mod
   return issues;
 }
 
-export function parseFeatureFiles(files: SourceFile[]): { stories: StoryModel[]; timelines: TimelineModel[]; modelIssues: ModelIssue[] } {
+export function parseFeatureFiles(files: SourceFile[]): { features: Feature[]; stories: StoryModel[]; timelines: TimelineModel[]; modelIssues: ModelIssue[] } {
+  const features: Feature[] = [];
   const stories: StoryModel[] = [];
   const timelines: TimelineModel[] = [];
   const modelIssues: ModelIssue[] = [];
@@ -109,6 +111,7 @@ export function parseFeatureFiles(files: SourceFile[]): { stories: StoryModel[];
     const featureIssueStart = modelIssues.length;
     if (!identifier(raw.name)) issue("Feature name must be a nonempty string without surrounding whitespace.");
     const featureName = identifier(raw.name) ? raw.name : file.path;
+    features.push({ id: raw.id, name: featureName });
     const localStories = new Map<string, StoryModel>();
     if (!Array.isArray(raw.stories)) {
       issue("Feature stories must be an array.");
@@ -253,5 +256,5 @@ export function parseFeatureFiles(files: SourceFile[]): { stories: StoryModel[];
       }
     }
   }
-  return { stories, timelines, modelIssues };
+  return { features, stories, timelines, modelIssues };
 }

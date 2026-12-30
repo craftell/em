@@ -50,7 +50,7 @@ export function CanvasControls({ onFit, onFocus }: { onFit: () => void; onFocus?
     void setViewport(stepCanvasZoom(getViewport(), action, pane, selectionBox(canvas, pane), minZoom));
   };
   const handleKey = useEffectEvent((event: KeyboardEvent) => {
-    if (!canvas || event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (!canvas || canvas.closest("[inert]") || event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey) return;
     const target = elementTarget(event.target);
     if (target !== document.body && !canvas.closest(".canvas")?.contains(target)) return;
     if (keyboardControl(target) && !target?.closest(".react-flow__controls")) return;
@@ -79,7 +79,8 @@ export function CanvasControls({ onFit, onFocus }: { onFit: () => void; onFocus?
   </Controls>;
 }
 
-export function CanvasNavigation({ children, inDiff }: { children: ReactNode; inDiff: boolean }) {
+/** A `covered` canvas stays mounted and measured under another one, and takes no input. */
+export function CanvasNavigation({ children, inDiff, label = "Event model diagram", covered }: { children: ReactNode; inDiff: boolean; label?: string; covered?: boolean }) {
   const store = useStoreApi();
   const canvasRef = useRef<HTMLElement>(null);
   const [mode, setMode] = useState<NavigationMode>("idle");
@@ -277,7 +278,7 @@ export function CanvasNavigation({ children, inDiff }: { children: ReactNode; in
   }, [getViewport, setViewport, store]);
 
   return (
-    <main ref={canvasRef} className="canvas" tabIndex={-1} aria-label="Event model diagram" aria-description="Hold Space and drag to pan. Scroll to pan, Shift scroll to pan horizontally, Command on Mac or Control on Windows and Linux with scroll to zoom. Pinch or press + or - to zoom. Shift+1 fits the view. Shift+2 focuses the selection." data-navigation-mode={mode}>
+    <main ref={canvasRef} className="canvas" tabIndex={-1} inert={covered} aria-label={label} aria-description="Hold Space and drag to pan. Scroll to pan, Shift scroll to pan horizontally, Command on Mac or Control on Windows and Linux with scroll to zoom. Pinch or press + or - to zoom. Shift+1 fits the view. Shift+2 focuses the selection." data-navigation-mode={mode}>
       {children}
     </main>
   );

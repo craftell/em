@@ -1,6 +1,6 @@
 import { parseYamlSource } from "./yamlSource.js";
 
-export type DocumentKind = "slice" | "story" | "feature" | "events" | "actors" | "graph" | "config";
+export type DocumentKind = "business-map" | "slice" | "story" | "feature" | "events" | "actors" | "graph" | "config";
 
 type Mapping = Record<string, unknown>;
 
@@ -15,6 +15,7 @@ const onlyKeys = (raw: Mapping, keys: string[]) => Object.keys(raw).length > 0 &
 
 // The first match decides. A Slice comes first because an old one may still have a top-level events key.
 const shapes: [DocumentKind, (raw: Mapping) => boolean][] = [
+  ["business-map", (raw) => raw.kind === "business-map"],
   ["slice", (raw) => raw.slice !== undefined || isMapping(raw.screen)],
   ["story", (raw) => Array.isArray(raw.slices)],
   ["feature", (raw) => Array.isArray(raw.stories)],

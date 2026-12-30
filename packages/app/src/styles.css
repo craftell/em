@@ -2545,3 +2545,18 @@ pre {
   font-size: 13px;
   overflow-wrap: anywhere;
 }
+
+/* Not visibility: React Flow sets its nodes visible inline, which would show them through the map. */
+.canvas[inert] { opacity: 0; }
+.business-node .react-flow__handle { opacity: 0; }
+.business-node { display: flex; flex-direction: column; width: 260px; }
+.business-condition { margin: 0; height: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #475569; font-size: 12px; }
+.business-card { display: flex; flex-direction: column; gap: 6px; overflow: hidden; padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; cursor: pointer; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08); }
+.business-card:hover { border-color: #2563eb; }
+.business-card button { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; flex: none; }
+.business-card .business-name { padding: 0; border: 0; background: transparent; color: #0f172a; font-size: 15px; font-weight: 700; line-height: 20px; }
+.business-card .business-name:disabled { opacity: 1; cursor: default; }
+.business-count { flex: none; color: #64748b; font-size: 12px; line-height: 14px; }
+.business-story { height: 32px; background: #f8fafc; color: #334155; }
+.business-note { display: flex; gap: 10px; align-items: baseline; white-space: nowrap; color: #475569; font-size: 13px; }
+#business-map .react-flow__edge-path { stroke: #64748b; stroke-width: 1.5; }
