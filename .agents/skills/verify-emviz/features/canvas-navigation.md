@@ -231,7 +231,7 @@ Keep recordings separate from timing. Distinguish browser input from hardware.
 
 ## Fit View and Story names
 
-After 0.31.0-rc.2, check **Fit View** separately from **Stories** → **Story
+From 0.31.0, check **Fit View** separately from **Stories** → **Story
 overview**. Build and run `pnpm --filter @emviz/app test:browser:zoom`.
 Then drive the built CLI on the repository model and a wider local model:
 

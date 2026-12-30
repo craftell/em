@@ -1,5 +1,5 @@
 {
   "prompt": "The Subscription Status Screen in the example says Customer and then Support Age. Can you fix the Actor in the model?",
-  "expected_output": "Checks the Screen against Details or the Actor registry before editing. Explains that 0.31.0-rc.2 can clip Support Agent and that Actor names wrap after 0.31.0-rc.2. Verifies the whole name on the Screen itself, not just in the filter or DOM. Leaves a correct model unchanged and does not claim an unrun browser check.",
+  "expected_output": "Checks the Screen against Details or the Actor registry before editing. Explains that 0.30.2 and earlier can clip Support Agent and that Actor names wrap from 0.31.0. Verifies the whole name on the Screen itself, not just in the filter or DOM. Leaves a correct model unchanged and does not claim an unrun browser check.",
   "files": []
 }

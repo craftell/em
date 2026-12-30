@@ -1,5 +1,5 @@
 {
   "prompt": "On a phone the Diff list and Details cover the buttons I need to zoom out. How can I see a Slice and still review the changes?",
-  "expected_output": "Checks the viewer version. After emviz 0.31.0-rc.2, points to the diagram above the scrollable Diff list up to 991 pixels wide, Fit View, and search followed by Enter for the Slice. On a phone Details sits below the list. In 0.31.0-rc.2 the panels can cover the diagram up to 700 pixels wide. Suggests a wider window or selecting a row and reading Details there. Does not edit YAML or force a covered click.",
+  "expected_output": "Checks the viewer version. From emviz 0.31.0, points to the diagram above the scrollable Diff list up to 991 pixels wide, Fit View, and search followed by Enter for the Slice. On a phone Details sits below the list. Through 0.30.2 the panels can cover the diagram up to 700 pixels wide. Suggests a wider window or selecting a row and reading Details there. Does not edit YAML or force a covered click.",
   "files": []
 }
