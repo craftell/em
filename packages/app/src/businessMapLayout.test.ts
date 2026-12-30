@@ -62,7 +62,7 @@ describe("business map layout", () => {
   // Intent: the review of this change, any feature id is valid and businesses that share a name are told apart.
   it("keeps an arrow clear of a feature whose id reads like a passing point", () => {
     const odd = JSON.stringify(["a", "c", 1]);
-    const layout = businessMapLayout({ path: "", businesses: [business("a", []), business("b", ["a"]), business(odd, ["a"]), business("c", ["a", "b"])] });
+    const layout = businessMapLayout({ path: "", businesses: [business("a", []), business("b", ["a"]), business("c", ["a", "b"]), business(odd, ["a"])] });
     const top = (id: string) => layout.cards.find((card) => card.business.id === id)!;
     const [point] = layout.arrows.find((arrow) => arrow.from === "a" && arrow.to === "c")!.through;
     for (const card of [top("b"), top(odd)]) expect(point.y <= card.y || point.y >= card.y + card.cardTop + card.cardHeight).toBe(true);
