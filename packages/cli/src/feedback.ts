@@ -200,14 +200,16 @@ export function readSnapshot(target: string, policy: SnapshotPolicy = {}): Snaps
   walk(config.paths.featuresDir, true, config.paths.sliceExtension);
   walk(config.paths.featuresDir, true, ".feature.yaml");
   const preliminary = parseFiles(root, projectModelFiles(files, policy)?.modelFiles ?? files, config);
+  const discovered = files.size;
   for (const source of preliminary.stories.flatMap((story) => story.slices)) {
     const key = sourceKey(root, source);
     // Not sourceExists: its lstat throws for a path below a file, and a folder cannot be read.
     if (fs.statSync(path.resolve(root, key), { throwIfNoEntry: false })?.isFile()) read(key);
   }
+  const complete = files.size === discovered;
   if (sourceExists(root, ".event-modeling/graph.json")) read(".event-modeling/graph.json");
   const projected = projectModelFiles(files, policy);
-  const project = parseFiles(root, projected?.modelFiles ?? files, config);
+  const project = complete ? preliminary : parseFiles(root, projected?.modelFiles ?? files, config);
   const sidecarText = files.get(".event-modeling/graph.json");
   const graphSidecar = sidecarText === undefined ? undefined : JSON.parse(sidecarText) as GraphSidecar;
   if (graphSidecar !== undefined && (
@@ -260,8 +262,10 @@ function gitBaseline(snapshot: Snapshot, policy: SnapshotPolicy): { project: Eve
       if (isStory || isSlice) read(key);
     }
     const preliminary = parseFiles(root, projectModelFiles(files, policy)?.modelFiles ?? files, config);
+    const discovered = files.size;
     for (const source of preliminary.stories.flatMap((story) => story.slices)) read(source);
-    return { project: parseFiles(root, projectModelFiles(files, policy)?.modelFiles ?? files, config), label: commit, kind: "git" };
+    const project = files.size === discovered ? preliminary : parseFiles(root, projectModelFiles(files, policy)?.modelFiles ?? files, config);
+    return { project, label: commit, kind: "git" };
   } catch (error) {
     const label = policy.mockProjection ? "Startup snapshot (Git baseline unavailable)" :
       "Startup snapshot (Git baseline unavailable: " + (error instanceof Error ? error.message.split("\n")[0] : "unknown error") + ")";
