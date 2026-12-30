@@ -24,8 +24,15 @@ export type EventRegistryEntry = {
   domain?: string;
   fields?: string;
   description?: string;
+  fieldSources?: FieldSource[];
   sourcePath: string;
 };
+
+export type ListedFieldSource = { field: string; from: string[] };
+export type GeneratedFieldSource = { field: string; generated: true };
+/** An entry of `field_sources` that cannot be read. Without a field, the whole mapping cannot. */
+export type UnreadableFieldSource = { field?: string; problem: string };
+export type FieldSource = ListedFieldSource | GeneratedFieldSource | UnreadableFieldSource;
 
 export type ModelIssue = { check: string; message: string; path: string };
 
@@ -89,6 +96,7 @@ export type QueryModel = {
   name: string;
   fields?: string;
   notes?: string;
+  fieldSources?: FieldSource[];
   fromEvents: string[];
 };
 
@@ -152,6 +160,8 @@ export type GraphNode = {
   /** On Processor nodes only. */
   externalIO?: ExternalIO[];
   fields?: string;
+  /** On Query and Event nodes only. */
+  fieldSources?: FieldSource[];
   /** On Command and Query nodes only. */
   notes?: string;
   /** On Screen and Processor nodes: the `reads` and `executes` names that no Query or Command of the Slice has. */

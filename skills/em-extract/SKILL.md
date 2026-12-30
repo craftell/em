@@ -100,6 +100,12 @@ and edge fields are present.
    `mocks/` directory, or an `https://` URL the source explicitly gives as that
    screen's image. Follow [Screen Mock rules](references/yaml-format.md#screen-mocks);
    extraction does not retrieve images.
+   Preserve user-authored `field_sources`. Where the code shows where a field's
+   value comes from and neither a same-named field nor, for a query field, an
+   Event it is named after supplies it, propose
+   [`field_sources`](references/yaml-format.md#field-sources); write `generated`
+   only when the code assigns the value itself. Report a field with no evidence
+   as a question.
 10. Mark uncertainty explicitly:
    - `confirmed`: directly evidenced by code/graph
    - `inferred`: likely but not directly named

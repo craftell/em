@@ -52,6 +52,8 @@ Run the full check set from `references/checks.md`:
   absolute HTTP or HTTPS URLs, and user-only `screen.mock` path or HTTPS URL syntax (L12)
 - within-slice references
 - cross-slice graph checks
+- field sources (P1–P3): query and event fields with no source, and broken
+  `field_sources` declarations
 - domain-event validity heuristics
 - slice modeling warnings
 - graph info summaries

@@ -50,6 +50,18 @@ export const MODEL_FIELDS = {
   "EventRegistryEntry.description": "node",
   "EventRegistryEntry.sourcePath": omit("The registry file, not a part of the Event."),
 
+  "EventRegistryEntry.fieldSources": "node",
+  "EventRegistryEntry.fieldSources[order]": "node",
+  "QueryModel.fieldSources": "node",
+  "QueryModel.fieldSources[order]": "node",
+  "ListedFieldSource.field": "node",
+  "ListedFieldSource.from": "node",
+  "ListedFieldSource.from[order]": "node",
+  "GeneratedFieldSource.field": "node",
+  "GeneratedFieldSource.generated": "node",
+  "UnreadableFieldSource.field": "node",
+  "UnreadableFieldSource.problem": "node",
+
   "ActorDefinition.id": "identity",
   "ActorDefinition.name": "list",
   "ActorDefinition.color": "list",

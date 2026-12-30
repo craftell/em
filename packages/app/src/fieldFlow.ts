@@ -18,7 +18,7 @@ export function fieldDifference(left: string[], right: string[]): string[] {
 }
 
 export { parseFieldNames } from "@emviz/parser/browser";
-import { parseFieldNames } from "@emviz/parser/browser";
+import { namedAfterEvent, parseFieldNames } from "@emviz/parser/browser";
 
 export function buildFieldFlows(project: EventModelProject): Map<string, FieldFlow> {
   const nodeById = new Map(project.nodes.map((node) => [node.id, node]));
@@ -67,15 +67,6 @@ function isFieldNode(node?: ProjectNode): node is ProjectNode {
 }
 
 function derivedFieldsForEvent(eventNode: ProjectNode, targetFieldNames: string[], sharedFieldNames: string[]): string[] {
-  const eventKey = normalizeFieldProvenanceKey(eventNode.label);
   const shared = new Set(sharedFieldNames);
-  return targetFieldNames.filter((fieldName) => !shared.has(fieldName) && normalizeFieldProvenanceKey(fieldName).includes(eventKey));
-}
-
-function normalizeFieldProvenanceKey(value: string): string {
-  return value
-    .replace(/^(has|is|was|were)/i, "")
-    .replace(/been/gi, "")
-    .replace(/[^A-Za-z0-9]/g, "")
-    .toLowerCase();
+  return targetFieldNames.filter((fieldName) => !shared.has(fieldName) && namedAfterEvent(fieldName, eventNode.label));
 }

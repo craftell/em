@@ -25,3 +25,6 @@ queries:
       - PaymentCollectionRequested
       - PaymentCollected
       - PaymentFailed
+    field_sources:
+      paymentStatus: [PaymentCollectionRequested, PaymentCollected, PaymentFailed]
+      latestFailureReason: [PaymentFailed.reason]

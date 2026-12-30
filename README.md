@@ -23,6 +23,10 @@ It is not a YAML editor. The canonical model stays in your Event Modeling files;
    - Open the validation drawer to inspect errors and warnings.
    - Focus findings directly on the related graph node.
    - Detect stale `.event-modeling/graph.json` selectors and other model drift.
+   - Name each Query or Event field that has no source (emviz after 0.31.0). A
+     Query field can take it from an Event it reads, an Event field from a
+     Command that produces it; otherwise declare it in
+     [`field_sources`](skills/_shared-source/references/yaml-format.md#field-sources).
 
 4. **Copy context for LLM workflows**
    - Copy `em://...` node references with source context.

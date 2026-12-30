@@ -142,6 +142,14 @@ export function previousNodeFor(diff: GraphDiff | undefined, node: ProjectNode |
   return diff.previousNodes?.[node.id] ?? diff.previousGwtNodes?.[node.id];
 }
 
+/**
+ * The source of an `event-query` edge may be missing: `from_events` can name an Event that is not
+ * registered. The edge stays so that field sources can say so; nothing draws an edge without both ends.
+ */
+function kept(edge: ProjectEdge, nodeIds: ReadonlySet<string>): boolean {
+  return nodeIds.has(edge.target) && (nodeIds.has(edge.source) || edge.kind === "event-query");
+}
+
 export function connectionsBefore(project: EventModelProject, diff: GraphDiff | undefined): EventModelProject {
   if (!diff) return project;
   const nodes = project.nodes
@@ -154,7 +162,7 @@ export function connectionsBefore(project: EventModelProject, diff: GraphDiff | 
   const edges: ProjectEdge[] = project.edges
     .filter((edge) => diff.edgeStatus[edge.id] !== "added")
     .map((edge) => diff.previousEdges?.[edge.id] ? { ...diff.previousEdges[edge.id], id: edge.id, source: edge.source, target: edge.target } : edge)
-    .filter((edge) => nodeIds.has(edge.source) && nodeIds.has(edge.target));
+    .filter((edge) => kept(edge, nodeIds));
   return { ...project, nodes, edges };
 }
 
@@ -162,7 +170,7 @@ export function connectionsAfter(project: EventModelProject, diff: GraphDiff | u
   if (!diff) return project;
   const nodes = project.nodes.filter((node) => diff.nodeStatus[node.id] !== "removed");
   const nodeIds = new Set(nodes.map((node) => node.id));
-  const edges = project.edges.filter((edge) => diff.edgeStatus[edge.id] !== "removed" && nodeIds.has(edge.source) && nodeIds.has(edge.target));
+  const edges = project.edges.filter((edge) => diff.edgeStatus[edge.id] !== "removed" && kept(edge, nodeIds));
   return { ...project, nodes, edges };
 }
 

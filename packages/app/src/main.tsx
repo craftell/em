@@ -50,10 +50,11 @@ import { ConsultationPanel } from "./consultation";
 import { ExampleConsultationPanel } from "./exampleConsultation";
 import { changedAfterReply, diskUpdate, diskUpdateSummary, loadFailure, sliceCountText, statusChangeCount, type DiskUpdate, type DisplayedModel } from "./modelUpdates";
 import { emptyFeedbackWorkspace, reconcileFeedbackQueue, restoreFeedbackWorkspace, serializeFeedbackWorkspace, type FeedbackQueue, type FeedbackWorkspace } from "./feedbackQueue";
+import { oldVersionFindings } from "./versionFindings";
 import { diffListEntries, externalIOLines, nodeChangeSections } from "./diffReview";
 import { changedConnections, connectionsAfter, connectionsBefore, feedbackDraftKey, previousNodeFor, resolveSelection, selectionForNode, selectionForOccurrence, updateFeedbackDraft, type FeedbackView, type NodeSelection } from "./feedbackState";
 import type { EventModelProject, FieldFlow, GraphDiff, GraphDiffStatus, ProjectNode, ValidationFinding, ValidationReport } from "./types";
-import { loadEventModelProjectFromChosenFiles, loadEventModelProjectFromFiles, type InMemoryEventModelFile } from "@emviz/parser/browser";
+import { loadEventModelProjectFromChosenFiles, loadEventModelProjectFromFiles, fieldTracer, type FieldTrace, type InMemoryEventModelFile } from "@emviz/parser/browser";
 import { validateEventModelProject as validateImportedProject } from "@emviz/validator/browser";
 
 
@@ -913,6 +914,10 @@ function SourcePanel({
   const incoming = connections.filter((edge) => edge.target === selectedNode.id);
   const outgoing = connections.filter((edge) => edge.source === selectedNode.id);
   const fieldNames = parseFieldNames(selectedNode.fields);
+  // A timeline occurrence has an id of its own; edges and findings name the definition's.
+  const definition = nodeById.get(selectedNode.canonicalId ?? selectedNode.id);
+  const trace = definition && fieldTrace(definition, detailsProject);
+  const shownFindings = showingBefore && definition ? oldVersionFindings(findings, definition, trace) : findings;
   const modelId = project.graphSidecar?.model?.id ?? "event_model";
   const reference = `em://${modelId}/${selectedNode.id}`;
   const yaml = selectedNode.raw ?? selectedNode.fields ?? selectedNode.description ?? selectedNode.label;
@@ -1067,17 +1072,21 @@ function SourcePanel({
             {fieldNames.length === 0 ? (
               <p className="field-empty">No fields documented.</p>
             ) : (
-              <div className="field-list">
-                {fieldNames.map((fieldName) => (
-                  <button
-                    type="button"
-                    key={fieldName}
-                    className={selectedFieldName === fieldName ? "selected" : ""}
-                    onClick={() => onSelectField(fieldName)}
-                  >
-                    {fieldName}
-                  </button>
-                ))}
+              <div className={trace ? "field-list field-sources" : "field-list"}>
+                {fieldNames.map((fieldName) => {
+                  const traced = trace?.fields.find((item) => item.field === fieldName);
+                  const chip = (
+                    <button
+                      type="button"
+                      key={fieldName}
+                      className={[selectedFieldName === fieldName ? "selected" : "", traced && !traced.sourced ? "unsourced" : ""].join(" ").trim()}
+                      onClick={() => onSelectField(fieldName)}
+                    >
+                      {fieldName}
+                    </button>
+                  );
+                  return traced ? <div className="field-source-row" key={fieldName}>{chip}<FieldOrigins key={`${selectedNode.id}:${showingBefore}`} traced={traced} /></div> : chip;
+                })}
               </div>
             )}
             {selectedFieldName ? (
@@ -1089,7 +1098,7 @@ function SourcePanel({
         </>
       ) : null}
       <h3>Findings</h3>
-      {findings.length === 0 ? <p className="muted">No findings for this node.</p> : findings.map((finding) => (
+      {shownFindings.length === 0 ? <p className="muted">No findings for this node.</p> : shownFindings.map((finding) => (
         <div className={`finding finding-${finding.severity}`} key={finding.id}>
           <strong>{finding.check}</strong>
           <span>{finding.message}</span>
@@ -1098,6 +1107,28 @@ function SourcePanel({
       <h3>{selectedNode.type === "gwt" ? "Source slice YAML" : "Source"}</h3>
       <pre>{yaml}</pre>
     </aside>
+  );
+}
+
+function fieldTrace(node: ProjectNode, project: ReturnType<typeof connectionsAfter>): FieldTrace | undefined {
+  if (node.type !== "query" && node.type !== "event") return undefined;
+  const nodes = project.nodes as Parameters<typeof fieldTracer>[0];
+  return fieldTracer(nodes, project.edges as Parameters<typeof fieldTracer>[1])(node as Parameters<ReturnType<typeof fieldTracer>>[0]);
+}
+
+function FieldOrigins({ traced }: { traced: FieldTrace["fields"][number] }) {
+  const [expanded, setExpanded] = useState(false);
+  // The field's own name adds nothing to where it comes from.
+  const origins = traced.origins.map((origin) => ({ ...origin, text: origin.text.endsWith(`.${traced.field}`) ? origin.text.slice(0, -traced.field.length - 1) : origin.text }));
+  const sound = origins.filter((origin) => !origin.broken).map((origin) => origin.text);
+  const folds = sound.length > 2;
+  return (
+    <span className="field-origins">
+      {sound.length ? <span>← {folds && !expanded ? sound[0] : sound.join(", ")}</span> : null}
+      {folds ? <button type="button" aria-expanded={expanded} aria-label={`All ${sound.length} sources of ${traced.field}`} onClick={() => setExpanded(!expanded)}>{expanded ? "Show fewer" : `+${sound.length - 1}`}</button> : null}
+      {!traced.sourced ? <strong>No source</strong> : null}
+      {origins.filter((origin) => origin.broken).map((origin, index) => <span className="field-origin-broken" key={index}>Broken: {origin.text} ({origin.broken})</span>)}
+    </span>
   );
 }
 

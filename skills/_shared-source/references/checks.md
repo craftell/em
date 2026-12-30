@@ -17,6 +17,7 @@ Severity legend: **E** = error, **W** = warning, **I** = info.
 - [Slice status](#slice-status) — ST1–ST2
 - [Within-slice references](#within-slice-references) — W1–W2
 - [Cross-slice graph](#cross-slice-graph) — G1–G3, G4a, G4b, G5–G7
+- [Field sources](#field-sources) - P1-P3
 - [Domain-event validity](#domain-event-validity) — D1–D5
 - [Slice modeling](#slice-modeling) — M1–M4
 - [Graph info](#graph-info) — I1–I3
@@ -368,6 +369,39 @@ the read model has split. Pick the canonical definition.
 
 **Finding**: Query `<name>` is defined in `<path-a>` and `<path-b>` with
 different `fields` / `from_events`. Reconcile or rename.
+
+## Field sources
+
+See [Field sources](yaml-format.md#field-sources) for what counts as a source and
+for the `field_sources` shape. emviz after 0.31.0 reports these; 0.31.0 and
+earlier do not. Destinations (fields nobody reads) are not checked.
+
+### P1 - every query field has a source (W)
+
+A source is a same-named field on an event in `from_events`, a field named after
+such an event, or a `field_sources` declaration that resolves.
+
+**Finding**: Query `<name>` field `<field>` has no source. No Event in
+from_events has it. Declare it in field_sources.
+
+### P2 - every event field has a source (I)
+
+A source is a same-named field on a command that produces the event, or a
+`field_sources` declaration that resolves (including `generated`).
+
+**Finding**: Event `<name>` field `<field>` has no source. No producing Command
+has it. Declare it in field_sources, or as generated.
+
+### P3 - `field_sources` is well formed and resolves (E)
+
+Report a key that is not one of the fields, a value that is not the expected list
+(or `generated` on an event), a command that does not produce the event, an event
+that is not in `from_events` or not registered, and a `.field` the source does
+not have. A broken declaration does not by itself leave a field without a source:
+P1 and P2 are reported only when neither a valid declaration nor inference
+supplies one.
+
+**Finding**: Query `<name>`: field "<field>" lists source "<source>", but <reason>.
 
 ## Domain-event validity
 

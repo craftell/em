@@ -106,4 +106,5 @@ export { loadEventModelProjectFromFiles } from "./browser.js";
 export type { InMemoryEventModelFile, InMemoryLoadOptions } from "./browser.js";
 
 export { parseFieldNames } from "./fieldNames.js";
+export * from "./fieldSources.js";
 export type { SceneDeclarations, SceneLinks } from "./sceneLinks.js";

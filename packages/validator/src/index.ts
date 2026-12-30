@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { EventModelProject } from "@emviz/parser";
+import { fieldSourceFindings } from "./fieldSources.js";
 import { readGraphSidecar, resolveSidecarNode, type GraphSidecar } from "@emviz/graph";
 
 export type ValidationSeverity = "error" | "warning" | "info";
@@ -286,6 +287,8 @@ export function validateEventModelProject(project: EventModelProject, snapshot?:
   if (commandSliceCount > 0 && project.events.length / commandSliceCount > 2) {
     findings.push(finding("warning", "M4", `The model has ${(project.events.length / commandSliceCount).toFixed(1)} events per command slice; check for UI/runtime events leaking into the model.`));
   }
+
+  findings.push(...fieldSourceFindings(project));
 
   const sidecar = snapshot ? snapshot.sidecar : readGraphSidecar(project.root);
   if (sidecar) {
