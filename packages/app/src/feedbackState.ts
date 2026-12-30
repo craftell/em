@@ -42,6 +42,8 @@ export type FeedbackSession = {
   project: EventModelProject;
   validation: ValidationReport;
   diff?: GraphDiff;
+  /** The Agent's proposal that waits for Apply or Discard. Turn diff shows it. */
+  draft?: { id: string; conflicts: string[]; interrupted: boolean };
   feedback: {
     status: FeedbackStatus;
     request?: FeedbackRequest;
@@ -204,7 +206,9 @@ export function feedbackTargetUnavailableReason(
   if (!session) return "Feedback is available when a project session is running.";
   if (!connected) return "Reconnect to the project server before adding feedback.";
   if (session.stale || session.error) return "The model is stale. Fix the model error before adding feedback.";
-  if (view === "turn") return "Switch to Current or Session diff to add feedback about the current model.";
+  if (session.draft) {
+    if (view !== "turn") return "An Agent draft is waiting. Switch to Draft diff to ask for changes to it, or apply or discard it.";
+  } else if (view === "turn") return "Switch to Current or Session diff to add feedback about the current model.";
   if (diff?.nodeStatus[node.id] === "removed") return "This node was removed. Select a current node to add feedback.";
   if (showingBefore) return "Switch to New version to add feedback about the current node. Your draft is preserved.";
   if (!uniqueCurrentNode(session.project, node)) return "This node is ambiguous. Give same-named nodes distinct names before adding feedback.";

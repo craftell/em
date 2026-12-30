@@ -45,7 +45,7 @@ import { projectTimeline, timelineForView, timelineSlicePaths, viewSliceKey } fr
 import { eventProducers, storySummaries, type EventProducer } from "./chapterNavigation";
 import { traverseHistory, visiblePlaceSelection, type CanvasPlace, type HistoryEntry } from "./canvasHistory";
 import { actorOptions, actorVisibility, pruneActorFilter, screenActors, type ActorFilter } from "./actors";
-import { AgentPanel, useFeedbackSession, type SessionController } from "./feedback";
+import { AgentPanel, errorMessage, useFeedbackSession, type SessionController } from "./feedback";
 import { changedAfterReply, diskUpdate, diskUpdateSummary, loadFailure, sliceCountText, statusChangeCount, type DiskUpdate, type DisplayedModel } from "./modelUpdates";
 import { emptyFeedbackWorkspace, reconcileFeedbackQueue, restoreFeedbackWorkspace, serializeFeedbackWorkspace, type FeedbackQueue, type FeedbackWorkspace } from "./feedbackQueue";
 import { oldVersionFindings } from "./versionFindings";
@@ -565,13 +565,50 @@ function ModelChangeList({ title, changes }: { title: string; changes: NonNullab
   </section>;
 }
 
+// The person decides from this list, so a changed row says what changed without opening it.
+function DraftLines({ diff, node }: { diff: GraphDiff; node?: ProjectNode }) {
+  const previous = previousNodeFor(diff, node);
+  if (!node || !previous || diff.nodeStatus[node.id] !== "changed") return null;
+  return <span className="draft-lines">
+    {nodeChangeSections(previous, node).flatMap((section) => section.lines).map((line, index) => (
+      <code key={index} className={line.sign === "+" ? "added" : "removed"}>{line.sign === "+" ? "+" : "−"} {line.text}</code>
+    ))}
+  </span>;
+}
+
+type DraftReview = {
+  conflicts: string[];
+  interrupted: boolean;
+  busy: boolean;
+  working: boolean;
+  error?: string;
+  onApply: () => void;
+  onDiscard: () => void;
+};
+
+function DraftActions({ review }: { review: DraftReview }) {
+  return <section className="draft-review" aria-label="Agent draft">
+    <p>Proposed by the Agent. Your YAML has not changed.</p>
+    <div className="draft-actions">
+      <button type="button" className="draft-apply" onClick={review.onApply} disabled={review.busy || review.working}>Apply</button>
+      <button type="button" onClick={review.onDiscard} disabled={review.busy}>Discard</button>
+    </div>
+    {review.working ? <p role="status">The Agent is working on this draft. Apply is available after its reply.</p> : null}
+    {review.conflicts.length && !review.error ? <p className="draft-warning">Changed since the request: {review.conflicts.join(", ")}. Apply will not write anything. Discard and ask again.</p> : null}
+    {review.interrupted ? <p className="draft-warning">An interrupted Apply was undone because a file had changed. The draft is kept.</p> : null}
+    {review.error ? <p className="draft-warning" role="alert">{review.error}</p> : null}
+  </section>;
+}
+
 function DiffPanel({
   diff,
   nodes,
   filter,
   onFilter,
-  onSelect
+  onSelect,
+  review
 }: {
+  review?: DraftReview;
   diff: GraphDiff;
   nodes: ProjectNode[];
   filter: DiffFilter;
@@ -583,7 +620,7 @@ function DiffPanel({
   return (
     <aside className="panel diff-panel">
       <h2>Diff</h2>
-      <p>All stories are shown in diff views so removed items remain accessible.</p>
+      {review ? <DraftActions review={review} /> : <p>All stories are shown in diff views so removed items remain accessible.</p>}
       {diff.timelinesChanged ? <p role="status">Timeline layout changed. Ordering does not add event dependencies.</p> : null}
       <div className="diff-range">
         <code>{diff.base.label}</code>
@@ -628,6 +665,7 @@ function DiffPanel({
             <span className="diff-list-name">{entry.label}</span>
             <small className="diff-list-meta">{entry.type}{entry.place ? ` · ${entry.place}` : ""}</small>
             <strong>{entry.status}</strong>
+            {review ? <DraftLines diff={diff} node={nodes.find((node) => node.id === entry.nodeId)} /> : null}
           </button>
         ))}
       </div>
@@ -1487,6 +1525,33 @@ function FlowWorkspace() {
     const timer = window.setTimeout(() => setDiskNotice(undefined), 6000);
     return () => window.clearTimeout(timer);
   }, [diskNotice]);
+  const draft = session.snapshot?.draft;
+  const draftBusy = session.snapshot?.feedback.status === "queued" || session.snapshot?.feedback.status === "working";
+  const shownDraft = useRef<string | undefined>(undefined);
+  const [draftError, setDraftError] = useState<string>();
+  useEffect(() => {
+    if (!session.snapshot || draftBusy) return;
+    // A new proposal opens itself once; the person can leave it and come back.
+    if (draft && shownDraft.current !== draft.id) {
+      shownDraft.current = draft.id;
+      setDraftError(undefined);
+      setView("turn");
+      setDiffFilter("all");
+    } else if (!draft && shownDraft.current) {
+      shownDraft.current = undefined;
+      setDraftError(undefined);
+      setView("current");
+      setDiffFilter("all");
+    }
+  }, [session.snapshot, draft, draftBusy]);
+  const conflictKey = draft?.conflicts.join("\n");
+  // A refusal stops being true once the files it named change again.
+  useEffect(() => setDraftError(undefined), [conflictKey]);
+  const decide = (action: "apply" | "discard") => {
+    if (!draft) return;
+    setDraftError(undefined);
+    void session.command(action, { draft: draft.id }).catch((caught) => setDraftError(errorMessage(caught)));
+  };
   const failure = loadFailure(session.snapshot);
   const showTurnNotice = changedAfterReply(session.snapshot, view);
 
@@ -2147,6 +2212,15 @@ function FlowWorkspace() {
         <DiffPanel
           diff={diff}
           nodes={project?.nodes ?? []}
+          review={draft && view === "turn" ? {
+            conflicts: draft.conflicts,
+            interrupted: draft.interrupted,
+            working: draftBusy,
+            busy: session.pending || session.connection !== "live" || session.snapshotView !== view,
+            error: draftError,
+            onApply: () => decide("apply"),
+            onDiscard: () => decide("discard")
+          } : undefined}
           filter={diffFilter}
           onFilter={setDiffFilter}
           onSelect={(nodeId) => {

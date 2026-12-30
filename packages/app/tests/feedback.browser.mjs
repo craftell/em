@@ -16,8 +16,10 @@ const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const cliPath = join(repo, "packages/cli/dist/index.js");
 const sourcePath = "event-model/features/orders/place-order.slice.yaml";
 const requestText = "Add customerId: uuid to the PlaceOrder command fields.";
-const replyText = "Added customerId to PlaceOrder and OrderStatus in the canonical slice YAML.";
+const replyText = "Added customerId to PlaceOrder and OrderStatus in the draft slice YAML.";
 const queryRequestText = "Add customerId: uuid to the OrderStatus query fields.";
+const followUpText = "Also add note: string to the PlaceOrder command.";
+const followUpReply = "Added note to the PlaceOrder draft.";
 const gwtRequestText = "Clarify that a duplicate order does not produce another event.";
 const gwtReplyText = "Clarified the duplicate-order scenario in the canonical slice YAML.";
 const seedSlice = `slice: Place an order
@@ -56,6 +58,9 @@ test("a user sends feedback to an external agent and reviews persistent file edi
   const evidenceRoot = resolve(process.env.EMVIZ_EVIDENCE_DIR ?? join(repo, "artifacts/feedback"));
   const evidence = join(evidenceRoot, runId);
   const projectRoot = await mkdtemp(join(tmpdir(), "emviz-feedback-"));
+  // emviz keeps drafts in the user's state folder; the journey must not leave any in the real one.
+  const stateHome = await mkdtemp(join(tmpdir(), "emviz-feedback-state-"));
+  const env = { ...process.env, HOME: stateHome, XDG_STATE_HOME: stateHome, LOCALAPPDATA: stateHome };
   const agent = "verify-" + randomUUID();
   const transcript = [];
   const secrets = new Set();
@@ -84,7 +89,7 @@ test("a user sends feedback to an external agent and reviews persistent file edi
     let stderr = "";
     let code = 0;
     try {
-      const result = await execute(command, args, { cwd: projectRoot, timeout, maxBuffer: 2 * 1024 * 1024 });
+      const result = await execute(command, args, { cwd: projectRoot, env, timeout, maxBuffer: 2 * 1024 * 1024 });
       stdout = result.stdout;
       stderr = result.stderr;
       rememberSessionSecrets(stdout, secrets);
@@ -166,7 +171,7 @@ test("a user sends feedback to an external agent and reviews persistent file edi
     await agentTab();
     const feedback = page.getByRole("form", { name: "Node feedback" });
     await feedback.getByLabel("Feedback message", { exact: true }).fill(message);
-    await capture(message === requestText ? "01-command-before-send" : "04-gwt-before-send");
+    await capture(message === requestText ? "01-command-before-send" : message === gwtRequestText ? "04-gwt-before-send" : "04-follow-up-before-send");
     await feedback.getByRole("button", { name: "Add to Queue", exact: true }).click();
     assert.ok(["idle", "completed"].includes((await snapshot()).feedback.status), "Queue must not dispatch feedback");
     if (extraNode) {
@@ -206,7 +211,8 @@ test("a user sends feedback to an external agent and reviews persistent file edi
       assert.equal(result.request.items[1].revision, result.request.items[0].revision);
     }
     assert.equal(result.request.items[0].sourcePath, sourcePath);
-    assert.equal(resolve(result.request.projectRoot), projectRoot);
+    assert.equal(resolve(result.request.canonicalRoot), projectRoot);
+    assert.notEqual(resolve(result.request.projectRoot), projectRoot, "the Agent must be given a draft copy");
     assert.ok(result.request.reference.endsWith("/" + nodeId));
     assert.ok(result.request.yaml.includes("slice: Place an order"));
     assert.equal(typeof result.request.context, "string");
@@ -238,6 +244,17 @@ test("a user sends feedback to an external agent and reviews persistent file edi
     }, "close must stop the owned server", 7000);
     serverClosed = true;
   }
+
+  async function restart() {
+    await closeServer();
+    session = await cli("open", projectRoot);
+    serverClosed = false;
+    await page.goto(session.url);
+    await page.locator(".react-flow__node").first().waitFor();
+  }
+
+  const canonical = () => readFile(join(projectRoot, sourcePath), "utf8");
+  const viewButton = (name) => page.getByRole("group", { name: "Model view" }).getByRole("button", { name, exact: true });
 
   await mkdir(evidence, { recursive: true });
   try {
@@ -316,15 +333,70 @@ test("a user sends feedback to an external agent and reviews persistent file edi
     const firstEdit = seedSlice.replace("      orderId: uuid\n    produces:", "      orderId: uuid\n      customerId: uuid\n    produces:")
       .replace("      orderId: uuid\n    from_events:", "      orderId: uuid\n      customerId: uuid\n    from_events:");
     assert.notEqual(firstEdit, seedSlice);
-    await writeFile(join(projectRoot, sourcePath), firstEdit);
+    await writeFile(join(first.projectRoot, sourcePath), firstEdit);
     await complete(first, replyText);
-    assert.equal(await readFile(join(projectRoot, sourcePath), "utf8"), firstEdit);
+    assert.equal(await canonical(), seedSlice, "a reply must leave the canonical YAML byte for byte");
+
+    // Intent: the user's request to see an Agent's change on the diagram and choose before the YAML changes.
+    const draft = page.getByRole("region", { name: "Agent draft", exact: true });
+    const diffPanel = page.locator(".diff-panel");
+    await draft.waitFor();
+    assert.equal(await viewButton("Draft diff").getAttribute("aria-pressed"), "true", "a new draft must open itself");
+    const proposal = await snapshot("turn");
+    assert.equal(proposal.diff.nodeStatus[command.id], "changed");
+    assert.equal(proposal.diff.nodeStatus[query.id], "changed", "one draft must include every batch target");
+    assert.match(await diffPanel.textContent(), /\+ customerId: uuid/);
+    await capture("03-draft-diff");
+    await draft.getByRole("button", { name: "Discard", exact: true }).click();
+    await draft.waitFor({ state: "detached" });
+    assert.equal(await canonical(), seedSlice, "Discard must not change the canonical YAML");
+    assert.equal((await snapshot()).draft, undefined);
+    assert.equal(await viewButton("Current").getAttribute("aria-pressed"), "true");
+
+    await startPoll();
+    await select("PlaceOrder", "command");
+    const again = await claim(requestText, command.id);
+    await writeFile(join(again.projectRoot, sourcePath), firstEdit);
+    await complete(again, replyText);
+    await draft.waitFor();
+
+    await startPoll();
+    await select("PlaceOrder", "command");
+    const followUp = await claim(followUpText, command.id);
+    assert.ok(followUp.yaml.includes("customerId: uuid"), "a follow-up must be about the draft, not the canonical YAML");
+    // Sent feedback that no Agent has answered and the proposal both outlive the server.
+    await restart();
+    const resent = await pollUntilRequest();
+    assert.equal(resent.status, "request");
+    assert.equal(resent.request.id, followUp.id);
+    assert.equal(await readFile(join(resent.request.projectRoot, sourcePath), "utf8"), firstEdit);
+    const followEdit = firstEdit.replace("      customerId: uuid\n    produces:", "      customerId: uuid\n      note: string\n    produces:");
+    assert.notEqual(followEdit, firstEdit);
+    await writeFile(join(resent.request.projectRoot, sourcePath), followEdit);
+    await complete(resent.request, followUpReply);
+    await restart();
+    await draft.waitFor();
+    assert.match(await diffPanel.textContent(), /\+ note: string/);
+    assert.equal(await canonical(), seedSlice);
+
+    const editedMeanwhile = seedSlice + "# typed while the draft waited\n";
+    await writeFile(join(projectRoot, sourcePath), editedMeanwhile);
+    await draft.getByText("Changed since the request: " + sourcePath).waitFor();
+    await draft.getByRole("button", { name: "Apply", exact: true }).click();
+    await draft.getByRole("alert").waitFor();
+    assert.ok((await draft.getByRole("alert").textContent()).includes("Nothing was written."));
+    assert.equal(await canonical(), editedMeanwhile, "a refused Apply must write nothing");
+    await capture("03-apply-refused");
+
+    await writeFile(join(projectRoot, sourcePath), seedSlice);
+    await draft.getByText("Changed since the request").waitFor({ state: "detached" });
+    await draft.getByRole("button", { name: "Apply", exact: true }).click();
+    await draft.waitFor({ state: "detached" });
+    assert.equal(await canonical(), followEdit, "Apply must write exactly the draft");
     await copyFile(join(projectRoot, sourcePath), join(evidence, "03-after-command.slice.yaml"));
-    const batchTurn = await snapshot("turn");
-    assert.equal(batchTurn.diff.nodeStatus[command.id], "changed");
-    assert.equal(batchTurn.diff.nodeStatus[query.id], "changed", "one turn must include every batch target");
     await waitFor(async () => (await snapshot()).project.nodes.find((node) => node.id === command.id)?.fields.includes("customerId: uuid"),
-      "Current must show the agent's canonical file edit");
+      "Current must show the applied edit");
+    await select("PlaceOrder", "command");
     // Intent: the user's report that a diff Canvas runs under the Diff panel. The Canvas now starts beside it,
     // and the nodes in the middle of Current must stay in the middle instead of moving off the right edge.
     const fromCanvasMiddle = async () => {
@@ -353,7 +425,8 @@ test("a user sends feedback to an external agent and reviews persistent file edi
     await startPoll();
     await select("Duplicate order", "gwt");
     const second = await claim(gwtRequestText, gwt.id);
-    const secondEdit = firstEdit.replace("A duplicate request is rejected.", "A duplicate request is rejected without another event.");
+    // An Agent on an older skill writes the canonical YAML itself; that still ends in a Turn diff.
+    const secondEdit = followEdit.replace("A duplicate request is rejected.", "A duplicate request is rejected without another event.");
     await writeFile(join(projectRoot, sourcePath), secondEdit);
     await complete(second, gwtReplyText);
     await copyFile(join(projectRoot, sourcePath), join(evidence, "05-after-gwt.slice.yaml"));
@@ -458,6 +531,7 @@ test("a user sends feedback to an external agent and reviews persistent file edi
     }
     if (!session || serverClosed) {
       await rm(projectRoot, { recursive: true, force: true });
+      await rm(stateHome, { recursive: true, force: true });
     }
     await writeFile(join(evidence, "terminal.json"), JSON.stringify(transcript, null, 2));
     if (passed) {

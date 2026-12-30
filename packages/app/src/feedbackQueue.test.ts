@@ -137,6 +137,12 @@ describe("local feedback Queue", () => {
     expect(feedbackBatchUnavailableReason(queue, { ...session, feedback: { ...session.feedback, status: "working" } }, "current", true, false)).toBeDefined();
     expect(feedbackBatchUnavailableReason(queue, { ...session, feedback: { ...session.feedback, status: "stopped" } }, "current", true, false)).toBeDefined();
     expect(feedbackBatchUnavailableReason(queue, session, "turn", true, false)).toBeDefined();
+    // Intent (the person's request): a waiting Agent draft is what a follow-up asks to change, so it is sent from Draft diff only.
+    const drafted = { ...session, draft: { id: "draft", conflicts: [], interrupted: false } };
+    expect(feedbackBatchUnavailableReason(queue, drafted, "turn", true, false)).toBeUndefined();
+    expect(feedbackBatchUnavailableReason(queue, drafted, "current", true, false)).toMatch(/Draft diff/);
+    expect(feedbackTargetUnavailableReason(drafted, "turn", true, command)).toBeUndefined();
+    expect(feedbackTargetUnavailableReason(drafted, "session", true, command)).toMatch(/Draft diff/);
     const editing = { ...queue, editing: { id: "item-1", message: "Unfinished" } };
     expect(feedbackBatchUnavailableReason(editing, session, "current", true, false)).toMatch(/Save or cancel/);
     expect(beginFeedbackSubmission(editing, "batch")).toBe(editing);

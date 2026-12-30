@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { setTimeout as waitForTracePoll } from 'node:timers/promises';
-import { mkdir, readFile, readlink, rename, rm, stat, symlink, truncate, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, readlink, rename, rm, stat, symlink, truncate, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -341,12 +341,16 @@ try {
     body: JSON.stringify({ clientRequestId: 'linux-first-receipt', nodeId: cartId, revision: currentModel.revision, message: 'Clarify the cart title.' }),
   });
   assert.equal(request.status, 200);
+  assert.equal((await readdir(join(home, '.local/state/emviz/feedback'))).length, 1, 'the granted server keeps work where a plain serve does');
   const poll = await fetch(origin + '/api/feedback/poll?agent=linux-first-fixture', { headers });
   assert.equal(poll.status, 200);
   const agentBody = await poll.text();
   const agent = JSON.parse(agentBody);
   assert.equal(agent.status, 'request');
-  assert.ok(agent.request.projectRoot === project, 'agent intentionally receives its editable project root');
+  assert.ok(agent.request.canonicalRoot === project, 'agent intentionally receives the project its draft is for');
+  const draft = agent.request.projectRoot;
+  assert.notEqual(draft, project, 'agent edits a draft copy, not the project');
+  delete agent.request.canonicalRoot;
   delete agent.request.projectRoot;
   safe(JSON.stringify(agent));
   for (const [, bytes] of known.values()) assert.ok(!agentBody.includes(bytes), 'feedback context must omit image bytes');
@@ -358,7 +362,7 @@ try {
     body: JSON.stringify({ id: agent.request.id, agent: 'linux-first-fixture', reply: 'Clarified the checkout title.' }),
   });
   assert.equal(reply.status, 200);
-  observations.api = { agent: { requestReceived: true, editableProjectRootOnly: true, imageBytes: false } };
+  observations.api = { agent: { requestReceived: true, draftAndProjectRootsOnly: true, imageBytes: false } };
   for (const [label, endpoint] of [['session','/api/session?view=session'],['turn','/api/session?view=turn'],['model','/api/model']]) {
     const response = await fetch(origin + endpoint, { headers });
     assert.equal(response.status, 200);

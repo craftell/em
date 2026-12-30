@@ -32,7 +32,7 @@ import {
 } from "./feedbackQueue";
 
 type Connection = "checking" | "live" | "offline" | "unavailable";
-type SessionCommand = "request" | "batch" | "stop" | "start";
+type SessionCommand = "request" | "batch" | "stop" | "start" | "apply" | "discard";
 
 export type SessionController = {
   snapshot?: FeedbackSession;
@@ -53,7 +53,7 @@ export class FeedbackCommandError extends Error {
   }
 }
 
-function errorMessage(error: unknown): string {
+export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
@@ -350,7 +350,7 @@ export function AgentPanel({
         </div>
         {snapshot ? <>
           <div className="segmented feedback-views" role="group" aria-label="Model view">
-            {([["current", "Current"], ["session", "Session diff"], ["turn", "Turn diff"]] as const).map(([mode, label]) => (
+            {([["current", "Current"], ["session", "Session diff"], ["turn", snapshot.draft ? "Draft diff" : "Turn diff"]] as const).map(([mode, label]) => (
               <button type="button" key={mode} aria-pressed={view === mode} onClick={() => onView(mode)}>{label}</button>
             ))}
           </div>
