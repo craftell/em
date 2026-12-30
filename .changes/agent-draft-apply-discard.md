@@ -13,4 +13,6 @@ Feedback from the Agent tab now produces a draft that you review before your YAM
 
 ## Verification
 
-`pnpm check`, `pnpm test`, `pnpm skills:validate`, `pnpm sample:build` and every browser journey on Linux x64, the packaged and portable Screen Mock ones included. A real-server Chromium journey covers Discard, a follow-up request, restarts, a refused Apply, Apply, a direct edit by an older agent while a draft waits, and the refusal of the session token alone. Tests kill the process part way through an Apply, and a bounded check runs every order of send, claim, reply, edit, Apply, Discard and restart up to a fixed length. The agent in these checks is scripted; no real model service was used. Power loss, macOS and Windows were not run.
+Run on the final code, on Linux x64 (WSL2): `pnpm check`, `pnpm test`, `pnpm skills:validate`, `pnpm sample:build`, each Chromium journey in `packages/app/tests` run on its own, and the packaged and portable Screen Mock journeys. The feedback journey uses a real server and covers Discard, a follow-up request, restarts, a refused Apply, Apply, an interrupted Apply that recovers at the next start, a direct edit by an older agent while a draft waits, and the refusal of the session token alone. Unit tests stop an Apply part way, and a bounded check runs every order of send, claim, reply, edit, Apply, Discard and restart up to a fixed length. The agent in these checks is scripted.
+
+Not run: macOS, Windows, power loss, and any real model service.

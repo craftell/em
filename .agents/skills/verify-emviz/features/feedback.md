@@ -29,12 +29,13 @@ Use the owned fixture after Doctor passes. Keep one agent ID and one foreground 
 6. Click **Send to Agent**. The real CLI poll must return one request whose ordered `items` preserve both node IDs, messages, references, and revisions.
 7. Verify **Working** and that `projectRoot` is the project. Edit both targets in the draft copy under `draftRoot`, add a comment line to `events.yaml` there, validate, and reply once with the returned request ID.
 8. Read the reply under **Latest request** without opening **Feedback history**. Verify the reply text, that the canonical files are unchanged, and that **Draft diff** opens with both edits. Older requests stay under the closed **Feedback history**.
-9. **Changed files** must list the comment that no node shows. With only the session token, `apply` and `discard` must answer 403, and a tab opened from `url` must have both buttons disabled.
-10. Choose **Discard** and compare every YAML file byte for byte with its earlier content. Restart; no draft may return. Open `viewerUrl` from a blank page after every restart, because a link that differs only in its fragment does not reload.
+9. **Changed files** must list the comment that no node shows, and the diff must show a field that the proposal removes. With only the session token, `apply` and `discard` must answer 403, and a tab opened from `url` must have both buttons disabled.
+10. Choose **Discard** and compare every YAML file byte for byte with its earlier content. Restart; no draft may return and the `emviz/feedback` state folder must be empty. After every restart open the new `viewerUrl` in the same tab; the page must load again even when only the fragment differs.
 11. Propose again. From **Draft diff**, send one more request. Restart the server before answering it; the next poll must return the same request ID. Restart again after the reply; the draft must still show.
-12. With the draft waiting, complete a request for **Duplicate order** the way an older skill does, by editing the file under `projectRoot`. **Turn diff** must show it and the draft must remain. In **Draft diff**, **Apply** must write no file and say why.
-13. Restore the file and choose **Apply**; every YAML file must equal the earlier content plus the draft. Restart; no draft may return.
+12. With the draft waiting, complete a request for **Duplicate order** the way an older skill does, by editing the file under `projectRoot`. **Turn diff** must show it in the Canvas and the draft must remain. In **Draft diff**, **Apply** must write no file and say why.
+13. Restore the file and choose **Apply**; every YAML file must equal the earlier content plus the draft. Restart; no draft may return and the state folder must be empty.
 14. Complete another turn for **Duplicate order** by editing the file under `projectRoot` and confirm it shows as **Turn diff**.
+15. Propose a change to two files. Restart with a `--require` preload that kills the server after it renames the first model file, choose **Apply**, confirm that one file is new and one old, then restart without the preload. Every file must be new, with no `.emviz-` temporary file, no draft and an empty state folder.
 
 The app browser suite verifies Edit, Remove, selection changes, reload recovery, stopped sessions, and an uncertain Send. Its retry case uses intercepted responses and requires identical batch IDs, item IDs, targets, revisions, and messages after reload. It does not replace the real CLI journey. Queue and server unit suites cover stale revisions and whole-batch rejection.
 
