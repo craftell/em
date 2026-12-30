@@ -24,7 +24,9 @@ import { apiFetch } from "./api";
 import { buildFieldFlows, fieldFlowEdgeIdsForField, parseFieldNames } from "./fieldFlow";
 import { NODE_HEIGHT } from "./rows";
 import { headerKey, toFlow } from "./layout";
-import { LaneBands, LANE_LABEL_GUTTER } from "./LaneBands";
+import { LaneBands } from "./LaneBands";
+import { LANE_LABEL_GUTTER } from "./laneLabel";
+import { FIT_OPTIONS, fitDiagram } from "./fitDiagram";
 import { ExternalMarkers } from "./ExternalMarkers";
 import type { LaneView } from "./lanes";
 import { OVERVIEW_READABLE_ZOOM, type Chip, type CountedChange } from "./overview";
@@ -438,7 +440,7 @@ function SceneBranchEdge(props: EdgeProps) {
   const path = data.dashed ? `M ${a} C ${b} ${c} ${d}` : `M ${props.sourceX} ${props.sourceY} C ${sourceLaneX} ${props.sourceY}, ${sourceLaneX} ${props.sourceY}, ${sourceLaneX} ${props.sourceY - 24} L ${sourceLaneX} ${laneY} L ${targetLaneX} ${laneY} L ${targetLaneX} ${props.targetY - 24} C ${targetLaneX} ${props.targetY}, ${targetLaneX} ${props.targetY}, ${props.targetX} ${props.targetY}`;
   return <>
     <BaseEdge path={path} markerEnd={props.markerEnd} style={{ stroke: "#7c3aed", strokeWidth: 2, strokeDasharray: data.dashed ? "6 4" : undefined }} />
-    {!data.dashed ? <EdgeLabelRenderer><div className="scene-branch-label nodrag nopan" data-edge-id={props.id} style={{ transform: `translate(-50%, -100%) translate(${(sourceLaneX + targetLaneX) / 2}px, ${laneY - 3}px)` }}>{data.condition}</div></EdgeLabelRenderer> : null}
+    {!data.dashed ? <EdgeLabelRenderer><div className="scene-branch-label nodrag nopan" data-edge-id={props.id} data-bottom={laneY - 3} style={{ transform: `translate(-50%, -100%) translate(${(sourceLaneX + targetLaneX) / 2}px, ${laneY - 3}px)` }}>{data.condition}</div></EdgeLabelRenderer> : null}
   </>;
 }
 
@@ -1174,10 +1176,49 @@ function CanvasOverlays({
   );
 }
 
-const FIT_OPTIONS = { padding: { left: `${LANE_LABEL_GUTTER + 8}px` as const, right: "24px" as const, y: "24px" as const } };
-
 function motionDuration(ms: number) {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ms;
+}
+
+type HistoryActions = {
+  remember: (entry?: HistoryEntry) => void;
+  prune: (project: EventModelProject) => void;
+  clear: () => void;
+};
+
+// A Fit only changes the camera. Recording it must not render the entire workspace on the first frame.
+function HistoryButtons({ ref, visit }: {
+  ref: React.Ref<HistoryActions>;
+  visit: (entry: HistoryEntry) => HistoryEntry | undefined;
+}) {
+  const [back, setBack] = useState<HistoryEntry[]>([]);
+  const [forward, setForward] = useState<HistoryEntry[]>([]);
+  React.useImperativeHandle(ref, () => ({
+    remember(entry) {
+      if (entry) setBack((stack) => [...stack, entry]);
+      setForward([]);
+    },
+    prune(project) {
+      const valid = (item: HistoryEntry) => item.kind !== "selection" || resolveSelection(project, item.selection);
+      setBack((stack) => stack.filter(valid));
+      setForward((stack) => stack.filter(valid));
+    },
+    clear() {
+      setBack([]);
+      setForward([]);
+    }
+  }), []);
+  const move = (direction: "back" | "forward") => {
+    const entry = (direction === "back" ? back : forward).at(-1);
+    if (!entry) return;
+    const next = traverseHistory(back, forward, direction, visit(entry));
+    setBack(next.back);
+    setForward(next.forward);
+  };
+  return <div className="segmented toolbar-history" aria-label="Selection history">
+    <button type="button" disabled={back.length === 0} onClick={() => move("back")} aria-label="Back" title="Back">←</button>
+    <button type="button" disabled={forward.length === 0} onClick={() => move("forward")} aria-label="Forward" title="Forward">→</button>
+  </div>;
 }
 
 function FlowWorkspace() {
@@ -1256,12 +1297,12 @@ function FlowWorkspace() {
   const selectedOccurrenceId = selection?.occurrenceId;
   const gwtListId = resolveSelection(project, gwtListSelection)?.id;
   const gwtOpener = useRef<HTMLElement | null>(null);
-  const [backStack, setBackStack] = useState<HistoryEntry[]>([]);
-  const [forwardStack, setForwardStack] = useState<HistoryEntry[]>([]);
+  const history = useRef<HistoryActions>(null);
   const [hoveredEdgeId, setHoveredEdgeId] = useState<string>();
   const [selectedFieldName, setSelectedFieldName] = useState<string>();
   const [validationOpen, setValidationOpen] = useState(false);
   const { setCenter, fitView, getNodes, getNodesBounds, screenToFlowPosition, getInternalNode, getViewport, setViewport } = useReactFlow();
+  const [minZoom, setMinZoom] = useState(FIT_MIN_ZOOM);
   const fitCanvas = useCallback((opening = false, floor = CANVAS_MIN_ZOOM) => {
     const labels = [...document.querySelectorAll<HTMLElement>(".scene-branch-label")];
     const nodes = getNodes().filter((node) => !node.hidden);
@@ -1278,10 +1319,13 @@ function FlowWorkspace() {
     }
     const canvas = document.querySelector<HTMLElement>(".react-flow");
     if (!canvas) return fitView(FIT_OPTIONS);
-    const viewport = getViewportForBounds({ x: left, y: top, width: right - left, height: bottom - top }, canvas.clientWidth, canvas.clientHeight, opening ? floor : FIT_MIN_ZOOM, CANVAS_MAX_ZOOM, FIT_OPTIONS.padding);
+    const diagram = { x: left, y: top, width: right - left, height: bottom - top };
+    const bands = [...canvas.querySelectorAll<HTMLElement>(".lane-band")];
+    let viewport;
     if (opening) {
+      viewport = getViewportForBounds(diagram, canvas.clientWidth, canvas.clientHeight, floor, CANVAS_MAX_ZOOM, FIT_OPTIONS.padding);
       // The lanes of an open Slice start left of every node, and a name with no room beside its lane may not be drawn.
-      const lanesLeft = Math.min(left, ...[...document.querySelectorAll(".lane-band")].map((band) => screenToFlowPosition({ x: band.getBoundingClientRect().left, y: 0 }).x));
+      const lanesLeft = Math.min(left, ...bands.map((band) => screenToFlowPosition({ x: band.getBoundingClientRect().left, y: 0 }).x));
       // Below CANVAS_MIN_ZOOM a lane one card high is too short to show its name, so a wider model opens at its first Story, or a diff at its first change.
       viewport.x = Math.max(viewport.x, LANE_LABEL_GUTTER + 8 - lanesLeft * viewport.zoom);
       viewport.y = Math.max(viewport.y, 24 - top * viewport.zoom);
@@ -1293,9 +1337,24 @@ function FlowWorkspace() {
         if (node.data.statusChanged || node.data.insideStatusChanges) statusChanges.push(box);
       }
       Object.assign(viewport, openAtFirstChange(viewport, changes.length ? changes : statusChanges, slices, { width: canvas.clientWidth, height: canvas.clientHeight }, right, LANE_LABEL_GUTTER + 8));
+    } else {
+      const current = getViewport();
+      const pane = canvas.getBoundingClientRect();
+      const controls = canvas.querySelector(".react-flow__controls")?.getBoundingClientRect();
+      const tallestLane = Math.max(0, ...bands.map((band) => band.offsetHeight));
+      const labelWidth = Math.max(0, ...[...canvas.querySelectorAll<HTMLElement>("[data-lane-measure]")].map((label) => label.offsetWidth));
+      const inset = Math.max(0, (document.querySelector(".canvas-notices")?.getBoundingClientRect().bottom ?? 0) - pane.top);
+      if (!canvas.clientWidth || canvas.clientHeight <= inset) return;
+      viewport = fitDiagram(diagram, { width: canvas.clientWidth, height: canvas.clientHeight - inset }, tallestLane, controls && {
+        x: controls.left - pane.left, y: controls.top - pane.top - inset, width: controls.width, height: controls.height
+      }, labelWidth);
+      viewport.y += inset;
+      if (Math.abs(current.x - viewport.x) < 0.01 && Math.abs(current.y - viewport.y) < 0.01 && Math.abs(current.zoom - viewport.zoom) < 1e-7) return;
+      history.current?.remember({ kind: "viewport", viewport: current });
     }
+    setMinZoom(Math.min(FIT_MIN_ZOOM, viewport.zoom));
     return setViewport(viewport, { duration: motionDuration(220), interpolate: "linear" });
-  }, [fitView, getNodes, getNodesBounds, screenToFlowPosition, setViewport]);
+  }, [fitView, getNodes, getNodesBounds, getViewport, screenToFlowPosition, setViewport]);
   const [travelNotice, setTravelNotice] = useState<string>();
   const pendingViewport = useRef<CanvasPlace | { sliceId: string } | undefined>(undefined);
   const [view, setView] = useState<FeedbackView>("current");
@@ -1347,6 +1406,7 @@ function FlowWorkspace() {
     ]).then(([model, validation, diffPayload]) => {
       if (cancelled) return;
       if (!model || !Array.isArray(model.nodes) || !Array.isArray(model.edges)) throw new Error("No project server is available.");
+      history.current?.prune(model);
       setProject(model);
       setReport(validation);
       setDiff(diffPayload);
@@ -1369,8 +1429,7 @@ function FlowWorkspace() {
       setSelection(undefined);
       setGwtListSelection(undefined);
       setActorFilter({ actorIds: [], includeUnassigned: false });
-      setBackStack([]);
-      setForwardStack([]);
+      history.current?.clear();
       setSelectedFieldName(undefined);
     }
     const displayedModel: DisplayedModel = { sessionId: snapshot.sessionId, view, displayedRevision: snapshot.displayedRevision, project: snapshot.project, diff: snapshot.diff };
@@ -1378,6 +1437,7 @@ function FlowWorkspace() {
     if (update) setDiskNotice(update);
     appliedSnapshot.current = { key, ...displayedModel };
     setAppliedMocks(view === "current" ? currentMocks : undefined);
+    history.current?.prune(snapshot.project);
     setProject(snapshot.project);
     setReport(snapshot.validation);
     setDiff(snapshot.diff);
@@ -1410,8 +1470,6 @@ function FlowWorkspace() {
     if (!project) return;
     if (selection && !resolveSelection(project, selection)) setSelection(undefined);
     if (gwtListSelection && !resolveSelection(project, gwtListSelection)) setGwtListSelection(undefined);
-    setBackStack((stack) => stack.filter((item) => item.kind === "place" || resolveSelection(project, item.selection)));
-    setForwardStack((stack) => stack.filter((item) => item.kind === "place" || resolveSelection(project, item.selection)));
   }, [project, selection, gwtListSelection]);
 
   const selectedNode = useMemo(() => project?.nodes.find((node) => node.id === selectedId), [project, selectedId]);
@@ -1572,8 +1630,7 @@ function FlowWorkspace() {
     }
     setHoveredEdgeId(undefined);
     if (recordHistory && (selectedId !== (node?.data.projectNode.canonicalId ?? nodeId) || selectedOccurrenceId !== node?.data.projectNode.occurrenceId)) {
-      if (selection) setBackStack((stack) => [...stack, { kind: "selection", selection }]);
-      setForwardStack([]);
+      history.current?.remember(selection && { kind: "selection", selection });
     }
     const isGwt = node?.data.projectNode.type === "gwt";
     if (isGwt && !gwtOpener.current) {
@@ -1676,9 +1733,7 @@ function FlowWorkspace() {
   };
 
   const rememberPlace = () => {
-    const place = capturePlace();
-    setBackStack((stack) => [...stack, { kind: "place", place }]);
-    setForwardStack([]);
+    history.current?.remember({ kind: "place", place: capturePlace() });
     setTravelNotice(undefined);
   };
 
@@ -1747,6 +1802,7 @@ function FlowWorkspace() {
       zoom: place.viewport.zoom
     } : place.viewport;
     pendingViewport.current = undefined;
+    setMinZoom(Math.min(FIT_MIN_ZOOM, viewport.zoom));
     void setViewport(viewport);
   }, [flowNodes, flow.nodes, selection, setViewport, slicesById, timelineId]);
 
@@ -1842,15 +1898,13 @@ function FlowWorkspace() {
     travelTo({ kind: "scene", timelineId: timeline.id, occurrenceId: ref.occurrenceId, canonicalNodeId: matches[0].id });
   };
 
-  const moveHistory = (direction: "back" | "forward") => {
-    const from = direction === "back" ? backStack : forwardStack;
-    const entry = from.at(-1);
-    if (!entry) return;
-    const current: HistoryEntry | undefined = entry.kind === "place" ? { kind: "place", place: capturePlace() } : selection ? { kind: "selection", selection } : undefined;
-    const next = traverseHistory(backStack, forwardStack, direction, current);
-    setBackStack(next.back);
-    setForwardStack(next.forward);
-    if (entry.kind === "place") restorePlace(entry.place);
+  const visitHistory = (entry: HistoryEntry) => {
+    const current: HistoryEntry | undefined = entry.kind === "viewport" ? { kind: "viewport", viewport: getViewport() }
+      : entry.kind === "place" ? { kind: "place", place: capturePlace() } : selection ? { kind: "selection", selection } : undefined;
+    if (entry.kind === "viewport") {
+      setMinZoom(Math.min(FIT_MIN_ZOOM, entry.viewport.zoom));
+      void setViewport(entry.viewport);
+    } else if (entry.kind === "place") restorePlace(entry.place);
     else {
       const node = resolveSelection(project, entry.selection);
       const occurrenceNode = entry.selection.occurrenceId
@@ -1859,6 +1913,7 @@ function FlowWorkspace() {
       if (occurrenceNode) focusNode(occurrenceNode.id, false);
       else if (node) focusNode(node.id, false);
     }
+    return current;
   };
 
   const importFiles = useCallback((fileList: FileList, kind: ImportKind) => {
@@ -1900,8 +1955,7 @@ function FlowWorkspace() {
       setSelection(undefined);
       setHoveredEdgeId(undefined);
       setSelectedFieldName(undefined);
-      setBackStack([]);
-      setForwardStack([]);
+      history.current?.clear();
       setLoadState("ready");
       setImportError(undefined);
       window.setTimeout(() => void fitCanvas(true), 50);
@@ -1946,8 +2000,7 @@ function FlowWorkspace() {
             setTimelineId(event.target.value || undefined);
             setSelection(undefined);
             setGwtListSelection(undefined);
-            setBackStack([]);
-            setForwardStack([]);
+            history.current?.clear();
             setHoveredEdgeId(undefined);
             setSelectedFieldName(undefined);
             window.setTimeout(() => void fitCanvas(true), 50);
@@ -1982,10 +2035,7 @@ function FlowWorkspace() {
             </button>)}
           </div>
         </details> : null}
-        <div className="segmented toolbar-history" aria-label="Selection history">
-          <button type="button" disabled={backStack.length === 0} onClick={() => moveHistory("back")} aria-label="Back" title="Back">←</button>
-          <button type="button" disabled={forwardStack.length === 0} onClick={() => moveHistory("forward")} aria-label="Forward" title="Forward">→</button>
-        </div>
+        <HistoryButtons ref={history} visit={visitHistory} />
         <ModelSearch nodes={projectedProject?.nodes ?? []} blockedBy={sliceBlockedBy}
           onSelect={focusNode}
           onJump={(id) => travelTo({ kind: "slice", id })} />
@@ -2142,7 +2192,7 @@ function FlowWorkspace() {
           onNodeClick={(_, node) => focusNode(node.id)}
           fitView
           fitViewOptions={FIT_OPTIONS}
-          minZoom={FIT_MIN_ZOOM}
+          minZoom={minZoom}
           maxZoom={CANVAS_MAX_ZOOM}
           nodesDraggable={false}
           panOnScroll={false}
@@ -2155,9 +2205,24 @@ function FlowWorkspace() {
           colorMode="light"
         >
           <Background gap={18} size={1} />
-          <LaneBands bands={flow.bands} markers={flow.externalMarkers} compact={laneView === "compact"} />
-          <ExternalMarkers markers={flow.externalMarkers} dimmedNodeIds={dimmedNodeIds} />
           <CanvasControls onFit={() => void fitCanvas()} onFocus={selectedId ? () => focusSelection(selectedId, false) : undefined} />
+          <LaneBands bands={flow.bands} markers={flow.externalMarkers} compact={laneView === "compact"} guide={{
+            onFocus: () => {
+              if (selectedViewNode?.type === "slice") travelTo({ kind: "slice", id: selectedViewNode.id });
+              else if (selectedId) {
+                rememberPlace();
+                focusSelection(selectedId, false);
+              }
+            },
+            onStory: (storyId, nodeId) => {
+              if (runningCurrent) travelTo({ kind: "story", storyId });
+              else {
+                rememberPlace();
+                focusNode(nodeId, false, true);
+              }
+            }
+          }} />
+          <ExternalMarkers markers={flow.externalMarkers} dimmedNodeIds={dimmedNodeIds} />
         </ReactFlow>
         </HeaderContext.Provider>
         </GwtActions.Provider>

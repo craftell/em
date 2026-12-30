@@ -16,7 +16,10 @@ export type CanvasPlace = {
   anchor?: { nodeId: string; x: number; y: number };
 };
 
-export type HistoryEntry = { kind: "selection"; selection: NodeSelection } | { kind: "place"; place: CanvasPlace };
+export type HistoryEntry =
+  | { kind: "selection"; selection: NodeSelection }
+  | { kind: "place"; place: CanvasPlace }
+  | { kind: "viewport"; viewport: CanvasPlace["viewport"] };
 
 export function traverseHistory(
   back: readonly HistoryEntry[],

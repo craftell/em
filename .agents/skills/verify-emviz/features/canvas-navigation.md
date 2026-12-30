@@ -184,7 +184,7 @@ Use isolated browser contexts and restore or discard only the fixture storage.
 ## Zoom controls and touch
 
 After `pnpm build`, run `pnpm --filter @emviz/app test:browser:zoom`.
-It drives the built CLI on a fresh copy of the repository model. The two
+It drives the built CLI on a fresh copy of the repository model. The three
 Chromium cases passed on Linux with emulated touch input, not a physical phone.
 
 1. At 390 × 844, spread two fingers to twice their initial distance while
@@ -200,7 +200,8 @@ Chromium cases passed on Linux with emulated touch input, not a physical phone.
    Click it for 100%. Use **−** then **+** to return to 100%.
 3. Compare **Shift+1** with Fit View and **Shift+2** with the jump. Typing in
    search, a focused sidebar button, IME composition and browser shortcuts
-   must not zoom. **Back** once should restore the starting view.
+   must not zoom. **Back** undoes the shortcut fit, then the button fit, then
+   the jump. Ordinary zoom changes and the focus shortcut add no entries.
 
 For timing, alternate builds five times each at 1440 × 900, 390 × 844 and
 320 × 844 with light and dark OS preferences. Select the same visible name
@@ -211,6 +212,37 @@ Capture the percentage reset separately. Repeat Fit and Focus with reduced
 motion: check for one transform change instead of intermediate zoom levels.
 Interrupt a moving Fit with a reset and confirm the camera stays at 100%.
 Keep recordings separate from timing. Distinguish browser input from hardware.
+
+## Fit View and Story names
+
+After 0.31.0-rc.2, check **Fit View** separately from **Stories** → **Story
+overview**. Build and run `pnpm --filter @emviz/app test:browser:zoom`.
+Then drive the built CLI on the repository model and a wider local model:
+
+1. Open All stories at 1440 × 900, 390 × 844 and 320 × 844 in both OS color
+   preferences. The first Story and lane names should appear at 20% or more.
+   A standalone diff still starts at the first change.
+2. Click the last Slice's name in search, without jumping. Record the selection,
+   folds and camera. Click **Fit View**. Compare all visible Slice heading
+   rectangles with the canvas, not the whole window. Both ends must fit even
+   below 1%. Check the branch paths and labels on the Ordering fixture using
+   the [narrow lane journey](narrow-lane-labels.md). Check that names do not
+   cover conditions, other names, headings or controls.
+3. **Back** once restores the previous camera without changing selection or
+   folds. **Forward** returns to the fitted view. Below 50%, tap the selected
+   name and verify the same destination as a jump. Go back. Hover or tap a
+   Story line to preview its name. With a name focused, try arrows, Escape,
+   then arrows and Enter. Check that only the destination needs to open, the
+   guide disappears at reading size, and Back restores the folded view.
+4. In CLI Current, open **Story overview** in **展開**. Check summaries at 50%
+   or more, open a Story from the list, and return with Back. Separately,
+   **Collapse all stories** must leave the camera unchanged.
+
+For comparisons, alternate the old and new builds five times per condition.
+Time Fit from the same selection, then search and jump to the same Slice from
+Fit. Record action counts, time to the last changed frame, frame gaps and
+visible diagram area. Record screenshots and video apart from timing. Use
+only the repository example or fictional data for pictures.
 
 ## Pan, zoom, and input boundaries
 

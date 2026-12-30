@@ -42,9 +42,9 @@ export function zoomCanvasViewport(viewport: CanvasViewport, anchor: CanvasPoint
 
 export type TouchFrame = CanvasPoint & { distance: number };
 
-export function touchCanvasViewport(view: CanvasViewport, start: TouchFrame, current: TouchFrame): CanvasViewport {
+export function touchCanvasViewport(view: CanvasViewport, start: TouchFrame, current: TouchFrame, minZoom = FIT_MIN_ZOOM): CanvasViewport {
   const scale = start.distance > 0 ? current.distance / start.distance : 1;
-  const zoomed = zoomCanvasViewport(view, start, view.zoom * scale, FIT_MIN_ZOOM);
+  const zoomed = zoomCanvasViewport(view, start, view.zoom * scale, minZoom);
   return panCanvasViewport(zoomed, { x: current.x - start.x, y: current.y - start.y });
 }
 
@@ -68,20 +68,20 @@ export type CanvasBox = CanvasPoint & CanvasSize;
 export type ZoomAction = "in" | "out" | "reset";
 
 /** The selection is the visible text or card in pane pixels, not the full height of its Slice. */
-export function stepCanvasZoom(view: CanvasViewport, action: ZoomAction, pane: CanvasSize, selection?: CanvasBox & { heading?: boolean }): CanvasViewport {
+export function stepCanvasZoom(view: CanvasViewport, action: ZoomAction, pane: CanvasSize, selection?: CanvasBox & { heading?: boolean }, minZoom = FIT_MIN_ZOOM): CanvasViewport {
   // A fractional wheel zoom can already display the next stop's percentage.
-  const displayed = Math.round(view.zoom * 100) / 100;
+  const displayed = Math.max(FIT_MIN_ZOOM, Math.round(view.zoom * 100) / 100);
   const zoom = action === "reset" ? 1 : action === "in"
     ? zoomStops.find((level) => level > displayed) ?? CANVAS_MAX_ZOOM
-    : descendingZoomStops.find((level) => level < displayed) ?? FIT_MIN_ZOOM;
+    : descendingZoomStops.find((level) => level < displayed) ?? minZoom;
   if (zoom === view.zoom) return view;
   const center = { x: pane.width / 2, y: pane.height / 2 };
   if (!selection || selection.x >= pane.width || selection.y >= pane.height ||
     selection.x + selection.width <= 0 || selection.y + selection.height <= 0) {
-    return zoomCanvasViewport(view, center, zoom, FIT_MIN_ZOOM);
+    return zoomCanvasViewport(view, center, zoom, minZoom);
   }
   const anchor = { x: selection.x + selection.width / 2, y: selection.y + selection.height / 2 };
-  const next = zoomCanvasViewport(view, anchor, zoom, FIT_MIN_ZOOM);
+  const next = zoomCanvasViewport(view, anchor, zoom, minZoom);
   // Bring the selection in from the edge while zooming out of the overview. Leave space below a heading for its cards.
   const approach = zoom > view.zoom && view.zoom < 0.75 ? 1 - view.zoom / zoom : 0;
   const shift = (point: number, length: number, available: number, target: number) => {

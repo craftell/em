@@ -68,7 +68,9 @@ pnpm --filter @emviz/app test:browser:zoom
 The zoom suite starts the built CLI with a disposable copy of the repository
 model. It checks a moving two-touch midpoint at 390px, then single-finger pan
 and a tap. At 320px it checks the selected heading after each zoom step, the
-percentage reset, keyboard scope, Fit View, Focus and Back. These are Chromium
+percentage reset, keyboard scope, Fit View, Focus and Back. At 390px it also
+checks the selected name, moving to another Story by keyboard, previewing by
+tap and hover, and returning to the same folded overview. These are Chromium
 inputs, not physical touchscreen tests.
 
 Navigation status: all 19 Chromium cases passed on 2026-10-19 at `af8f7c8`, including all

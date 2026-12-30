@@ -83,8 +83,8 @@ test("two touches zoom once around their moving midpoint, then one finger pans w
   assert.equal(await page.locator(".em-node.selected").count(), 1);
 });
 
-// The canvas shortcuts must leave typing, browser shortcuts and the one-step return from a Slice jump alone.
-test("zoom controls keep the chosen Slice in view without adding Back entries", async (t) => {
+// Fit is a trip in its own right. Ordinary zoom, reset and the focus shortcut are not.
+test("Fit returns to the last camera while zoom controls keep the chosen Slice in view", async (t) => {
   const page = await open(t, 320);
   const keys = page.keyboard;
   const start = await camera(page);
@@ -122,6 +122,7 @@ test("zoom controls keep the chosen Slice in view without adding Back entries", 
   ].every((init) => button.dispatchEvent(new KeyboardEvent("keydown", { key: "+", bubbles: true, cancelable: true, ...init }))));
   assert.ok(unclaimed);
   assert.equal((await camera(page)).zoom, 1);
+  const beforeShortcut = await camera(page);
   await keys.press("Shift+1");
   assert.deepEqual(await camera(page), overview);
   await keys.press("Shift+2");
@@ -133,6 +134,60 @@ test("zoom controls keep the chosen Slice in view without adding Back entries", 
   await page.getByRole("button", { name: "Focus selected node" }).focus();
   await keys.press("-");
   assert.deepEqual(await camera(page), landing);
-  await page.getByLabel("Back", { exact: true }).click();
+  const back = page.getByLabel("Back", { exact: true });
+  await back.click();
+  assert.deepEqual(await camera(page), beforeShortcut);
+  await back.click();
+  assert.deepEqual(await camera(page), landing);
+  await back.click();
   assert.deepEqual(await camera(page), start);
+});
+
+test("the overview shows the selection, names nearby Stories and opens them without changing other folds", async (t) => {
+  const page = await open(t, 390);
+  const keys = page.keyboard;
+  await keys.press("/");
+  await keys.insertText("View Subscription Status");
+  await keys.press("Enter");
+  const reading = await camera(page);
+  const fit = page.getByRole("button", { name: "Fit View", exact: true });
+  await fit.tap();
+  const overview = await camera(page);
+  const selected = page.getByRole("button", { name: "Focus View Subscription Status", exact: true });
+  assert.ok(await selected.isVisible());
+  assert.equal(await page.locator(".story-guide-segment").count(), 3);
+  await selected.tap();
+  assert.deepEqual(await camera(page), reading);
+  assert.equal(await page.locator(".story-guide-name").count(), 0);
+  const back = page.getByLabel("Back", { exact: true });
+  await back.click();
+  assert.deepEqual(await camera(page), overview);
+  await selected.focus();
+  await keys.press("ArrowLeft");
+  await keys.press("Escape");
+  assert.ok(await selected.isVisible());
+  await keys.press("ArrowLeft");
+  await keys.press("Enter");
+  await camera(page);
+  const heading = page.getByRole("button", { name: "Collapse Layout Stress Test", exact: true });
+  const pane = await page.locator(".react-flow").boundingBox();
+  const box = await heading.boundingBox();
+  assert.ok(box.x >= pane.x && box.x + box.width <= pane.x + pane.width);
+  assert.ok(box.y >= pane.y && box.y + box.height <= pane.y + pane.height);
+  await back.click();
+  assert.deepEqual(await camera(page), overview);
+  await page.getByRole("button", { name: "Collapse all stories", exact: true }).click();
+  assert.deepEqual(await camera(page), overview);
+  await fit.click();
+  const folded = await camera(page);
+  const segments = page.locator(".story-guide-segment");
+  await segments.last().tap();
+  assert.ok(await page.getByRole("button", { name: "Open Story Subscription Checkout", exact: true }).isVisible());
+  await segments.first().hover();
+  await page.getByRole("button", { name: "Open Story Customer Onboarding", exact: true }).click();
+  await camera(page);
+  assert.equal(await page.locator(".story-toggle[aria-expanded=true]").count(), 1);
+  await back.click();
+  assert.deepEqual(await camera(page), folded);
+  assert.equal(await page.locator(".story-toggle[aria-expanded=true]").count(), 0);
 });

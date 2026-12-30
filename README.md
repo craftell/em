@@ -484,8 +484,18 @@ The lower-left percentage shows the current zoom. Click it to return to
 **100%**. Use **+** and **−** there or on the keyboard. From **Fit View**,
 at most six presses of **+** reach 75% or more. A visible selection stays in
 view. If the selection is offscreen, use **Shift+2** to focus it instead.
-**Shift+1** fits the diagram. These keys work on the canvas, not in search or
-the sidebar. Zooming does not add Back entries.
+These keys work on the canvas, not in search or the sidebar.
+
+**Fit View** (**Shift+1**) shows both ends of the diagram and the branch labels
+without changing the selection or folding Stories. **Back** once restores the
+previous view. Other zoom controls do not add Back entries. To read summaries
+instead, use **Stories** → **Story overview** in CLI Current with **展開** lanes.
+
+Below 50%, a line above each Story marks its span. The blue outline marks the
+selection. Point to a line or tap it to see the Story name, then activate the
+name to go there. With a name focused, use **←** or **→** to browse visible
+Stories and **Enter** to go. Activate the selected Slice's name to read it.
+If the name you want is offscreen, use search.
 
 - On a touchscreen, drag with one finger to pan. Spread or pinch two fingers
   to zoom around the point between them. Move both fingers to move that point.

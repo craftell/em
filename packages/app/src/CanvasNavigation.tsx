@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ControlButton, Controls, useReactFlow, useStore } from "@xyflow/react";
+import { ControlButton, Controls, useReactFlow, useStore, useStoreApi } from "@xyflow/react";
 import { CANVAS_MAX_ZOOM, FIT_MIN_ZOOM, panCanvasViewport, stepCanvasZoom, touchCanvasViewport, wheelCanvasViewport, zoomCanvasViewport, type CanvasViewport, type TouchFrame, type ZoomAction } from "./canvasViewport";
 
 type NavigationMode = "idle" | "ready" | "dragging";
@@ -41,12 +41,13 @@ function selectionBox(canvas: Element, pane: DOMRect) {
 
 export function CanvasControls({ onFit, onFocus }: { onFit: () => void; onFocus?: () => void }) {
   const canvas = useStore((state) => state.domNode);
+  const minZoom = useStore((state) => state.minZoom);
   const zoom = useStore((state) => state.transform[2]);
   const { getViewport, setViewport } = useReactFlow();
   const step = (action: ZoomAction) => {
     if (!canvas) return;
     const pane = canvas.getBoundingClientRect();
-    void setViewport(stepCanvasZoom(getViewport(), action, pane, selectionBox(canvas, pane)));
+    void setViewport(stepCanvasZoom(getViewport(), action, pane, selectionBox(canvas, pane), minZoom));
   };
   const handleKey = useEffectEvent((event: KeyboardEvent) => {
     if (!canvas || event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -67,11 +68,11 @@ export function CanvasControls({ onFit, onFocus }: { onFit: () => void; onFocus?
     return () => window.removeEventListener("keydown", keydown, true);
   }, []);
 
-  const level = `${Math.round(zoom * 100)}%`;
+  const level = zoom < FIT_MIN_ZOOM ? "<1%" : `${Math.round(zoom * 100)}%`;
   return <Controls showZoom={false} showFitView={false}>
     <ControlButton className="react-flow__controls-zoomin" aria-label="Zoom In" title="Zoom In (+)" disabled={zoom >= CANVAS_MAX_ZOOM} onClick={() => step("in")}>+</ControlButton>
     <ControlButton className="zoom-level" aria-label={`Reset zoom to 100% (now ${level})`} title="Reset zoom to 100%" onClick={() => step("reset")}>{level}</ControlButton>
-    <ControlButton className="react-flow__controls-zoomout" aria-label="Zoom Out" title="Zoom Out (−)" disabled={zoom <= FIT_MIN_ZOOM} onClick={() => step("out")}>−</ControlButton>
+    <ControlButton className="react-flow__controls-zoomout" aria-label="Zoom Out" title="Zoom Out (−)" disabled={zoom <= minZoom} onClick={() => step("out")}>−</ControlButton>
     <ControlButton className="react-flow__controls-fitview" aria-label="Fit View" title="Fit View (Shift+1)" onClick={onFit}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5v2H6v3H4zm11-5h5v5h-2V6h-3V4zM4 15h2v3h3v2H4v-5zm14 0h2v5h-5v-2h3v-3z" /></svg>
     </ControlButton>
@@ -79,6 +80,7 @@ export function CanvasControls({ onFit, onFocus }: { onFit: () => void; onFocus?
 }
 
 export function CanvasNavigation({ children, inDiff }: { children: ReactNode; inDiff: boolean }) {
+  const store = useStoreApi();
   const canvasRef = useRef<HTMLElement>(null);
   const [mode, setMode] = useState<NavigationMode>("idle");
   const { getViewport, setViewport } = useReactFlow();
@@ -191,7 +193,7 @@ export function CanvasNavigation({ children, inDiff }: { children: ReactNode; in
       }
       if (!touch || (!second && elementTarget(event.target)?.closest(".nowheel"))) return;
       event.preventDefault();
-      void setViewport(touchCanvasViewport(touch.view, touch.start, frame));
+      void setViewport(touchCanvasViewport(touch.view, touch.start, frame, store.getState().minZoom));
     };
     const onWheel = (event: WheelEvent) => {
       if (editableTarget(event.target) || canvasControl(event.target)) return;
@@ -201,7 +203,7 @@ export function CanvasNavigation({ children, inDiff }: { children: ReactNode; in
       if (touch || gestureStartZoom !== null) return;
       const rect = canvas.getBoundingClientRect();
       const anchor = { x: event.clientX - rect.left, y: event.clientY - rect.top };
-      void setViewport(wheelCanvasViewport(getViewport(), event, rect, anchor, FIT_MIN_ZOOM));
+      void setViewport(wheelCanvasViewport(getViewport(), event, rect, anchor, store.getState().minZoom));
     };
     const onGestureStart = (event: Event) => {
       if (editableTarget(event.target) || canvasControl(event.target)) return;
@@ -220,7 +222,7 @@ export function CanvasNavigation({ children, inDiff }: { children: ReactNode; in
         x: typeof gesture.clientX === "number" ? gesture.clientX - rect.left : rect.width / 2,
         y: typeof gesture.clientY === "number" ? gesture.clientY - rect.top : rect.height / 2
       };
-      void setViewport(zoomCanvasViewport(getViewport(), anchor, gestureStartZoom * gesture.scale, FIT_MIN_ZOOM));
+      void setViewport(zoomCanvasViewport(getViewport(), anchor, gestureStartZoom * gesture.scale, store.getState().minZoom));
     };
     const onGestureEnd = (event: Event) => {
       if (gestureStartZoom === null) return;
@@ -272,7 +274,7 @@ export function CanvasNavigation({ children, inDiff }: { children: ReactNode; in
       drag = null;
       if (pointerId !== undefined && canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
     };
-  }, [getViewport, setViewport]);
+  }, [getViewport, setViewport, store]);
 
   return (
     <main ref={canvasRef} className="canvas" tabIndex={-1} aria-label="Event model diagram" aria-description="Hold Space and drag to pan. Scroll to pan, Shift scroll to pan horizontally, Command on Mac or Control on Windows and Linux with scroll to zoom. Pinch or press + or - to zoom. Shift+1 fits the view. Shift+2 focuses the selection." data-navigation-mode={mode}>
