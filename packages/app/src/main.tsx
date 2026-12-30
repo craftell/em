@@ -53,7 +53,7 @@ import { emptyFeedbackWorkspace, reconcileFeedbackQueue, restoreFeedbackWorkspac
 import { diffListEntries, externalIOLines, nodeChangeSections } from "./diffReview";
 import { changedConnections, connectionsAfter, connectionsBefore, feedbackDraftKey, previousNodeFor, resolveSelection, selectionForNode, selectionForOccurrence, updateFeedbackDraft, type FeedbackView, type NodeSelection } from "./feedbackState";
 import type { EventModelProject, FieldFlow, GraphDiff, GraphDiffStatus, ProjectNode, ValidationFinding, ValidationReport } from "./types";
-import { loadEventModelProjectFromChosenFiles, loadEventModelProjectFromFiles, type InMemoryEventModelFile } from "@emviz/parser/browser";
+import { loadEventModelProjectFromChosenFiles, loadEventModelProjectFromFiles, traceFields, type FieldTrace, type InMemoryEventModelFile } from "@emviz/parser/browser";
 import { validateEventModelProject as validateImportedProject } from "@emviz/validator/browser";
 
 
@@ -913,6 +913,7 @@ function SourcePanel({
   const incoming = connections.filter((edge) => edge.target === selectedNode.id);
   const outgoing = connections.filter((edge) => edge.source === selectedNode.id);
   const fieldNames = parseFieldNames(selectedNode.fields);
+  const trace = fieldTrace(selectedNode, detailsProject);
   const modelId = project.graphSidecar?.model?.id ?? "event_model";
   const reference = `em://${modelId}/${selectedNode.id}`;
   const yaml = selectedNode.raw ?? selectedNode.fields ?? selectedNode.description ?? selectedNode.label;
@@ -1067,17 +1068,21 @@ function SourcePanel({
             {fieldNames.length === 0 ? (
               <p className="field-empty">No fields documented.</p>
             ) : (
-              <div className="field-list">
-                {fieldNames.map((fieldName) => (
-                  <button
-                    type="button"
-                    key={fieldName}
-                    className={selectedFieldName === fieldName ? "selected" : ""}
-                    onClick={() => onSelectField(fieldName)}
-                  >
-                    {fieldName}
-                  </button>
-                ))}
+              <div className={trace ? "field-list field-sources" : "field-list"}>
+                {fieldNames.map((fieldName) => {
+                  const traced = trace?.fields.find((item) => item.field === fieldName);
+                  const chip = (
+                    <button
+                      type="button"
+                      key={fieldName}
+                      className={[selectedFieldName === fieldName ? "selected" : "", traced && !traced.sourced ? "unsourced" : ""].join(" ").trim()}
+                      onClick={() => onSelectField(fieldName)}
+                    >
+                      {fieldName}
+                    </button>
+                  );
+                  return traced ? <div className="field-source-row" key={fieldName}>{chip}<FieldOrigins traced={traced} /></div> : chip;
+                })}
               </div>
             )}
             {selectedFieldName ? (
@@ -1098,6 +1103,27 @@ function SourcePanel({
       <h3>{selectedNode.type === "gwt" ? "Source slice YAML" : "Source"}</h3>
       <pre>{yaml}</pre>
     </aside>
+  );
+}
+
+function fieldTrace(node: ProjectNode, project: ReturnType<typeof connectionsAfter>): FieldTrace | undefined {
+  if (node.type !== "query" && node.type !== "event") return undefined;
+  const nodes = project.nodes as Parameters<typeof traceFields>[1];
+  // A timeline occurrence has an id of its own; the edges that name suppliers use the definition's.
+  const definition = nodes.find((item) => item.id === (node.canonicalId ?? node.id));
+  return definition ? traceFields(definition, nodes, project.edges as Parameters<typeof traceFields>[2]) : undefined;
+}
+
+function FieldOrigins({ traced }: { traced: FieldTrace["fields"][number] }) {
+  // The field's own name adds nothing to where it comes from.
+  const origins = traced.origins.map((origin) => ({ ...origin, text: origin.text.endsWith(`.${traced.field}`) ? origin.text.slice(0, -traced.field.length - 1) : origin.text }));
+  const sound = origins.filter((origin) => !origin.broken).map((origin) => origin.text);
+  return (
+    <span className="field-origins">
+      {sound.length ? <span title={sound.join(", ")}>← {sound.length > 2 ? `${sound[0]} +${sound.length - 1}` : sound.join(", ")}</span> : null}
+      {!traced.sourced ? <strong>No source</strong> : null}
+      {origins.filter((origin) => origin.broken).map((origin) => <span className="field-origin-broken" key={origin.text}>Broken: {origin.text} ({origin.broken})</span>)}
+    </span>
   );
 }
 
