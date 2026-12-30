@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright";
-import { clickStoryAction, shownText } from "./pointer.mjs";
+import { clickStoryAction, clickWhereShown, shownText } from "./pointer.mjs";
 
 const root = resolve(import.meta.dirname, "../../..");
 const project = await mkdtemp(join(tmpdir(), "emviz-zoom-"));
@@ -242,4 +242,25 @@ test("a jump from Story overview shows the first Screen clear of zoom controls a
   await page.getByLabel("Back", { exact: true }).click();
   assert.deepEqual(await camera(page), overview);
   assert.equal(await page.locator(".story-toggle[aria-expanded=true]").count(), 0);
+});
+
+// The narrow-screen navigation request also applies in a diff, where the list and Details could intercept Fit View.
+test("a narrow Session diff leaves Fit View and the destination between the toolbar and the panels", async (t) => {
+  const page = await open(t, 320);
+  await page.getByRole("tab", { name: "Agent", exact: true }).click();
+  await page.getByRole("button", { name: "Session diff", exact: true }).click();
+  await page.locator(".diff-panel").waitFor();
+  await page.getByRole("tab", { name: "Details", exact: true }).click();
+  for (const width of [320, 680, 768]) {
+    await page.setViewportSize({ width, height: 844 });
+    await camera(page);
+    await clickWhereShown(page, page.getByRole("button", { name: "Fit View", exact: true }));
+    await camera(page);
+    await page.getByLabel("Search event model").fill("View Subscription Status");
+    await page.keyboard.press("Enter");
+    await camera(page);
+    const screen = page.locator(".em-node-screen").filter({ hasText: "Subscription Status" });
+    assert.equal(await shownText(screen.getByText("Support Agent")), "Support Agent", `Screen visible at ${width}px`);
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+  }
 });
