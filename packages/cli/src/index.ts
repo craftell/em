@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { businessMapPath, loadEventModelProject } from "@emviz/parser";
+import { loadEventModelProject } from "@emviz/parser";
 import { materializeGitRef } from "./gitSources.js";
 import { diffEventModelProjects, readGraphSidecar, writeGraphSidecar, type GraphDiff } from "@emviz/graph";
 import { validateEventModelProject } from "@emviz/validator";
@@ -69,10 +69,9 @@ function publicDiffProject(project: ReturnType<typeof loadEventModelProject>) {
 }
 
 function readDiffSource(root: string, label: string): DiffSource {
-  const parsed = loadEventModelProject(root);
-  // The business map is read into the project without being part of it, so its values are collected from the file.
-  const map = path.join(parsed.root, businessMapPath(parsed.config));
-  const secrets = privateValuesIn([...parsed.slices.map((slice) => slice.raw), ...(fs.existsSync(map) ? [fs.readFileSync(map, "utf8")] : [])]);
+  const maps: string[] = [];
+  const parsed = loadEventModelProject(root, (content) => maps.push(content));
+  const secrets = privateValuesIn([...parsed.slices.map((slice) => slice.raw), ...maps]);
   return { project: publicDiffProject(parsed), label, sidecar: readGraphSidecar(parsed.root), secrets };
 }
 

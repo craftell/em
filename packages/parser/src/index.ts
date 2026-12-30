@@ -91,15 +91,18 @@ export function readStorySources(root: string, paths: Pick<ModelConfig["paths"],
   return readStories(readStoryFiles(root, paths));
 }
 
-export function loadEventModelProject(startDir: string): EventModelProject {
+/** `onBusinessMap` receives the very text the map is parsed from, which the project does not carry. */
+export function loadEventModelProject(startDir: string, onBusinessMap?: (content: string) => void): EventModelProject {
   const root = findProjectRoot(startDir);
   const config = readConfig(root);
   const eventsPath = resolveProjectPath(root, config.paths.eventsFile);
+  const businessMap = readIfPresent(root, businessMapPath(config));
+  if (businessMap !== undefined) onBusinessMap?.(businessMap);
   return buildProject({
     config,
     events: { path: rel(root, eventsPath), content: fs.readFileSync(eventsPath, "utf8") },
     actors: readIfPresent(root, config.paths.actorsFile),
-    businessMap: readIfPresent(root, businessMapPath(config)),
+    businessMap,
     ...readStoryFiles(root, config.paths),
     // A Story can name a folder or a path below a file. Neither is a Slice, and S2 reports it.
     read: (filePath) => isFile(root, filePath) ? readIfPresent(root, filePath) : undefined,
