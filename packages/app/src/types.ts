@@ -108,6 +108,7 @@ export type ProjectSlice = {
   title: string;
   path: string;
   storyName?: string;
+  raw?: string;
 };
 
 export type ScreenStateValue = null | boolean | number | string | ScreenStateValue[] | { [key: string]: ScreenStateValue };

@@ -1,6 +1,6 @@
 import { isMockUrl } from '@emviz/parser/screen-mock-view';
 import { isCollection, isMap, isScalar, LineCounter, parseDocument, stringify } from 'yaml';
-import { isLinuxAbsoluteMock } from './screen-mock-scope.mjs';
+import { isLinuxAbsoluteMock } from './screen-mock-name.mjs';
 
 const isProtectedLocator = text => /^\s*(?:[/\\]|[A-Za-z][A-Za-z\d+.-]*:)/u.test(text);
 

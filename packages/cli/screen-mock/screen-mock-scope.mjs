@@ -1,15 +1,5 @@
 import { posix as path } from 'node:path';
-
-const unambiguous = segment => segment !== '' && segment !== '.' && segment !== '..' &&
-  !/[\\:%?#\u0000-\u001f\u007f]|[ .]$/u.test(segment);
-
-function imageName(name) {
-  return /\.(?:png|jpe?g|svg)$/i.test(name) && name.split('/').every(unambiguous);
-}
-
-export function isLinuxAbsoluteMock(reference) {
-  return typeof reference === 'string' && reference.startsWith('/') && imageName(reference.slice(1));
-}
+import { imageName, isLinuxAbsoluteMock, unambiguous } from './screen-mock-name.mjs';
 
 function directory(value) {
   return typeof value === 'string' && value.startsWith('/') && value.slice(1).split('/').every(segment =>
