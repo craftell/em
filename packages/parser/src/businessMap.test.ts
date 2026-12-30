@@ -1,6 +1,7 @@
 // Intent: the user's ask for a business order with branches, where an unknown feature, a cycle or a repeated id is
 // reported by name, and a project without the file is unchanged.
 import { describe, expect, it } from "vitest";
+import { loadEventModelProjectFromChosenFiles, loadEventModelProjectFromFiles } from "./browser.js";
 import { parseBusinessMap } from "./businessMap.js";
 
 const feature = (id: string) => ({ id, name: id.toUpperCase() });
@@ -71,4 +72,28 @@ describe("business map", () => {
     // 543 of the 65,536 are circle-free: the number of labelled directed acyclic graphs on four nodes.
     expect(refused).toBe(65536 - 543);
   }, 120_000);
+});
+
+// Intent: the chosen card, a broken map is not shown and the other screens open; the approved plan, one file.
+describe("business map file in a project", () => {
+  const events = { path: "event-model/events.yaml", content: "events: {}\n" };
+  const slice = { path: "src/features/a.slice.yaml", content: "slice: A\nscreen:\n  name: A\n" };
+  const broken = { path: "event-model/business-map.yaml", content: "kind: business-map\nfeatures: [unclosed\n" };
+
+  it.each([
+    ["a chosen folder", () => loadEventModelProjectFromFiles([events, slice, broken])],
+    ["chosen files", () => loadEventModelProjectFromChosenFiles([{ ...events, path: "events.yaml" }, { ...slice, path: "a.slice.yaml" }, { ...broken, path: "business-map.yaml" }])]
+  ])("opens %s whose map is not YAML, and reports where without quoting it", (_, load) => {
+    const project = load();
+    expect(project.slices).toHaveLength(1);
+    expect(project.businessMap).toBeUndefined();
+    expect(project.modelIssues?.filter((issue) => issue.check === "F3").map((issue) => issue.message)).toEqual(["Invalid business map YAML at line 3, column 1."]);
+  });
+
+  it("is neither a Story nor a Slice when the configuration reaches its folder", () => {
+    const config = { path: ".event-modeling/config.yaml", content: "paths:\n  stories_dir: event-model\n  features_dir: event-model\n  slice_extension: .yaml\n  events_file: registry/events.yaml\n  actors_file: registry/actors.yaml\n" };
+    const project = loadEventModelProjectFromFiles([config, { ...events, path: "registry/events.yaml" }, { ...broken, content: "kind: business-map\nschema_version: 1\nfeatures: []\n" }]);
+    expect(project.stories).toEqual([]);
+    expect(project.slices).toEqual([]);
+  });
 });

@@ -1,4 +1,4 @@
-import type { Business, BusinessMapModel } from "@emviz/parser/browser";
+import { businessLabels, type Business, type BusinessMapModel } from "@emviz/parser/browser";
 
 export const CARD_WIDTH = 260;
 export const CARD_HEADER = 62;
@@ -11,6 +11,7 @@ const PASS_HEIGHT = 16;
 
 export type MapCard = {
   business: Business;
+  label: string;
   conditions: string[];
   x: number;
   y: number;
@@ -31,7 +32,7 @@ export function conditionLines(business: Business, names: ReadonlyMap<string, st
 }
 
 export function businessMapLayout(map: BusinessMapModel): MapLayout {
-  const names = new Map(map.businesses.map((business) => [business.id, business.name]));
+  const names = businessLabels(map.businesses);
   const mapped = map.businesses.filter((business) => business.onMap);
   const byId = new Map(mapped.map((business) => [business.id, business]));
   const ranks = new Map<string, number>();
@@ -44,6 +45,8 @@ export function businessMapLayout(map: BusinessMapModel): MapLayout {
     return rank;
   };
   mapped.forEach((business) => rankOf(business.id));
+  // A business and a passing point are told apart by how many parts their key has, so no feature id can meet one.
+  const slotOf = (id: string) => JSON.stringify([id]);
 
   type Slot = { key: string; height: number; previous: string[]; business?: Business; conditions?: string[] };
   const columns: Slot[][] = Array.from({ length: Math.max(-1, ...ranks.values()) + 1 }, () => []);
@@ -52,7 +55,7 @@ export function businessMapLayout(map: BusinessMapModel): MapLayout {
     const rank = ranks.get(business.id)!;
     const conditions = conditionLines(business, names);
     const previous = business.after.map((link) => {
-      let last = link.feature;
+      let last = slotOf(link.feature);
       for (let column = ranks.get(link.feature)! + 1; column < rank; column += 1) {
         const key = JSON.stringify([link.feature, business.id, column]);
         columns[column].push({ key, height: PASS_HEIGHT, previous: [last] });
@@ -62,7 +65,7 @@ export function businessMapLayout(map: BusinessMapModel): MapLayout {
       }
       return last;
     });
-    columns[rank].push({ key: business.id, height: conditions.length * CONDITION_LINE + cardHeight(business), previous, business, conditions });
+    columns[rank].push({ key: slotOf(business.id), height: conditions.length * CONDITION_LINE + cardHeight(business), previous, business, conditions });
   }
 
   const cards: MapCard[] = [];
@@ -79,7 +82,7 @@ export function businessMapLayout(map: BusinessMapModel): MapLayout {
       centers.set(slot.key, { x, y: y + slot.height / 2 });
       if (slot.business) {
         const cardTop = slot.conditions!.length * CONDITION_LINE;
-        cards.push({ business: slot.business, conditions: slot.conditions!, x, y, cardTop, cardHeight: slot.height - cardTop });
+        cards.push({ business: slot.business, label: names.get(slot.business.id)!, conditions: slot.conditions!, x, y, cardTop, cardHeight: slot.height - cardTop });
       }
       y += slot.height + ROW_GAP;
     }
@@ -95,7 +98,7 @@ export function businessMapLayout(map: BusinessMapModel): MapLayout {
   const bottom = Math.max(0, ...cards.map((card) => card.y + card.cardTop + card.cardHeight), ...[...centers.values()].map((point) => point.y));
   const unlisted = { x: 0, y: bottom + 64 };
   others.forEach((business, index) => cards.push({
-    business, conditions: [], x: index * (CARD_WIDTH + ROW_GAP), y: unlisted.y + 32, cardTop: 0, cardHeight: cardHeight(business)
+    business, label: names.get(business.id)!, conditions: [], x: index * (CARD_WIDTH + ROW_GAP), y: unlisted.y + 32, cardTop: 0, cardHeight: cardHeight(business)
   }));
   return { cards, arrows, ...(others.length ? { unlisted } : {}) };
 }

@@ -39,7 +39,7 @@ function projectionError(name: string, blocked: Extract<ReturnType<typeof projec
   return new ProjectionError(name, position ? `${cause} at line ${position.line}, column ${position.col}` : cause, position);
 }
 
-function projectModelFiles(files: Map<string, string>, policy: SnapshotPolicy) {
+function projectModelFiles(files: Map<string, string>, policy: SnapshotPolicy, mapPath?: string) {
   if (!policy.mockProjection) return;
   const modelFiles = new Map<string, string>();
   const privateMockReferences = new Map<string, string>();
@@ -49,6 +49,11 @@ function projectModelFiles(files: Map<string, string>, policy: SnapshotPolicy) {
       continue;
     }
     const projected = projectPrivateMockYaml(content, policy.mockProjection === "granted");
+    // A map that cannot be read must not stop the model. It has no node to show, and its finding quotes nothing.
+    if (projected.kind === "blocked" && name === mapPath) {
+      modelFiles.set(name, content);
+      continue;
+    }
     if (projected.kind === "blocked") throw projectionError(name, projected);
     modelFiles.set(name, projected.modelText);
     if (projected.privateReference) privateMockReferences.set(name, projected.privateReference);
@@ -215,7 +220,7 @@ export function readSnapshot(target: string, policy: SnapshotPolicy = {}, fixed?
   walk(config.paths.storiesDir, false, ".yaml");
   walk(config.paths.featuresDir, true, config.paths.sliceExtension);
   walk(config.paths.featuresDir, true, ".feature.yaml");
-  const preliminary = parseFiles(root, projectModelFiles(files, policy)?.modelFiles ?? files, config);
+  const preliminary = parseFiles(root, projectModelFiles(files, policy, businessMapPath(config))?.modelFiles ?? files, config);
   const discovered = files.size;
   for (const source of preliminary.stories.flatMap((story) => story.slices)) {
     const key = sourceKey(root, source);
@@ -240,10 +245,13 @@ export function readSnapshot(target: string, policy: SnapshotPolicy = {}, fixed?
 }
 
 function builtSnapshot(root: string, files: Map<string, string>, policy: SnapshotPolicy, parsed?: EventModelProject): Snapshot {
-  const projected = projectModelFiles(files, policy);
-  const config = files.get(".event-modeling/config.yaml");
-  if (config === undefined) throw new FeedbackError(422, "The model has no .event-modeling/config.yaml.");
-  const project = parsed ?? parseFiles(root, projected?.modelFiles ?? files, normalizedConfig(root, config));
+  const configText = files.get(".event-modeling/config.yaml");
+  if (configText === undefined) throw new FeedbackError(422, "The model has no .event-modeling/config.yaml.");
+  // The projection reports a mistake in the configuration without quoting it, so it runs before the parser here.
+  if (policy.mockProjection) projectModelFiles(new Map([[".event-modeling/config.yaml", configText]]), policy);
+  const config = normalizedConfig(root, configText);
+  const projected = projectModelFiles(files, policy, businessMapPath(config));
+  const project = parsed ?? parseFiles(root, projected?.modelFiles ?? files, config);
   const sidecarText = files.get(".event-modeling/graph.json");
   const graphSidecar = sidecarText === undefined ? undefined : JSON.parse(sidecarText) as GraphSidecar;
   if (graphSidecar !== undefined && (
@@ -290,10 +298,10 @@ function gitBaseline(snapshot: Snapshot, policy: SnapshotPolicy): { project: Eve
       const isSlice = !ignored && (config.paths.featuresDir === "" || key.startsWith(config.paths.featuresDir + "/")) && (key.endsWith(config.paths.sliceExtension) || key.endsWith(".feature.yaml"));
       if (isStory || isSlice) read(key);
     }
-    const preliminary = parseFiles(root, projectModelFiles(files, policy)?.modelFiles ?? files, config);
+    const preliminary = parseFiles(root, projectModelFiles(files, policy, businessMapPath(config))?.modelFiles ?? files, config);
     const discovered = files.size;
     for (const source of preliminary.stories.flatMap((story) => story.slices)) read(source);
-    const project = files.size === discovered ? preliminary : parseFiles(root, projectModelFiles(files, policy)?.modelFiles ?? files, config);
+    const project = files.size === discovered ? preliminary : parseFiles(root, projectModelFiles(files, policy, businessMapPath(config))?.modelFiles ?? files, config);
     return { project, label: commit, kind: "git", secrets: privateValuesIn(files.values()) };
   } catch (error) {
     const label = policy.mockProjection ? "Startup snapshot (Git baseline unavailable)" :

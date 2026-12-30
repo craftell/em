@@ -1469,7 +1469,7 @@ function FlowWorkspace() {
   }, [fitView, getNodes, getNodesBounds, getViewport, screenToFlowPosition, setViewport]);
   const onMap = mapOpen && !diff && Boolean(project?.businessMap);
   const [travelNotice, setTravelNotice] = useState<string>();
-  const pendingViewport = useRef<CanvasPlace | { sliceId: string } | undefined>(undefined);
+  const pendingViewport = useRef<CanvasPlace | { sliceId: string } | { storyIds: string[] } | undefined>(undefined);
   const [view, setView] = useState<FeedbackView>("current");
   const session = useFeedbackSession(!window.__EMVIZ_EXPORT__ && sourceMode === "remote" && loadState !== "import", view);
   const currentMocks = sourceMode === "remote" && session.snapshotView === "current" && !session.snapshot?.stale
@@ -1960,6 +1960,27 @@ function FlowWorkspace() {
       });
       return () => cancelAnimationFrame(frame);
     }
+    if ("storyIds" in place) {
+      const canvas = document.querySelector<HTMLElement>(".react-flow");
+      if (onMap || timelineId !== undefined || !canvas) return;
+      const frame = requestAnimationFrame(() => {
+        pendingViewport.current = undefined;
+        const boxes = flowNodes.filter((node) => !node.hidden && place.storyIds.includes(node.data.storyId ?? "")).map((node) => {
+          const element = canvas.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(node.id)}"]`);
+          return { ...node.position, width: element?.offsetWidth ?? Number(node.style?.width ?? 0), height: element?.offsetHeight ?? Number(node.style?.height ?? 0) };
+        });
+        if (!boxes.length) return;
+        const x = Math.min(...boxes.map((box) => box.x)), y = Math.min(...boxes.map((box) => box.y));
+        const stories = { x, y, width: Math.max(...boxes.map((box) => box.x + box.width)) - x, height: Math.max(...boxes.map((box) => box.y + box.height)) - y };
+        const area = canvas.getBoundingClientRect();
+        const top = Math.max(0, (document.querySelector(".canvas-notices")?.getBoundingClientRect().bottom ?? 0) - area.top);
+        const viewport = getViewportForBounds(stories, area.width, area.height - top, FIT_MIN_ZOOM, 1, 0.08);
+        viewport.y += top;
+        setMinZoom(Math.min(FIT_MIN_ZOOM, viewport.zoom));
+        void setViewport(viewport);
+      });
+      return () => cancelAnimationFrame(frame);
+    }
     if (timelineId !== place.timelineId) return;
     const anchor = place.anchor && flow.nodes.find((node) => node.id === place.anchor!.nodeId && !node.hidden);
     const viewport = anchor && place.anchor ? {
@@ -1970,7 +1991,7 @@ function FlowWorkspace() {
     pendingViewport.current = undefined;
     setMinZoom(Math.min(FIT_MIN_ZOOM, viewport.zoom));
     void setViewport(viewport);
-  }, [flowNodes, flow.nodes, selection, setViewport, slicesById, timelineId]);
+  }, [flowNodes, flow.nodes, onMap, selection, setViewport, slicesById, timelineId]);
 
   const focusSelection = (id: string, recordHistory = true) => {
     const slice = selectedViewNode && slicesById.get(selectedViewNode.id);
@@ -1986,7 +2007,6 @@ function FlowWorkspace() {
       destination.storyIds.forEach((id) => collapsed.delete(id));
       const nodes = toFlow(project, undefined, { laneView: laneViewFor(undefined), screenHeights, headerHeights, collapsedStoryIds: collapsed, actorFilter }).nodes;
       const targets = nodes.filter((node) => !node.hidden && node.data.projectNode.type === "story" && destination.storyIds.includes(node.data.storyId ?? ""));
-      const canvas = document.querySelector<HTMLElement>(".react-flow");
       rememberPlace();
       setMapOpen(false);
       setTimelineId(undefined);
@@ -1997,18 +2017,8 @@ function FlowWorkspace() {
         setTravelNotice("The stories are hidden by the Actor filter. Clear the filter to see them.");
         return;
       }
-      if (canvas) {
-        const left = Math.min(...targets.map((node) => node.position.x));
-        const top = Math.min(...targets.map((node) => node.position.y));
-        const box = {
-          x: left, y: top,
-          width: Math.max(...targets.map((node) => node.position.x + Number(node.style?.width ?? 0))) - left,
-          height: Math.max(...targets.map((node) => node.position.y + Number(node.style?.height ?? 0))) - top
-        };
-        const viewport = getViewportForBounds(box, canvas.clientWidth, canvas.clientHeight, FIT_MIN_ZOOM, 1, 0.08);
-        setMinZoom(Math.min(FIT_MIN_ZOOM, viewport.zoom));
-        void setViewport(viewport);
-      }
+      // The diagram under the map is laid out and sized for the map, so measure once these stories are shown.
+      pendingViewport.current = { storyIds: destination.storyIds };
       return;
     }
     setMapOpen(false);

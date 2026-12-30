@@ -1,5 +1,6 @@
 import { businessMapPath, normalizePath, parseConfig } from "./modelConfig.js";
-import { parseBusinessMap } from "./businessMap.js";
+import { fingerprint, parseBusinessMap } from "./businessMap.js";
+export { businessLabels } from "./businessMap.js";
 export { businessMapPath, parseConfig };
 import { parseYamlSource } from "./yamlSource.js";
 import { parseEventsText } from "./eventRegistry.js";
@@ -235,6 +236,7 @@ export function buildProject(sources: ModelSources, options: InMemoryLoadOptions
     stories,
     timelines,
     ...(mapData?.businessMap ? { businessMap: mapData.businessMap } : {}),
+    ...(mapData && !mapData.businessMap ? { invalidBusinessMap: fingerprint(sources.businessMap!) } : {}),
     modelIssues,
     slices,
     ...(sliceStatuses ? { sliceStatuses } : {}),
@@ -260,15 +262,17 @@ export function loadEventModelProjectFromFiles(files: InMemoryEventModelFile[], 
   const inFeatures = (filePath: string) => (featuresDir === "" ? !/^(node_modules|dist|build)\//.test(filePath) : filePath.startsWith(`${featuresDir}/`))
     && !hidden.test(filePath.slice(featuresDir.length));
 
+  const mapPath = businessMapPath(config);
+
   return buildProject({
     config,
     events: { path: eventsFile, content: events },
     actors: normalizedFiles.get(actorsFile),
-    businessMap: normalizedFiles.get(businessMapPath(config)),
+    businessMap: normalizedFiles.get(mapPath),
     features: select((filePath) => inFeatures(filePath) && filePath.endsWith(".feature.yaml")),
-    stories: select((filePath) => filePath.split("/").slice(0, -1).join("/") === storiesDir && filePath.endsWith(".yaml") && !hidden.test(basename(filePath))),
+    stories: select((filePath) => filePath.split("/").slice(0, -1).join("/") === storiesDir && filePath.endsWith(".yaml") && filePath !== mapPath && !hidden.test(basename(filePath))),
     read: (filePath) => normalizedFiles.get(filePath),
-    slicePaths: [...normalizedFiles.keys()].filter((filePath) => inFeatures(filePath) && filePath.endsWith(sliceExtension))
+    slicePaths: [...normalizedFiles.keys()].filter((filePath) => inFeatures(filePath) && filePath.endsWith(sliceExtension) && filePath !== mapPath)
   }, options);
 }
 

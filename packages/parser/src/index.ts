@@ -70,21 +70,23 @@ function filesIn(root: string, directory: string, pattern: string, options: fg.O
 
 export function discoverSlicePaths(
   root: string,
-  paths: Pick<ModelConfig["paths"], "featuresDir" | "sliceExtension">,
+  paths: Pick<ModelConfig["paths"], "eventModelDir" | "featuresDir" | "sliceExtension">,
   names?: ReadonlySet<string>
 ): string[] {
-  return filesIn(root, paths.featuresDir, `**/*${fg.escapePath(paths.sliceExtension)}`, names ? { fs: listedDirectories(root, names) } : {});
+  // A broad slice_extension also matches the business map, which is not a Slice.
+  return filesIn(root, paths.featuresDir, `**/*${fg.escapePath(paths.sliceExtension)}`, names ? { fs: listedDirectories(root, names) } : {})
+    .filter((file) => file !== businessMapPath({ paths }));
 }
 
-function readStoryFiles(root: string, paths: Pick<ModelConfig["paths"], "featuresDir" | "storiesDir">) {
+function readStoryFiles(root: string, paths: Pick<ModelConfig["paths"], "eventModelDir" | "featuresDir" | "storiesDir">) {
   const read = (files: string[]) => files.map((filePath) => ({ path: filePath, content: fs.readFileSync(resolveProjectPath(root, filePath), "utf8") }));
   return {
     features: read(filesIn(root, paths.featuresDir, "**/*.feature.yaml")),
-    stories: read(filesIn(root, paths.storiesDir, "*.yaml"))
+    stories: read(filesIn(root, paths.storiesDir, "*.yaml").filter((file) => file !== businessMapPath({ paths })))
   };
 }
 
-export function readStorySources(root: string, paths: Pick<ModelConfig["paths"], "featuresDir" | "storiesDir">) {
+export function readStorySources(root: string, paths: Pick<ModelConfig["paths"], "eventModelDir" | "featuresDir" | "storiesDir">) {
   return readStories(readStoryFiles(root, paths));
 }
 

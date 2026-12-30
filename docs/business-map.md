@@ -41,8 +41,12 @@ features:
 
 An unknown feature, a feature that follows one the map does not list, a feature
 or predecessor written twice, an empty condition, a wrong `kind` or version, and
-a circle of `after` links are F3 errors. The message names the features. A map
-with any F3 error is not drawn; the rest of the model opens as usual.
+a circle of `after` links are F3 errors. The message names the features. A file
+that is not readable YAML is also an F3 error, reported with its line and column.
+A map with any F3 error is not drawn; the rest of the model opens as usual.
+
+The file is only ever read as the business map, even when `paths.stories_dir` or
+`paths.slice_extension` would otherwise match it.
 
 A project without the file behaves as before and gets no new finding. A feature
 the file does not list is not an error: the map shows it under **Not on the map**.
@@ -52,6 +56,8 @@ Stories kept outside feature files have no feature, so the map only counts them.
 
 Choose **Business map** in the **Timeline** selector. Features are drawn left to
 right in the written order, with each condition above the feature it leads to.
+When a condition or a name is too long for its card, **Full names** in the upper
+left lists it in full. It opens by keyboard or touch.
 
 - Press a feature's card to open its stories in **All stories**. Press a story on
   a card to open that story. From there, open a Slice as usual.
@@ -59,4 +65,6 @@ right in the written order, with each condition above the feature it leads to.
 
 Saved HTML and imported folders or files have the same map. A diff (`emviz diff`,
 **Draft diff**, **Turn diff**) does not draw it: the Diff panel says so and lists
-the map's changes under **Business map changes**.
+the map's changes under **Business map changes**. A side whose file has errors is
+shown there with those errors, apart from a side that has no file. Features that
+share a name are told apart by their id.

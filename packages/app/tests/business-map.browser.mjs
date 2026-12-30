@@ -98,6 +98,39 @@ test("a user reads the business map, zooms into a business and a story, and come
     assert.match(await card("Subscription checkout").innerText(), /3 stories · 3 slices/);
     assert.match(await map().locator(".business-note").innerText(), /1 story outside feature files is not on the map/);
 
+    // Every card is in view on a narrow window.
+    const inside = async (locator) => {
+      const area = await box(canvas());
+      for (const item of await locator.all()) {
+        const found = await box(item);
+        if (found.x < area.x - 1 || found.x + found.width > area.x + area.width + 1 || found.y < area.y - 1 || found.y + found.height > area.y + area.height + 1) return false;
+      }
+      return true;
+    };
+    await page.setViewportSize({ width: 360, height: 720 });
+    await map().getByRole("button", { name: "Fit View" }).click();
+    await settle();
+    assert.ok(await inside(map().locator(".business-card")), "the whole map fits a narrow window");
+    await shot("after-narrow");
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await map().getByRole("button", { name: "Fit View" }).click();
+    await settle();
+
+    // A Slice of a story that the map opened, and back to the map.
+    const openSlice = async (name, firstCard) => {
+      // Enter on a search result travels to the Slice, which history remembers.
+      await canvas().click({ position: { x: 5, y: 5 } });
+      await page.keyboard.press("/");
+      await page.keyboard.insertText(name);
+      await page.keyboard.press("Enter");
+      await settle();
+      // A tall Slice is framed on its first card, so its heading may sit above the pane and Details keeps the name.
+      await page.locator("#inspector-details").getByRole("heading", { name, exact: true }).waitFor();
+      await shot("after-slice");
+      const node = canvas().locator(".react-flow__node-eventModelNode").filter({ hasText: firstCard });
+      assert.ok(await node.count() > 0 && await inside(node.first()), `${name} opens on ${firstCard}`);
+    };
+
     // Into one story, back out by the button, into a business, back out by history.
     await card("Payment recovery").getByRole("button", { name: "Retry failed payment" }).click();
     await settle();
@@ -109,7 +142,21 @@ test("a user reads the business map, zooms into a business and a story, and come
     await card("Subscription checkout").getByRole("button", { name: "Subscription checkout", exact: true }).click();
     await settle();
     for (const story of ["Start subscription", "Collect payment", "View subscription status"]) assert.ok(await onScreen(story), story + " is on screen");
+    // Whole stories, down to their last row, and not only their titles.
+    const cutOff = await page.evaluate(() => {
+      const pane = document.querySelector("main.canvas:not([inert]) .react-flow").getBoundingClientRect();
+      const rects = [...document.querySelectorAll("main.canvas:not([inert]) .react-flow__node")].map((node) => [node.getAttribute("data-id"), node.getBoundingClientRect()]);
+      const titles = [...document.querySelectorAll("main.canvas:not([inert]) .group-title")]
+        .filter((title) => ["Start subscription", "Collect payment", "View subscription status"].some((name) => title.textContent.includes(name)));
+      const owners = titles.map((title) => title.closest(".react-flow__node").getBoundingClientRect());
+      const left = Math.min(...owners.map((rect) => rect.left)), right = Math.max(...owners.map((rect) => rect.right));
+      return rects.filter(([, rect]) => (rect.left + rect.right) / 2 > left && (rect.left + rect.right) / 2 < right && rect.bottom > pane.bottom + 1).map(([id]) => id);
+    });
+    assert.deepEqual(cutOff, [], "the business's stories are whole");
     await shot("after-business");
+    await openSlice("Collect Payment", "Payment Collection Processor");
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await settle();
     await page.getByRole("button", { name: "Back", exact: true }).click();
     await card("Subscription checkout").waitFor();
     assert.equal(await picker().inputValue(), "business-map");
@@ -128,6 +175,7 @@ test("a user reads the business map, zooms into a business and a story, and come
     await card("Payment recovery").getByRole("button", { name: "Retry failed payment" }).click();
     await settle();
     assert.ok(await onScreen("Retry failed payment"));
+    await openSlice("Retry Payment", "Retry");
     await picker().selectOption("business-map");
     await settle();
     await shot("after-export");
@@ -144,12 +192,31 @@ test("a user reads the business map, zooms into a business and a story, and come
     assert.match(await page.locator(".diff-panel").innerText(), /Payment recovery[\s\S]*The card is declined/);
     await shot("after-diff");
 
+    // Two branches that join, with a condition too long for its line: both say what they follow, and the whole text opens by keyboard.
+    const long = "The customer asks to cancel while the last payment is still being retried";
+    await writeFile(join(changed, "event-model/business-map.yaml"), BUSINESS_MAP.replace("        condition: The customer cancels\n",
+      `        condition: ${long}\n      - feature: payment-recovery\n        condition: Retries run out\n`));
+    await open(["serve", changed]);
+    await picker().selectOption("business-map");
+    await card("Subscription cancellation").waitFor();
+    assert.deepEqual((await map().locator(".business-condition").allTextContents()).sort(),
+      ["Payment fails", "Retries run out (after Payment recovery)", `${long} (after Subscription checkout)`].sort());
+    const names = map().locator(".business-full-names");
+    await names.locator("summary").focus();
+    await page.keyboard.press("Enter");
+    assert.ok((await names.innerText()).includes(`${long} (after Subscription checkout)`));
+    await settle();
+    await shot("after-join");
+
     // A broken map is named and not drawn; the rest still opens.
     await writeFile(join(changed, "event-model/business-map.yaml"), BUSINESS_MAP.replace("  - feature: customer-onboarding\n", "  - feature: customer-onboarding\n    after: [payment-recovery]\n"));
     const broken = await open(["serve", changed]);
     assert.ok((await findings(broken.url)).some((finding) => /Business map contains a cycle: .*customer-onboarding/.test(finding)));
     assert.equal(await picker().count(), 0);
     await shot("after-broken-map");
+    await writeFile(join(changed, "event-model/business-map.yaml"), "kind: business-map\nfeatures: [unclosed\n");
+    const unreadable = await open(["serve", changed]);
+    assert.ok((await findings(unreadable.url)).some((finding) => finding.includes("Invalid business map YAML at line 3")));
     assert.deepEqual(errors, []);
   } finally {
     await browser?.close();

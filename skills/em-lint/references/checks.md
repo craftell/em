@@ -555,6 +555,7 @@ If `business-map.yaml` exists in `paths.event_model_dir`, require
 `kind: business-map`, `schema_version: 1` and a nonempty `features` list. Each
 entry names an existing feature id once. Each `after` item is a feature id or
 `{feature, condition}`; the predecessor exists, is listed in the map and appears
-once in that entry, and a written condition is nonempty text. Reject circles and
+once in that entry, and a written condition is nonempty text. A file that is not
+readable YAML fails this check too. Reject circles and
 name the features in them. A missing file is not a finding, and neither is a
 feature the map leaves out.

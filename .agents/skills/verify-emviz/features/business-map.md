@@ -16,10 +16,15 @@ It splits the public example into four features in a disposable folder
 - without the file: no selector, no button, and the baseline findings;
 - with it: the same findings, the order and the two branches on the map, and the
   note about the story outside feature files;
-- into a story and into a business and back, by the button and by **Back**;
-- saved HTML reopened from disk with no HTTP request;
+- **Fit View** keeps every card in a 360 by 720 window;
+- into a story and into a business (all its stories on screen), into a Slice, and
+  back by the button and by **Back**;
+- saved HTML reopened from disk with no HTTP request, down to a Slice and back to
+  the map;
 - `emviz diff` shows the notice and lists the changed condition;
-- a circle is reported by name and the map is not offered.
+- two conditions that join, one too long for its line, read in full from **Full
+  names** by keyboard;
+- a circle and unreadable YAML are reported and the map is not offered.
 
-Not covered: narrow windows, touch, **Draft diff** Apply of a map edit, imported
-folders or files, and a map larger than the example.
+Not covered: touch, **Draft diff** Apply of a map edit, imported folders or files,
+and a map larger than the example.

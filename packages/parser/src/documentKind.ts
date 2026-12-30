@@ -32,6 +32,13 @@ const shapes: [DocumentKind, (raw: Mapping) => boolean][] = [
 
 /** Tells what an Event Model file is from its content alone. */
 export function documentKind(file: { path: string; content: string }): DocumentKind | undefined {
-  const raw = parseYamlSource(file.path, file.content);
+  let raw: unknown;
+  try {
+    raw = parseYamlSource(file.path, file.content);
+  } catch (error) {
+    // A broken map must not stop the other files from loading, so its fixed name is enough. Its parser reports it.
+    if (/(^|\/)business-map\.yaml$/.test(file.path)) return "business-map";
+    throw error;
+  }
   return isMapping(raw) ? shapes.find(([, matches]) => matches(raw))?.[0] : undefined;
 }

@@ -102,6 +102,8 @@ const load = (edits: Edit[] = []) => {
     if (from === "" && !(file in next)) { next[file] = to; continue; }
     expect(next[file], `${from} is not in ${file}`).toContain(from);
     next[file] = next[file].replace(from, to);
+    // An edit that leaves nothing removes the file.
+    if (!next[file]) delete next[file];
   }
   return loadEventModelProjectFromFiles(Object.entries(next).map(([path, content]) => ({ path, content })));
 };
@@ -141,6 +143,7 @@ const moveHint: Edit[] = [[TODAY, `slices: [${ASK}, ${HINT}]`, `slices: [${ASK}]
 /** One edit per field that the table says the diff shows, with the place the diff names for it. */
 const probes: Record<ShownField, [names: string, ...edits: Edit[]]> = {
   "EventModelProject.businessMap": ["removed Business map", [MAP, files[MAP], ""]],
+  "EventModelProject.invalidBusinessMap": ["Business map > Check result", [MAP, "schema_version: 1", "schema_version: 2"]],
   "BusinessMapModel.businesses": ["Business map > Business removed", [MAP, "  - feature: later\n    after:\n      - { feature: today, condition: Tomorrow }\n", ""]],
   "BusinessMapModel.businesses[order]": ["Business map > Business order", [MAP, "  - feature: today\n", ""], [MAP, "Tomorrow }\n", "Tomorrow }\n  - feature: today\n"]],
   "Business.after": ["Business map > Later > After", [MAP, "    after:\n      - { feature: today, condition: Tomorrow }\n", ""]],
@@ -263,6 +266,32 @@ const probes: Record<ShownField, [names: string, ...edits: Edit[]]> = {
 it("has an edit for every field the table says is shown", () => {
   const shown = Object.entries(MODEL_FIELDS).filter(([, decision]) => decision === "node" || decision === "list").map(([field]) => field);
   expect(Object.keys(probes).sort()).toEqual(shown.sort());
+});
+
+// Intent: the chosen card, a diff lists any change to the map; review of this change, a map with a finding is not
+// a removed map.
+it("tells a map with a finding from a removed one, and keeps listing its edits", () => {
+  const broken: Edit = [MAP, "schema_version: 1", "schema_version: 2"];
+  const map = (before: Edit[], after: Edit[]) => diffEventModelProjects(load(before), load(after)).diff.modelChanges?.filter((change) => change.kind === "business-map") ?? [];
+  const finding = 'event-model/business-map.yaml: Business map requires kind "business-map" and schema_version 1.';
+
+  expect(map([], [broken])).toEqual([{ kind: "business-map", name: "Business map", status: "changed", items: [{ title: "Check result", before: ["No findings"], after: [finding] }] }]);
+  expect(map([broken], [broken])).toEqual([]);
+  expect(map([broken], [broken, [MAP, "condition: Tomorrow", "condition: Next week"]])).toEqual([
+    { kind: "business-map", name: "Business map", status: "changed", items: [{ title: "File edited, findings unchanged", before: [finding], after: [finding] }] }
+  ]);
+});
+
+// Intent: the review of this change, two businesses with one name must not read the same before and after.
+it("adds ids to businesses that share a name", () => {
+  const feature = (id: string) => ({ path: `src/features/${id}.feature.yaml`, content: `kind: feature\nschema_version: 1\nid: ${id}\nname: Payment\nstories: []\ntimelines: []\n` });
+  const load = (after: string) => loadEventModelProjectFromFiles([
+    { path: EVENTS, content: "events: {}\n" }, feature("card"), feature("bank"), feature("refund"),
+    { path: MAP, content: `kind: business-map\nschema_version: 1\nfeatures:\n  - feature: card\n  - feature: bank\n  - feature: refund\n    after: [${after}]\n` }
+  ]);
+  expect(diffEventModelProjects(load("card"), load("bank")).diff.modelChanges?.flatMap((change) => change.items)).toEqual([
+    { place: "Payment (refund)", title: "After", before: ["Payment (card)"], after: ["Payment (bank)"] }
+  ]);
 });
 
 // Intent: "every model field is in the diff or left out for a written reason"; this holds the table to its word.

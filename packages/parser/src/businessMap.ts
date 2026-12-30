@@ -1,4 +1,4 @@
-import YAML from "yaml";
+import YAML, { YAMLError } from "yaml";
 import type { BusinessLink, BusinessMapModel, ModelIssue, StoryModel } from "./types.js";
 
 export type Feature = { id: string; name: string };
@@ -33,6 +33,19 @@ function findCycle(after: ReadonlyMap<string, readonly BusinessLink[]>): string[
   return undefined;
 }
 
+/** Each business by the name to show for it. Ids are added only where a name alone would not tell two apart. */
+export function businessLabels(businesses: readonly Feature[]): Map<string, string> {
+  const shared = new Set(businesses.filter((one) => businesses.some((other) => other.name === one.name && other.id !== one.id)).map((one) => one.name));
+  return new Map(businesses.map(({ id, name }) => [id, shared.has(name) ? `${name} (${id})` : name]));
+}
+
+/** Tells two versions of a map that is not drawn apart without carrying its text, which the model does not show. */
+export function fingerprint(content: string): string {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < content.length; index += 1) hash = Math.imul(hash ^ content.charCodeAt(index), 0x01000193);
+  return `${content.length}-${(hash >>> 0).toString(16)}`;
+}
+
 /** A map with any finding is left out whole, so that no half of an order is ever drawn. */
 export function parseBusinessMap(
   file: { path: string; content: string },
@@ -46,7 +59,9 @@ export function parseBusinessMap(
   try {
     raw = YAML.parse(file.content);
   } catch (error) {
-    issue(`Invalid business map YAML: ${error instanceof Error ? error.message : String(error)}`);
+    // The parser's own message quotes the line, which Screen Mock mode must not publish.
+    const at = error instanceof YAMLError ? error.linePos?.[0] : undefined;
+    issue(at ? `Invalid business map YAML at line ${at.line}, column ${at.col}.` : "Invalid business map YAML.");
     return failed();
   }
   if (!record(raw) || raw.kind !== "business-map" || raw.schema_version !== 1) {

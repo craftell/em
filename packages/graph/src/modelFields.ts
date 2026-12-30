@@ -33,6 +33,7 @@ export const MODEL_FIELDS = {
   "EventModelProject.timelines": "list",
   "EventModelProject.timelines[order]": "list",
   "EventModelProject.businessMap": "list",
+  "EventModelProject.invalidBusinessMap": "list",
   "EventModelProject.modelIssues": validation,
   "EventModelProject.modelIssues[order]": validation,
   "EventModelProject.sliceStatuses": "list",

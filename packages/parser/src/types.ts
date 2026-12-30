@@ -213,6 +213,8 @@ export type EventModelProject = {
   timelines?: TimelineModel[];
   /** Left out when the project has no business map file, or the file has a finding. */
   businessMap?: BusinessMapModel;
+  /** A fingerprint of a business map file that has a finding, so that a diff does not read it as removed. */
+  invalidBusinessMap?: string;
   modelIssues?: ModelIssue[];
   /** Present only when some Slice writes a status. */
   sliceStatuses?: SliceStatusDefinition[];

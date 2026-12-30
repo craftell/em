@@ -59,6 +59,21 @@ describe("business map layout", () => {
     expect(layout.cards.map((card) => card.conditions)).toEqual([[], ["when b"], ["when c (after a)"]]);
   });
 
+  // Intent: the review of this change, any feature id is valid and businesses that share a name are told apart.
+  it("keeps an arrow clear of a feature whose id reads like a passing point", () => {
+    const odd = JSON.stringify(["a", "c", 1]);
+    const layout = businessMapLayout({ path: "", businesses: [business("a", []), business("b", ["a"]), business(odd, ["a"]), business("c", ["a", "b"])] });
+    const top = (id: string) => layout.cards.find((card) => card.business.id === id)!;
+    const [point] = layout.arrows.find((arrow) => arrow.from === "a" && arrow.to === "c")!.through;
+    for (const card of [top("b"), top(odd)]) expect(point.y <= card.y || point.y >= card.y + card.cardTop + card.cardHeight).toBe(true);
+  });
+
+  it("adds ids to the names and conditions of businesses that share a name", () => {
+    const layout = businessMapLayout({ path: "", businesses: [{ ...business("a", []), name: "Payment" }, { ...business("b", []), name: "Payment" }, business("c", ["a", "b"])] });
+    expect(layout.cards.map((card) => card.label)).toEqual(["Payment (a)", "Payment (b)", "c"]);
+    expect(layout.cards[2].conditions).toEqual(["when c (after Payment (a))"]);
+  });
+
   it("sets the businesses the map leaves out below it", () => {
     const layout = businessMapLayout({ path: "", businesses: [business("c", []), business("d", [], false)] });
     const [mapped, other] = layout.cards;

@@ -151,6 +151,15 @@ describe("external feedback", () => {
     expect(session.snapshot("session").diff!.modelChanges?.map((change) => [change.kind, change.status])).toEqual([["business-map", "removed"]]);
   });
 
+  // Intent: the chosen card, a broken map is not shown and the other screens still open.
+  it.each([{}, { mockProjection: "public" as const }])("reads a model whose business map is not YAML, with the policy %j", (policy) => {
+    const root = project();
+    fs.writeFileSync(path.join(root, "event-model/business-map.yaml"), "kind: business-map\nfeatures: [unclosed\n");
+    const snapshot = readSnapshot(root, policy);
+    expect(snapshot.project.slices).toHaveLength(1);
+    expect(snapshot.validation.findings.filter((finding) => finding.check === "F3").map((finding) => finding.message)).toEqual(["Invalid business map YAML at line 3, column 1."]);
+  });
+
   it("uses one fixed Git commit and includes untracked YAML", () => {
     const root = project();
     const git = (args: string[]) => execFileSync("git", ["-C", root, ...args], { stdio: "pipe" });
