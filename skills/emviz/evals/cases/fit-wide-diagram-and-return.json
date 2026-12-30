@@ -1,5 +1,5 @@
 {
   "prompt": "I need both ends of a very wide diagram on my phone. Can I keep the selected Slice and the Stories I opened, then get my old position back? Is this the same as Story overview?",
-  "expected_output": "After 0.31.0-rc.2, use Fit View or Shift+1 on the canvas. Fit can go below 1%, keeps selection and folds, and includes branch labels. Back once restores the camera and Forward revisits the fit. CLI Current's Story overview folds Stories and keeps expanded-lane summaries at 50% or more. Collapse all stories does not move the camera. Older exports may clip the far end and lack the Fit history entry; re-export with a supporting viewer.",
+  "expected_output": "From 0.31.0, use Fit View or Shift+1 on the canvas. Fit can go below 1%, keeps selection and folds, and includes branch labels. Back once restores the camera and Forward revisits the fit. CLI Current's Story overview folds Stories and keeps expanded-lane summaries at 50% or more. Collapse all stories does not move the camera. Older exports may clip the far end and lack the Fit history entry; re-export with a supporting viewer.",
   "files": []
 }

@@ -29,6 +29,11 @@ produces `0.31.0` and links the prerelease's note.
 Read the release note, edit it where the combined text repeats or contradicts itself, update
 any pinned CLI references, and merge the result through its own pull request.
 
+In the same pull request, search the skills for the new version and its prereleases, for example
+`grep -rn "0.31.0-rc" skills .agents/skills`, and for sentences that say `after <version>`. Rewrite
+each to `from <new version>` where the new behavior starts, or `through <last published version>`
+where the older behavior is described, so a reader on the last stable version lands on the right side.
+
 ## Tag the release
 
 From an up-to-date, clean `main` worktree, inspect the version and verify the

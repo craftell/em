@@ -1,5 +1,5 @@
 {
   "prompt": "On my phone I can still search the diagram, but Edges and Collapse all stories are gone. Do I need a different Timeline or should I use Story overview?",
-  "expected_output": "After emviz 0.31.0-rc.2, points to ... at widths up to 850 pixels for Edges and both bulk Story actions. On wider windows and in 0.31.0-rc.2, checks the toolbar. Distinguishes Collapse all stories, which leaves the camera alone, from Story overview in CLI Current. Does not change the Timeline or edit YAML.",
+  "expected_output": "From emviz 0.31.0, points to ... at widths up to 850 pixels for Edges and both bulk Story actions. On wider windows and through 0.30.2, checks the toolbar. Distinguishes Collapse all stories, which leaves the camera alone, from Story overview in CLI Current. Does not change the Timeline or edit YAML.",
   "files": []
 }

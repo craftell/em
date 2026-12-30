@@ -1,5 +1,5 @@
 {
-  "prompt": "Why does sliding two fingers on my trackpad move the diagram? Can I zoom at the cursor, pan after a pinch on my phone and type + in search? The HTML I saved from 0.31.0-rc.1 has no percentage.",
-  "expected_output": "Distinguishes two-axis trackpad scrolling from cursor-centered pinch or Cmd/Ctrl with wheel. On touchscreens the midpoint follows both fingers; leave one down to pan. Canvas shortcuts leave search, browser shortcuts and the sidebar alone. Re-export with 0.31.0-rc.2 or later for the new controls. Does not claim physical device testing.",
+  "prompt": "Why does sliding two fingers on my trackpad move the diagram? Can I zoom at the cursor, pan after a pinch on my phone and type + in search? The HTML I saved from 0.30.2 has no percentage.",
+  "expected_output": "Distinguishes two-axis trackpad scrolling from cursor-centered pinch or Cmd/Ctrl with wheel. On touchscreens the midpoint follows both fingers; leave one down to pan. Canvas shortcuts leave search, browser shortcuts and the sidebar alone. Re-export with 0.31.0 or later for the new controls. Does not claim physical device testing.",
   "files": []
 }
