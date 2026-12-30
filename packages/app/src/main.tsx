@@ -917,7 +917,7 @@ function SourcePanel({
   // A timeline occurrence has an id of its own; edges and findings name the definition's.
   const definition = nodeById.get(selectedNode.canonicalId ?? selectedNode.id);
   const trace = definition && fieldTrace(definition, detailsProject);
-  const shownFindings = showingBefore && definition ? oldVersionFindings(findings, detailsProject, definition.id) : findings;
+  const shownFindings = showingBefore && definition ? oldVersionFindings(findings, definition, trace) : findings;
   const modelId = project.graphSidecar?.model?.id ?? "event_model";
   const reference = `em://${modelId}/${selectedNode.id}`;
   const yaml = selectedNode.raw ?? selectedNode.fields ?? selectedNode.description ?? selectedNode.label;
