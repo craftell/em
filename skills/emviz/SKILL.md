@@ -941,9 +941,11 @@ draws these lanes.
 In emviz after 0.31.0, **Validation** and **Details** name each Query field (P1,
 warning) and Event field (P2, info) that has no source, and each broken
 `field_sources` declaration (P3, error). **Fields** in Details shows where each
-Query and Event field comes from, **No source**, or **Broken**, and a diff lists
-a changed declaration under **Field sources**. 0.31.0 and earlier show only field
-names and report none of this.
+Query and Event field comes from, **No source**, or **Broken**. A field with
+three or more sources shows the first and **+N**; pressing it (by pointer, touch
+or keyboard) shows them all. A diff lists a changed declaration under **Field
+sources**, and the old version of a node has that version's own field findings.
+0.31.0 and earlier show only field names and report none of this.
 
 To clear a finding, add the field to the Command or Event that carries it, or
 declare the confirmed source in the Query item or in the Event's entry in `events.yaml`,

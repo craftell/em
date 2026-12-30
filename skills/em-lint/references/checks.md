@@ -397,7 +397,9 @@ has it. Declare it in field_sources, or as generated.
 Report a key that is not one of the fields, a value that is not the expected list
 (or `generated` on an event), a command that does not produce the event, an event
 that is not in `from_events` or not registered, and a `.field` the source does
-not have. A field whose only declaration is broken also gets P1 or P2.
+not have. A broken declaration does not by itself leave a field without a source:
+P1 and P2 are reported only when neither a valid declaration nor inference
+supplies one.
 
 **Finding**: Query `<name>`: field "<field>" lists source "<source>", but <reason>.
 

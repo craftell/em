@@ -101,7 +101,8 @@ and edge fields are present.
    screen's image. Follow [Screen Mock rules](references/yaml-format.md#screen-mocks);
    extraction does not retrieve images.
    Preserve user-authored `field_sources`. Where the code shows where a field's
-   value comes from and no same-named field supplies it, propose
+   value comes from and neither a same-named field nor, for a query field, an
+   Event it is named after supplies it, propose
    [`field_sources`](references/yaml-format.md#field-sources); write `generated`
    only when the code assigns the value itself. Report a field with no evidence
    as a question.

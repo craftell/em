@@ -4,7 +4,8 @@ bump: minor
 emviz now names each Query and Event field that has no source. A Query field
 takes its source from an Event it reads, and an Event field from a Command that
 produces it; otherwise declare it in the new optional `field_sources`. Details
-lists the source of each field, and a diff lists changed declarations.
+lists the source of each field (**+N** opens the rest of a long list), and a diff
+lists changed declarations.
 
 ## Compatibility
 
