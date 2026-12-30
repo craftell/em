@@ -10,6 +10,7 @@ import { test } from "node:test";
 import { promisify } from "node:util";
 import { chromium } from "playwright";
 import { closeVerificationSession, rememberSessionSecrets } from "../../../scripts/verify-emviz-session.mjs";
+import { shownText } from "./pointer.mjs";
 
 const execute = promisify(execFile);
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -366,6 +367,13 @@ test("a user sends feedback to an external agent and reviews persistent file edi
     const diffPanel = page.locator(".diff-panel");
     await draft.waitFor();
     assert.equal(await viewButton("Draft diff").getAttribute("aria-pressed"), "true", "a new draft must open itself");
+    // Intent: the report that on a 390px wide phone Apply and Discard are below the edge of the Diff panel after a reply.
+    await page.setViewportSize({ width: 390, height: 664 });
+    for (const name of ["Apply", "Discard"]) {
+      assert.equal(await shownText(draft.getByRole("button", { name, exact: true })), name, name + " must show without scrolling");
+    }
+    await capture("03-draft-diff-phone");
+    await page.setViewportSize({ width: 1440, height: 1000 });
     const proposal = await snapshot("draft");
     assert.equal(proposal.diff.nodeStatus[command.id], "changed");
     assert.equal(proposal.diff.nodeStatus[query.id], "changed", "one draft must include every batch target");

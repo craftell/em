@@ -1,0 +1,5 @@
+{
+  "prompt": "I opened the emviz 1.0.0 link on my iPhone. The agent replied and a Diff box with 0 Added, 0 Removed, 1 Changed appeared, but there is no button to accept the change. Do I need my Mac for that?",
+  "expected_output": "Says no: in 1.0.0 the Apply and Discard buttons are in the same Diff box below the counts, so scroll inside that box to reach them, and that versions after 1.0.0 show both beside the Diff heading without scrolling. Says the project's YAML has not changed until Apply. Does not apply or discard for the person and does not tell them to reinstall or edit the YAML by hand.",
+  "files": []
+}
