@@ -6,3 +6,5 @@ coverage
 *.tsbuildinfo
 artifacts
 *.tgz
+_site
+packages/cli/LICENSE
