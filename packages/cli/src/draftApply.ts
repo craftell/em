@@ -176,14 +176,23 @@ function sameTarget(root: string, entry: Entry): boolean {
  */
 function restore(root: string, journal: Journal): void {
   for (const entry of journal.entries) {
-    if (replaced(journal, entry) && sameTarget(root, entry) && readText(entry.target) === entry.after) {
-      put(entry, entry.before, undoTemporary(entry));
-    }
+    if (!replaced(journal, entry) || !sameTarget(root, entry) || readText(entry.target) !== entry.after) continue;
+    // A removed file is moved back as it is: writing it anew would give it the default permissions.
+    if (entry.after === undefined) {
+      fs.renameSync(entry.temporary, entry.target);
+      syncDirectory(path.dirname(entry.target));
+    } else put(entry, entry.before, undoTemporary(entry));
   }
 }
 
 function markDone(journalFile: string, journal: Journal): () => void {
-  writeFileAtomically(journalFile, JSON.stringify({ ...journal, done: true }), 0o600);
+  const done = JSON.stringify({ ...journal, done: true });
+  try { writeFileAtomically(journalFile, done, 0o600); }
+  catch (error) {
+    // Once the record says done, a restore that was cut short would leave a mix that the next start reads as applied.
+    if (readText(journalFile) !== done) throw error;
+    console.warn("The Apply is recorded as finished, but its folder could not be synced: " + (error as Error).message);
+  }
   return () => finish(journalFile, journal);
 }
 

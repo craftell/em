@@ -101,23 +101,43 @@ function publicCause({ code, message }) {
 
 const looksProtected = /[A-Za-z][A-Za-z\d+.-]*:\/\/|(?:^|\s)(?:[/\\]|[A-Za-z]:\\)/u;
 
+const isPrivateMockValue = value => isProtectedLocator(value) || isMockUrl(value);
+
+/** What a file's `screen.mock` keeps private, to be looked for in every text shown beside it. */
+export function privateMockValues(content) {
+  const values = new Set();
+  try {
+    someText(parseDocument(content).toJS()?.screen?.mock, value => {
+      if (isPrivateMockValue(value)) values.add(value);
+      return false;
+    });
+  } catch {
+    // A file that cannot be read here is blocked by the projection, so none of its own text is shown.
+  }
+  return values;
+}
+
 /**
  * The authored YAML with only what must stay private blanked, so that a person can still compare the order of
- * lines and the comments. `text` is absent when no such blanking is safe.
+ * lines and the comments. `values` are private values of any version shown beside it. `text` is absent when no
+ * such blanking is safe.
  */
-export function maskPrivateMockText(content) {
+export function maskPrivateMockText(content, values = privateMockValues(content)) {
   const projected = projectPrivateMockYaml(content, false);
-  if (projected.kind === 'model' && projected.modelText === content) return { text: content, hidden: false };
   if (projected.kind === 'blocked') return { hidden: true };
   try {
-    const document = parseDocument(content);
-    const [start, end] = document.get('screen', true).get('mock', true).range;
-    const masked = (content.slice(0, start) + '<hidden>' + (content.slice(start, end).endsWith('\n') ? '\n' : '') + content.slice(end))
+    let text = content;
+    if (projected.modelText !== content) {
+      const [start, end] = parseDocument(content).get('screen', true).get('mock', true).range;
+      text = content.slice(0, start) + '<hidden>' + (content.slice(start, end).endsWith('\n') ? '\n' : '') + content.slice(end);
+    }
+    if (values.size) {
       // A comment beside a private Mock can repeat an earlier one.
-      .replace(/(^|\s)#(.*)$/gmu, (line, space, comment) => looksProtected.test(comment) ? space + '# <hidden>' : line);
-    const repeats = someText(document.toJS().screen.mock,
-      value => (isProtectedLocator(value) || isMockUrl(value)) && masked.includes(value));
-    return repeats ? { hidden: true } : { text: masked, hidden: true };
+      text = text.replace(/(^|\s)#(.*)$/gmu, (line, space, comment) => looksProtected.test(comment) ? space + '# <hidden>' : line);
+    }
+    const carries = candidate => [...values].some(value => candidate.includes(value));
+    if (carries(text) || (values.size && someText(parseDocument(text).toJS(), carries))) return { hidden: true };
+    return { text, hidden: text !== content };
   } catch {
     return { hidden: true };
   }

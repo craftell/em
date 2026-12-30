@@ -379,6 +379,53 @@ describe("an Agent draft", () => {
     expect(JSON.stringify(snapshot.draft)).not.toContain("secret");
   });
 
+  // The value leaves one side, or the file, and stays behind as text.
+  it.each([
+    ["a comment left where the Mock was removed", slice, "# was https://mocks.example/a.png?key=one-secret\n"],
+    ["a comment in another file", events, "# was https://mocks.example/a.png?key=one-secret\n"]
+  ])("shows no removed private Mock value through %s", async (_, target, comment) => {
+    const root = project();
+    const mock = "  mock: https://mocks.example/a.png?key=one-secret\n";
+    fs.writeFileSync(path.join(root, slice), read(root, slice).replace("  name: Register form\n", "  name: Register form\n" + mock));
+    const session = new FeedbackSession(root, { mockProjection: "public" }, temporary("emviz-draft-state-"));
+    send(session);
+    const request = await claim(session);
+    fs.writeFileSync(path.join(request.draftRoot, slice), read(request.draftRoot, slice).replace(mock, ""));
+    fs.appendFileSync(path.join(request.draftRoot, target), comment);
+    session.reply({ id: request.id, agent: "agent", reply: "Removed the Mock." });
+    const snapshot = session.snapshot("draft");
+    expect(snapshot.draft!.files!.map((file) => file.path)).toContain(target);
+    expect(JSON.stringify(snapshot.draft)).not.toContain("secret");
+  });
+
+  /** A project inside a folder that holds a model too, which an upward search would find. */
+  function nested() {
+    const outer = project();
+    const root = path.join(outer, "inner");
+    fs.cpSync(path.join(outer, ".event-modeling"), path.join(root, ".event-modeling"), { recursive: true });
+    fs.cpSync(path.join(outer, "event-model"), path.join(root, "event-model"), { recursive: true });
+    return { outer, root };
+  }
+
+  it("does not apply into another model once this project's configuration folder is gone", async () => {
+    const { outer, root } = nested();
+    const session = new FeedbackSession(root, {}, temporary("emviz-draft-state-"));
+    const draft = await propose(session, { [events]: "  # proposed\n" });
+    const before = [read(outer, events), read(root, events)];
+    fs.rmSync(path.join(root, ".event-modeling"), { recursive: true });
+    expect(() => session.apply(draft.id)).toThrow("nothing was written");
+    expect([read(outer, events), read(root, events)]).toEqual(before);
+  });
+
+  it("does not take another model for a draft whose configuration folder is gone", async () => {
+    const state = path.join(project(), "state");
+    const session = new FeedbackSession(project(), {}, state);
+    send(session);
+    const request = await claim(session);
+    fs.rmSync(path.join(request.draftRoot, ".event-modeling"), { recursive: true });
+    expect(() => session.reply({ id: request.id, agent: "agent", reply: "Done." })).toThrow(".event-modeling");
+  });
+
   it("does not apply a proposal that could only be shown without the current model", async () => {
     const root = project();
     const session = new FeedbackSession(root, {}, temporary("emviz-draft-state-"));

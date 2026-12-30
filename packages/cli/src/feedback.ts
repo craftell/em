@@ -6,7 +6,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { loadEventModelProjectFromFiles, findProjectRoot, parseConfig, ModelSourceError, type EventModelProject, type ModelConfig } from "@emviz/parser";
 import { diffEventModelProjects, type GraphSidecar } from "@emviz/graph";
 import { validateEventModelProject } from "@emviz/validator";
-import { maskPrivateMockText, projectPrivateMockYaml } from "../screen-mock/screen-mock-projection.mjs";
+import { maskPrivateMockText, privateMockValues, projectPrivateMockYaml } from "../screen-mock/screen-mock-projection.mjs";
 import { validToken } from "./network.js";
 import { stringify } from "yaml";
 import type { ServedMockTable } from "@emviz/parser/screen-mock-view";
@@ -168,10 +168,13 @@ function parseFiles(root: string, files: Map<string, string>, config: ModelConfi
   })), { root });
 }
 
-/** `also` names files to read under the same limits although the model may no longer lead to them. */
-export function readSnapshot(target: string, policy: SnapshotPolicy = {}, also: Iterable<string> = []): Snapshot {
+/**
+ * `fixed` says that `target` is a root settled earlier: searching upward again could answer with another model.
+ * Its `also` names files to read under the same limits although the model may no longer lead to them.
+ */
+export function readSnapshot(target: string, policy: SnapshotPolicy = {}, fixed?: { also?: Iterable<string> }): Snapshot {
   const pinned = policy.mockProjection === "granted";
-  const root = pinned ? target : findProjectRoot(target);
+  const root = pinned || fixed ? target : findProjectRoot(target);
   if (pinned && fs.realpathSync(root) !== root) throw new FeedbackError(422, "The private project path is not canonical.");
   const files = new Map<string, string>();
   let bytes = 0;
@@ -221,7 +224,7 @@ export function readSnapshot(target: string, policy: SnapshotPolicy = {}, also: 
   const complete = files.size === discovered;
   if (sourceExists(root, ".event-modeling/graph.json")) read(".event-modeling/graph.json");
   const snapshot = builtSnapshot(root, files, policy, complete ? preliminary : undefined);
-  for (const source of also) {
+  for (const source of fixed?.also ?? []) {
     const key = sourceKey(root, source);
     const stat = fs.statSync(path.resolve(root, key), { throwIfNoEntry: false });
     if (!stat) continue;
@@ -391,21 +394,23 @@ export class FeedbackSession {
   /** The id of the draft folder while one may exist. It is kept when the folder is rewritten, so there is only one. */
   private copy?: string;
   private recovered: Recovery;
+  private readonly root: string;
   /** Apply and Discard are the person's: only the viewer link carries this, never what an Agent polls or replies with. */
   readonly reviewKey = randomUUID();
 
-  constructor(private target: string, private policy: SnapshotPolicy = {}, stateDirectory?: string) {
+  constructor(target: string, private policy: SnapshotPolicy = {}, stateDirectory?: string) {
     if (policy.mockProjection === "granted") {
       this.privateProjectIdentity = privateDirectoryIdentity(target);
       // Keep the Viewer namespace stable across restarts without putting a host path into the model.
       this.privateProjectKey = "private-project:" + createHash("sha256").update(this.privateProjectIdentity).digest("hex");
     }
     const projectRoot = policy.mockProjection === "granted" ? target : findProjectRoot(target);
+    this.root = projectRoot;
     this.store = new DraftStore(projectRoot, stateDirectory);
     // Before the first read, so that a half-finished Apply is never shown as the model.
     const recovery = recoverChanges(projectRoot, this.store.journalFile);
     this.recovered = recovery.outcome;
-    this.current = readSnapshot(target, policy);
+    this.current = readSnapshot(projectRoot, policy, {});
     this.baseline = gitBaseline(this.current, policy);
     const saved = this.store.load();
     if (this.recovered === "applied") saved.draft = saved.pending = saved.answered = undefined;
@@ -462,11 +467,14 @@ export class FeedbackSession {
 
   /** Every file Apply would write, as text the viewer may show: a comment or a hidden value changes no node. */
   private changedFiles(draft: Draft): ChangedFile[] {
-    const shown = (name: string, content: string | undefined) => content === undefined || !this.policy.mockProjection || name === ".event-modeling/graph.json"
-      ? { text: content, hidden: false } : maskPrivateMockText(content);
+    // Taken from every file on both sides: a removed Mock value can stay behind in a comment or in another file.
+    const secrets = new Set(this.policy.mockProjection
+      ? [...draft.base.values(), ...draft.proposed.values()].flatMap((content) => [...privateMockValues(content)]) : []);
+    const shown = (content: string | undefined) => content === undefined || !this.policy.mockProjection
+      ? { text: content, hidden: false } : maskPrivateMockText(content, secrets);
     return changesBetween(draft.base, draft.proposed).map((change) => {
-      const before = shown(change.path, change.before);
-      const after = shown(change.path, change.after);
+      const before = shown(change.before);
+      const after = shown(change.after);
       const unshown = [[change.before, before], [change.after, after]].some(([content, side]) => content !== undefined && (side as typeof before).text === undefined);
       return {
         path: change.path,
@@ -491,10 +499,10 @@ export class FeedbackSession {
 
   refresh(): Snapshot {
     try {
-      if (this.privateProjectIdentity !== undefined && privateDirectoryIdentity(this.target) !== this.privateProjectIdentity) {
+      if (this.privateProjectIdentity !== undefined && privateDirectoryIdentity(this.root) !== this.privateProjectIdentity) {
         throw new FeedbackError(422, "The private project directory changed.");
       }
-      this.current = readSnapshot(this.target, this.policy);
+      this.current = readSnapshot(this.root, this.policy, {});
       this.error = undefined;
       return this.current;
     } catch (error) {
@@ -687,7 +695,7 @@ export class FeedbackSession {
   /** The model files of a draft folder, including ones the Agent's edit took out of the model. */
   private readDraft(turn: Turn): Snapshot {
     let snapshot: Snapshot;
-    try { snapshot = readSnapshot(turn.folder, this.policy, turn.start.keys()); }
+    try { snapshot = readSnapshot(turn.folder, this.policy, { also: turn.start.keys() }); }
     catch (error) {
       if (error instanceof FeedbackError) throw error;
       const message = this.policy.mockProjection === "granted" && !(error instanceof ProjectionError) ? "The draft could not be projected safely."

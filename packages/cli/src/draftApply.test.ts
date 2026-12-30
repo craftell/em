@@ -153,6 +153,52 @@ describe("applying a draft", () => {
       expect(contents(root)).toEqual(before);
     });
 
+  it("stays applied when only syncing the record of its end failed, so no restore can be cut short", () => {
+    const { root, journal } = project();
+    const rename = fs.renameSync.bind(fs);
+    const sync = fs.fsyncSync.bind(fs);
+    let fail = false;
+    vi.spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      const done = to === journal && fs.readFileSync(from, "utf8").includes('"done":true');
+      rename(from, to);
+      fail = fail || done;
+    });
+    vi.spyOn(fs, "fsyncSync").mockImplementation((fd) => {
+      if (fail) { fail = false; throw new Error("sync failed"); }
+      sync(fd);
+    });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    writeChanges(root, changes, proposed, journal);
+    expect(recover(root, journal)).toBe("applied");
+    expect(contents(root)).toEqual(after);
+  });
+
+  it("restores the old files when the record of its end could not be written", () => {
+    const { root, journal } = project();
+    const rename = fs.renameSync.bind(fs);
+    vi.spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      if (to === journal && fs.readFileSync(from, "utf8").includes('"done":true')) throw new Error("disk full");
+      rename(from, to);
+    });
+    expect(() => apply(root, journal)).toThrow("disk full");
+    expect(Object.fromEntries(Object.entries(contents(root)).filter(([name]) => !name.endsWith(".tmp")))).toEqual(before);
+  });
+
+  // Windows has no owner-only mode bits.
+  it.skipIf(process.platform === "win32")("gives back the files with their permissions, a removed one too", () => {
+    const modes = (root: string) => Object.keys(before).map((name) => fs.statSync(path.join(root, name)).mode & 0o777);
+    const failed = project();
+    const killed = project();
+    for (const { root } of [failed, killed]) for (const name of Object.keys(before)) fs.chmodSync(path.join(root, name), 0o600);
+    expect(() => apply(failed.root, failed.journal, changes, (index) => { if (index === changes.length) throw new Error("disk full"); })).toThrow("disk full");
+    expect(modes(failed.root)).toEqual([0o600, 0o600, 0o600]);
+    applyAndDie(killed.root, killed.journal, changes.length);
+    fs.writeFileSync(path.join(killed.root, "events.yaml"), "# someone else's edit\n");
+    expect(recover(killed.root, killed.journal)).toBe("rolled-back");
+    expect(modes(killed.root)).toEqual([0o600, 0o600, 0o600]);
+    expect(contents(killed.root)).toEqual({ ...before, "events.yaml": "# someone else's edit\n" });
+  });
+
   it("writes through a link inside the project and refuses one that leaves it", () => {
     const { root, journal } = project();
     fs.renameSync(path.join(root, "events.yaml"), path.join(root, "real-events.yaml"));
