@@ -95,3 +95,20 @@ it.each([
   expect(diff).toContain("Old <hidden>");
   expect(validation).toContain("New <hidden>");
 }, 20000);
+
+// Intent: review of this change, a value that only the business map keeps private is hidden in both versions of it.
+it.each(["the old version", "the new version"])("hides a private Mock value of the business map of %s", async (side) => {
+  const value = local("map");
+  const withMap = (word: string) => {
+    const root = version(word);
+    // An unknown feature named like the Mock puts the value into a finding, which the comparison lists.
+    fs.writeFileSync(path.join(root, "event-model/business-map.yaml"),
+      `kind: business-map\nschema_version: 1\nscreen: { mock: ${value} }\nfeatures:\n  - feature: ${value}\n`);
+    return root;
+  };
+  const [from, to] = side === "the old version" ? [withMap("Old"), version("New")] : [version("Old"), withMap("New")];
+  const [model, diff, validation] = await responses(from, to);
+
+  expect(model + diff + validation).not.toContain(value);
+  expect(diff).toContain('lists unknown feature \\"<hidden>\\"');
+});
