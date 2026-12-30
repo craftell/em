@@ -34,7 +34,7 @@ import { ModelSearch } from "./ModelSearch";
 import { CanvasControls, CanvasNavigation } from "./CanvasNavigation";
 import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM, FIT_MIN_ZOOM, openAtFirstChange, sliceViewport, type CanvasBox } from "./canvasViewport";
 import { ScreenLink } from "./ScreenLink";
-import { jsonForScript, standaloneMocks } from "./standalone";
+import { jsonForScript, standaloneMocks, withoutPrivateMocks } from "./standalone";
 import { checkBrowserImage, folderSelection, prepareFolderMocks } from "./folderMocks";
 import { sliceState, tallySlices } from "@emviz/parser/slice-status";
 import { completionText, paintFor, SliceStatusTag, SliceStatusViewContext, StatusSummary, StoryCompletion, storyTallies } from "./sliceStatusView";
@@ -506,7 +506,7 @@ async function createStandaloneHtml(project: EventModelProject, mockView: MockVi
     .filter(Boolean);
   const scripts = await Promise.all(moduleScripts.map((url) => fetchAssetText(url.href)));
   const payload: StandalonePayload = {
-    project,
+    project: withoutPrivateMocks(project),
     report,
     timelineId,
     exportedAt: new Date().toISOString(),

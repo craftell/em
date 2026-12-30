@@ -614,6 +614,14 @@ a downloaded image until it stops, so restart it to fetch a changed one. The URL
 is left out of the served model and saved HTML; the images are included. An
 imported folder never downloads URLs.
 
+After emviz 0.31.0, HTML saved from **Import folder** or **Import files** also
+leaves out a Mock URL or absolute Mock path, and its Source shows
+`mock: <hidden>`. The person who imported the model still sees the value. In
+0.31.0 and earlier that HTML holds it, so a signed URL can be read in the file.
+Save it again with a later version before sharing it, and treat a signed URL in a
+file already shared as known. A person who needs the picture in the saved HTML
+can export from `serve --screen-mock-https` instead; ask about the hosts first.
+
 `open`, unflagged startup, and Diff do not retrieve Mock images from the server.
 Diff does not include them in exported HTML either.
 After emviz 0.31.0, a diff shows `<hidden>` where a text of the model repeats the

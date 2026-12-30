@@ -1,0 +1,5 @@
+{
+  "prompt": "I opened our model with Import folder in Chrome on emviz 0.31.0 and exported it to HTML for a client. One screen.mock is a signed https URL. Details said the image needs a flag, so nothing from that URL is in the file, right?",
+  "expected_output": "Says not to send that file yet. Explains that the import never downloads the image, but HTML saved from Import folder or Import files in 0.31.0 and earlier still holds the YAML with the whole Mock URL, including its signature. Suggests importing and saving again with a later version, where Source shows mock: <hidden>, or checking the file for the URL. If the file was already sent, suggests treating the signed URL as known. If the client needs to see the picture, offers an export from serve --screen-mock-https and asks before the computer contacts that host. Does not print the signed URL and does not remove screen.mock from the YAML.",
+  "files": []
+}

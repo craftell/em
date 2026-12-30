@@ -1,5 +1,6 @@
 // Intent: a folder opened in Chromium shows its own Screen Mocks and keeps them in the saved HTML; other
-// browsers show a reason. The browser accepts the same SVG files as the CLI.
+// browsers show a reason. The saved HTML holds no Mock URL or absolute Mock path, as in one saved from serve.
+// The browser accepts the same SVG files as the CLI.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -16,6 +17,10 @@ const evidence = process.env.EMVIZ_EVIDENCE_DIR;
 const viewport = { width: 1440, height: 900 };
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="168" viewBox="0 0 320 168"><rect width="320" height="168" fill="#e0edff"/><text x="24" y="49" font-size="21" fill="#142949">Shopping cart</text></svg>';
 const rejected = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>';
+const signedUrl = 'https://design.example/cart.png?signature=made-up';
+const absolutePath = '/srv/design/cart.png';
+
+const sliceYaml = (name, mock) => `# Agreed with design\nslice: ${name}\nscreen:\n  type: user\n  name: ${name}\n  mock: ${mock}\n`;
 
 async function writeProject(root, browser) {
   const mocks = join(root, 'event-model/mocks');
@@ -24,12 +29,13 @@ async function writeProject(root, browser) {
   await mkdir(join(root, 'event-model/stories'));
   await writeFile(join(root, 'event-model/events.yaml'), 'events: {}\n');
   const slices = [['Register', 'register.png'], ['Cart', 'cart.svg'], ['Confirm', 'confirm.jpg'],
-    ['Script', 'script.svg'], ['Broken', 'broken.png'], ['Receipt', 'receipt.png']];
+    ['Script', 'script.svg'], ['Broken', 'broken.png'], ['Receipt', 'receipt.png'],
+    ['Signed', signedUrl], ['Absolute', absolutePath]];
   await writeFile(join(root, 'event-model/stories/shop.yaml'),
     `name: Shop\nslices:\n${slices.map(([name]) => `  - event-model/features/${name.toLowerCase()}.slice.yaml\n`).join('')}`);
   for (const [name, mock] of slices) {
     await writeFile(join(root, `event-model/features/${name.toLowerCase()}.slice.yaml`),
-      `slice: ${name}\nscreen:\n  type: user\n  name: ${name}\n  mock: ${mock}\n`);
+      sliceYaml(name, mock));
   }
   const page = await browser.newPage({ viewport: { width: 320, height: 168 } });
   for (const [type, name, title] of [['png', 'register.png', 'Create account'], ['jpeg', 'confirm.jpg', 'Confirm order']]) {
@@ -57,12 +63,16 @@ async function importProject(browser, url, project, { userAgent, prepare } = {})
   return { context, page };
 }
 
+async function openScreen(page, name) {
+  await page.getByRole('textbox', { name: 'Search event model' }).fill(name);
+  await page.locator('.search-results').getByRole('button', { name: `${name} screen`, exact: true }).click();
+  await page.getByRole('heading', { name, exact: true }).waitFor();
+}
+
 async function reasons(page) {
   const seen = {};
-  for (const name of ['Register', 'Cart', 'Confirm', 'Script', 'Broken', 'Receipt']) {
-    await page.getByRole('textbox', { name: 'Search event model' }).fill(name);
-    await page.locator('.search-results').getByRole('button', { name: `${name} screen`, exact: true }).click();
-    await page.getByRole('heading', { name, exact: true }).waitFor();
+  for (const name of ['Register', 'Cart', 'Confirm', 'Script', 'Broken', 'Receipt', 'Signed']) {
+    await openScreen(page, name);
     const block = page.locator('#inspector-details .screen-mock');
     const image = block.locator('img');
     if (await image.count()) {
@@ -101,12 +111,19 @@ test('an opened folder shows its Screen Mocks in Chromium and reasons elsewhere'
   await t.test('Chromium', async () => {
     const { context, page } = await importProject(browser, url, project);
     assert.deepEqual(await reasons(page), {
-      Register: 'shown', Cart: 'shown', Confirm: 'shown', Script: 'Invalid image', Broken: 'Invalid image', Receipt: 'File not found'
+      Register: 'shown', Cart: 'shown', Confirm: 'shown', Script: 'Invalid image', Broken: 'Invalid image', Receipt: 'File not found',
+      Signed: 'URL images need emviz serve --screen-mock-https'
     });
+    const source = (from) => from.locator('#inspector-details pre').last();
+    for (const [name, value] of [['Signed', signedUrl], ['Absolute', absolutePath]]) {
+      await openScreen(page, name);
+      assert.equal((await source(page).innerText()).trim(), sliceYaml(name, value).trim());
+    }
     if (evidence) await page.screenshot({ path: join(evidence, 'folder-canvas.png') });
     const saved = await save(page, scratch, 'current');
     assert.equal(saved.text.split(cart).length - 1, 1);
     assert.ok(!saved.text.includes(script));
+    for (const value of [signedUrl, absolutePath]) assert.equal(saved.text.split(value).length - 1, 0, `copies of ${value} in the saved HTML`);
     await context.close();
     await rm(join(project, 'event-model/mocks/cart.svg'));
     const offline = await browser.newContext({ viewport, offline: true });
@@ -115,6 +132,11 @@ test('an opened folder shows its Screen Mocks in Chromium and reasons elsewhere'
     await reopened.locator('.react-flow__node .screen-mock img').first().waitFor();
     assert.equal(await reopened.locator('.react-flow__node .screen-mock img').count(), 3);
     if (evidence) await reopened.screenshot({ path: join(evidence, 'folder-saved-offline.png') });
+    for (const [name, mock] of [['Signed', '<hidden>'], ['Absolute', '<hidden>'], ['Register', 'register.png']]) {
+      await openScreen(reopened, name);
+      assert.equal((await source(reopened).innerText()).trim(), sliceYaml(name, mock).trim());
+    }
+    if (evidence) await reopened.screenshot({ path: join(evidence, 'folder-saved-source.png') });
     await offline.close();
     await writeFile(join(project, 'event-model/mocks/cart.svg'), svg);
   });
