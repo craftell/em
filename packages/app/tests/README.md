@@ -70,8 +70,10 @@ model. It checks a moving two-touch midpoint at 390px, then single-finger pan
 and a tap. At 320px it checks the selected heading after each zoom step, the
 percentage reset, keyboard scope, Fit View, Focus and Back. At 390px it also
 checks the selected name, moving to another Story by keyboard, previewing by
-tap and hover, and returning to the same folded overview. These are Chromium
-inputs, not physical touchscreen tests.
+tap and hover, and returning to the same folded overview. Other cases check
+keyboard access to the narrow toolbar menu, the second Actor on a Screen and
+the first Screen clear of zoom controls after a jump from Story overview.
+These are Chromium inputs, not physical touchscreen tests.
 
 Navigation status: all 19 Chromium cases passed on 2026-10-19 at `af8f7c8`, including all
 original nine cases. Set `EMVIZ_EVIDENCE_DIR` to an outside-worktree directory to

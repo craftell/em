@@ -137,7 +137,12 @@ for explicit search moves and the navigation suite for ordinary selections:
 EMVIZ_EVIDENCE_DIR=/path/outside/the/checkout \
   pnpm --filter @emviz/app test:browser:navigation
 pnpm --filter @emviz/app test:browser:slice-jump
+pnpm --filter @emviz/app test:browser:zoom
 ```
+
+Include the [narrow toolbar](features/canvas-navigation.md#narrow-toolbar)
+and [Screen Actor names](features/actors.md#screen-actor-names) when checking
+that a Slice is readable after the jump.
 
 The navigation suite starts its own Vite server and isolated Chromium contexts with
 intercepted model fixtures. When `EMVIZ_EVIDENCE_DIR` is set, it saves a video,

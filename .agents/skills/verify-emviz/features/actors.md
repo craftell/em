@@ -10,6 +10,15 @@ not establish the registry-edit, frozen-metadata, or remote journeys below.
 
 Read the [verification skill](../SKILL.md). Use an isolated fixture. Do not attach to an existing user session.
 
+## Screen Actor names
+
+Run `pnpm --filter @emviz/app test:browser:zoom` after building. In the
+repository example jump to **View Subscription Status**. Read **Customer**
+and **Support Agent** on the **Subscription Status** Screen without scrolling.
+Check the last character on the card itself, not in the Actors filter. The
+text can be present in the DOM but cut off by the card. Check the same names
+in Details after selecting the Screen. This does not exercise registry edits.
+
 ## Fixture
 
 Create an actors registry with Visitor and Support, distinct quoted hex colors, and display names. Give one user screen both actors and another only Support. Keep a third screen unassigned.

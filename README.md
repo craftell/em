@@ -399,7 +399,7 @@ event-model/
    - Shows story, slice, and event counts, and completion with a status filter when Slices have a status.
    - Provides Back and Forward for selections and places on the canvas.
    - Searches nodes by name, type, or source path.
-   - Sets edge visibility and expands or collapses all stories in the current view.
+   - Sets edge visibility and expands or collapses all stories in the current view. At 850 pixels wide or less, open **...** for these controls. Search, Back and Forward stay on the toolbar.
 
 2. **Canvas**
    - Shows stories and slices as background groups.

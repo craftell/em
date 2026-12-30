@@ -452,7 +452,13 @@ The canvas controls below require a viewer build containing these changes; they
 may be absent from emviz 0.6.0 and earlier. Inspect the running viewer before describing its controls. Use the
 host's approval rules before installing or upgrading it.
 
-Use the toolbar's **Edge visibility** control:
+After emviz 0.31.0-rc.2, on windows up to 850 pixels wide, open **...** for
+**Edges**, **Expand all stories** and **Collapse all stories**. Use Tab to
+reach them in that order, then **Export**. Escape returns to **...**. On wider
+windows and in 0.31.0-rc.2, look on the toolbar. Re-export older saved HTML
+to get the new layout. Search, Back, Forward and Fit View need no menu.
+
+Use **Edge visibility** (labeled **Edges**) to choose:
 
 - **Auto** is the default. It shows intra-slice edges. Selecting a slice also
   reveals every incoming and outgoing cross-slice domain edge incident to that
@@ -907,7 +913,11 @@ requested. Do not expose the server through a public proxy.
 
 Browser imports without an explicit model ID receive a new preference scope on each import, even when filenames match. Exported HTML retains that import identity and its reload preferences when browser storage is available. Supply a stable model ID in the graph sidecar to retain the scope across reimports.
 
-In emviz 0.8.2 and later, wrapped screen labels reserve space above the command and query row. The viewer keeps the full label and actor chips visible without changing the model.
+In emviz 0.8.2 and later, wrapped screen labels reserve space above the
+command and query row. After emviz 0.31.0-rc.2, Actor names also wrap in the Screen and Details.
+In 0.31.0-rc.2 the second Actor can look truncated. Select the Screen and
+check Details or the Actor registry before assuming a name is missing.
+Do not shorten a name in the model to make it fit.
 
 ## External input and output lanes
 

@@ -98,6 +98,22 @@ Read canonical graph edges before testing. Record the canvas viewport transform
 (pan and zoom) before each selection or accordion action. Use real UI controls
 for actions; do not set internal application state to manufacture a result.
 
+## Narrow toolbar
+
+Use the repository example at 320 × 844. More than two thirds of the window
+should be available to the diagram on first load. Record the canvas height
+again with Details open. Search, Back, Forward and Fit View need no menu.
+
+1. At widths up to 850 pixels, open **...** with Enter. Tab through **Edges**,
+   **Expand all stories**, **Collapse all stories** and **Export**. Escape
+   should return focus to **...**. Clicking outside should dismiss the menu
+   without stealing focus from the control you clicked.
+2. Change **Edges**. Collapse all Stories and check the camera. Reopen **...**
+   to expand them. Resize past 850 pixels: both Story controls and **Edges**
+   should be on the toolbar, not duplicated in the menu.
+3. In a diff, an imported model and a newly saved HTML, check the same controls.
+   Check **Stories** → **Story overview** separately in CLI Current.
+
 ## Edge visibility and canonical connections
 
 The global selector has accessible name **Edge visibility**.
@@ -184,7 +200,7 @@ Use isolated browser contexts and restore or discard only the fixture storage.
 ## Zoom controls and touch
 
 After `pnpm build`, run `pnpm --filter @emviz/app test:browser:zoom`.
-It drives the built CLI on a fresh copy of the repository model. The three
+It drives the built CLI on a fresh copy of the repository model. The six
 Chromium cases passed on Linux with emulated touch input, not a physical phone.
 
 1. At 390 × 844, spread two fingers to twice their initial distance while
