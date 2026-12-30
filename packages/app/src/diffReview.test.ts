@@ -127,3 +127,18 @@ describe("a Processor whose external inputs and outputs alone differ", () => {
     expect(changedNodes(model(before), model(after))).toEqual([{ label: "Welcome Email Processor", status: "changed", changes: [{ title: "External input and output", lines }] }]);
   });
 });
+
+// Intent: "the diff names a changed source".
+describe("a Query whose field sources alone differ", () => {
+  const model = (planSource: string) => loadEventModelProjectFromFiles([
+    { path: "event-model/events.yaml", content: "events:\n  SubscriptionStarted:\n    fields: \"planId: string\\nstartedAt: datetime\"\n    field_sources: { startedAt: generated }\n" },
+    { path: "src/features/view.slice.yaml", content: `slice: View Subscription\nscreen:\n  reads: [CustomerAccount]\nqueries:\n  - name: CustomerAccount\n    fields: "activePlanId: string"\n    from_events: [SubscriptionStarted]\n    field_sources: { activePlanId: [${planSource}] }\n` }
+  ]);
+
+  it("lists the old and new source of the field by name", () => {
+    expect(changedNodes(model("SubscriptionStarted"), model("SubscriptionStarted.planId"))).toEqual([{ label: "CustomerAccount", status: "changed", changes: [{ title: "Field sources", lines: [
+      { sign: "-", text: "activePlanId ← SubscriptionStarted" },
+      { sign: "+", text: "activePlanId ← SubscriptionStarted.planId" }
+    ] }] }]);
+  });
+});

@@ -1,4 +1,5 @@
 import type { EventModelProject } from "@emviz/parser";
+import { fieldSourceFindings } from "./fieldSources.js";
 
 export type ValidationSeverity = "error" | "warning" | "info";
 
@@ -224,6 +225,8 @@ export function validateEventModelProject(project: EventModelProject): Validatio
   if (commandSliceCount > 0 && project.events.length / commandSliceCount > 2) {
     findings.push(finding("warning", "M4", `The model has ${(project.events.length / commandSliceCount).toFixed(1)} events per command slice; check for UI/runtime events leaking into the model.`));
   }
+
+  findings.push(...fieldSourceFindings(project));
 
   const islandCount = connectedComponentCount(project);
   if (islandCount > 1) findings.push(finding("info", "I3", `The graph has ${islandCount} disconnected islands.`));

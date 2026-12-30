@@ -107,6 +107,7 @@ const NODE_FIELDS = {
   externalIO: true,
   unmatched: true,
   fields: true,
+  fieldSources: true,
   notes: true,
   description: true,
   given: true,

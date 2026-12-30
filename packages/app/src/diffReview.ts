@@ -1,4 +1,5 @@
 import { changedNodeKeys, type ComparedNodeKey } from "@emviz/graph/browser";
+import { describeFieldSource } from "@emviz/parser/browser";
 import type { GraphDiff, GraphDiffStatus, ProjectNode } from "./types";
 
 export type DiffListEntry = {
@@ -59,6 +60,7 @@ const CHANGE_TITLES = {
   externalIO: "External input and output",
   description: "Description",
   fields: "Fields",
+  fieldSources: "Field sources",
   given: "Given",
   when: "When",
   then: "Then"
@@ -71,6 +73,8 @@ function valueLines(node: ProjectNode, key: ComparedNodeKey): string[] {
       return (node.actors ?? []).map((id) => node.actorDefinitions?.find((actor) => actor.id === id)?.name ?? id);
     case "externalIO":
       return externalIOLines(node);
+    case "fieldSources":
+      return (node.fieldSources ?? []).map(describeFieldSource);
     case "unmatched":
       return node.unmatched ?? [];
     case "given":

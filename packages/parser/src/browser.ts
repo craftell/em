@@ -6,6 +6,9 @@ export { ModelSourceError } from "./yamlSource.js";
 import { parseScreenLink } from "./screen-link.js";
 import { parseScreenMock } from "./screen-mock.js";
 import { parseExternalIO } from "./external-io.js";
+import { parseFieldSources } from "./fieldSources.js";
+export * from "./fieldSources.js";
+export type { FieldSource } from "./types.js";
 export { safeScreenUrl } from "./screen-link.js";
 import { documentIssues, parseFeatureFiles } from "./features.js";
 import { loadActors, parseActorReferences } from "./actors.js";
@@ -98,12 +101,16 @@ function parseQueries(value: unknown): QueryModel[] {
   if (!Array.isArray(value)) return [];
   return value
     .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
-    .map((item) => ({
-      name: typeof item.name === "string" ? item.name : "",
-      fields: typeof item.fields === "string" ? item.fields : undefined,
-      notes: typeof item.notes === "string" ? item.notes : undefined,
-      fromEvents: asStringArray(item.from_events)
-    }));
+    .map((item) => {
+      const fieldSources = parseFieldSources(item.field_sources, "query");
+      return {
+        name: typeof item.name === "string" ? item.name : "",
+        fields: typeof item.fields === "string" ? item.fields : undefined,
+        notes: typeof item.notes === "string" ? item.notes : undefined,
+        ...(fieldSources === undefined ? {} : { fieldSources }),
+        fromEvents: asStringArray(item.from_events)
+      };
+    });
 }
 
 function parseGwt(value: unknown): GwtScenario[] {

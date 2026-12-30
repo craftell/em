@@ -9,7 +9,7 @@ const TODAY = "src/features/today.feature.yaml", LATER = "src/features/later.fea
 
 const files: Record<string, string> = {
   [CONFIG]: "slice_statuses:\n  todo: { counts_as: not_started }\n  done: { counts_as: done }\n",
-  [EVENTS]: "events:\n  AnswerStarted:\n    domain: study\n    fields: \"runId: uuid\\nprovider: string\"\n    description: a run started\n  HintRevealed:\n    fields: \"cardId: uuid\\nlevel: int\"\n",
+  [EVENTS]: "events:\n  AnswerStarted:\n    domain: study\n    fields: \"runId: uuid\\nprovider: string\"\n    field_sources: { runId: generated, provider: [StartRun.provider, StartRun] }\n    description: a run started\n  HintRevealed:\n    fields: \"cardId: uuid\\nlevel: int\"\n",
   [ACTORS]: "actors:\n  child: { name: Child, color: \"#112233\" }\n  parent: { name: Parent }\n",
   [ASK]: `slice: Ask question
 status: todo
@@ -24,7 +24,7 @@ commands:
   - { name: StartRun, fields: "provider: string", notes: count first, produces: [AnswerStarted] }
   - { name: CancelRun }
 queries:
-  - { name: Answer, fields: "answer: string", notes: poll, from_events: [AnswerStarted] }
+  - { name: Answer, fields: "answer: string", notes: poll, from_events: [AnswerStarted], field_sources: { answer: [AnswerStarted.runId, AnswerStarted], level: [AnswerStarted] } }
   - { name: History }
 gwt:
   - name: Daily limit
@@ -145,6 +145,8 @@ const probes: Record<ShownField, [names: string, ...edits: Edit[]]> = {
   "EventRegistryEntry.domain": ["AnswerStarted.domain", [EVENTS, "domain: study", "domain: learning"]],
   "EventRegistryEntry.fields": ["AnswerStarted.fields", [EVENTS, "provider: string\"", "provider: int\""]],
   "EventRegistryEntry.description": ["AnswerStarted.description", [EVENTS, "a run started", "a run began"]],
+  "EventRegistryEntry.fieldSources": ["AnswerStarted.fieldSources", [EVENTS, "runId: generated, ", ""]],
+  "EventRegistryEntry.fieldSources[order]": ["AnswerStarted.fieldSources", [EVENTS, "runId: generated, provider: [StartRun.provider, StartRun]", "provider: [StartRun.provider, StartRun], runId: generated"]],
   "ActorDefinition.name": ["Learner > Name", [ACTORS, "name: Child", "name: Learner"]],
   "ActorDefinition.color": ["Child > Color", [ACTORS, "#112233", "#445566"]],
   "StoryModel.featureName": ["Work on a problem.featureName", [TODAY, "name: Today", "name: Every day"]],
@@ -221,6 +223,15 @@ const probes: Record<ShownField, [names: string, ...edits: Edit[]]> = {
   "QueryModel.fields": ["Answer.fields", [ASK, "answer: string", "answer: text"]],
   "QueryModel.notes": ["Answer.notes", [ASK, "notes: poll", "notes: push"]],
   "QueryModel.fromEvents": ["changed Answer", [ASK, "from_events: [AnswerStarted]", "from_events: [HintRevealed]"]],
+  "QueryModel.fieldSources": ["Answer.fieldSources", [ASK, ", level: [AnswerStarted] }", " }"]],
+  "QueryModel.fieldSources[order]": ["Answer.fieldSources", [ASK, "answer: [AnswerStarted.runId, AnswerStarted], level: [AnswerStarted]", "level: [AnswerStarted], answer: [AnswerStarted.runId, AnswerStarted]"]],
+  "ListedFieldSource.field": ["Answer.fieldSources", [ASK, "level: [AnswerStarted]", "other: [AnswerStarted]"]],
+  "ListedFieldSource.from": ["Answer.fieldSources", [ASK, "level: [AnswerStarted]", "level: [AnswerStarted.runId]"]],
+  "ListedFieldSource.from[order]": ["Answer.fieldSources", [ASK, "[AnswerStarted.runId, AnswerStarted]", "[AnswerStarted, AnswerStarted.runId]"]],
+  "GeneratedFieldSource.field": ["AnswerStarted.fieldSources", [EVENTS, "runId: generated", "id: generated"]],
+  "GeneratedFieldSource.generated": ["AnswerStarted.fieldSources", [EVENTS, "runId: generated", "runId: [StartRun]"]],
+  "UnreadableFieldSource.field": ["Answer.fieldSources", [ASK, "level: [AnswerStarted]", "level: 1"]],
+  "UnreadableFieldSource.problem": ["Answer.fieldSources", [ASK, "level: [AnswerStarted]", "level: []"]],
   "GwtScenario.description": ["Daily limit.description", [ASK, "up to 30", "up to 50"]],
   "GwtScenario.given": ["Daily limit.given", [ASK, ", { type: event, name: HintRevealed }]", "]"]],
   "GwtScenario.given[order]": ["Daily limit.given", [ASK, "[{ type: event, name: AnswerStarted, fields: \"count: 30\" }, { type: event, name: HintRevealed }]", "[{ type: event, name: HintRevealed }, { type: event, name: AnswerStarted, fields: \"count: 30\" }]"]],

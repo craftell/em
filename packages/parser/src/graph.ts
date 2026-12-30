@@ -60,7 +60,7 @@ export function buildGraph(project: Model): Pick<EventModelProject, "nodes" | "e
     nodes.push({ id: currentId, type: "story", label: story.name, storyId: story.id, sourceName: story.localId, sourcePath: story.path, description: story.description, ...(story.featureName === undefined ? {} : { featureName: story.featureName }) });
   }
   for (const event of project.events) {
-    nodes.push({ id: eventNodeId(event.name), type: "event", label: event.name, sourceName: event.name, sourcePath: event.sourcePath, fields: event.fields, description: event.description, domain: event.domain });
+    nodes.push({ id: eventNodeId(event.name), type: "event", label: event.name, sourceName: event.name, sourcePath: event.sourcePath, fields: event.fields, ...(event.fieldSources === undefined ? {} : { fieldSources: event.fieldSources }), description: event.description, domain: event.domain });
   }
   for (const slice of project.slices) {
     const currentSliceId = id(sliceId(slice.path), [slice.path]);
@@ -93,7 +93,7 @@ export function buildGraph(project: Model): Pick<EventModelProject, "nodes" | "e
 
     slice.queries.forEach((query, index) => {
       const currentId = id(queryId(query.name), localIdentity(slice.path, slice.queries, index));
-      nodes.push({ ...shared, id: currentId, type: "query", label: query.name, sourceName: query.name, fields: query.fields, ...(query.notes === undefined ? {} : { notes: query.notes }) });
+      nodes.push({ ...shared, id: currentId, type: "query", label: query.name, sourceName: query.name, fields: query.fields, ...(query.fieldSources === undefined ? {} : { fieldSources: query.fieldSources }), ...(query.notes === undefined ? {} : { notes: query.notes }) });
       if (slice.screen.reads.includes(query.name)) connect("query-screen", currentId, currentScreenId);
       for (const name of query.fromEvents) connect("event-query", eventNodeId(name), currentId, name);
     });

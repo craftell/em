@@ -35,6 +35,7 @@ export type ProjectNode = {
   domain?: string;
   externalIO?: ExternalIO[];
   fields?: string;
+  fieldSources?: import("@emviz/parser/browser").FieldSource[];
   notes?: string;
   unmatched?: string[];
   description?: string;
