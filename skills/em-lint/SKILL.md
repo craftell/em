@@ -68,6 +68,10 @@ timeline; `step.screen_state` records that occurrence's state and requires
 silent migrations. Invalid Event Registry `domain` values also produce F1
 findings and remain unassigned.
 
+Check `business-map.yaml`, when the model folder has one, against F3: it orders
+features with `after` and optional branch conditions. Its order adds no domain
+edge, and a feature it leaves out is not a finding.
+
 Check screen URL syntax without opening the destination. Report invalid values
 with their slice paths and field names. Omitted URLs are valid. Remote access
 or authentication failures do not prove a schema error.

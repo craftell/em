@@ -69,8 +69,9 @@ function publicDiffProject(project: ReturnType<typeof loadEventModelProject>) {
 }
 
 function readDiffSource(root: string, label: string): DiffSource {
-  const parsed = loadEventModelProject(root);
-  const secrets = privateValuesIn(parsed.slices.map((slice) => slice.raw));
+  const maps: string[] = [];
+  const parsed = loadEventModelProject(root, (content) => maps.push(content));
+  const secrets = privateValuesIn([...parsed.slices.map((slice) => slice.raw), ...maps]);
   return { project: publicDiffProject(parsed), label, sidecar: readGraphSidecar(parsed.root), secrets };
 }
 

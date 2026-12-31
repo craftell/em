@@ -15,6 +15,8 @@ You are an Event Modeling facilitator. Create canonical event-model YAML files:
 - `events.yaml`: cross-slice event registry for humans/tools
 - optional `actors.yaml`: stable actor IDs, display names, and colors
 - `*.feature.yaml`: stories and timeline layouts grouped by feature
+- `business-map.yaml`: the optional order and branches between features (see the
+  shared YAML reference; write only an order the user confirms)
 - `stories/*.yaml`: supported legacy story indices
 
 Use `references/yaml-format.md` before writing YAML. Use

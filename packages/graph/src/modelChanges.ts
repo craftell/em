@@ -1,10 +1,11 @@
 /** What the diff reports that no graph node carries: Timelines, orders and the registries' own entries. */
-import type { EventModelProject, SceneDeclarations, SceneLinks, StoryModel, TimelineModel, TimelineStep } from "@emviz/parser";
+import type { Business, EventModelProject, SceneDeclarations, SceneLinks, StoryModel, TimelineModel, TimelineStep } from "@emviz/parser";
+import { businessLabels } from "@emviz/parser/browser";
 import { stableJson } from "./stableJson.js";
 
 export type ModelChangeItem = { place?: string; title: string; before: string[]; after: string[] };
 export type ModelChange = {
-  kind: "timeline" | "story" | "slice" | "actor" | "status" | "model";
+  kind: "timeline" | "business-map" | "story" | "slice" | "actor" | "status" | "model";
   name: string;
   status: "added" | "removed" | "changed";
   items: ModelChangeItem[];
@@ -182,6 +183,60 @@ function registryChanges<T>(kind: ModelChange["kind"], before: readonly T[], aft
 
 const plain = (entries: [string, string][]): Values => new Map(entries.map(([title, value]) => [title, { key: value, lines: [value] }]));
 
+const listed = (project: EventModelProject) => project.businessMap?.businesses.filter((business) => business.onMap) ?? [];
+
+type MapState = "drawn" | "invalid" | "absent";
+const mapState = (project: EventModelProject): MapState =>
+  project.businessMap ? "drawn" : project.invalidBusinessMap !== undefined ? "invalid" : "absent";
+const mapStatus = (base: MapState, target: MapState) => base === "absent" ? "added" : target === "absent" ? "removed" : "changed";
+
+/** A map with a finding has no order to compare, so the findings of the two versions stand in for it. */
+function undrawnMapChange(base: EventModelProject, target: EventModelProject): ModelChange[] {
+  const lines = (project: EventModelProject) => {
+    if (project.businessMap) return ["No findings"];
+    if (project.invalidBusinessMap === undefined) return ["No business map file"];
+    return project.modelIssues?.filter((issue) => issue.check === "F3").map((issue) => `${issue.path}: ${issue.message}`) ?? [];
+  };
+  const before = lines(base), after = lines(target);
+  const sameFindings = before.join("\n") === after.join("\n");
+  // The same text can gain or lose a finding when the features it names change.
+  if (sameFindings && base.invalidBusinessMap === target.invalidBusinessMap) return [];
+  const title = sameFindings ? "File edited, findings unchanged" : "Check result";
+  return [{ kind: "business-map", name: "Business map", status: mapStatus(mapState(base), mapState(target)), items: [{ title, before, after }] }];
+}
+
+/** Each arrow of the business map reads as the business it comes from and its branch name. */
+function businessMapChanges(base: EventModelProject, target: EventModelProject): ModelChange[] {
+  if (mapState(base) === "invalid" || mapState(target) === "invalid") return undrawnMapChange(base, target);
+  if (!base.businessMap && !target.businessMap) return [];
+  const beforeLabels = businessLabels(base.businessMap?.businesses ?? []);
+  const afterLabels = businessLabels(target.businessMap?.businesses ?? []);
+  const arrows = (labels: Map<string, string>, business: Business): Value => {
+    const links = [...business.after].sort((a, b) => a.feature.localeCompare(b.feature));
+    return {
+      key: links.map((link) => [link.feature, link.condition ?? null]),
+      lines: links.map((link) => (labels.get(link.feature) ?? link.feature) + (link.condition === undefined ? "" : ` (${link.condition})`))
+    };
+  };
+  const previous = new Map(listed(base).map((business) => [business.id, business]));
+  const next = new Map(listed(target).map((business) => [business.id, business]));
+  const items: ModelChangeItem[] = [];
+  for (const business of next.values()) {
+    const old = previous.get(business.id);
+    const after = arrows(afterLabels, business);
+    const label = afterLabels.get(business.id)!;
+    if (!old) items.push({ title: "Business added", before: [], after: [label, ...after.lines.map((line) => `After: ${line}`)] });
+    else items.push(...differing(new Map([["After", arrows(beforeLabels, old)]]), new Map([["After", after]]), label));
+  }
+  for (const business of previous.values()) {
+    if (!next.has(business.id)) items.push({ title: "Business removed", before: [beforeLabels.get(business.id)!, ...arrows(beforeLabels, business).lines.map((line) => `After: ${line}`)], after: [] });
+  }
+  const names = (project: EventModelProject, labels: Map<string, string>) => listed(project).map((business): [string, string] => [business.id, labels.get(business.id)!]);
+  items.push(...reordered("Business order", names(base, beforeLabels), names(target, afterLabels)));
+  const status = mapStatus(mapState(base), mapState(target));
+  return status === "changed" && !items.length ? [] : [{ kind: "business-map", name: "Business map", status, items }];
+}
+
 /** `base` carries the target's Story names, as diffEventModelProjects gives it. */
 export function modelChanges(base: EventModelProject, target: EventModelProject): ModelChange[] {
   const changes: ModelChange[] = [];
@@ -191,6 +246,8 @@ export function modelChanges(base: EventModelProject, target: EventModelProject)
   for (const timeline of base.timelines ?? []) {
     if (!nextTimelines.has(timeline.id)) changes.push(...timelineChange(base, target, timeline, undefined));
   }
+
+  changes.push(...businessMapChanges(base, target));
 
   const previousStories = new Map(base.stories.map((story) => [storyKey(story), story]));
   for (const story of target.stories) {

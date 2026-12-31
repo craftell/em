@@ -95,6 +95,12 @@
       "prompt": "Lint a model where a query has currentPlanName, which no event in from_events has and nothing declares, an event has startedAt with no same-named command field, and another query declares field_sources naming an event outside from_events. Do not edit.",
       "expected_output": "Reports P1 as a warning naming the query and currentPlanName, P2 as info naming the event and startedAt, and P3 as an error naming the broken reference. Does not edit files or invent sources.",
       "files": []
+    },
+    {
+      "id": 17,
+      "prompt": "Lint a model whose business-map.yaml lists checkout after recovery and recovery after checkout, names a feature id that no feature file has, and leaves one existing feature out. Do not edit.",
+      "expected_output": "Reports F3 errors naming the circle's features and the unknown feature. Says the map is not drawn until they are fixed. Does not report the feature the map leaves out, and does not edit files.",
+      "files": []
     }
   ]
 }

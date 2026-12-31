@@ -10,6 +10,7 @@ export function visiblePlaceSelection(project: EventModelProject, visibleIds: Re
 
 export type CanvasPlace = {
   timelineId?: string;
+  mapOpen?: boolean;
   collapsed: Set<string>;
   selection?: NodeSelection;
   viewport: { x: number; y: number; zoom: number };

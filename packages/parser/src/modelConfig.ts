@@ -32,6 +32,11 @@ export function normalizePath(filePath: string): string {
   return (filePath.startsWith("/") ? "/" : "") + parts.join("/");
 }
 
+/** Named after the model directory alone: the file has no configuration key of its own. */
+export function businessMapPath(config: { paths: Pick<ModelConfig["paths"], "eventModelDir"> }): string {
+  return normalizePath([config.paths.eventModelDir.replaceAll("\\", "/"), "business-map.yaml"].filter(Boolean).join("/"));
+}
+
 export function parseConfig(content: string): ModelConfig & { paths: { actorsFile: string } } {
   const raw = parseYamlSource(".event-modeling/config.yaml", content) as RawConfig | null;
   const eventModelDir = raw?.paths?.event_model_dir ?? "event-model";

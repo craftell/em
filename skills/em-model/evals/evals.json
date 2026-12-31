@@ -83,6 +83,12 @@
       "prompt": "Model a subscription view that shows activePlanId and currentPlanName. The SubscriptionStarted event has planId; nothing records a plan name.",
       "expected_output": "Declares activePlanId from SubscriptionStarted.planId in field_sources. Does not declare a source for currentPlanName; says the model lacks it and asks which command and event record it, or adds it only after the user confirms.",
       "files": []
+    },
+    {
+      "id": 15,
+      "prompt": "We have features for sign-up, checkout, payment retry and cancellation. Checkout comes after sign-up. After checkout either the payment fails and we retry, or the customer cancels. Show that order on one map.",
+      "expected_output": "Writes business-map.yaml in the model folder with kind business-map, schema_version 1, the four existing feature ids, after links matching the stated order and the two stated branch conditions. Invents no other order or condition and changes no slice or timeline.",
+      "files": []
     }
   ]
 }

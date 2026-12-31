@@ -60,6 +60,19 @@ async function propose(session: FeedbackSession, edits: Record<string, string>) 
 const query = "queries:\n  - name: Account\n    fields: 'email: string'\n    from_events: [Registered]\n";
 
 describe("an Agent draft", () => {
+  // Intent: the user's ask for a business map, edited like the rest of the model: proposed in the draft, then applied.
+  it("shows a business map the Agent writes as a change, and Apply writes the file", async () => {
+    const root = project();
+    fs.writeFileSync(path.join(root, "event-model/features/signup.feature.yaml"), "kind: feature\nschema_version: 1\nid: signup\nname: Sign up\nstories: []\ntimelines: []\n");
+    const session = new FeedbackSession(root, undefined, temporary("emviz-draft-state-"));
+    const map = "kind: business-map\nschema_version: 1\nfeatures:\n  - feature: signup\n";
+    const draft = await propose(session, { "event-model/business-map.yaml": map });
+    expect(session.snapshot("draft").diff!.modelChanges?.map((change) => [change.kind, change.status])).toEqual([["business-map", "added"]]);
+    expect(fs.existsSync(path.join(root, "event-model/business-map.yaml"))).toBe(false);
+    session.apply(draft.id);
+    expect(read(root, "event-model/business-map.yaml")).toBe(map);
+  });
+
   // Intent: only the person chooses Apply or Discard; the Agent holds the session token for poll and reply.
   it("is decided only by a request with both the session token and the review key, whatever else is sent", async () => {
     const root = project();

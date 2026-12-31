@@ -1,0 +1,5 @@
+{
+  "prompt": "In the emviz session, a feedback request on a story in the cancellation feature says: on the business map, cancellation should come after payment recovery too, when the retry also fails. business-map.yaml already lists both features.",
+  "expected_output": "Edits only the cancellation entry of business-map.yaml, adding an after item with feature payment recovery and the stated condition and keeping the existing predecessor. Changes no slice, timeline or event, runs available checks for F3, replies once with the actual result and resumes polling.",
+  "files": []
+}

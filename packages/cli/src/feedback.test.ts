@@ -135,6 +135,61 @@ describe("external feedback", () => {
     expect((await session.poll("agent", undefined, 0)).status).toBe("timeout");
   });
 
+  // Intent: the user's ask for a business map whose changes a diff names.
+  it("lists a business map edit made since the Git baseline", () => {
+    const root = project();
+    fs.writeFileSync(path.join(root, "event-model/features/signup.feature.yaml"), "kind: feature\nschema_version: 1\nid: signup\nname: Sign up\nstories: []\ntimelines: []\n");
+    const map = path.join(root, "event-model/business-map.yaml");
+    fs.writeFileSync(map, "kind: business-map\nschema_version: 1\nfeatures:\n  - feature: signup\n");
+    const git = (args: string[]) => execFileSync("git", ["-C", root, ...args], { stdio: "pipe" });
+    git(["init"]);
+    git(["add", "."]);
+    git(["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "Base"]);
+    const session = new FeedbackSession(root);
+    expect(session.snapshot("session").diff!.modelChanges ?? []).toEqual([]);
+    fs.rmSync(map);
+    expect(session.snapshot("session").diff!.modelChanges?.map((change) => [change.kind, change.status])).toEqual([["business-map", "removed"]]);
+  });
+
+  // Intent: the chosen card, a broken map is not shown and the other screens still open.
+  it.each([{}, { mockProjection: "public" as const }])("reads a model whose business map is not YAML, with the policy %j", (policy) => {
+    const root = project();
+    fs.writeFileSync(path.join(root, "event-model/business-map.yaml"), "kind: business-map\nfeatures: [unclosed\n");
+    const snapshot = readSnapshot(root, policy);
+    expect(snapshot.project.slices).toHaveLength(1);
+    expect(snapshot.validation.findings.filter((finding) => finding.check === "F3").map((finding) => finding.message)).toEqual(["Invalid business map YAML at line 3, column 1."]);
+  });
+
+  // Intent: review of this change, Screen Mock mode never publishes a protected value through the map.
+  it.each(["public", "granted"] as const)("leaves out a map that cannot be projected, and none of its text, with %s Mock values", (mockProjection) => {
+    const root = project();
+    fs.writeFileSync(path.join(root, "event-model/business-map.yaml"),
+      "kind: business-map\nschema_version: 1\nscreen:\n  mock: /home/example/private/checkout.png\nfeatures:\n  - feature: /home/example/private/checkout.png\n");
+    const { project: model, validation } = readSnapshot(root, { mockProjection });
+    expect(model.slices).toHaveLength(1);
+    expect(validation.findings.filter((finding) => finding.check === "F3").map((finding) => finding.message)).toEqual(["The business map could not be projected safely."]);
+    expect(JSON.stringify([model, validation])).not.toContain("/home/example/private");
+  });
+
+  // Intent: review of this change, the diff lists an edit to a map it may not show.
+  it("lists an edit to a withheld map without any of its text", () => {
+    const root = project();
+    const map = path.join(root, "event-model/business-map.yaml");
+    const text = (version: number) => `kind: business-map\nschema_version: ${version}\nscreen:\n  mock: /home/example/private/checkout.png\nfeatures:\n  - feature: /home/example/private/checkout.png\n`;
+    fs.writeFileSync(map, text(1));
+    const git = (args: string[]) => execFileSync("git", ["-C", root, ...args], { stdio: "pipe" });
+    git(["init"]);
+    git(["add", "."]);
+    git(["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "Base"]);
+    const session = new FeedbackSession(root, { mockProjection: "public" });
+    expect(session.snapshot("session").diff!.modelChanges ?? []).toEqual([]);
+    fs.writeFileSync(map, text(2));
+    const snapshot = session.snapshot("session");
+    expect(snapshot.diff!.modelChanges?.map((change) => [change.kind, change.status, change.items.map((item) => item.title)]))
+      .toEqual([["business-map", "changed", ["File edited, findings unchanged"]]]);
+    expect(JSON.stringify(snapshot)).not.toContain("/home/example/private");
+  });
+
   it("uses one fixed Git commit and includes untracked YAML", () => {
     const root = project();
     const git = (args: string[]) => execFileSync("git", ["-C", root, ...args], { stdio: "pipe" });

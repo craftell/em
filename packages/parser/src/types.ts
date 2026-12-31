@@ -61,6 +61,20 @@ export type TimelineModel = {
   steps: TimelineStep[];
 };
 
+export type BusinessLink = { feature: string; condition?: string };
+
+export type Business = {
+  id: string;
+  name: string;
+  storyIds: string[];
+  /** The businesses this one follows, each with the name of the branch that leads here. */
+  after: BusinessLink[];
+  /** False for a feature the business map file does not list. */
+  onMap: boolean;
+};
+
+export type BusinessMapModel = { path: string; businesses: Business[] };
+
 export type StoryModel = {
   id?: string;
   localId?: string;
@@ -197,6 +211,10 @@ export type EventModelProject = {
   actorIssues?: ActorIssue[];
   stories: StoryModel[];
   timelines?: TimelineModel[];
+  /** Left out when the project has no business map file, or the file has a finding. */
+  businessMap?: BusinessMapModel;
+  /** A fingerprint of a business map file that has a finding, so that a diff does not read it as removed. */
+  invalidBusinessMap?: string;
   modelIssues?: ModelIssue[];
   /** Present only when some Slice writes a status. */
   sliceStatuses?: SliceStatusDefinition[];

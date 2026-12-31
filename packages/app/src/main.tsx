@@ -28,6 +28,7 @@ import { LaneBands } from "./LaneBands";
 import { LANE_LABEL_GUTTER } from "./laneLabel";
 import { FIT_OPTIONS, fitDiagram } from "./fitDiagram";
 import { ExternalMarkers } from "./ExternalMarkers";
+import { BusinessMap } from "./BusinessMap";
 import type { LaneView } from "./lanes";
 import { OVERVIEW_READABLE_ZOOM, type Chip, type CountedChange } from "./overview";
 import { ModelSearch } from "./ModelSearch";
@@ -61,6 +62,7 @@ type StandalonePayload = {
   report?: ValidationReport;
   exportedAt: string;
   timelineId?: string;
+  mapOpen?: boolean;
 } & ({ diff?: undefined; mocks?: CurrentMockTable } | { diff: GraphDiff; mocks?: never });
 
 declare global {
@@ -489,7 +491,7 @@ async function fetchAssetText(url: string): Promise<string> {
   return response.text();
 }
 
-async function createStandaloneHtml(project: EventModelProject, mockView: MockView, report?: ValidationReport, diff?: GraphDiff, timelineId?: string): Promise<string> {
+async function createStandaloneHtml(project: EventModelProject, mockView: MockView, report?: ValidationReport, diff?: GraphDiff, timelineId?: string, mapOpen?: boolean): Promise<string> {
   const moduleScripts = Array.from(document.querySelectorAll<HTMLScriptElement>("script[type=\"module\"][src]"))
     .map((script) => new URL(script.src, window.location.href))
     .filter((url) => !url.pathname.includes("/@vite/") && !url.pathname.endsWith("/@react-refresh"));
@@ -509,6 +511,7 @@ async function createStandaloneHtml(project: EventModelProject, mockView: MockVi
     project: withoutPrivateMocks(project),
     report,
     timelineId,
+    mapOpen,
     exportedAt: new Date().toISOString(),
     ...(diff ? { diff } : { mocks: standaloneMocks(mockView) })
   };
@@ -548,7 +551,7 @@ function ModelChangeList({ title, changes }: { title: string; changes: NonNullab
   return <section className="model-changes" aria-label={title}>
     <h3>{title}</h3>
     {changes.map((change, position) => <div className="node-changes" key={position}>
-      <h4 className="model-change-name">{change.name} <small>{change.kind === "timeline" || change.kind === "model" ? change.status : `${change.kind} · ${change.status}`}</small></h4>
+      <h4 className="model-change-name">{change.name} <small>{change.kind === "timeline" || change.kind === "model" || change.kind === "business-map" ? change.status : `${change.kind} · ${change.status}`}</small></h4>
       {change.items.map((item, index) => <div className="node-changes-section" key={index}>
         <h5>{item.place ? `${item.place}: ${item.title}` : item.title}</h5>
         <ul>
@@ -635,10 +638,12 @@ function DiffPanel({
   filter,
   onFilter,
   onSelect,
-  review
+  review,
+  hasBusinessMap
 }: {
   review?: DraftReview;
   diff: GraphDiff;
+  hasBusinessMap: boolean;
   nodes: ProjectNode[];
   filter: DiffFilter;
   onFilter: (filter: DiffFilter) => void;
@@ -653,6 +658,7 @@ function DiffPanel({
         <p>All stories are shown in diff views so removed items remain accessible.</p>
       </>}
       {diff.timelinesChanged ? <p role="status">Timeline layout changed. Ordering does not add event dependencies.</p> : null}
+      {hasBusinessMap || diff.modelChanges?.some((change) => change.kind === "business-map") ? <p role="status">The Business map is not drawn in a diff. Any change to it is listed here.</p> : null}
       <div className="diff-range">
         <code>{diff.base.label}</code>
         <span>to</span>
@@ -688,7 +694,8 @@ function DiffPanel({
         </div>
       </section> : null}
       <ModelChangeList title="Timeline changes" changes={diff.modelChanges?.filter((change) => change.kind === "timeline") ?? []} />
-      <ModelChangeList title="Other changes" changes={diff.modelChanges?.filter((change) => change.kind !== "timeline") ?? []} />
+      <ModelChangeList title="Business map changes" changes={diff.modelChanges?.filter((change) => change.kind === "business-map") ?? []} />
+      <ModelChangeList title="Other changes" changes={diff.modelChanges?.filter((change) => change.kind !== "timeline" && change.kind !== "business-map") ?? []} />
       <h3>Changed Nodes</h3>
       <div className="diff-list">
         {changedNodeEntries.length === 0 ? <p className="muted">No node changes.</p> : changedNodeEntries.map((entry) => (
@@ -1325,6 +1332,7 @@ function FlowWorkspace() {
   const [report, setReport] = useState<ValidationReport>();
   const [diff, setDiff] = useState<GraphDiff>();
   const [timelineId, setTimelineId] = useState<string | undefined>(() => window.__EMVIZ_EXPORT__?.timelineId);
+  const [mapOpen, setMapOpen] = useState(() => Boolean(window.__EMVIZ_EXPORT__?.mapOpen));
   const [edgeVisibility, setEdgeVisibility] = useState<"auto" | "intra-slice" | "all">("auto");
   const [collapsedByScope, setCollapsedByScope] = useState<Map<string, ReadonlySet<string>>>(() => new Map());
   const collapseKey = project ? canvasStorageKey(project, timelineForView(timelineId, Boolean(diff))) : "";
@@ -1459,8 +1467,9 @@ function FlowWorkspace() {
     setMinZoom(Math.min(FIT_MIN_ZOOM, viewport.zoom));
     return setViewport(viewport, { duration: motionDuration(220), interpolate: "linear" });
   }, [fitView, getNodes, getNodesBounds, getViewport, screenToFlowPosition, setViewport]);
+  const onMap = mapOpen && !diff && Boolean(project?.businessMap);
   const [travelNotice, setTravelNotice] = useState<string>();
-  const pendingViewport = useRef<CanvasPlace | { sliceId: string } | undefined>(undefined);
+  const pendingViewport = useRef<CanvasPlace | { sliceId: string } | { storyIds: string[] } | undefined>(undefined);
   const [view, setView] = useState<FeedbackView>("current");
   const session = useFeedbackSession(!window.__EMVIZ_EXPORT__ && sourceMode === "remote" && loadState !== "import", view);
   const currentMocks = sourceMode === "remote" && session.snapshotView === "current" && !session.snapshot?.stale
@@ -1745,6 +1754,7 @@ function FlowWorkspace() {
   };
 
   const focusNode = useCallback((nodeId: string, recordHistory = true, moveToNode = false) => {
+    setMapOpen(false);
     let destinationNodes = flow.nodes;
     const neighborIds = new Set(projectedProject?.edges.flatMap((edge) => edge.source === selectedViewNode?.id ? [edge.target] : edge.target === selectedViewNode?.id ? [edge.source] : []) ?? []);
     let node = destinationNodes.find((candidate) => candidate.id === nodeId) ??
@@ -1831,7 +1841,7 @@ function FlowWorkspace() {
     if (mockView.kind === "current" && mockView.mocks) {
       exportProject.root = ".";
     }
-    void createStandaloneHtml(exportProject, mockView, report, diff, timelineId)
+    void createStandaloneHtml(exportProject, mockView, report, diff, timelineId, onMap)
       .then((html) => {
         downloadTextFile(`${modelFileBaseName(project)}.emviz.html`, html);
       })
@@ -1839,7 +1849,7 @@ function FlowWorkspace() {
         setExportError(error instanceof Error ? error.message : String(error));
       })
       .finally(() => setExportState("idle"));
-  }, [closeMenu, diff, mockView, project, report, timelineId]);
+  }, [closeMenu, diff, mockView, onMap, project, report, timelineId]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -1871,7 +1881,7 @@ function FlowWorkspace() {
       ? node.data.projectNode.canonicalId === selectedId && node.data.projectNode.occurrenceId === selection.occurrenceId
       : node.id === selectedId));
     return {
-      timelineId, collapsed: new Set(collapsedStoryIds), selection, viewport,
+      timelineId, mapOpen: onMap, collapsed: new Set(collapsedStoryIds), selection, viewport,
       anchor: anchor ? { nodeId: anchor.id, x: viewport.x + anchor.position.x * viewport.zoom, y: viewport.y + anchor.position.y * viewport.zoom } : undefined
     };
   };
@@ -1898,6 +1908,7 @@ function FlowWorkspace() {
       ? nodes.find((node) => !node.hidden && node.data.projectNode.canonicalId === selectionNode?.id && node.data.projectNode.occurrenceId === place.selection?.occurrenceId)
       : selectionNode ? nodes.find((node) => !node.hidden && node.id === selectionNode.id) : undefined;
     setTravelNotice(!validTimeline ? "The original Timeline no longer exists." : place.selection && !shown ? "The original selection is unavailable or hidden by the Actor filter." : undefined);
+    setMapOpen(Boolean(place.mapOpen));
     setTimelineId(nextTimeline);
     setCollapsedByScope((current) => new Map(current).set(key, collapsed));
     writeCollapsedStories(key, collapsed);
@@ -1949,6 +1960,27 @@ function FlowWorkspace() {
       });
       return () => cancelAnimationFrame(frame);
     }
+    if ("storyIds" in place) {
+      const canvas = document.querySelector<HTMLElement>(".react-flow");
+      if (onMap || timelineId !== undefined || !canvas) return;
+      const frame = requestAnimationFrame(() => {
+        pendingViewport.current = undefined;
+        const boxes = flowNodes.filter((node) => !node.hidden && place.storyIds.includes(node.data.storyId ?? "")).map((node) => {
+          const element = canvas.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(node.id)}"]`);
+          return { ...node.position, width: element?.offsetWidth ?? Number(node.style?.width ?? 0), height: element?.offsetHeight ?? Number(node.style?.height ?? 0) };
+        });
+        if (!boxes.length) return;
+        const x = Math.min(...boxes.map((box) => box.x)), y = Math.min(...boxes.map((box) => box.y));
+        const stories = { x, y, width: Math.max(...boxes.map((box) => box.x + box.width)) - x, height: Math.max(...boxes.map((box) => box.y + box.height)) - y };
+        const area = canvas.getBoundingClientRect();
+        const top = Math.max(0, (document.querySelector(".canvas-notices")?.getBoundingClientRect().bottom ?? 0) - area.top);
+        const viewport = getViewportForBounds(stories, area.width, area.height - top, FIT_MIN_ZOOM, 1, 0.08);
+        viewport.y += top;
+        setMinZoom(Math.min(FIT_MIN_ZOOM, viewport.zoom));
+        void setViewport(viewport);
+      });
+      return () => cancelAnimationFrame(frame);
+    }
     if (timelineId !== place.timelineId) return;
     const anchor = place.anchor && flow.nodes.find((node) => node.id === place.anchor!.nodeId && !node.hidden);
     const viewport = anchor && place.anchor ? {
@@ -1959,7 +1991,7 @@ function FlowWorkspace() {
     pendingViewport.current = undefined;
     setMinZoom(Math.min(FIT_MIN_ZOOM, viewport.zoom));
     void setViewport(viewport);
-  }, [flowNodes, flow.nodes, selection, setViewport, slicesById, timelineId]);
+  }, [flowNodes, flow.nodes, onMap, selection, setViewport, slicesById, timelineId]);
 
   const focusSelection = (id: string, recordHistory = true) => {
     const slice = selectedViewNode && slicesById.get(selectedViewNode.id);
@@ -1967,8 +1999,29 @@ function FlowWorkspace() {
     else focusNode(slice?.id ?? id, recordHistory, true);
   };
 
-  const travelTo = (destination: { kind: "slice"; id: string } | { kind: "overview" } | { kind: "story"; storyId: string } | { kind: "event"; eventId: string; producer: EventProducer } | { kind: "scene"; timelineId: string; occurrenceId: string; canonicalNodeId: string }, recordHistory = true) => {
+  const travelTo = (destination: { kind: "business"; storyIds: string[] } | { kind: "slice"; id: string } | { kind: "overview" } | { kind: "story"; storyId: string } | { kind: "event"; eventId: string; producer: EventProducer } | { kind: "scene"; timelineId: string; occurrenceId: string; canonicalNodeId: string }, recordHistory = true) => {
     if (!project) return;
+    if (destination.kind === "business") {
+      const key = canvasStorageKey(project, undefined);
+      const collapsed = new Set(collapsedByScope.get(key) ?? readCollapsedStories(key));
+      destination.storyIds.forEach((id) => collapsed.delete(id));
+      const nodes = toFlow(project, undefined, { laneView: laneViewFor(undefined), screenHeights, headerHeights, collapsedStoryIds: collapsed, actorFilter }).nodes;
+      const targets = nodes.filter((node) => !node.hidden && node.data.projectNode.type === "story" && destination.storyIds.includes(node.data.storyId ?? ""));
+      rememberPlace();
+      setMapOpen(false);
+      setTimelineId(undefined);
+      setSelection(undefined);
+      setCollapsedByScope((current) => new Map(current).set(key, collapsed));
+      writeCollapsedStories(key, collapsed);
+      if (!targets.length) {
+        setTravelNotice("The stories are hidden by the Actor filter. Clear the filter to see them.");
+        return;
+      }
+      // The diagram under the map is laid out and sized for the map, so measure once these stories are shown.
+      pendingViewport.current = { storyIds: destination.storyIds };
+      return;
+    }
+    setMapOpen(false);
     if (destination.kind === "slice") {
       const slice = slicesById.get(destination.id);
       const reason = sliceBlockedBy(destination.id);
@@ -2026,6 +2079,8 @@ function FlowWorkspace() {
   const visitHistory = (entry: HistoryEntry) => {
     const current: HistoryEntry | undefined = entry.kind === "viewport" ? { kind: "viewport", viewport: getViewport() }
       : entry.kind === "place" ? { kind: "place", place: capturePlace() } : selection ? { kind: "selection", selection } : undefined;
+    // These two move only the diagram, so show it.
+    if (entry.kind !== "place") setMapOpen(false);
     if (entry.kind === "viewport") {
       setMinZoom(Math.min(FIT_MIN_ZOOM, entry.viewport.zoom));
       void setViewport(entry.viewport);
@@ -2062,6 +2117,7 @@ function FlowWorkspace() {
       const images = prepareFolderMocks(importedProject,
         kind === "files" ? { unavailable: "folder-required" } : folderSelection(fileList, navigator.userAgent), checkBrowserImage, signal).catch(() => undefined);
       setImportedMocks("loading");
+      setMapOpen(false);
       setTimelineId(undefined);
       setView("current");
       setSourceMode("local");
@@ -2120,6 +2176,13 @@ function FlowWorkspace() {
     changeCollapsedStories(new Set(collapsed ? projectedProject?.stories.map(stableStoryId) : []));
     if (narrow) closeMenu();
   };
+  const openMap = () => {
+    rememberPlace();
+    setTravelNotice(undefined);
+    setSelection(undefined);
+    setGwtListSelection(undefined);
+    setMapOpen(true);
+  };
   const storyControls = <div className="segmented story-controls" aria-label="Story visibility">
     <button type="button" onClick={() => setAllStories(false)}>Expand all stories</button>
     <button type="button" onClick={() => setAllStories(true)}>Collapse all stories</button>
@@ -2136,9 +2199,15 @@ function FlowWorkspace() {
           {flow.occurrences > 0 ? <span>{flow.occurrences} scenes</span> : null}
           <span>{flow.counts.events} events</span>
         </div>
-        {Boolean(project.timelines?.length) ? <label className="timeline-picker">
+        {project.timelines?.length || project.businessMap ? <label className="timeline-picker">
           <span>Timeline</span>
-          <select aria-label="Timeline" disabled={Boolean(diff)} title={diff ? "Diff shows all stories, including removed items." : undefined} value={timelineForView(timelineId, Boolean(diff)) ?? ""} onChange={(event) => {
+          <select aria-label="Timeline" disabled={Boolean(diff)} title={diff ? "Diff shows all stories, including removed items." : undefined} value={onMap ? "business-map" : timelineForView(timelineId, Boolean(diff)) ?? ""} onChange={(event) => {
+            // Timeline ids are JSON arrays, so none can be mistaken for the map.
+            if (event.target.value === "business-map") {
+              openMap();
+              return;
+            }
+            setMapOpen(false);
             setTimelineId(event.target.value || undefined);
             setSelection(undefined);
             setGwtListSelection(undefined);
@@ -2148,15 +2217,18 @@ function FlowWorkspace() {
             window.setTimeout(() => void fitCanvas(true), 50);
           }}>
             <option value="">All stories{timelineCompletion.get("")}</option>
+            {project.businessMap ? <option value="business-map">Business map</option> : null}
             {project.timelines?.map((timeline) => <option key={timeline.id} value={timeline.id}>{timeline.name}{timelineCompletion.get(timeline.id)} · {timeline.path}</option>)}
           </select>
         </label> : null}
-        {!narrow && edgePicker}
-        <div className="segmented lane-controls" role="group" aria-label="Lanes">
+        {project.businessMap && !onMap && !diff ? <button type="button" className="business-map-return" onClick={openMap}>Business map</button> : null}
+        {/* These change only the diagram under the map, so the map does not offer them. */}
+        {!narrow && !onMap && edgePicker}
+        {onMap ? null : <div className="segmented lane-controls" role="group" aria-label="Lanes">
           {([["compact", "Compact"], ["expanded", "Expanded"]] as const).map(([value, label]) =>
             <button key={value} type="button" aria-pressed={laneView === value} className={laneView === value ? "active" : ""} onClick={() => changeLaneView(value)}>{label}</button>)}
-        </div>
-        {!narrow && storyControls}
+        </div>}
+        {!narrow && !onMap && storyControls}
         {runningCurrent ? <details className="story-navigation">
           <summary>Stories</summary>
           <div className="story-navigation-menu">
@@ -2171,7 +2243,7 @@ function FlowWorkspace() {
         <ModelSearch nodes={projectedProject?.nodes ?? []} blockedBy={sliceBlockedBy}
           onSelect={focusNode}
           onJump={(id) => travelTo({ kind: "slice", id })} />
-        <details className="actor-filter" onKeyDown={(event) => {
+        {onMap ? null : <details className="actor-filter" onKeyDown={(event) => {
           if (event.key === "Escape") {
             event.preventDefault();
             event.stopPropagation();
@@ -2198,7 +2270,7 @@ function FlowWorkspace() {
             </div>
             <button type="button" disabled={actorFilter.actorIds.length === 0 && !actorFilter.includeUnassigned} onClick={() => setActorFilter({ actorIds: [], includeUnassigned: false })}>Clear actors</button>
           </div>
-        </details>
+        </details>}
         <div className="toolbar-menu">
           <button
             type="button"
@@ -2214,7 +2286,7 @@ function FlowWorkspace() {
           </button>
           {menuOpen ? (
             <div className="menu-popover">
-              {narrow && <div className="view-options">
+              {narrow && !onMap && <div className="view-options">
                 {edgePicker}
                 {storyControls}
               </div>}
@@ -2243,6 +2315,7 @@ function FlowWorkspace() {
       {diff ? (
         <DiffPanel
           diff={diff}
+          hasBusinessMap={Boolean(project.businessMap)}
           nodes={project?.nodes ?? []}
           review={draft && view === "draft" ? {
             conflicts: draft.conflicts,
@@ -2322,7 +2395,7 @@ function FlowWorkspace() {
           <button type="button" aria-label="Dismiss update notice" onClick={() => setDiskNotice(undefined)}>×</button>
         </section> : null}
       </div> : null}
-      <CanvasNavigation inDiff={Boolean(diff)}>
+      <CanvasNavigation inDiff={Boolean(diff)} covered={onMap}>
         {travelNotice ? <div role="status" className="actor-empty">{travelNotice}</div> : null}
         {(actorFilter.actorIds.length > 0 || actorFilter.includeUnassigned) && !flow.nodes.some((node) => !node.hidden && ((node.data.projectNode.type !== "story" && node.data.projectNode.type !== "slice") || (node.data.collapsed && (node.data.sliceCount ?? 0) > 0))) ? <div className="actor-empty" role="status">No screens match the selected actors and current filters.</div> : null}
         <SliceStatusViewContext.Provider value={statusView}>
@@ -2375,6 +2448,7 @@ function FlowWorkspace() {
         </StoryActions.Provider>
         </SliceStatusViewContext.Provider>
       </CanvasNavigation>
+      {onMap ? <BusinessMap project={project} onOpen={(storyIds) => travelTo({ kind: "business", storyIds })} /> : null}
       </div>
     </div>
     </MockViewContext.Provider>
